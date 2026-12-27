@@ -1,6 +1,6 @@
 # UtQueant: specification
 
-> **Status:** draft 8, 2026-12-26. Phase 0 is implemented; [section 11](#11-what-works-today) lists what works.
+> **Status:** draft 9, 2026-12-27. Phase 0 is implemented; [section 11](#11-what-works-today) lists what works.
 > **Purpose:** the rules every part of the project follows. If another document disagrees, this one prevails.
 
 It consolidates three design plans, called alfa, beta and gama.
@@ -108,6 +108,7 @@ utqueant convert kyrie.gabc -o kyrie.utq.tex --report kyrie.json
 Rules:
 
 - **Without `voice=`**, an element belongs to the last voice declared. Without any declaration, a treble staff with one voice is created.
+- **[D] `\clef`** applies to the staff of the last voice declared, or to a staff declared after that voice.
 - **[P] Syllables arrive already divided.** A final hyphen, as in `Glo-`, says that the word continues; the engine draws the hyphens itself, after justification.
 - **[P] Melismas:** the syllable points to its first note and `last=` gives the final one. `\syl` does this by itself.
 - **[P] Errors:** a repeated identifier, a missing reference or a link to the wrong kind of element stops the score and reports the line.
@@ -138,7 +139,7 @@ Rules:
 | `bar-text-offset` | `strict`; `flexible` comes in phase 2b | `strict` |
 | `system-skip` | space between systems | `10pt plus 4pt minus 2pt` |
 | `justify-last` | `true`, `false` | `false` |
-| `geometry` | writes `.utqgeom.json` | `false` |
+| `geometry` | writes `.utqgeom.json`, next to the other output files, with the scores that ask for it | `false` |
 | `render` | `false` reads and checks without engraving | `true` |
 
 They can be given to the package, to `\utqueantsetup`, to `\utqueantscore` or to one environment. The most local one wins.
@@ -162,7 +163,7 @@ Measured music uses `single`, `double` and `final`; `invisible` draws nothing.
 
 - **[3]** The defaults follow Gregorio's fonts for five lines, rounded. They still have to be compared with modern editions.
 - **[3]** `dominican(n)` bars are 1.5 spaces long. Odd ones, 2k−1, rise from line *k*; even ones, 2k, hang from line *k*+1. Lines are counted from the bottom. The limit, 2 × (lines − 1), applies to the source staff, and the line number is kept when going from four to five lines.
-- **[3]** `\utqueantnewbar` creates new types, which can inherit from another one with `base=`.
+- **[3]** `\utqueantnewbar` creates new types, which can inherit from another one with `base=`, Dominican bars included. `strokes` is a whole number and `style` is `solid` or `dotted`.
 - **[3]** A chant division does not count measures or cancel accidentals.
 - **[3]** `span` sets the reach: `voice`, `staff`, `group` or `mensurstrich` (only between staves).
 - **[D]** In organ accompaniment, the divisions appear only on the vocal staff by default.
@@ -199,6 +200,13 @@ Measured music uses `single`, `double` and `final`; `invisible` draws nothing.
 - **[D]** `pitch(3)` is a height in staff spaces from the centre line. If it causes a collision there is a warning, and the mark is not moved silently.
 - Only `both` may repeat a mark. With a single bar variant it is printed once.
 - Several marks stack without changing their horizontal position.
+- **[D]** Marks on the same lyric line stack downwards: the first sits on the baseline of the stanza and the others below it; the next stanza moves down.
+- **[D]** If a bar with a mark on the lyric line divides a word, the automatic hyphen comes before the mark.
+- **[D]** With `place=auto`, a mark moves away from the staff, never sideways, until it clears whatever it would touch: notes, accidentals, the clef, other bars and their marks.
+- **[D]** A mark with a place chosen by the user stays there, with a warning if it collides, as for `pitch(y)`.
+- **[D]** A mark above or below never passes the right margin: its bar moves back or the line breaks elsewhere.
+- **[D]** A mark above or below never starts before the line, on any line. The spacing and the breaks reserve the room, and the mark stays centred on its bar.
+- **[P]** A mark wider than the whole line cannot follow the last two rules: it gets no room and gives a warning.
 - `†` and `*` above the bar are always centred on it.
 
 ## 4. Lyrics
@@ -261,7 +269,9 @@ Measured music uses `single`, `double` and `final`; `invisible` draws nothing.
 
 ## 9. Decisions
 
-### 9.1 Taken on 2026-12-26
+### 9.1 Taken
+
+On 2026-12-26, unless the decision has another date.
 
 | | Subject | Decision |
 |---|---|---|
@@ -276,6 +286,13 @@ Measured music uses `single`, `double` and `final`; `invisible` draws nothing.
 | A9 | Generated files | Extension `.utq.tex` |
 | A10 | Preprocessor subcommands | `check` and `convert` |
 | A11 | Command structure | Elements linked by identifiers; the environment receives LaTeX commands |
+| A12 | Marks near the left edge (2026-12-27) | Room is reserved, so that a mark never starts before the line; it stays centred on its bar |
+| A13 | Marks at the right margin (2026-12-27) | They never pass it |
+| A14 | Several marks on one lyric line (2026-12-27) | They stack downwards |
+| A15 | Mark on the lyric line inside a word (2026-12-27) | The hyphen comes before the mark |
+| A16 | Collisions with `place=auto` (2026-12-27) | The mark moves away from the staff, not sideways |
+| A17 | Collisions with a place chosen by the user (2026-12-27) | The mark stays there, with a warning |
+| A18 | Staff changed by `\clef` (2026-12-27) | That of the last voice declared, or a staff declared after that voice |
 | S1 | Notes | `{g'4}`: the number is the duration |
 | S2 | Syllables | `\utqueantsyl` is the shorthand, `\utqueantsyllable` the linked element |
 | S3 | Bar type | Mandatory argument: `{minima}` |
@@ -308,7 +325,7 @@ Tablature, percussion, chord diagrams, part extraction, MIDI, MusicXML and MEI, 
 
 **Engraved:** one free-rhythm voice on one staff, all chant divisions, `single`, `double` and `final` bars, marks on bars, several stanzas, vowel centring, hyphens, reciting notes, justification and global line breaking.
 
-**Read and checked, but not engraved:** measured music, several staves, two voices per staff, chords and rests.
+**Read and checked, but not engraved:** measured music, several staves, two voices per staff, chords and rests. Trying to engrave them is an error.
 
 **Not there yet:**
 

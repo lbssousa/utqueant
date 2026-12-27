@@ -97,10 +97,11 @@ function Score:voice_for(id, origin)
   return self.current_voice or self:add_voice { origin = origin }
 end
 
--- \clef: the clef of the current staff, only before its first event
+-- \clef: the clef of the staff of the last voice declared, or of a staff
+-- declared after it; only before the staff's first event
 function Score:set_clef(clef, origin)
   if not pitch.clefs[clef] then return self:fail(origin, "unknown clef '%s'", clef) end
-  local staff = self.current_staff
+  local staff = self.current_voice and self.current_voice.staff or self.current_staff
   if not staff then return self:add_staff { clef = clef, origin = origin } end
   for _, voice in ipairs(self.voices) do
     if voice.staff == staff and #voice.events > 0 then
@@ -143,6 +144,9 @@ end
 -- text is an opaque reference to a typeset box with
 -- { width, height, depth, center, continues }.
 function Score:add_syllable(t)
+  if not t.note then
+    return self:fail(t.origin, "the syllable needs note=, with the identifier of its first note")
+  end
   local first = self:find(t.note, "note", t.origin)
   local last = t.last and self:find(t.last, "note", t.origin) or first
   if not first or not last then return end
@@ -179,9 +183,8 @@ function Score:add_shorthand(t)
 end
 
 function Score:add_bar(t)
-  if not bars.exists(t.type) then
-    return self:fail(t.origin, "unknown bar type '%s'", t.type)
-  end
+  local known, message = bars.check(t.type)
+  if not known then return self:fail(t.origin, "%s", message) end
   local span = t.span or "voice"
   if not spans[span] then return self:fail(t.origin, "unknown bar span '%s'", span) end
   local voice = self:voice_for(t.voice, t.origin)
@@ -195,11 +198,20 @@ function Score:add_bar(t)
 end
 
 function Score:add_mark(t)
+  if not t.bar then
+    return self:fail(t.origin, "the mark needs bar=, with the identifier of its bar")
+  end
   local bar = self:find(t.bar, "bar", t.origin)
   if not bar then return end
   local side = t.side or "above"
   local line = tonumber(side:match("^lyrics%-line%((%d+)%)$"))
   if not sides[side] and not line then return self:fail(t.origin, "unknown side '%s'", side) end
+  if line and line < 1 then
+    return self:fail(t.origin, "the mark points to stanza %d, but stanzas are counted from 1", line)
+  end
+  local align = t.align or "center"
+  local aligned, message = bars.check_align(bar.type, align)
+  if not aligned then return self:fail(t.origin, "%s", message) end
   local place = t.place or "auto"
   local height = tonumber(place:match("^pitch%((%-?[%d.]+)%)$"))
   if not height and place ~= "auto" and place ~= "bar-tip"
@@ -210,7 +222,7 @@ function Score:add_mark(t)
   if not affinities[affinity] then return self:fail(t.origin, "unknown affinity '%s'", affinity) end
   local mark = self:register({
     bar = bar, side = line and "lyrics" or side, stanza = line, place = place, height = height,
-    align = t.align or "center", affinity = affinity, text = t.text, origin = t.origin,
+    align = align, affinity = affinity, text = t.text, origin = t.origin,
   }, "mark", t.id)
   if mark then
     bar.marks[#bar.marks + 1] = mark

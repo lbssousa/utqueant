@@ -17,21 +17,22 @@
 --     occupant of a line (a hyphen); pad: minimum gap to the previous occupant
 --   body: distance from the previous origin that never stretches
 --   gap: preferred gap at s = 1
+--   lead, reach: how far the marks above and below the staff extend to the left
+--     and to the right of the origin; they take no lane, but the line must have
+--     room for them
 -- }
 
 local M = {}
 
 -- A sweep places columns one by one for a fixed s.
 function M.start(s, first_lane_start)
-  return { s = s, last = {}, x = nil, starts = first_lane_start }
+  return { s = s, last = {}, x = nil, reach = 0, starts = first_lane_start }
 end
 
 function M.advance(state, column)
-  local x
+  local x = column.lead or 0
   if state.x then
-    x = state.x + column.body + column.gap * state.s
-  else
-    x = 0
+    x = math.max(x, state.x + column.body + column.gap * state.s)
   end
   for lane, extent in pairs(column.lanes) do
     local previous = state.last[lane]
@@ -52,12 +53,13 @@ function M.advance(state, column)
     record.x, record.right, record.tail = x, extent.right, extent.tail or 0
   end
   state.x = x
+  state.reach = math.max(state.reach, x + (column.reach or 0))
   return x
 end
 
 -- Width taken by the columns placed so far, as if the line ended here.
 function M.width(state)
-  local width = 0
+  local width = state.reach
   for _, record in pairs(state.last) do
     local edge = record.x + record.right + record.tail
     if edge > width then width = edge end

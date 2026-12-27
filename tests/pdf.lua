@@ -1,0 +1,233 @@
+-- Reads rules and glyphs from the pages of an uncompressed PDF made by LuaTeX,
+-- so that the tests can measure the result without the package's own report.
+-- The document must set \pdfvariable compresslevel=0 and objcompresslevel=0.
+-- Positions are in TeX points, from the bottom left corner of the page.
+local T = dofile((os.getenv("UTQUEANT_ROOT") or ".") .. "/tests/lib.lua")
+local P = { root = T.root }
+local bp = 72.27 / 72
+
+local function utf16(hex)
+  local out, i = {}, 1
+  while i < #hex do
+    local code = tonumber(hex:sub(i, i + 3), 16)
+    i = i + 4
+    if code >= 0xD800 and code < 0xDC00 then
+      code = 0x10000 + (code - 0xD800) * 0x400 + tonumber(hex:sub(i, i + 3), 16) - 0xDC00
+      i = i + 4
+    end
+    out[#out + 1] = code
+  end
+  return out
+end
+
+-- The PDF gives no characters for the symbols of a music font, only glyph
+-- numbers, so their names come from the font file.
+local function music_characters(name)
+  kpse.set_program_name("luatex")
+  local file = assert(fontloader.open(assert(kpse.find_file(name .. ".otf", "opentype fonts"))))
+  local chars = {}
+  for unicode, glyph in pairs(file.map.map) do
+    if unicode >= 0xE000 and unicode < 0xF400 then chars[glyph] = { unicode } end
+  end
+  fontloader.close(file)
+  return chars
+end
+
+-- Codes and advance widths (in thousandths) of a font with two-byte codes.
+local function read_font(objects, number)
+  local font = { chars = {}, widths = {} }
+  local body = objects[number]
+  local name = body:match("/BaseFont /[^+%s]*%+?(%S+)")
+  local map = body:match("/ToUnicode (%d+) 0 R")
+  local descendant = body:match("/DescendantFonts %[ *(%d+) 0 R")
+  if not map or not descendant then return font end
+  for code, text in objects[map]:gmatch("<(%x%x%x%x)> <(%x+)>") do
+    font.chars[tonumber(code, 16)] = utf16(text)
+  end
+  if name == "Bravura" or name == "Leland" then
+    font.chars, font.music = music_characters(name), true
+  end
+  local widths = objects[objects[descendant]:match("/W (%d+) 0 R")]
+  for first, list in widths:match("%[(.*)%]"):gmatch("(%d+) %[([^%]]*)%]") do
+    local code = tonumber(first)
+    for width in list:gmatch("%S+") do
+      font.widths[code] = tonumber(width)
+      code = code + 1
+    end
+  end
+  return font
+end
+
+-- One page: a list of { kind = "rule", x1, x2, y1, y2 } and
+-- { kind = "glyph", codes, x, y, width, size }, in drawing order.
+local function read_page(stream, fonts, page)
+  local items = {}
+  local x, y, stack, numbers = 0, 0, {}, {}
+  local line_width, from, to, font, size, pen_x, pen_y = 1
+  local position = 1
+  local function rule(x1, x2, y1, y2)
+    items[#items + 1] = {
+      kind = "rule", page = page,
+      x1 = (x + x1) * bp, x2 = (x + x2) * bp, y1 = (y + y1) * bp, y2 = (y + y2) * bp,
+    }
+  end
+  while true do
+    position = stream:find("%S", position)
+    if not position then break end
+    local token = stream:match("^%b[]", position) or stream:match("^[^%s%[]+", position) or stream:sub(position, position)
+    position = position + #token
+    local value, n = tonumber(token), #numbers
+    if value then
+      numbers[n + 1] = value
+    elseif token:sub(1, 1) == "[" then
+      if font and stream:match("^%s*TJ", position) then
+        for sign, content in token:gmatch("([<%-%d])([^<>%s%]]*)") do
+          if sign == "<" then
+            for code in content:gmatch("%x%x%x%x") do
+              code = tonumber(code, 16)
+              local width = (font.widths[code] or 0) * size / 1000
+              items[#items + 1] = {
+                kind = "glyph", page = page, music = font.music, codes = font.chars[code] or {}, size = size * bp,
+                x = (x + pen_x) * bp, y = (y + pen_y) * bp, width = width * bp,
+              }
+              pen_x = pen_x + width
+            end
+          else
+            pen_x = pen_x - tonumber(sign .. content) * size / 1000
+          end
+        end
+      end
+      numbers = {}
+    else
+      if token == "q" then stack[#stack + 1] = { x, y }
+      elseif token == "Q" then x, y = table.unpack(table.remove(stack))
+      elseif token == "cm" then x, y = x + numbers[n - 1], y + numbers[n]
+      elseif token == "w" then line_width = numbers[n]
+      elseif token == "m" then from = { numbers[n - 1], numbers[n] }
+      elseif token == "l" then to = { numbers[n - 1], numbers[n] }
+      elseif token == "S" and from and to then -- LuaTeX strokes thin rules
+        local dx = from[1] == to[1] and line_width / 2 or 0
+        local dy = from[2] == to[2] and line_width / 2 or 0
+        rule(math.min(from[1], to[1]) - dx, math.max(from[1], to[1]) + dx,
+          math.min(from[2], to[2]) - dy, math.max(from[2], to[2]) + dy)
+      elseif token == "re" then
+        local rx, ry, w, h = numbers[n - 3], numbers[n - 2], numbers[n - 1], numbers[n]
+        rule(rx, rx + w, math.min(ry, ry + h), math.max(ry, ry + h))
+      elseif token:match("^/F%d+$") then font = fonts[token]
+      elseif token == "Tf" then size = numbers[n]
+      elseif token == "Tm" then pen_x, pen_y = numbers[n - 1], numbers[n]
+      end
+      if token:sub(1, 1) ~= "/" then numbers = {} end
+    end
+  end
+  return items
+end
+
+-- The systems of a document, in drawing order. A system starts with its five
+-- staff lines; what is drawn up to the next one belongs to it:
+-- { page, x1, x2, y (centre line), space, rules, music, text }
+function P.systems(name)
+  local objects, pages, fonts = {}, {}, {}
+  for number, body in T.read(name):gmatch("(%d+) 0 obj(.-)endobj") do
+    objects[number] = body
+    local contents = body:find("/Type /Page ", 1, true) and body:match("/Contents (%d+) 0 R")
+    if contents then pages[#pages + 1] = contents end
+  end
+  for _, body in pairs(objects) do
+    for label, number in body:gmatch("(/F%d+) (%d+) 0 R") do
+      if not fonts[label] and objects[number] then fonts[label] = read_font(objects, number) end
+    end
+  end
+  local systems = {}
+  for page, contents in ipairs(pages) do
+    local items = read_page(objects[contents]:match("stream\r?\n(.-)endstream"), fonts, page)
+    local system
+    local i = 1
+    while i <= #items do
+      local first, count = items[i], 0
+      if first.kind == "rule" and first.x2 - first.x1 > 10 * (first.y2 - first.y1) then
+        for j = i, i + 4 do
+          local r = items[j]
+          if not r or r.kind ~= "rule" or math.abs(r.x1 - first.x1) > 0.01 or math.abs(r.x2 - first.x2) > 0.01 then break end
+          count = count + 1
+        end
+      end
+      local ys = {}
+      if count == 5 then
+        for j = 0, 4 do ys[j + 1] = (items[i + j].y1 + items[i + j].y2) / 2 end
+        table.sort(ys)
+      end
+      -- five ledger lines are narrower than they are high
+      if ys[5] and first.x2 - first.x1 > ys[5] - ys[1] then
+        system = {
+          page = page, x1 = first.x1, x2 = first.x2, y = ys[3], height = ys[5] - ys[1], space = (ys[5] - ys[1]) / 4,
+          rules = {}, music = {}, text = {},
+        }
+        systems[#systems + 1] = system
+        i = i + 5
+      else
+        if system then
+          local list = first.kind == "rule" and system.rules or first.music and system.music or system.text
+          list[#list + 1] = first
+        end
+        i = i + 1
+      end
+    end
+  end
+  return systems
+end
+
+-- Bar strokes of a system, from left to right.
+function P.strokes(system)
+  local found = {}
+  for _, r in ipairs(system.rules) do
+    local w, h = r.x2 - r.x1, r.y2 - r.y1
+    if h > w or w < 0.7 * system.space and h > 0.4 * system.space then found[#found + 1] = r end
+  end
+  table.sort(found, function(a, b) return a.x1 < b.x1 end)
+  return found
+end
+
+-- Music glyphs with one of the given codes, from left to right.
+function P.symbols(system, ...)
+  local wanted, found = {}, {}
+  for _, code in ipairs { ... } do wanted[code] = true end
+  for _, g in ipairs(system.music) do
+    if wanted[g.codes[1]] then found[#found + 1] = g end
+  end
+  table.sort(found, function(a, b) return a.x < b.x end)
+  return found
+end
+
+-- The text of a system by baseline, from top to bottom:
+-- { y, text, chars = { { glyph, index, count } } }, without spaces.
+function P.lines(system)
+  local lines = {}
+  for _, g in ipairs(system.text) do
+    local line
+    for _, l in ipairs(lines) do
+      if math.abs(l.y - g.y) < 0.05 then line = l end
+    end
+    if not line then
+      line = { y = g.y, glyphs = {} }
+      lines[#lines + 1] = line
+    end
+    line.glyphs[#line.glyphs + 1] = g
+  end
+  table.sort(lines, function(a, b) return a.y > b.y end)
+  for _, line in ipairs(lines) do
+    table.sort(line.glyphs, function(a, b) return a.x < b.x end)
+    line.chars = {}
+    local text = {}
+    for _, g in ipairs(line.glyphs) do
+      for i, code in ipairs(g.codes) do
+        line.chars[#line.chars + 1] = { glyph = g, index = i, count = #g.codes }
+        text[#text + 1] = utf8.char(code)
+      end
+    end
+    line.text = table.concat(text)
+  end
+  return lines
+end
+
+return P

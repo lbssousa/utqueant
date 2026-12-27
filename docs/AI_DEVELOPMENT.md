@@ -65,7 +65,7 @@ A survey of 1,000 popular GitHub repositories found 118 policies on AI contribut
 - If the three agents run on the same model, they can share blind spots. When the tool allows it, use different models of similar capability.
 - That the reviewer and the arbiter do not change the project is an instruction, not a technical barrier. Tools that can restrict permissions should give them read access plus the commands needed to build and test.
 - Agreement between agents is not proof. The automatic tests, printed proofs and human reviewers remain necessary.
-- Work up to phase 0 was done with AI assistance **before** this process existed, and has not been through it.
+- The code of phase 0 was written with AI assistance **before** this process existed. It was reviewed through the process afterwards, on 2026-12-26 and 2026-12-27. The design documents written before it were used as the reference for that review, not debated in the same way.
 
 ## References
 

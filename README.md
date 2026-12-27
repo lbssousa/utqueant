@@ -29,7 +29,7 @@ Compile with `lualatex`. No shell escape, external program or second run is need
 - the **reviewer** critically analyses the developer's work;
 - if they disagree, the **human maintainer** makes the final decision, assisted by the **arbiter**, which checks the facts and recommends but does not decide.
 
-The work up to phase 0 was also AI-assisted, but it predates this process and has not been reviewed through it. The roles, the rules and the research behind them are in [AI-assisted development](docs/AI_DEVELOPMENT.md). The instructions for the agents, starting with [`AGENTS.md`](AGENTS.md), do not depend on any AI tool.
+The code of phase 0 was also written with AI assistance, before this process existed, and was reviewed through it afterwards. The roles, the rules and the research behind them are in [AI-assisted development](docs/AI_DEVELOPMENT.md). The instructions for the agents, starting with [`AGENTS.md`](AGENTS.md), do not depend on any AI tool.
 
 ## Development
 

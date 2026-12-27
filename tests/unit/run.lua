@@ -56,6 +56,19 @@ T.check(not bars.anchor(final, "stroke(3)"), "stroke(3) does not exist")
 T.check(bars.new("inner", { from = 1, to = 2 }, "minima"), "a new bar type")
 T.equal(select(2, range("inner", 5)), 2, "top of the new bar")
 T.check(not bars.new("minima", {}, "maior"), "a type cannot be redefined")
+T.check(bars.new("from-dominican", { style = "dotted" }, "dominican(7)"), "a Dominican bar as the base")
+T.near(range("from-dominican", 5), 1, 1e-9, "bottom of the bar based on dominican(7)")
+T.near(select(2, range("from-dominican", 5)), 2.5, 1e-9, "top of the bar based on dominican(7)")
+T.check(not range("from-dominican", 4), "a bar based on dominican(7) does not exist on four lines")
+for _, bad in ipairs {
+  { { strokes = "two" }, "maior", "needs a number in 'strokes'" }, { { strokes = "1.5" }, "maior", "cannot have '1.5' strokes" },
+  { { strokes = "-1" }, "maior", "cannot have" }, { { from = "x", to = "1" }, "maior", "needs a number in 'from'" },
+  { { style = "dashed" }, "maior", "unknown style" }, { { from = "1" }, "maior", "needs both" },
+  { {}, "dominican(9)", "does not exist" }, { {}, "nothing", "unknown bar type" },
+} do
+  local new, message = bars.new("bad", bad[1], bad[2])
+  T.check(not new and message:find(bad[3], 1, true), "a bad bar type: expected '" .. bad[3] .. "', got " .. tostring(message))
+end
 
 -- vowels
 vowels.load(T.root .. "/data/utqueant-vowels.dat")
@@ -80,6 +93,16 @@ s = score()
 s:add_note { id = "n1", text = "g'" }
 s:add_mark { bar = "n1", text = T.text(1) }
 T.check(#s.errors == 1 and s.errors[1].message:find("is a note, not a bar"), "a link to the wrong kind")
+-- the clef goes to the staff of the last voice, or to a staff declared later
+s = score()
+s:add_staff { id = "a" }
+s:add_staff { id = "b" }
+s:add_voice { id = "v", staff = "a" }
+s:set_clef("bass")
+T.equal(s.ids.a.clef .. " " .. s.ids.b.clef, "bass treble", "the clef of the last voice's staff")
+s:add_staff { id = "c" }
+s:set_clef("alto")
+T.equal(s.ids.a.clef .. " " .. s.ids.c.clef, "bass alto", "the clef of a staff declared after the voice")
 s = score()
 s:add_note { text = "g'4" }
 T.equal(#s.errors, 1, "a duration in free rhythm is an error")
@@ -217,6 +240,80 @@ for _, side in ipairs { "above", "lyrics-line(1)" } do
       T.equal(seen, 1, "the mark appears once at width " .. width)
     end
   end
+end
+-- texts on the lyric line keep inside the line even when the bar is recentred
+local m = score()
+m:add_note { text = "g'" }
+m:add_bar { id = "b", type = "maior" }
+m:add_mark { bar = "b", side = "lyrics-line(1)", text = T.text(20) }
+m:add_note { text = "g'" } -- close to the bar, which would be centred too far left
+m:add_shorthand { notes = "g'", text = T.text(2) }
+m:finish()
+for _, op in ipairs(layout.score(m, { width = 60, font = font })[1].ops) do
+  if op.role == "mark" then T.check(op.x >= -1e-9, "a lyric mark begins inside the line") end
+end
+-- a wide mark on any bar stays before the right margin, on every width
+for width = 24, 60, 1.5 do
+  for _, system in ipairs(layout.score(phrase("above"), { width = width, font = font })) do
+    for _, op in ipairs(system.ops) do
+      if op.role == "mark" then T.check(op.x + op.text.width <= system.width + 1e-6, "a mark ends before the margin at width " .. width) end
+    end
+  end
+end
+-- and inside the left edge, on every line, natural or justified, still centred
+-- on its bar; a mark wider than the line only gives a warning
+local function marked(mark_width, side)
+  local m = score()
+  for i = 1, 12 do
+    m:add_shorthand { notes = "g'", text = T.text(2) }
+    if i % 4 == 1 then
+      local bar = m:add_bar { type = "maior" }
+      m:add_mark { bar = bar.id, side = side, text = T.text(mark_width) }
+    end
+  end
+  m:finish()
+  return m
+end
+local later_lines = 0
+for _, side in ipairs { "above", "below" } do
+  for width = 24, 60, 1.5 do
+    for _, ragged in ipairs { true, false } do
+      local warnings = 0
+      local lines = layout.score(marked(20, side),
+        { width = width, font = font, ragged_last = ragged, warn = function() warnings = warnings + 1 end })
+      if T.check(lines, "wide marks at width " .. width) then
+        for i, system in ipairs(lines) do
+          local bar_at = {}
+          for _, op in ipairs(system.ops) do
+            if op.role == "bar" then bar_at[op.id] = (op.x1 + op.x2) / 2 end
+          end
+          for _, op in ipairs(system.ops) do
+            if op.role == "mark" then
+              if i > 1 then later_lines = later_lines + 1 end
+              T.check(op.x >= -1e-6 and op.x + 20 <= system.width + 1e-6, ("a mark %s inside line %d at width %g"):format(side, i, width))
+              T.near(op.x + 10, bar_at[op.bar], 1e-9, "a wide mark centred on its bar")
+            end
+          end
+        end
+      end
+      T.equal(warnings, 0, "warnings for marks that fit")
+    end
+  end
+end
+T.check(later_lines > 0, "some of the wide marks are on later lines")
+local messages = {}
+local lines = layout.score(marked(40, "above"),
+  { width = 30, font = font, warn = function(_, message) messages[#messages + 1] = message end })
+T.check(lines, "marks wider than the line are engraved")
+T.check(#messages == 3 and messages[1]:find("40.0 staff spaces wide", 1, true), "one warning for each mark wider than the line")
+
+-- nothing to engrave is an error, with or without a declared voice
+for _, voice in ipairs { false, true } do
+  local empty = score()
+  if voice then empty:add_voice { id = "v" } end
+  empty:finish()
+  local result, why = layout.score(empty, { width = 30, font = font })
+  T.check(not result and why.message == "the score has no notes", "an empty score is an error")
 end
 local none, problem = layout.score(phrase(), { width = 6, font = font })
 T.check(not none and problem.message:find("staff spaces"), "music that cannot fit is reported")

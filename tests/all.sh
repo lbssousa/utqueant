@@ -37,8 +37,28 @@ determinism() {
   echo "corpus: compiled twice, same geometry"
 }
 
-places() { tests/tex.sh tests/integration/places.tex && echo "places: compiled"; }
-slides() { tests/tex.sh tests/integration/slides.tex && echo "slides: compiled"; }
+engraving() {
+  tests/tex.sh tests/geometry/engraving.tex
+  texlua tests/geometry/engraving.lua build/engraving.pdf
+}
+
+places() {
+  tests/tex.sh tests/integration/places.tex
+  texlua tests/integration/check.lua build/places.pdf 8 6 GloriaPatri
+}
+
+slides() {
+  tests/tex.sh tests/integration/slides.tex
+  texlua tests/integration/check.lua build/slides.pdf 1 4 Gloria
+}
+
+report() { # also with an output directory, where the report must go too
+  tests/tex.sh tests/integration/report.tex
+  texlua tests/integration/report.lua build/report.utqgeom.json
+  OUTPUT_DIRECTORY=output tests/tex.sh tests/integration/report.tex report-elsewhere
+  texlua tests/integration/report.lua build/output/report-elsewhere.utqgeom.json
+}
+
 errors() { tests/integration/errors.sh; }
 
 if [ $# -gt 0 ]; then "$@"; exit; fi
@@ -48,7 +68,7 @@ if [ $# -gt 0 ]; then "$@"; exit; fi
     for size in 14 18 22; do echo "bars $font $size gregorio"; done
   done
   echo "bars Bravura 18 compact"
-  printf '%s\n' unit widths equivalence determinism places slides errors
+  printf '%s\n' unit widths engraving equivalence determinism places slides report errors
 } | xargs -P 4 -I{} sh -c '
   name=$(echo "{}" | tr " " -)
   if "$0" {} >"build/results/$name" 2>&1; then cat "build/results/$name"

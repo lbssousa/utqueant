@@ -1,73 +1,16 @@
 -- Measures the bars and the flex in the PDF itself, without the package's own
 -- report. Usage: texlua check.lua (bars|widths) file.pdf file.bbox [style] [staff size]
-local T = dofile((os.getenv("UTQUEANT_ROOT") or ".") .. "/tests/lib.lua")
+local P = dofile((os.getenv("UTQUEANT_ROOT") or ".") .. "/tests/pdf.lua")
+local T = dofile(P.root .. "/tests/lib.lua")
 local kind, pdf_name, bbox_name, style, size = arg[1], arg[2], arg[3], arg[4] or "gregorio", tonumber(arg[5] or 18)
 local tolerance = 0.05 -- pt (TeX points)
 local bp = 72.27 / 72
 
--- Filled rectangles and stroked lines (LuaTeX draws thin rules that way) of
--- every uncompressed page stream, as rectangles in TeX points.
-local rules, page = {}, 0
-for stream in T.read(pdf_name):gmatch("stream\r?\n(.-)endstream") do
-  if stream:find("%sre%s") or stream:find("%sl%s+S%s") then
-    page = page + 1
-    local x, y, stack, numbers = 0, 0, {}, {}
-    local width, from, to = 1
-    for token in stream:gmatch("%S+") do
-      local value = tonumber(token)
-      if value then
-        numbers[#numbers + 1] = value
-      else
-        local n = #numbers
-        if token == "q" then stack[#stack + 1] = { x, y }
-        elseif token == "Q" then x, y = table.unpack(table.remove(stack))
-        elseif token == "cm" then x, y = x + numbers[n - 1], y + numbers[n]
-        elseif token == "w" then width = numbers[n]
-        elseif token == "m" then from = { numbers[n - 1], numbers[n] }
-        elseif token == "l" then to = { numbers[n - 1], numbers[n] }
-        elseif token == "S" and from and to then
-          local dx = from[1] == to[1] and width / 2 or 0
-          local dy = from[2] == to[2] and width / 2 or 0
-          rules[#rules + 1] = {
-            x1 = (x + math.min(from[1], to[1]) - dx) * bp, x2 = (x + math.max(from[1], to[1]) + dx) * bp,
-            y1 = (y + math.min(from[2], to[2]) - dy) * bp, y2 = (y + math.max(from[2], to[2]) + dy) * bp, page = page,
-          }
-        elseif token == "re" then
-          local rx, ry, w, h = numbers[n - 3], numbers[n - 2], numbers[n - 1], numbers[n]
-          if h < 0 then ry, h = ry + h, -h end
-          rules[#rules + 1] = { x1 = (x + rx) * bp, x2 = (x + rx + w) * bp, y1 = (y + ry) * bp, y2 = (y + ry + h) * bp, page = page }
-        end
-        numbers = {}
-      end
-    end
-  end
-end
-
 local space = size / 4
-local lines, uprights = {}, {}
-for _, r in ipairs(rules) do
-  local w, h = r.x2 - r.x1, r.y2 - r.y1
-  if w > 5 * space and h < 0.3 * space then lines[#lines + 1] = r
-  elseif h > w or w < 0.7 * space and h > 0.4 * space then uprights[#uprights + 1] = r end
-end
-T.check(#lines > 0 and #lines % 5 == 0, "the staff lines come in fives: " .. #lines)
-table.sort(lines, function(a, b)
-  if a.page ~= b.page then return a.page < b.page end
-  return a.y1 > b.y1
-end)
-local staves = {}
-for i = 1, #lines, 5 do
-  local top, middle, bottom = lines[i], lines[i + 2], lines[i + 4]
-  local staff = { y = (middle.y1 + middle.y2) / 2, page = middle.page, strokes = {}, x2 = middle.x2 }
-  T.near((top.y1 + top.y2) / 2 - (bottom.y1 + bottom.y2) / 2, size, tolerance, "height of staff " .. #staves + 1)
-  staves[#staves + 1] = staff
-end
-for _, r in ipairs(uprights) do
-  for _, staff in ipairs(staves) do
-    if staff.page == r.page and math.abs((r.y1 + r.y2) / 2 - staff.y) < 4 * space then
-      staff.strokes[#staff.strokes + 1] = r
-    end
-  end
+local staves = P.systems(pdf_name)
+for i, staff in ipairs(staves) do
+  staff.strokes = P.strokes(staff)
+  T.near(staff.height, size, tolerance, "height of staff " .. i)
 end
 
 -- flex signs, from pdftotext -bbox
@@ -117,23 +60,58 @@ if kind == "bars" then
     end
   end
 else
+  -- widths.tex sets the phrase in three widths: 3 scores, each ending with a
+  -- finalis. What is furthest to the right must end exactly at the margin.
+  local widths, score = { 160, 62, 45 }, 1
+  local head = 0xE0A4
   T.equal(#flexes, 3, "one flex sign per width")
   local places = {}
   for i, staff in ipairs(staves) do
+    local name = ("width %s mm, staff %d"):format(widths[score] or "?", i)
+    local strokes, heads = staff.strokes, P.symbols(staff, head)
+    local edge = 0
+    for _, stroke in ipairs(strokes) do edge = math.max(edge, stroke.x2) end
+    for _, list in ipairs { heads, staff.text } do
+      for _, g in ipairs(list) do edge = math.max(edge, g.x + g.width) end
+    end
+    T.near(edge, staff.x2, tolerance, name .. ": the music ends with the staff")
+    local last = strokes[#strokes]
+    local finalis = last and #strokes > 1 and last.x1 - strokes[#strokes - 1].x2 < space
     local found = flex_of(staff)
     if #found == 1 then
       -- the annotated bar is the one closest to the flex
       local best
-      for _, stroke in ipairs(staff.strokes) do
+      for _, stroke in ipairs(strokes) do
         local d = math.abs((stroke.x1 + stroke.x2) / 2 - found[1].x)
         if not best or d < best then best, staff.bar = d, stroke end
       end
       T.near(best, 0, tolerance, "flex centred in staff " .. i)
-      T.check(found[1].x < staff.x2, "the flex stays inside the staff")
-      staff.number = i
+      -- in the middle of the line, at the margin, and in the next system
+      local before, after = 0, 0
+      for _, h in ipairs(heads) do
+        if h.x < staff.bar.x1 then before = before + 1 else after = after + 1 end
+      end
+      if score == 2 then
+        T.equal(after, 0, name .. ": the annotated bar ends the line")
+        for _, g in ipairs(staff.text) do
+          if g.codes[1] == 0x2020 then
+            T.near(g.x + g.width, staff.x2, tolerance, name .. ": the flex ends at the margin")
+          end
+        end
+      else
+        T.check(before > 0 and after > 0, name .. ": the annotated bar is inside the line")
+        if score == 3 then T.check(i > 4, name .. ": the annotated bar is not on the first system") end
+      end
       places[#places + 1] = ("staff %d, %.1f pt from the margin"):format(i, staff.x2 - staff.bar.x2)
     end
+    if finalis then
+      T.near(last.x2, staff.x2, tolerance, name .. ": the finalis ends the staff")
+      score = score + 1
+    else
+      T.near(staff.x2 - staff.x1, widths[score] * 72.27 / 25.4, tolerance, name .. ": justified")
+    end
   end
+  T.equal(score, 4, "every score ends with its finalis")
   T.equal(#places, 3, "annotated bars found")
   print("  " .. table.concat(places, "; "))
 end

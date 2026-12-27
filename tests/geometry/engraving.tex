@@ -1,0 +1,81 @@
+% One rule of the specification per score; engraving.lua measures the PDF and
+% has the expected values, in the same order.
+\documentclass{article}
+\pdfvariable compresslevel=0 \pdfvariable objcompresslevel=0
+\usepackage[a4paper,margin=20mm]{geometry}
+\usepackage{fontspec}\setmainfont{EB Garamond}
+\usepackage{utqueant}
+\pagestyle{empty}\parindent0pt
+\begin{document}
+% 1. vowels, a ligature and a centre marked by hand
+\begin{utqueant}
+  \syl{Glo-}{g'} \syl{ri-}{a' b'} \syl{a}{a'} \syl{fun}{c''} \syl{fi}{g'} \syl{quam}{a'} \syl{st[r]a}{g'}
+\end{utqueant}
+% 2. whole syllables
+\begin{utqueant}[lyric-centering=syllable]
+  \syl{Sanc-}{g'} \syl{tus}{a'}
+\end{utqueant}
+% 3. ledger lines and accidentals
+\begin{utqueant}
+  \syl{a}{c'} \syl{a}{b} \syl{a}{bes} \syl{a}{f} \syl{a}{fis'} \syl{a}{bes''} \syl{a}{cis'''} \syl{a}{e'''}
+  \syl{a}{c''''} \syl{a}{beses'} \syl{a}{gisis'}
+\end{utqueant}
+% 4. three stanzas, with a hyphen across a melisma
+\begin{utqueant}
+  \utqueantnote[id=a]{g'} \utqueantnote[id=b]{a'} \utqueantnote[id=c]{b'} \utqueantnote[id=d]{e'}
+  \utqueantsyllable[note=a, last=c]{Glo-} \utqueantsyllable[note=d]{ry}
+  \utqueantsyllable[stanza=2, note=a]{Pa-} \utqueantsyllable[stanza=2, note=b]{tri-} \utqueantsyllable[stanza=2, note=d]{que}
+  \utqueantsyllable[stanza=3, note=a]{et} \utqueantsyllable[stanza=3, note=c]{Fi-} \utqueantsyllable[stanza=3, note=d]{li}
+\end{utqueant}
+% 5. a reciting note
+\begin{utqueant}
+  \syl{Di-}{f'} \syl[role=recite]{xit Dominus}{a'} \syl{me}{g'}
+\end{utqueant}
+% 6. a justified line whose last syllable reaches further than the last bar
+\begin{minipage}{45mm}
+\begin{utqueant}[justify-last]
+  \syl{et}{g'} \syl{in}{a'} \syl{contristatumque}{g'} \scorebar{finalis}
+\end{utqueant}
+\end{minipage}
+% 7. marks on the lyric line: a hyphen before one, then two stacked
+\begin{utqueant}
+  \utqueantnote[id=a]{g'} \utqueantbar[id=x]{minima} \utqueantnote[id=b]{a'} \utqueantbar[id=y]{maior} \utqueantnote[id=c]{g'}
+  \utqueantsyllable[note=a]{Glo-} \utqueantsyllable[note=b]{ry} \utqueantsyllable[note=c]{me}
+  \utqueantsyllable[stanza=2, note=a]{Pa} \utqueantsyllable[stanza=2, note=b]{ne} \utqueantsyllable[stanza=2, note=c]{te}
+  \utqueantmark[bar=x, side=lyrics-line(1)]{*}
+  \utqueantmark[bar=y, side=lyrics-line(1)]{AAA} \utqueantmark[bar=y, side=lyrics-line(1)]{VVV}
+\end{utqueant}
+% 8. wide marks on neighbouring bars, above and below
+\begin{utqueant}
+  \syl{a}{g'} \syl{a}{g'} \scorebar[above=Versiculum longum, below=Versiculum longum]{minima}
+  \syl{a}{a'} \scorebar[above=Responsorium longum, below=Responsorium longum]{maior}
+\end{utqueant}
+% 9. a mark over an accidental
+\begin{utqueant}
+  \syl{a}{g'} \syl{a}{g'} \scorebar[above=wide mark]{minima} \syl{a}{bes''} \syl{a}{a'}
+\end{utqueant}
+% 10. a mark over the clef
+\begin{utqueant}
+  \syl{a}{g'} \scorebar[above=clef touched]{minima} \syl{a}{a'}
+\end{utqueant}
+% 11. a wide mark on the last bar but one object: it stays before the margin
+\begin{minipage}{80mm}
+\begin{utqueant}
+  \syl{la}{a'} \syl{la}{a'} \syl{la}{a'} \syl{la}{a'} \syl{la}{a'} \syl{la}{a'} \syl{la}{a'} \syl{la}{a'}
+  \syl{la}{a'} \syl{la}{a'} \syl{la}{a'} \syl{la}{a'} \scorebar[above=Repetitur antiphona]{maior} \syl{ri}{a'}
+\end{utqueant}
+\end{minipage}
+% 12 and 13. wide marks on the first bar, on a natural and on a justified line
+\newcommand\early{\syl{a}{g'} \scorebar[above=Repetitur antiphona, below=Repetitur antiphona]{maior} \syl{a}{a'} \syl{a}{g'}}
+\begin{utqueant}\early\end{utqueant}
+\begin{minipage}{58mm}
+\begin{utqueant}[justify-last]\early \syl{a}{a'} \syl{a}{g'} \syl{a}{a'}\end{utqueant}
+\end{minipage}\par
+% 14 and 15. the same on the second of two lines, natural and justified
+% (systems 14 and 15, 16 and 17)
+\newcommand\late{\syl{la}{a'} \syl{la}{a'} \syl{la}{a'} \syl{la}{a'} \syl{la}{a'} \syl{la}{a'} \syl{la}{a'} \syl{la}{a'} \scorebar{finalis} \early}
+\begin{minipage}{58mm}
+\begin{utqueant}\late\end{utqueant}
+\begin{utqueant}[justify-last]\late \syl{a}{a'} \syl{a}{g'} \syl{a}{a'}\end{utqueant}
+\end{minipage}
+\end{document}

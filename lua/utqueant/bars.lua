@@ -46,22 +46,52 @@ define("virgula", { strokes = 0, glyph = "breathMarkComma", penalty = 60 })
 
 M.styles = { gregorio = true, compact = true }
 
-function M.exists(name)
-  return types[name] ~= nil or name:match("^dominican%(%d+%)$") ~= nil
+-- The type with this name, or nil. A Dominican type keeps its number, because
+-- its range depends on the staff.
+local function find(name)
+  if types[name] then return types[name] end
+  local number = name:match("^dominican%((%d+)%)$")
+  return number and { strokes = 1, penalty = 60, dominican = tonumber(number) }
 end
+
+function M.exists(name) return find(name) ~= nil end
 
 -- Does the bar delimit a measure? Chant divisions do not.
 function M.is_metrical(name)
   return types[name] ~= nil and types[name].metrical == true
 end
 
--- \utqueantnewbar: overrides is { from, to, strokes, style, penalty }
+local stroke_styles = { solid = true, dotted = true }
+
+-- \utqueantnewbar: overrides is { from, to, strokes, style }, as numbers or as
+-- the text the user wrote
 function M.new(name, overrides, base)
   if M.exists(name) then return nil, ("the bar type '%s' already exists"):format(name) end
-  if not types[base] then return nil, ("unknown base bar type '%s'"):format(base) end
+  local known, message = M.check(base)
+  if not known then return nil, ("the bar type '%s' has no valid base: %s"):format(name, message) end
   local spec = {}
-  for k, v in pairs(types[base]) do spec[k] = v end
-  for k, v in pairs(overrides) do spec[k] = v end
+  for k, v in pairs(find(base)) do spec[k] = v end
+  for _, key in ipairs { "from", "to", "strokes" } do
+    local value = overrides[key]
+    if value ~= nil then
+      spec[key] = tonumber(value)
+      if not spec[key] then
+        return nil, ("the bar type '%s' needs a number in '%s', not '%s'"):format(name, key, value)
+      end
+    end
+  end
+  if overrides.strokes then
+    spec.strokes = math.tointeger(spec.strokes)
+    if not spec.strokes or spec.strokes < 0 then
+      return nil, ("the bar type '%s' cannot have '%s' strokes"):format(name, overrides.strokes)
+    end
+  end
+  if overrides.style then
+    if not stroke_styles[overrides.style] then
+      return nil, ("the bar type '%s' has the unknown style '%s'; use solid or dotted"):format(name, overrides.style)
+    end
+    spec.style = overrides.style
+  end
   if (spec.from == nil) ~= (spec.to == nil) then
     return nil, ("the bar type '%s' needs both 'from' and 'to'"):format(name)
   end
@@ -74,17 +104,29 @@ end
 
 -- Dominican bars are 1.5 spaces long. Odd ones, 2k-1, rise from line k; even
 -- ones, 2k, hang from line k+1. Lines are counted from the bottom.
-local function dominican(n, h, lines)
+local function dominican_range(n, h, lines)
   if n < 1 or n > math.min(8, 2 * (lines - 1)) then
     return nil, ("dominican(%d) does not exist on a staff of %d lines"):format(n, lines)
   end
   local k = (n + 1) // 2
   if n % 2 == 1 then
     local from = -h + (k - 1)
-    return { strokes = 1, penalty = 60, from = from, to = from + 1.5 }
+    return from, from + 1.5
   end
   local to = -h + k
-  return { strokes = 1, penalty = 60, from = to - 1.5, to = to }
+  return to - 1.5, to
+end
+
+-- Does the bar exist on a staff with this many lines? No font is needed.
+function M.check(name, lines)
+  lines = lines or 5
+  local spec = find(name)
+  if not spec then return nil, ("unknown bar type '%s'"):format(name) end
+  if spec.dominican and not spec.from then
+    local from, message = dominican_range(spec.dominican, (lines - 1) / 2, lines)
+    if not from then return nil, message end
+  end
+  return true
 end
 
 -- Resolve a bar for a staff. defaults are the font's engravingDefaults.
@@ -93,18 +135,15 @@ end
 function M.resolve(name, options)
   local lines = options.lines or 5
   local h = (lines - 1) / 2
-  local spec = types[name]
-  local number = name:match("^dominican%((%d+)%)$")
-  if number then
-    local message
-    spec, message = dominican(tonumber(number), h, lines)
-    if not spec then return nil, message end
-  end
-  if not spec then return nil, ("unknown bar type '%s'"):format(name) end
+  local known, message = M.check(name, lines)
+  if not known then return nil, message end
+  local spec = find(name)
 
   local from, to = -h, h
   if spec.from then
     from, to = spec.from, spec.to
+  elseif spec.dominican then
+    from, to = dominican_range(spec.dominican, h, lines)
   elseif spec.range then
     from, to = spec.range(h, options.style or "gregorio")
   end
@@ -130,17 +169,26 @@ function M.resolve(name, options)
   }
 end
 
+-- Can a mark be aligned like this with a bar of this type? No font is needed.
+function M.check_align(name, align)
+  local index = align:match("^stroke%((%d+)%)$")
+  if index then
+    index = tonumber(index)
+    if index >= 1 and index <= find(name).strokes then return true end
+    return nil, ("the bar '%s' has no stroke %d"):format(name, index)
+  end
+  if align == "center" or align == "ink-center" or align == "left" or align == "right" then return true end
+  return nil, ("unknown alignment '%s'"):format(align)
+end
+
 -- Horizontal anchor of a mark, relative to the bar's centre.
 function M.anchor(bar, align)
+  local known, message = M.check_align(bar.name, align)
+  if not known then return nil, message end
   if align == "center" or align == "ink-center" then return (bar.left + bar.right) / 2 end
   if align == "left" then return bar.left end
   if align == "right" then return bar.right end
-  local index = tonumber(align:match("^stroke%((%d+)%)$"))
-  if not index then return nil, ("unknown alignment '%s'"):format(align) end
-  local stroke = bar.strokes[index]
-  if not stroke then
-    return nil, ("the bar '%s' has no stroke %d"):format(bar.name, index)
-  end
+  local stroke = bar.strokes[tonumber(align:match("%d+"))]
   return (stroke.x1 + stroke.x2) / 2
 end
 

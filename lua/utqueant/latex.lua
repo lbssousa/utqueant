@@ -13,7 +13,6 @@ local json = require("utqueant.json")
 local M = {}
 
 local score, settings, systems, hyphens, pending
-local count = 0
 local fonts = {}
 local report = { version = 1, scores = {} }
 
@@ -122,8 +121,7 @@ function M.hyphen() settings.hyphen = take() end
 
 function M.new_bar(name, t, base)
   blank_to_nil(t)
-  local overrides = { from = tonumber(t.from), to = tonumber(t.to), strokes = tonumber(t.strokes), style = t.style }
-  local ok, message = bars.new(name, overrides, base)
+  local ok, message = bars.new(name, t, base)
   if not ok then fail(t.origin, message) end
 end
 
@@ -153,7 +151,6 @@ end
 
 -- Returns, through TeX, the number of systems to place.
 function M.finish(width, stray)
-  count = count + 1
   if stray > 0 then
     score:fail(origin(), "there is text outside the UtQueant commands in the environment")
   end
@@ -179,7 +176,7 @@ function M.finish(width, stray)
       end
     end
   end
-  if settings.geometry then report.scores[count] = describe() end
+  if settings.geometry then report.scores[#report.scores + 1] = describe() end
   tex.sprint(-2, tostring(#systems))
 end
 
@@ -192,9 +189,13 @@ function M.close()
   score, systems, hyphens, pending = nil, nil, nil, nil
 end
 
+-- The report goes next to the other output files. Lua's own io.open does not
+-- know about -output-directory.
 function M.write_geometry()
   if #report.scores == 0 then return end
-  local file = assert(io.open(tex.jobname .. ".utqgeom.json", "w"))
+  local name, directory = tex.jobname .. ".utqgeom.json", status.output_directory
+  if directory and directory ~= "" then name = directory .. "/" .. name end
+  local file = assert(io.open(name, "w"))
   file:write(json.encode(report), "\n")
   file:close()
 end

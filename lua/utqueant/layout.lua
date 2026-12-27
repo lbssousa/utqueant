@@ -67,6 +67,10 @@ end
 local function build_columns(voice, options)
   local d, font, clef = options.metrics, options.font, voice.staff.clef
   local columns = {}
+  local function hyphen_room(stanza)
+    local hyphen = options.hyphens[stanza]
+    return hyphen and hyphen.width + 2 * d.hyphen_pad or 0
+  end
   local continues = {} -- per stanza: the previous syllable's word goes on
   local open = {}      -- per stanza: event index where the current syllable ends
   for _, event in ipairs(voice.events) do
@@ -75,6 +79,9 @@ local function build_columns(voice, options)
     if event.kind == "note" then
       if event.rest then
         return nil, { origin = event.origin, message = "rests are not supported yet when mode=free" }
+      end
+      if #event.pitches > 1 then
+        return nil, { origin = event.origin, message = "chords are not supported yet when mode=free" }
       end
       column = note_column(event, font, clef, d)
       local same_syllable, starts_word = false, true
@@ -91,12 +98,10 @@ local function build_columns(voice, options)
       column.lanes.staff = { left = column.left, right = column.half, pad = pad }
       for stanza, syllable in pairs(event.syllables or {}) do
         local left, right = syllable_extent(syllable, column, options)
-        local hyphen = options.hyphens and options.hyphens[stanza]
-        local hyphen_room = hyphen and hyphen.width + 2 * d.hyphen_pad or 0
         column.lanes[stanza] = {
           left = left, right = right, syllable = syllable,
-          pad = continues[stanza] and hyphen_room or d.word_pad,
-          tail = syllable.text.continues and hyphen_room - d.hyphen_pad or 0,
+          pad = continues[stanza] and hyphen_room(stanza) or d.word_pad,
+          tail = syllable.text.continues and hyphen_room(stanza) - d.hyphen_pad or 0,
         }
         continues[stanza] = syllable.text.continues
         open[stanza] = syllable.last.index
@@ -128,28 +133,35 @@ local function build_columns(voice, options)
       end
       column.lanes.staff = { left = column.left, right = column.right, pad = previous and previous.kind == "bar" and d.neume_pad or d.bar_pad }
       column.gap = d.bar_before
-      column.margin = column.right -- room needed at the end of a line
+      column.lead, column.reach = column.left, column.right -- room needed inside the margins
       for _, mark in ipairs(event.marks) do
         local anchor, problem = bars.anchor(bar, mark.align)
         if not anchor then return nil, { origin = mark.origin, message = problem } end
         local half = mark.text.width / 2
-        column.marks[#column.marks + 1] = { mark = mark, x = anchor, half = half }
+        local item = { mark = mark, x = anchor, half = half }
+        column.marks[#column.marks + 1] = item
         if mark.side == "lyrics" then
           -- strict centring (decision A5): the text never moves off the bar
           local lane = column.lanes[mark.stanza]
           if not lane then
-            lane = { left = 0, right = 0, pad = d.word_pad }
+            -- in the middle of a word, its hyphen comes before the mark
+            lane = { left = 0, right = 0, pad = continues[mark.stanza] and hyphen_room(mark.stanza) or d.word_pad }
             column.lanes[mark.stanza] = lane
           end
+          -- the first mark sits on the stanza's baseline, the others below it
+          item.drop = lane.bottom and lane.bottom + d.stack_gap + mark.text.height or 0
+          lane.bottom = item.drop + mark.text.depth
           lane.left = math.max(lane.left, half - anchor)
           lane.right = math.max(lane.right, half + anchor)
           continues[mark.stanza] = false
+        elseif mark.text.width > options.width + 1e-6 then
+          options.warn(mark.origin, ("the mark '%s' is %.1f staff spaces wide, but the line has %.1f; it will pass the margins")
+            :format(mark.id, mark.text.width, options.width))
         else
-          column.margin = math.max(column.margin, anchor + half)
+          column.lead = math.max(column.lead, half - anchor)
+          column.reach = math.max(column.reach, anchor + half)
         end
       end
-      -- A wide mark above does not push the notes; it only claims the margin.
-      column.lanes.staff.tail = column.margin - column.right
     end
     column.gap = column.gap or 0
     column.body = previous and previous.right + (column.kind == "note" and column.half or column.left) or 0
@@ -172,34 +184,37 @@ local function build_columns(voice, options)
 end
 
 -- Move each bar to the point nearest the middle of the gap between the
--- neighbouring heads that its rods allow. This runs after justification.
-local function recentre_bars(columns, first, last, xs, target)
+-- neighbouring heads that its rods and the edges of the line allow. This runs
+-- after justification.
+local function recentre_bars(columns, first, last, xs, width, justified)
   for k = first, last do
     local column = columns[k]
     if column.kind == "bar" then
-      local low, high = -math.huge, math.huge
+      local low, high = column.lead, width - column.reach
       for lane, extent in pairs(column.lanes) do
+        local lane_low, lane_high = extent.left, width - extent.right
         for p = k - 1, first, -1 do
           local other = columns[p].lanes[lane]
           if other then
-            low = math.max(low, xs[p] + other.right + extent.pad + extent.left)
+            lane_low = xs[p] + other.right + extent.pad + extent.left
             break
           end
         end
         for n = k + 1, last do
           local other = columns[n].lanes[lane]
           if other then
-            high = math.min(high, xs[n] - other.left - other.pad - extent.right)
+            lane_high = xs[n] - other.left - other.pad - extent.right
             break
           end
         end
+        low, high = math.max(low, lane_low), math.min(high, lane_high)
       end
       local before, after = columns[k - 1], columns[k + 1]
       if k == last then
-        if target then
-          local edge = column.margin
+        if justified then
+          local edge = column.reach
           for lane, extent in pairs(column.lanes) do edge = math.max(edge, extent.right) end
-          xs[k] = math.max(xs[k], target - edge)
+          xs[k] = math.max(xs[k], width - edge)
         end
       elseif k > first and before.kind == "note" and after.kind == "note" then
         local middle = (xs[k - 1] + before.half + xs[k + 1] - after.half) / 2
@@ -248,15 +263,22 @@ local function draw_system(columns, first, last, xs, width, options, stanzas)
   top = math.max(top, clef.line + clef_box.top)
   bottom = math.min(bottom, clef.line + clef_box.bottom)
 
-  local objects = {} -- ink above and below the staff, for the marks
+  -- ink the marks must not touch; gap and space keep two marks apart
+  local objects = {
+    {
+      name = "the clef", x1 = d.clef_left + clef_box.left, x2 = d.clef_left + clef_box.right,
+      top = clef.line + clef_box.top, bottom = clef.line + clef_box.bottom,
+    },
+  }
   for k = first, last do
     local column, x = columns[k], xs[k]
     if column.kind == "note" then
       for i, y in ipairs(column.positions) do
         local head_top, head_bottom = y + column.box.top, y + column.box.bottom
         top, bottom = math.max(top, head_top), math.min(bottom, head_bottom)
-        objects[#objects + 1] = { x1 = x - column.half, x2 = x + column.half, top = head_top, bottom = head_bottom }
         local reach, half = column.half + font.defaults.legerLineExtension, font.defaults.legerLineThickness / 2
+        local side = math.abs(y) >= 3 and reach or column.half -- with its ledger lines
+        objects[#objects + 1] = { name = "a note", x1 = x - side, x2 = x + side, top = head_top, bottom = head_bottom }
         for leger = 3, math.floor(y) do rule(list, x - reach, x + reach, leger - half, leger + half, "leger") end
         for leger = -3, math.ceil(y), -1 do rule(list, x - reach, x + reach, leger - half, leger + half, "leger") end
         local sign = column.accidentals[i]
@@ -264,6 +286,10 @@ local function draw_system(columns, first, last, xs, width, options, stanzas)
           list[#list + 1] = { op = "glyph", name = sign.name, x = x + sign.x, y = y, role = "accidental" }
           local box = font:box(sign.name)
           top, bottom = math.max(top, y + box.top), math.min(bottom, y + box.bottom)
+          objects[#objects + 1] = {
+            name = "an accidental", x1 = x + sign.x + box.left, x2 = x + sign.x + box.right,
+            top = y + box.top, bottom = y + box.bottom,
+          }
         end
         list[#list + 1] = {
           op = "glyph", name = column.glyph, x = x - column.half - column.box.left, y = y,
@@ -274,11 +300,17 @@ local function draw_system(columns, first, last, xs, width, options, stanzas)
       draw_bar(list, column, x)
       if #column.bar.strokes > 0 or column.bar.glyph then
         top, bottom = math.max(top, column.bar.to), math.min(bottom, column.bar.from)
+        objects[#objects + 1] = {
+          name = "a bar", x1 = x + column.bar.left, x2 = x + column.bar.right,
+          top = column.bar.to, bottom = column.bar.from,
+        }
       end
     end
   end
 
-  -- marks above and below, stacked in input order
+  -- Marks above and below, stacked in input order. With place=auto a mark goes
+  -- beyond everything it would touch; a place chosen by the user is kept, with
+  -- a warning.
   for k = first, last do
     local column = columns[k]
     if column.kind == "bar" then
@@ -289,38 +321,49 @@ local function draw_system(columns, first, last, xs, width, options, stanzas)
         if mark.side ~= "lyrics" then
           local up = mark.side == "above"
           local stack = up and above or below
-          local edge = up and math.max(2, column.bar.to) or math.min(-2, column.bar.from)
-          for _, object in ipairs(objects) do
-            if object.x1 < x2 and object.x2 > x1 then
-              edge = up and math.max(edge, object.top) or math.min(edge, object.bottom)
+          local direction = up and 1 or -1
+          local tip = up and column.bar.to or column.bar.from
+          local fixed = mark.height or mark.place == "bar-tip" or mark.place == (up and "staff-top" or "staff-bottom")
+          -- edge: where the mark's own box may begin, going away from the staff
+          local edge
+          if stack.edge then
+            edge = stack.edge + direction * d.stack_gap
+          elseif mark.place == "bar-tip" then
+            edge = tip + direction * d.mark_gap
+          elseif fixed then
+            edge = direction * (2 + d.mark_gap)
+          else
+            edge = direction * (math.max(2, direction * tip) + d.mark_gap)
+          end
+          if not fixed then
+            for _, object in ipairs(objects) do
+              local space = object.space or 0
+              if object.x1 - space < x2 and object.x2 + space > x1 then
+                local limit = (up and object.top or object.bottom) + direction * (object.gap or d.mark_gap)
+                edge = direction * math.max(direction * edge, direction * limit)
+              end
             end
           end
-          if stack.edge then edge = stack.edge end
-          local gap = stack.edge and d.stack_gap or d.mark_gap
-          local y
-          if mark.height then
-            y = mark.height
+          local y = mark.height or (up and edge + text.depth or edge - text.height)
+          if fixed then
             for _, object in ipairs(objects) do
               if object.x1 < x2 and object.x2 > x1 and object.top > y - text.depth
                 and object.bottom < y + text.height then
-                options.warn(mark.origin, ("the mark '%s' at the fixed place pitch(%g) touches a note"):format(mark.id, mark.height))
+                options.warn(mark.origin, ("the mark '%s' at the fixed place %s touches %s")
+                  :format(mark.id, mark.place, object.name))
                 break
               end
             end
-          elseif up then
-            if mark.place == "bar-tip" then edge = stack.edge or column.bar.to end
-            if mark.place == "staff-top" then edge = stack.edge or 2 end
-            y = edge + gap + text.depth
-          else
-            if mark.place == "bar-tip" then edge = stack.edge or column.bar.from end
-            if mark.place == "staff-bottom" then edge = stack.edge or -2 end
-            y = edge - gap - text.height
           end
           if up then
             stack.edge = math.max(stack.edge or -math.huge, y + text.height)
           else
             stack.edge = math.min(stack.edge or math.huge, y - text.depth)
           end
+          objects[#objects + 1] = {
+            name = "another mark", x1 = x1, x2 = x2, top = y + text.height, bottom = y - text.depth,
+            gap = d.stack_gap, space = d.word_pad,
+          }
           top, bottom = math.max(top, y + text.height), math.min(bottom, y - text.depth)
           list[#list + 1] = {
             op = "text", text = text, x = x1, y = y, role = "mark", id = mark.id,
@@ -340,25 +383,28 @@ local function draw_system(columns, first, last, xs, width, options, stanzas)
     for k = first, last do
       local column = columns[k]
       local lane = column.lanes[stanza]
-      if lane and lane.syllable then
+      if lane then
         local x1 = xs[k] - lane.left
-        if previous then
+        if previous then -- up to the next syllable or the next mark on this line
           local hyphen = options.hyphens[stanza]
           list[#list + 1] = {
             op = "text", text = hyphen, x = (previous + x1 - hyphen.width) / 2, y = y,
             role = "hyphen", stanza = stanza,
           }
+          previous = nil
         end
-        list[#list + 1] = {
-          op = "text", text = lane.syllable.text, x = x1, y = y, role = "syllable",
-          stanza = stanza, note = column.event.id, center = xs[k],
-        }
-        previous = lane.syllable.text.continues and xs[k] + lane.right or nil
+        if lane.syllable then
+          list[#list + 1] = {
+            op = "text", text = lane.syllable.text, x = x1, y = y, role = "syllable",
+            stanza = stanza, note = column.event.id, center = xs[k],
+          }
+          if lane.syllable.text.continues then previous = xs[k] + lane.right end
+        end
       end
       for _, item in ipairs(column.marks or {}) do
         if item.mark.side == "lyrics" and item.mark.stanza == stanza then
           list[#list + 1] = {
-            op = "text", text = item.mark.text, x = xs[k] + item.x - item.half, y = y,
+            op = "text", text = item.mark.text, x = xs[k] + item.x - item.half, y = y - item.drop,
             role = "mark", id = item.mark.id, bar = column.event.id, center = xs[k] + item.x,
           }
         end
@@ -382,6 +428,11 @@ function M.score(score, options)
   if score.mode ~= "free" then
     return nil, { message = "mode=measured is read and checked, but not engraved yet" }
   end
+  local empty = true
+  for _, voice in ipairs(score.voices) do
+    if #voice.events > 0 then empty = false end
+  end
+  if empty then return nil, { message = "the score has no notes" } end
   if #score.voices ~= 1 then
     return nil, { message = "only one voice can be engraved at present" }
   end
@@ -392,7 +443,6 @@ function M.score(score, options)
   options.clef = voice.staff.clef
   local columns, problem = build_columns(voice, options)
   if not columns then return nil, problem end
-  if #columns == 0 then return {} end
 
   local extents = {}
   local function measure(stanza, text)
@@ -401,8 +451,13 @@ function M.score(score, options)
     extents[stanza] = e
   end
   for _, syllable in ipairs(score.syllables) do measure(syllable.stanza, syllable.text) end
-  for _, mark in ipairs(score.marks) do
-    if mark.stanza then measure(mark.stanza, mark.text) end
+  for _, column in ipairs(columns) do
+    for _, item in ipairs(column.marks or {}) do
+      if item.drop then
+        local text = item.mark.text
+        measure(item.mark.stanza, { height = item.drop == 0 and text.height or 0, depth = item.drop + text.depth })
+      end
+    end
   end
   options.stanza_extents = extents
 
@@ -432,7 +487,7 @@ function M.score(score, options)
       xs, s, width = spacing.justify(columns, first, last, options.width, starts)
       width = options.width
     end
-    recentre_bars(columns, first, last, xs, justified and options.width)
+    recentre_bars(columns, first, last, xs, width, justified)
     local system = draw_system(columns, first, last, xs, width, options, score.stanzas)
     system.stretch, system.first, system.last = s, first, last
     systems[i] = system

@@ -12,6 +12,19 @@ expect() { # name, message, body
     echo "  FAIL: $1 gave another message: $output"; failures=$((failures + 1))
   fi
 }
+# input that compiles, but with a warning; an empty message means no warning
+warns() { # name, message, body
+  file="$root/build/warning-$1.tex"
+  printf '%s\n' '\documentclass{article}\usepackage{utqueant}\begin{document}' "$3" '\end{document}' >"$file"
+  if ! output=$("$root/tests/tex.sh" "$file" 2>&1); then
+    echo "  FAIL: $1 did not compile: $output"; failures=$((failures + 1))
+  elif [ -n "$2" ]; then
+    tr -d '\n' <"$root/build/warning-$1.log" | grep -qF -- "$2" \
+      || { echo "  FAIL: $1 gave no warning '$2'"; failures=$((failures + 1)); }
+  elif grep -q 'utqueant Warning' "$root/build/warning-$1.log"; then
+    echo "  FAIL: $1 gave a warning"; failures=$((failures + 1))
+  fi
+}
 env() { printf '\\begin{utqueant}%s\n%s\n\\end{utqueant}' "${2:-}" "$1"; }
 expect repeated "identifier 'n' is already used" "$(env "\\utqueantnote[id=n]{g'}\\utqueantnote[id=n]{a'}")"
 expect missing "no note with the identifier 'x'" "$(env '\utqueantsyllable[note=x]{a}')"
@@ -24,5 +37,22 @@ expect stanza "points to stanza 3" "$(env "\\utqueantnote[id=n]{g'}\\utqueantsyl
 expect measured "not engraved yet" "$(env "\\syl{a}{g'4}" '[mode=measured]')"
 expect outside "only works inside" "\\utqueantnote{g'}"
 expect wide "needs" "\\begin{minipage}{5mm}$(env "\\syl{a}{g'}")\\end{minipage}"
-[ "$failures" = 0 ] && echo "errors: 11 cases, 0 failures"
+expect stanzazero "stanzas are counted from 1" "$(env "\\syl{a}{g'}\\utqueantbar[id=b]{maior}\\utqueantmark[bar=b,side=lyrics-line(0)]{*}")"
+expect chord "chords are not supported yet" "$(env "\\syl{a}{<g' a'>}")"
+expect nonote "the syllable needs note=" "$(env "\\utqueantnote{g'}\\utqueantsyllable{a}")"
+expect nobar "the mark needs bar=" "$(env "\\syl{a}{g'}\\scorebar{maior}\\utqueantmark{*}")"
+expect empty "the score has no notes" "$(env '')"
+# render=false checks the same values
+expect align "unknown alignment 'centre'" "$(env "\\syl{a}{g'}\\scorebar[above=x,align=centre]{maior}" '[render=false]')"
+expect dominican "dominican(9) does not exist" "$(env "\\syl{a}{g'}\\scorebar{dominican(9)}" '[render=false]')"
+expect stroke "has no stroke 2" "$(env "\\syl{a}{g'4}\\scorebar[above=x,align=stroke(2)]{single}" '[render=false,mode=measured]')"
+expect strokes "needs a number in 'strokes', not 'two'" '\utqueantnewbar{odd}{strokes=two}'
+expect style "unknown style 'dashed'" '\utqueantnewbar{odd}{style=dashed}'
+expect silent "the score has no notes" "$(env '\utqueantstaff[id=a]\utqueantvoice[id=v]')"
+warns wide "but the line has" "\\begin{minipage}{30mm}$(env "\\syl{a}{g'}\\scorebar[above=A mark that is much wider than this line]{maior}\\syl{a}{g'}")\\end{minipage}"
+warns left "" "$(env "\\syl{a}{g'}\\scorebar[above=A mark much wider than this]{maior}\\syl{a}{g'}")"
+warns pitch "at the fixed place pitch(3) touches" "$(env "\\syl{a}{g'}\\syl{a}{g'}\\scorebar[above=wide mark,place=pitch(3)]{maior}\\syl{a}{bes''}")"
+warns none "" "$(env "\\syl{a}{g'}\\syl{a}{g'}\\scorebar[above=wide mark]{maior}\\syl{a}{bes''}")"
+warns base "" "\\utqueantnewbar{mine}{base=dominican(1)}$(env "\\syl{a}{g'}\\scorebar{mine}")"
+[ "$failures" = 0 ] && echo "errors: 22 errors and 5 warnings, 0 failures"
 exit "$failures"
