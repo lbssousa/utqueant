@@ -1,0 +1,41 @@
+% Room at the ends of a line; ends.lua measures the PDF and has the expected
+% values, in the same order.
+\documentclass{article}
+\pdfvariable compresslevel=0 \pdfvariable objcompresslevel=0
+\usepackage[a4paper,margin=20mm]{geometry}
+\usepackage{fontspec}\setmainfont{EB Garamond}
+\ifdefined\musicfont\else\def\musicfont{Bravura}\fi
+\usepackage{utqueant}
+\edef\setup{\noexpand\utqueantsetup{music-font=\musicfont}}\setup
+\pagestyle{empty}\parindent0pt
+% #1: width, #2: settings, #3: music
+\newcommand\column[3]{\begin{minipage}{#1}\begin{utqueant}[#2]#3\end{utqueant}\end{minipage}\par}
+\newcommand\ten[1]{\syl{a}{#1} \syl{a}{#1} \syl{a}{#1} \syl{a}{#1} \syl{a}{#1} \syl{a}{#1} \syl{a}{#1} \syl{a}{#1} \syl{a}{#1} \syl{a}{#1}}
+\newcommand\barred[1]{\syl{a}{g'} \syl{a}{a'} \syl{a}{g'} \scorebar{#1}}
+\newcommand\both[1]{\column{60mm}{}{\barred{#1}} \column{60mm}{justify-last}{\barred{#1}}}
+\begin{document}
+% 1 to 6. several lines: plain, with an accidental before every note, with a
+% signature, and with both; the last line is natural, or justified
+\column{45mm}{}{\ten{g'}}
+\column{45mm}{justify-last}{\ten{g'}}
+\column{53mm}{}{\ten{bes'}}
+\column{49mm}{}{\key{3} \ten{a'}}
+\column{45mm}{}{\key{-3} \ten{b'}}
+\column{45mm}{justify-last}{\key{-3} \ten{b'}}
+% 7 and 8. ledger lines at both ends
+\column{45mm}{}{\ten{c'}}
+\column{45mm}{justify-last}{\ten{c'''}}
+% lines that end with a bar, natural and justified
+\both{maior}\both{finalis}\both{minima}\both{minor}\both{virgula}
+% an invisible bar, on a natural line and in a column where the three notes would
+% fit only with less than the room after them
+\column{60mm}{}{\barred{invisible}}
+\column{21.8mm}{justify-last}{\barred{invisible}}
+% texts wider than the room: a syllable, one with its hyphen, a recitation
+\column{60mm}{}{\syl{a}{g'} \syl{contristatumque}{g'}}
+\column{40mm}{}{\syl{a}{g'} \syl{a}{g'} \syl{contristatum-}{g'} \syl{que}{g'}}
+\column{60mm}{justify-last}{\syl{a}{g'} \syl[role=recite]{dixit Dominus ad me}{g'}}
+% a first syllable wider than the clef and the room after it
+\column{60mm}{}{\syl[role=recite]{a}{g'} \syl{a}{g'}}
+\column{60mm}{lyric-centering=syllable}{\syl{contristatumque}{g'} \syl{a}{g'}}
+\end{document}

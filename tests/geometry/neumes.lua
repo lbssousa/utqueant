@@ -141,7 +141,7 @@ local short = check_score("shorthand", phrase, nil, 1)
 local long = check_score("linked elements", phrase, nil, 1)
 for i, x in ipairs(short) do T.near(long[i], x, 0.001, "both forms: place of note " .. i) end
 check_score("wide", phrase, 165, 1)
-check_score("tight", phrase, arg[2] == "Leland" and 82 or 79, 1, true) -- the heads of Leland are wider
+check_score("tight", phrase, arg[2] == "Leland" and 84.85 or 81.85, 1, true) -- the heads of Leland are wider
 check_score("narrow", phrase, 32, 3)
 check_score("melisma, 160 mm", melisma, 160, 1)
 check_score("melisma, 80 mm", melisma, 80, 2)
@@ -153,7 +153,7 @@ check_score("without groups, 54 mm", ungrouped, 54, 1)
 check_score("without groups, 32 mm", ungrouped, 32, 2)
 check_score("bars", "wbbbbb", nil, 1)
 check_score("bars, 80 mm", "wbbbbb", 80, 1)
-check_score("bars, 42 mm", "wbbbbb", 42, 1)
+check_score("bars, 44.85 mm", "wbbbbb", 44.85, 1)
 T.check(limited > 0, "an accidental limits the place of some bar")
 T.equal(#systems, at, "number of systems")
 T.check(tight > 0 and loose > 0, ("distances narrower and wider than the natural ones: %d and %d"):format(tight, loose))

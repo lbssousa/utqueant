@@ -62,7 +62,7 @@ local function check(label, system, wanted, groups, side, cuts)
     local x1, y1, x2, y2 = ends(curve)
     if cuts[1] then
       local _, edge = P.ink(P.symbols(system, 0xE050)[1])
-      T.near(x1, edge + 0.4 * space, tolerance, name .. ": the later part begins after the clef")
+      T.near(x1, edge + 0.8 * space, tolerance, name .. ": the later part begins after the clef")
     else
       T.near(x1, centre(first), tolerance, name .. ": it starts at the first note")
     end

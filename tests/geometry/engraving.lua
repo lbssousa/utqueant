@@ -227,7 +227,7 @@ for _, case in ipairs { { 12, 3 }, { 13, 6, 57 }, { 15, 3 }, { 17, 6, 57 } } do
   above, below = lines(s, true), lines(s)
   T.equal(#above, 1, name .. ": marks above")
   for _, line in ipairs { above[1], below[1] } do
-    check_line(name, line, { { "Repetiturantiphona", b[1] } })
+    check_line(name, line, { { "Repetiturantiphonam", b[1] } })
     T.near(line.glyphs[1].x, s.x1, tolerance, name .. ": the mark starts where the line does")
   end
 end

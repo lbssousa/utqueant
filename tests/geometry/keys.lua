@@ -9,7 +9,7 @@ local head = 0xE0A4
 local flat, natural, sharp, double_sharp, double_flat = 0xE260, 0xE261, 0xE262, 0xE263, 0xE264
 
 -- Distances in staff spaces, between the ink of neighbours.
-local clef_gap, sign_gap, music_gap, mark_gap = 0.5, 0.1, 1.2, 0.6
+local clef_gap, sign_gap, music_gap, mark_gap = 0.5, 0.1, 2, 0.6
 
 -- The conventional signatures, by the notes that carry the signs, and the note
 -- on the centre line. Written out here, apart from the tables of the package.
@@ -101,7 +101,7 @@ end
 for _, clef in ipairs { "treble", "treble_8", "bass", "alto", "tenor" } do
   for _, key in ipairs { 7, -7 } do check_lines(("%s %d"):format(clef, key), clef, key, 36, 8) end
 end
-check_lines("narrow", "treble", 7, 24, 3, { [3] = natural })
+check_lines("narrow", "treble", 7, 27, 3, { [3] = natural })
 
 check_system("two sharps", next_system(), "treble", 2,
   { [2] = natural, [3] = natural, [5] = natural, [7] = flat, [8] = double_sharp })

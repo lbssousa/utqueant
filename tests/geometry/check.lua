@@ -61,7 +61,8 @@ if kind == "bars" then
   end
 else
   -- widths.tex sets the phrase in three widths: 3 scores, each ending with a
-  -- finalis. What is furthest to the right must end exactly at the margin.
+  -- finalis. What is furthest to the right must end exactly at the margin,
+  -- or one space before it if it is a note.
   local widths, score = { 160, 62, 45 }, 1
   local head = 0xE0A4
   T.equal(#flexes, 3, "one flex sign per width")
@@ -71,8 +72,11 @@ else
     local strokes, heads = staff.strokes, P.symbols(staff, head)
     local edge = 0
     for _, stroke in ipairs(strokes) do edge = math.max(edge, stroke.x2) end
-    for _, list in ipairs { heads, staff.text } do
-      for _, g in ipairs(list) do edge = math.max(edge, g.x + g.width) end
+    for _, g in ipairs(staff.text) do edge = math.max(edge, g.x + g.width) end
+    -- a line without a bar at its end keeps 1 space after the last note
+    if #heads > 0 then
+      local right = heads[#heads].x + heads[#heads].width
+      if not strokes[1] or strokes[#strokes].x1 < right then edge = math.max(edge, right + space) end
     end
     T.near(edge, staff.x2, tolerance, name .. ": the music ends with the staff")
     local last = strokes[#strokes]

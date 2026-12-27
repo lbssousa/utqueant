@@ -20,13 +20,15 @@
 --   lead, reach: how far the marks above and below the staff extend to the left
 --     and to the right of the origin; they take no lane, but the line must have
 --     room for them
+--   room: the staff goes at least this far to the right of the origin when no
+--     later column of the line has a room of its own; lyrics may use it
 -- }
 
 local M = {}
 
 -- A sweep places columns one by one for a fixed s.
 function M.start(s, first_lane_start)
-  return { s = s, last = {}, x = nil, reach = 0, starts = first_lane_start }
+  return { s = s, last = {}, x = nil, reach = 0, room = 0, starts = first_lane_start }
 end
 
 function M.advance(state, column)
@@ -54,12 +56,13 @@ function M.advance(state, column)
   end
   state.x = x
   state.reach = math.max(state.reach, x + (column.reach or 0))
+  if column.room then state.room = x + column.room end
   return x
 end
 
 -- Width taken by the columns placed so far, as if the line ended here.
 function M.width(state)
-  local width = state.reach
+  local width = math.max(state.reach, state.room)
   for _, record in pairs(state.last) do
     local edge = record.x + record.right + record.tail
     if edge > width then width = edge end

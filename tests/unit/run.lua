@@ -740,7 +740,7 @@ do -- a group over several lines
     for _, op in ipairs(lines[i].ops) do
       if op.role == "slur" then
         if op.cut_right then T.near((op.outer[7] + op.inner[7]) / 2, 16, 1e-9, "a cut slur goes to the end of the line") end
-        if op.cut_left then T.near((op.outer[1] + op.inner[1]) / 2, 0.5 + 2.7 + 1.2 - 0.8, 1e-9, "a cut slur begins before the music") end
+        if op.cut_left then T.near((op.outer[1] + op.inner[1]) / 2, 0.5 + 2.7 + 0.8, 1e-9, "a cut slur begins after the clef") end
       end
     end
   end
@@ -908,7 +908,7 @@ for trial = 1, 150 do
         T.equal(phrase.below or false, side == "below", label .. ": side")
         T.check(system.top >= phrase.top and system.bottom <= phrase.bottom, label .. ": the system includes its phrasing slur")
         if phrase.cut_right then T.near((phrase.outer[7] + phrase.inner[7]) / 2, width, 1e-9, label .. ": to the end of the line") end
-        if phrase.cut_left then T.near((phrase.outer[1] + phrase.inner[1]) / 2, 3.6, 1e-9, label .. ": after the clef") end
+        if phrase.cut_left then T.near((phrase.outer[1] + phrase.inner[1]) / 2, 0.5 + 2.7 + 0.8, 1e-9, label .. ": after the clef") end
         local points = sample(phrase)
         for _, op in ipairs(others) do
           local box, least = pieces(op), math.huge
@@ -1126,7 +1126,7 @@ local function keyed(key, width)
   m:finish()
   return layout.score(m, { width = width, font = font })
 end
-for width = 14, 40, 2 do
+for width = 16, 40, 2 do -- the narrowest line has 15.5 spaces: signature, a note and the room at both ends
   for i, system in ipairs(T.check(keyed(7, width), "seven sharps fit at width " .. width) and keyed(7, width) or {}) do
     local signs, first = 0, nil
     for _, op in ipairs(system.ops) do
@@ -1136,7 +1136,7 @@ for width = 14, 40, 2 do
     end
     T.equal(signs, 7, ("signature of line %d at width %g"):format(i, width))
     -- the clef, seven sharps of one space with their gaps, and the usual room
-    T.near(first, 0.5 + 2.7 + 0.5 + 7 + 6 * 0.1 + 1.2, 1e-9, ("first note of line %d at width %g"):format(i, width))
+    T.near(first, 0.5 + 2.7 + 0.5 + 7 + 6 * 0.1 + 2, 1e-9, ("first note of line %d at width %g"):format(i, width))
   end
 end
 for width = 20, 40, 2 do
@@ -1150,6 +1150,95 @@ for width = 20, 40, 2 do
   T.check(room[2] < room[1], ("a signature leaves less room for the music at width %g: %d and %d notes"):format(width, room[2], room[1]))
 end
 T.check(keyed(0, 12) and not keyed(7, 12), "the minimum width includes the signature")
+
+-- Room at the ends of a line: 2 from the clef or the signature to the first ink,
+-- and 1 from the last note to the end, unless the line ends with a visible bar.
+-- More only when something else needs it: a text at the margin, or a line with
+-- nothing to stretch.
+do
+  local bar_types = { "maior", "minima", "finalis", "virgula", "invisible" }
+  local seen = {}
+  local function count(what) seen[what] = (seen[what] or 0) + 1 end
+  for trial = 1, 400 do
+    local m = score()
+    local key = ({ 0, 0, 2, -3, 7 })[math.random(5)]
+    m:set_key(key)
+    if math.random() < 0.1 then m:add_bar { type = "maior" } end
+    for i = 1, math.random(3, 14) do
+      local wide, continues = math.random() < 0.3, math.random() < 0.5
+      local notes = {}
+      for j = 1, math.random(1, 4) do notes[j] = pool[math.random(#pool)] end
+      m:add_shorthand {
+        notes = table.concat(notes, trial % 2 == 0 and " " or " / "), role = math.random() < 0.1 and "recite" or nil,
+        text = T.text(wide and 3 + math.random() * 7 or 0.8, { continues = continues }),
+      }
+      if math.random() < 0.3 then
+        local bar = m:add_bar { type = bar_types[math.random(#bar_types)] }
+        if math.random() < 0.3 then m:add_mark { bar = bar.id, side = "above", text = T.text(math.random(1, 8)) } end
+      end
+    end
+    m:finish()
+    local ragged, width = math.random() < 0.7, 26 + math.random() * 50
+    local lines, why, columns = layout.score(m, { width = width, font = font, hyphens = { T.text(0.5) }, ragged_last = ragged })
+    for i, system in ipairs(T.check(lines, "ends of a line: " .. tostring(why and why.message)) and lines or {}) do
+      local label = ("ends, trial %d, line %d"):format(trial, i)
+      local prefix, first, last, last_kind, at_left, at_right, notes = 0, math.huge, -math.huge, nil, false, false, 0
+      for _, op in ipairs(system.ops) do
+        local box
+        if op.op == "glyph" then
+          local ink = font:box(op.name)
+          box = { op.x + ink.left, op.x + ink.right }
+        elseif op.op == "rule" then box = { op.x1, op.x2 } end
+        if op.role == "clef" or op.role == "key" then prefix = math.max(prefix, box[2])
+        elseif op.role == "note" or op.role == "accidental" or op.role == "bar" then
+          first = math.min(first, box[1])
+          if box[2] > last then last, last_kind = box[2], op.role end
+          if op.role == "note" then notes = notes + 1 end
+        elseif op.role == "leger" then T.check(box[2] < system.width - 0.5, label .. ": a ledger line at the end of the staff")
+        elseif op.op == "text" then
+          T.check(op.x >= -1e-6 and op.x + op.text.width <= system.width + 1e-6, label .. ": a text passes the margin")
+          if op.x < 1e-6 then at_left = true end
+          if op.x + op.text.width > system.width - 1e-6 then at_right = true end
+        end
+      end
+      local before, after = first - prefix, system.width - last
+      T.check(before >= 2 - 1e-6, ("%s: %.3f before the music"):format(label, before))
+      T.check(at_left or before < 2 + 1e-6, ("%s: %.3f before the music, without a reason"):format(label, before))
+      local natural = i == #lines and system.width < width - 1e-6
+      T.check(natural and ragged or math.abs(system.width - width) < 1e-6, label .. ": width of the staff")
+      if last_kind == "bar" then
+        T.check(at_right or after < 1e-6, ("%s: %.3f after the last bar"):format(label, after))
+        count("bar")
+      else
+        T.check(after >= 1 - 1e-6, ("%s: %.3f after the last note"):format(label, after))
+        -- an invisible bar takes its own place on a loose or natural line
+        local hidden = columns[system.last].kind == "bar"
+        if hidden then count("invisible bar") end
+        T.check(at_right or after < 1 + 1e-6 or system.stretch > 1000 or hidden, ("%s: %.3f after the last note, without a reason"):format(label, after))
+        count(natural and "natural" or "justified")
+        if after < 1 + 1e-6 then count("exact") end
+      end
+      if key ~= 0 then count("signature") end
+      if at_right then count("text at the end") end
+    end
+  end
+  for _, what in ipairs { "bar", "natural", "justified", "exact", "signature", "text at the end", "invisible bar" } do
+    T.check((seen[what] or 0) > 30, ("too few lines with this end: %s, %d"):format(what, seen[what] or 0))
+  end
+end
+
+-- a visible bar ends the staff even on the tightest line: a note and a bar need
+-- the clef, 2, the head, the minimum of 0.5 and the bar, and nothing after it
+for _, case in ipairs { { "maior", 0.16 }, { "finalis", 0.72 }, { "virgula", 0.6 }, { "invisible", 0.5 } } do
+  local m = score()
+  m:add_shorthand { notes = "g'", text = T.text(0.8) }
+  m:add_bar { type = case[1] }
+  m:finish()
+  -- an invisible bar leaves the note its room of 1, which is 0.5 more than the minimum
+  local least = 0.5 + 2.7 + 2 + 1.18 + 0.5 + case[2]
+  T.check(layout.score(m, { width = least + 0.01, font = font }), ("a note and a bar fit in %.2f spaces: %s"):format(least, case[1]))
+  T.check(not layout.score(m, { width = least - 0.01, font = font }), ("a note and a bar need %.2f spaces: %s"):format(least, case[1]))
+end
 
 -- nothing to engrave is an error, with or without a declared voice
 for _, voice in ipairs { false, true } do

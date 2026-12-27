@@ -46,15 +46,11 @@ local function check_slurs(name, system, wanted, cut_left, cut_right)
       T.check(above > 0.1 and above < limit, ("%s: it %s %.2f spaces above"):format(label, what, above))
     end
     if not cut_left then
-      if cut_right and first == last then
-        T.check(x1 < centre(first) and x1 > P.ink(first), label .. ": the part begins over its only head")
-      else
-        check_end(x1, y1, first, last, "starts over the first head")
-      end
+      check_end(x1, y1, first, last, "starts over the first head")
     else
       local edge = 0
       for _, g in ipairs(P.symbols(system, 0xE050)) do edge = select(2, P.ink(g)) end
-      T.near(x1, edge + 0.4 * space, tolerance, label .. ": the later part begins after the clef")
+      T.near(x1, edge + 0.8 * space, tolerance, label .. ": the later part begins after the clef")
     end
     if cut_right then T.near(x2, system.x2, tolerance, label .. ": the part goes to the end of the line")
     else check_end(x2, y2, last, first, "ends over the last head") end
@@ -122,7 +118,7 @@ check_slurs("ledger lines", systems[9], sizes(2, 3, 3, 3, 3, 3))
 check_slurs("long groups", systems[10], sizes(16, 11))
 
 local at = 10
-for _, case in ipairs { { 26, 26, 3 }, { 17, 7, 2 }, { 11.5, 4, 3 } } do
+for _, case in ipairs { { 26, 26, 3 }, { 17, 7, 2 }, { 13.5, 4, 3 } } do
   local seen, line = 0, 0
   while seen < case[2] and systems[at + 1] do
     at, line = at + 1, line + 1

@@ -17,7 +17,10 @@ local M = {}
 
 -- Starting values, in staff spaces.
 M.defaults = {
-  clef_left = 0.5, clef_right = 1.2, -- clef_right follows the signature, if there is one
+  -- Room at the ends of a line (decision A36), up to the ink of the notes and
+  -- bars, accidentals included. clef_right follows the signature, if there is
+  -- one; line_right is only for a line that ends without a visible bar.
+  clef_left = 0.5, clef_right = 2, line_right = 1,
   key_left = 0.5, key_gap = 0.1,
   -- Distances between notes, from ink to ink, accidentals included. The gaps
   -- are those of the model edition (decision A33); the pads and the room around
@@ -33,9 +36,9 @@ M.defaults = {
   accidental_gap = 0.2,
   mark_gap = 0.6, stack_gap = 0.35,
   lyric_gap = 0.7, stanza_gap = 0.25,
-  -- Where a line break cuts a slur: the second part begins this far before the
-  -- place where the music may start. A cut end is this far above the middle
-  -- between the note beside it and the highest one of the group on the line.
+  -- Where a line break cuts a slur: the second part begins this far after the
+  -- clef or the signature. A cut end is this far above the middle between the
+  -- note beside it and the highest one of the group on the line.
   slur_start = 0.8, slur_cut = 0.5,
   -- Phrasing slurs: how high they become, how far their ends reach and how far
   -- their long flat middle stays from the staff lines; see height_limit,
@@ -62,7 +65,8 @@ local accidentals = {
 }
 
 -- The clef and the key signature that begin every system: the glyphs, with the
--- edges of their ink, and the place where the music may start.
+-- edges of their ink, the edge of the last one, and the place where the music
+-- may start.
 local function build_prefix(staff, font, d)
   local glyphs = {}
   local function add(name, x, y, role, label) -- x: left edge of the ink, or nil for the clef
@@ -79,7 +83,7 @@ local function build_prefix(staff, font, d)
   for i, sign in ipairs(keys.signature(staff.key, staff.clef)) do
     edge = add(accidentals[sign.alter], edge + (i == 1 and d.key_left or d.key_gap), sign.y, "key", "the key signature")
   end
-  return { glyphs = glyphs, start = edge + d.clef_right }
+  return { glyphs = glyphs, edge = edge, start = edge + d.clef_right }
 end
 
 -- signs: alteration to print before each pitch, from keys.signs
@@ -193,6 +197,7 @@ local function build_columns(voice, options)
         end
       end
       column.right = column.half
+      column.room = column.half + d.line_right
     else
       local bar, message = bars.resolve(event.type, {
         lines = 5, style = options.bar_style, defaults = font.defaults,
@@ -211,6 +216,8 @@ local function build_columns(voice, options)
       column.lanes.staff = { left = column.left, right = column.right, pad = previous and previous.kind == "bar" and d.neume_pad or d.bar_pad }
       column.gap = d.bar_before
       column.lead, column.reach = column.left, column.right -- room needed inside the margins
+      -- a visible bar may end the staff; an invisible one leaves the room to the note before it
+      if #bar.strokes > 0 or bar.glyph then column.room = column.right end
       for _, mark in ipairs(event.marks) do
         local anchor, problem = bars.anchor(bar, mark.align)
         if not anchor then return nil, { origin = mark.origin, message = problem } end
@@ -371,13 +378,11 @@ local function fit_slur(columns, from, to, xs, width, side, cut_left, cut_right,
   end
   local left = { x = xs[first], top = tops[first] }
   local right = { x = xs[last], top = tops[last] }
-  if cut_left then left = { x = options.prefix.start - d.slur_start, top = (tops[first] + highest) / 2 + d.slur_cut, cut = true } end
+  if cut_left then left = { x = options.prefix.edge + d.slur_start, top = (tops[first] + highest) / 2 + d.slur_cut, cut = true } end
   if cut_right then
     right = { x = width, top = (tops[last] + highest) / 2 + d.slur_cut, cut = true }
     -- a bar at the end of the line is under the end of the slur
     if last < to and #obstacles > 0 then right.top = math.max(right.top, obstacles[#obstacles].top) end
-    -- a head at the margin leaves little room
-    if first == last and not cut_left then left.x = xs[first] - columns[first].half + shape.endpoint end
   end
   local curve = slur.fit(left, right, obstacles, shape)
   if side < 0 then curve = slur.mirror(curve) end

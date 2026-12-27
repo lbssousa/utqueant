@@ -152,7 +152,7 @@ Rules:
 - The key is a whole number from −7 to 7: positive for sharps, negative for flats, 0 or absent for none. It names no tonic and no mode, because chant is modal. Any other value is an error, also with `render=false`.
 - It is given before the first note or bar of the staff. Later it is an error, and so is a key on a staff that no voice uses.
 - Every system shows the signature after the clef, in the conventional order and octaves of each clef. In the tenor clef, the sharps start on the second line from the bottom.
-- The distances are 0.5 staff spaces from the clef, 0.1 between signs and 1.2 before the music, measured on the ink. Marks with `place=auto` and the lyrics clear the signature as they clear the clef.
+- The distances are 0.5 staff spaces from the clef, 0.1 between signs and 2.0 before the music, measured on the ink. Marks with `place=auto` and the lyrics clear the signature as they clear the clef.
 - Note names stay absolute, as in LilyPond: with `key=2`, F sharp is still written `fis`, and `f` is F natural.
 - A note shows a sign when its alteration differs from the signature, and only then: with `key=2`, `f` shows a natural and `fis` shows nothing.
 
@@ -279,6 +279,14 @@ Measured music uses `single`, `double` and `final`; `invisible` draws nothing.
   - **Limit:** a wide text pushes its syllable away from its neighbours, so two syllables can be further apart than two words elsewhere on the line. The text never separates the notes or the groups of a syllable.
   - A line only breaks inside a group that does not fit on one line, or when keeping it whole would leave a line almost empty. With the present costs, a line may be stretched up to about 5.5 times before that happens, and the notes of a group are then nearly 4 spaces apart. This needs a long group in a narrow column, such as a long melisma without `/`. In columns of about 35 to 45 mm at the default size, even a group of three or four notes that would fit on a line is cut now and then, when the alternative is a very loose line. The cost is one of the values to calibrate.
 - **[D]** Around a bar the distances also go from ink to ink, so an accidental after it adds its own room. **[P]** The preferred ones are 2.0 before the bar and 2.2 after it, up to the next ink; the minimum is 0.5 on each side. The bar is then centred between the neighbouring heads, not counting the accidental, but always keeps the minimum from its ink.
+- **[D]** The ends of a line keep some room, measured on the ink (A36):
+  - The white between the clef, or the signature if there is one, and the first ink of the music, accidentals included, is 2.0. **[P]** It is larger when a wide first syllable, or a wide mark on the first bar, would start before the line.
+  - The white between the last note of a line and the end of the staff is at least 1.0, when the line ends without a bar. Its ledger lines may use this room. A line that ends with a bar has no such room: the bar ends the staff, unless a text reaches further.
+  - This room is part of line breaking and justification. A justified line ends exactly 1.0 after its last note. A last line that is not justified has its natural distances, and its staff ends 1.0 after the last note.
+  - **[D]** Only the notes need the room at the end. The lyrics, their hyphens and the text of a reciting note may use it up to the margin. If they reach further than that, the text ends with the staff and the last note is further from the end.
+  - **[P]** An invisible bar prints nothing, so a line that ends with one also keeps at least 1.0 after its last note. The place of the bar can make it more.
+  - **[P]** The room never shrinks, because the notes would then start or end at different places on different lines. A column too narrow for it is an error, as for any music that does not fit. At the default size this happens in columns of about 20 mm or less, in wider ones with a large signature (under seven sharps, one note with its natural already needs 26 mm), and when a single text, such as a long recitation, takes almost the whole line.
+  - A justified line with a single note has nothing to stretch, so the note stays at the start.
 - **[3]** Measured music uses a logarithmic scale of durations, with optical correction.
 - **[3]** Consecutive syllables of a stanza keep their minimum distance even with several notes in between.
 - **[3]** Collisions are tested with boxes and `cutOut*` anchors first, and with outlines only when the boxes overlap.
@@ -295,7 +303,8 @@ Measured music uses `single`, `double` and `final`; `invisible` draws nothing.
 - **[P]** It goes from the middle of the first head to the middle of the last, one arch with no other bend. Each end is 0.15 to 0.3 spaces above the head, or above the ledger lines under the staff. In a leap, the lower end may be up to 0.4 of the difference higher; when a high note or an accidental is next to an end, both may be up to 0.8 higher. Moving away from a staff line can add a little to both.
 - **[P]** The curve is designed for a white of 0.2 spaces to the heads, accidentals and ledger lines of its group, using the `cutOut*` anchors. The tests require at least 0.1 everywhere.
 - **[P]** The ends and the top keep 0.28 spaces from the staff lines, measured to the middle of the stroke. This is strict for the ends and a preference for the top.
-- **[P]** A group cut by a line break has one part of the slur on each line. The first goes to the end of the staff and the others begin 0.4 spaces after the clef or the signature. A line with a single note of the group has its part too.
+- **[P]** A group cut by a line break has one part of the slur on each line. The first goes to the end of the staff. A line with a single note of the group has its part too. The slurs are not part of the ink that the room at the ends of a line is measured to.
+- **[D]** After a line break, the next part of a cut slur, of a group or a phrasing slur, begins 0.8 spaces after the clef or the signature.
 - The height of a system includes its slurs. The JSON report gives each one with its first and last notes and both edges of the curve.
 
 **[D]** In a long melisma of several groups, each group keeps its slur, and a phrasing slur covers the whole melisma. The two kinds curve in opposite directions (A34).
@@ -397,7 +406,7 @@ On 2026-12-26, unless the decision has another date.
 | A33 | Values of the distances (2026-12-27) | Those of the model edition: white of 0.7 inside a group, 2.7 between groups, 3.0 between syllables and 3.3 between words |
 | A34 | Long melismas of several groups (2026-12-27) | Besides the slur of each group, a phrasing slur covers the whole melisma. Groups above the notes, phrasing slur below, from three groups on; section 5.1 has the other rules |
 | A35 | Marks at `staff-top` and `staff-bottom` (2026-12-27) | Beyond the staff, or beyond the mark's own bar if it goes further |
-| A36 | Room at the ends of a line (2026-12-27) | 2.0 between the clef or signature and the first note; 1.0 between the last note and the end of a line without a bar. To be applied after A34 |
+| A36 | Room at the ends of a line (2026-12-27) | 2.0 between the clef or signature and the first note; at least 1.0 between the last note and the end of a line without a bar. Section 5 has the details |
 | S1 | Notes | `{g'4}`: the number is the duration |
 | S2 | Syllables | `\utqueantsyl` is the shorthand, `\utqueantsyllable` the linked element |
 | S3 | Bar type | Mandatory argument: `{minima}` |

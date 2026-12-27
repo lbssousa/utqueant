@@ -28,28 +28,33 @@
 | `96d2836` | One spacing for every chant score; names `es`, `as`; model edition; design of psalmody |
 | `9d2a107` | Slurs over neumes; taller *minima*; measurements of the model edition |
 | `a733ccb` | Distances of the model edition (A33) |
-| "Add phrasing slurs over long melismas" | Phrasing slurs (A34) and this file |
+| `68a58ea` | Phrasing slurs (A34) and this file |
+| "Leave room at both ends of a line" | Room after the clef and before the end of a line (A36); cut slurs start 0.8 after the clef |
 
 ## In progress
 
 Nothing is half done at this commit. If `git status` shows changes, they belong to the first item of the queue.
 
+## Waiting for the maintainer
+
+- **[P]** An invisible bar at the end of a line keeps its own distance, so the last note may be more than 1.0 from the end of the staff.
+
 ## Queue
 
-1. **A36, room at the ends of a line.** 2.0 spaces between the clef or signature and the first note (now `clef_right = 1.2`), and 1.0 between the last note and the end of a line without a bar (now 0). Lines that end with a bar do not change. Remove "To be applied after A34" from the decision when it is done.
-2. **Clef and key changes inside a score**, with their signs at the end of the line before a break. Not specified in detail yet: propose the rules as [P].
-3. **Repeat bars**, with dots, `ink-center` and variants at line breaks. Marks with `affinity` start to matter here.
-4. **Alternative text** for each score, for accessibility.
-5. **End of phase 1:** check the criterion in the [plan](PLAN.md), including four-line staves. `layout.lua` has the staff edge fixed at 2 in several places.
-6. **Phase 2a:** GABC reader, `check` and `convert`, *quilisma* as a zigzag sign (A32).
-7. **Phase 2b:** psalmody, as [designed](proposals/psalmody.md); *custos*, elisions, melisma extenders.
-8. Later phases are in the specification, section 7.
+1. **Clef and key changes inside a score**, with their signs at the end of the line before a break. Not specified in detail yet: propose the rules as [P].
+2. **Repeat bars**, with dots, `ink-center` and variants at line breaks. Marks with `affinity` start to matter here.
+3. **Alternative text** for each score, for accessibility.
+4. **End of phase 1:** check the criterion in the [plan](PLAN.md), including four-line staves. `layout.lua` has the staff edge fixed at 2 in several places.
+5. **Phase 2a:** GABC reader, `check` and `convert`, *quilisma* as a zigzag sign (A32).
+6. **Phase 2b:** psalmody, as [designed](proposals/psalmody.md); *custos*, elisions, melisma extenders.
+7. Later phases are in the specification, section 7.
 
 ## Known limits, not scheduled
 
 - A slur is a single arch, so wide leaps inside a long melisma, or a full bar beside high notes, can make it deep or lopsided.
 - With other random seeds, the unit test of single slurs can draw notes closer than the layout ever sets them, and fail.
 - A long melisma without `/` in a narrow column can leave one very loose line (corpus piece 05 at 50 mm).
+- In narrow columns, a single syllable can be left alone on the last line. To be looked at when the costs of line breaks are calibrated.
 - Two bars in a row share the minimum distance of the notes of a group.
 - The costs of line breaks, the minimum distances and the room around bars are initial values (check V5).
 - Not checked: ARM processors, and the devcontainer opened in an editor.
