@@ -62,9 +62,9 @@ end
 
 -- Which notes show a sign. events: those of one voice, in order. Returns, per
 -- note event, { [index of the pitch] = alteration to print }, 0 for a natural.
--- For now each note is compared with the signature alone. How long an
--- accidental stays valid is not decided; that rule belongs here, where the
--- notes, syllables and bars before each note are at hand.
+-- In chant an accidental applies only to its own note (decision A22), so each
+-- note is compared with the signature alone. The rule of measured music belongs
+-- here too, once it is engraved.
 function M.signs(events, key)
   local shown = {}
   for _, event in ipairs(events) do

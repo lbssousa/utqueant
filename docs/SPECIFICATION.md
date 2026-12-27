@@ -1,6 +1,6 @@
 # UtQueant: specification
 
-> **Status:** draft 11, 2026-12-27. Phase 0 is implemented and phase 1 has begun; [section 11](#11-what-works-today) lists what works.
+> **Status:** draft 12, 2026-12-27. Phase 0 is implemented and phase 1 has begun; [section 11](#11-what-works-today) lists what works.
 > **Purpose:** the rules every part of the project follows. If another document disagrees, this one prevails.
 
 It consolidates three design plans, called alfa, beta and gama.
@@ -125,6 +125,7 @@ Rules:
 
 - `c` is the C below middle C, `c'` is middle C and `c,` is an octave below `c`.
 - Accidentals are suffixes: `fis` (sharp), `bes` (flat), `fisis`, `beses`.
+- **[D]** `es` and `as` are also accepted for `ees` and `aes`, and `eses` and `ases` for `eeses` and `aeses`. Both spellings give the same note.
 - Dots follow the number: `g'4.`. Rests are `r4`. Chords are `<c' e'>2`.
 - Inside one `\syl`, a duration carries over to the next notes: `{a'8 b'}`.
 
@@ -139,7 +140,7 @@ Rules:
 ```
 
 - Consecutive notes of one voice with the same name form a group. In a syllable, neighbouring notes without a name also count as one group.
-- Without `/` and without `neume=`, the notes of a syllable are a single group, spaced as in a score without groups.
+- Without `/` and without `neume=`, the notes of a syllable are a single group.
 - Spaces around `/` are optional. A `/` at the start or at the end, doubled, or inside a chord is an error.
 - Names belong to the whole score and are apart from the identifiers. Using a name again after another note or a bar, or in another voice, is an error, and so is a name on a rest.
 - A group stays inside one syllable of every stanza. It is an error if a syllable begins after its first note, or ends (`last=`) before its last one. Notes without any syllable can form groups too.
@@ -153,7 +154,12 @@ Rules:
 - Every system shows the signature after the clef, in the conventional order and octaves of each clef. In the tenor clef, the sharps start on the second line from the bottom.
 - The distances are 0.5 staff spaces from the clef, 0.1 between signs and 1.2 before the music, measured on the ink. Marks with `place=auto` and the lyrics clear the signature as they clear the clef.
 - Note names stay absolute, as in LilyPond: with `key=2`, F sharp is still written `fis`, and `f` is F natural.
-- A note shows a sign when its alteration differs from the signature, and only then: with `key=2`, `f` shows a natural and `fis` shows nothing. Every such note shows its sign, each time. How long an accidental stays valid is still to be decided.
+- A note shows a sign when its alteration differs from the signature, and only then: with `key=2`, `f` shows a natural and `fis` shows nothing.
+
+Validity of accidentals:
+
+- **[D]** In chant, an accidental applies only to its own note. Every note that differs from the signature shows its sign, each time.
+- **[P]** In measured music, which is not engraved yet, an accidental is valid until the end of the measure, in the same octave.
 
 ### 2.4 Settings
 
@@ -194,7 +200,7 @@ Measured music uses `single`, `double` and `final`; `invisible` draws nothing.
 - **[3]** The defaults follow Gregorio's fonts for five lines, rounded. They still have to be compared with modern editions.
 - **[3]** `dominican(n)` bars are 1.5 spaces long. Odd ones, 2k−1, rise from line *k*; even ones, 2k, hang from line *k*+1. Lines are counted from the bottom. The limit, 2 × (lines − 1), applies to the source staff, and the line number is kept when going from four to five lines.
 - **[3]** `\utqueantnewbar` creates new types, which can inherit from another one with `base=`, Dominican bars included. `strokes` is a whole number and `style` is `solid` or `dotted`.
-- **[3]** A chant division does not count measures or cancel accidentals.
+- **[3]** A chant division does not count measures. It has no effect on accidentals, which in chant apply only to their own note (A22).
 - **[3]** `span` sets the reach: `voice`, `staff`, `group` or `mensurstrich` (only between staves).
 - **[D]** In organ accompaniment, the divisions appear only on the vocal staff by default.
 
@@ -251,11 +257,12 @@ Measured music uses `single`, `double` and `final`; `invisible` draws nothing.
 ## 5. Spacing and breaking
 
 - **[3]** Free chant is spaced by function: same neume, different neumes, syllables, words.
-- **[P]** In a score with neumatic groups, these distances go from ink to ink, up to the accidental if there is one. Ledger lines are not counted. The values, in staff spaces, are initial ones, to be calibrated against printed editions (check V5):
+- **[D]** In every free-rhythm score, with or without neumatic groups, these distances go from ink to ink, up to the accidental if there is one. A syllable without `/` counts as one group.
+- **[P]** Ledger lines are not counted. The values, in staff spaces, are initial ones, to be calibrated against printed editions (check V5):
 
   | Between | Preferred | Minimum | Cost of a line break |
   |---|---|---|---|
-  | Notes of a group | 0.35 | 0.15 | 20000 |
+  | Notes of a group | 0.35 | 0.15 | 5000 |
   | Groups of a syllable | 1.2 | 1.0 | 600 |
   | Syllables | 1.6 | 1.3 | 200 |
   | Words | 2.4 | 1.8 | 120 |
@@ -264,9 +271,8 @@ Measured music uses `single`, `double` and `final`; `invisible` draws nothing.
   - Inside a group, the preferred distance goes from head to head, and an accidental only needs the minimum before it. The group stays tight, but the heads around an accidental are further apart than the others.
   - The minimum between groups keeps their ledger lines apart. Inside a group, ledger lines may join.
   - **Limit:** a wide text pushes its syllable away from its neighbours, so two syllables can be further apart than two words elsewhere on the line. The text never separates the notes or the groups of a syllable.
-  - A line only breaks inside a group that does not fit on one line, or when keeping it whole would leave a line almost empty. With the present costs, a line may be stretched up to about 15 times before that happens, and the notes of a group are then about 5 spaces apart. This needs a long group in a narrow column. The cost is one of the values to calibrate.
-  - **Known fault:** after a bar, the space is still measured to the head, so an accidental there takes its room from it.
-- **[P]** Scores without neumatic groups keep the earlier distances, from head to head: 0.55 inside a syllable, 1.6 between syllables and 2.4 between words. There an accidental takes its room from the space before it. Giving one group changes the spacing of the whole score.
+  - A line only breaks inside a group that does not fit on one line, or when keeping it whole would leave a line almost empty. With the present costs, a line may be stretched up to about 8 times before that happens, and the notes of a group are then about 3 spaces apart. This needs a long group in a narrow column, such as a long melisma without `/`. The cost is one of the values to calibrate.
+- **[D]** Around a bar the distances also go from ink to ink, so an accidental after it adds its own room. **[P]** The preferred ones are 1.2 before the bar and 1.4 after it, up to the next ink; the minimum is 0.5 on each side. The bar is then centred between the neighbouring heads, not counting the accidental, but always keeps the minimum from its ink.
 - **[3]** Measured music uses a logarithmic scale of durations, with optical correction.
 - **[3]** Consecutive syllables of a stanza keep their minimum distance even with several notes in between.
 - **[3]** Collisions are tested with boxes and `cutOut*` anchors first, and with outlines only when the boxes overlap.
@@ -341,6 +347,13 @@ On 2026-12-26, unless the decision has another date.
 | A18 | Staff changed by `\clef` (2026-12-27) | That of the last voice declared, or a staff declared after that voice |
 | A19 | Mark wider than the whole line (2026-12-27) | It passes the margins, with a warning |
 | A20 | Neumatic groups (2026-12-27) | Moved forward from phase 2b to phase 1 |
+| A21 | Spacing of chant (2026-12-27) | The distances from ink to ink apply to every score, with or without groups, and after bars too |
+| A22 | Validity of an accidental in chant (2026-12-27) | Only its own note: every note that differs from the signature shows its sign |
+| A23 | Names of notes (2026-12-27) | `es` and `as` are accepted besides `ees` and `aes` |
+| A24 | Psalm tones (2026-12-27) | As in the [design](proposals/psalmody.md), answers P1 to P7 |
+| A25 | Subtitle (2026-12-27) | "Modern music notation for LuaLaTeX, at home with chant" |
+| A26 | Model edition (2026-12-27) | [*Nova Organi Harmonia*](references/nova-organi-harmonia.md), for spacing and signs |
+| A27 | Place of the lyrics (2026-12-27) | Below the singer's staff, unlike the model edition |
 | S1 | Notes | `{g'4}`: the number is the duration |
 | S2 | Syllables | `\utqueantsyl` is the shorthand, `\utqueantsyllable` the linked element |
 | S3 | Bar type | Mandatory argument: `{minima}` |
@@ -364,7 +377,7 @@ On 2026-12-26, unless the decision has another date.
 | V2 | Vowel inside a ligature: the font's division or an estimate | Compare `fi` with and without the ligature, blind |
 | V3 | Dominican bars keep the line number from four to five lines | Opinion of chant editors |
 | V4 | Neumes shown by proximity only, slurs optional | Compare both transcriptions side by side |
-| V5 | Distances inside and between neumatic groups, and between groups and syllables, which now differ little (section 5) | Measure printed editions in modern notation |
+| V5 | Distances around bars, inside and between neumatic groups, and between groups and syllables, which now differ little (section 5) | Measure printed editions in modern notation |
 
 ## 10. Outside 1.0
 
@@ -379,10 +392,9 @@ Tablature, percussion, chord diagrams, part extraction, MIDI, MusicXML and MEI, 
 **Not there yet:**
 
 - the preprocessor and any GABC input (phase 2a);
-- the validity of accidentals: for now every note that differs from the key signature shows its sign (phase 1);
 - clef and key changes inside a score, repeat bars and alternative text (phase 1);
 - `bar-text-offset=flexible`, elisions with `~`, melisma extenders and *custos* (phase 2b);
 - slurs over neumes, liquescence, *quilisma* and other special note shapes;
-- the parts of a psalm tone (phase 2b), for which there is a [proposal](proposals/psalmody.md);
+- the parts of a psalm tone (phase 2b), for which there is an approved [design](proposals/psalmody.md);
 - the font's own division of ligatures: only the estimate is implemented;
 - `affinity`, `span` and `ink-center` are accepted but make no difference yet, because no bar has two variants or repeat dots and only one staff is engraved.

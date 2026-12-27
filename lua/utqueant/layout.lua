@@ -18,36 +18,28 @@ local M = {}
 M.defaults = {
   clef_left = 0.5, clef_right = 1.2, -- clef_right follows the signature, if there is one
   key_left = 0.5, key_gap = 0.1,
-  neume_gap = 0.55, syllable_gap = 1.6, word_gap = 2.4,
-  neume_pad = 0.15, note_pad = 0.4,
-  bar_before = 1.2, bar_after = 1.4, bar_pad = 0.5,
-  -- Scores with neumatic groups; initial values, to be calibrated against
-  -- printed editions. Here the distances go from ink to ink, accidentals
-  -- included. Gaps and pads must both grow from the inside of a group to
-  -- groups, syllables (syllable_gap) and words (word_gap): a distance is
-  -- max(gap * s, pad), so the order then holds for every stretch s.
-  inner_gap = 0.35, inner_pad = 0.15,
+  -- Distances between notes, from ink to ink, accidentals included; initial
+  -- values, to be calibrated against printed editions. Gaps and pads must both
+  -- grow from the inside of a group (neume) to groups, syllables and words: a
+  -- distance is max(gap * s, pad), so the order then holds for every stretch s.
+  neume_gap = 0.35, neume_pad = 0.15,
   group_gap = 1.2, group_pad = 1, -- more than two ledger line extensions
-  syllable_pad = 1.3, new_word_pad = 1.8,
+  syllable_gap = 1.6, syllable_pad = 1.3,
+  word_gap = 2.4, new_word_pad = 1.8, -- word_pad is the one between texts
+  bar_before = 1.2, bar_after = 1.4, bar_pad = 0.5, -- from ink to ink too
   hyphen_pad = 0.12, word_pad = 0.9,
   accidental_gap = 0.2,
   mark_gap = 0.6, stack_gap = 0.35,
   lyric_gap = 0.7, stanza_gap = 0.25,
-  break_word = 120, break_syllable = 200, break_neume = 2000,
-  -- With neumatic groups. A loose line is better than a group cut in two; only a
-  -- line with next to nothing in it is worse.
-  break_group = 600, break_inner = 20000,
+  -- A loose line is better than a group cut in two; only a line with next to
+  -- nothing in it is worse.
+  break_word = 120, break_syllable = 200, break_group = 600, break_neume = 5000,
 }
 
 -- What separates two notes: the preferred distance, the minimum one and the
--- cost of a line break, in scores without neumatic groups and in scores with them.
-local plain = {
+-- cost of a line break.
+local links = {
   neume = { gap = "neume_gap", pad = "neume_pad", penalty = "break_neume" },
-  syllable = { gap = "syllable_gap", pad = "note_pad", penalty = "break_syllable" },
-  word = { gap = "word_gap", pad = "note_pad", penalty = "break_word" },
-}
-local by_groups = {
-  neume = { gap = "inner_gap", pad = "inner_pad", penalty = "break_inner" },
   group = { gap = "group_gap", pad = "group_pad", penalty = "break_group" },
   syllable = { gap = "syllable_gap", pad = "syllable_pad", penalty = "break_syllable" },
   word = { gap = "word_gap", pad = "new_word_pad", penalty = "break_word" },
@@ -121,11 +113,6 @@ local function build_columns(voice, options)
     local hyphen = options.hyphens[stanza]
     return hyphen and hyphen.width + 2 * d.hyphen_pad or 0
   end
-  -- With neumatic groups the distances are kept between ink edges, so that an
-  -- accidental does not hide the space before it. Scores without them keep
-  -- the distances between heads.
-  local grouped = false
-  for _, event in ipairs(voice.events) do grouped = grouped or event.neume ~= nil end
   local continues = {} -- per stanza: the previous syllable's word goes on
   local open = {}      -- per stanza: event index where the current syllable ends
   for _, event in ipairs(voice.events) do
@@ -155,7 +142,7 @@ local function build_columns(voice, options)
       elseif neume and before and not event.syllables then -- groups without lyrics
         link = neume == before and "neume" or "group"
       end
-      column.link = (grouped and by_groups or plain)[link]
+      column.link = links[link]
       local pad = d[column.link.pad]
       if previous and previous.kind == "bar" then pad = d.bar_pad end
       column.lanes.staff = { left = column.left, right = column.half, pad = pad }
@@ -225,9 +212,9 @@ local function build_columns(voice, options)
       end
     end
     column.gap = column.gap or 0
-    local left = column.kind == "note" and column.half or column.left
-    if grouped and previous and previous.kind == "note" and column.kind == "note" and column.link ~= by_groups.neume then
-      left = column.left -- with its accidental
+    local left = column.left -- with its accidental, which must not hide the space before it
+    if previous and previous.kind == "note" and column.link == links.neume then
+      left = column.half -- a group stays tight: only the pad comes before its accidentals
     end
     column.body = previous and previous.right + left or 0
     columns[#columns + 1] = column
@@ -247,8 +234,9 @@ local function build_columns(voice, options)
 end
 
 -- Move each bar to the point nearest the middle of the gap between the
--- neighbouring heads that its rods and the edges of the line allow. This runs
--- after justification.
+-- neighbouring heads that its rods and the edges of the line allow. An
+-- accidental limits the room but does not move the middle. This runs after
+-- justification.
 local function recentre_bars(columns, first, last, xs, width, justified)
   for k = first, last do
     local column = columns[k]

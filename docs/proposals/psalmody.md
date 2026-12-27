@@ -1,6 +1,6 @@
-# Proposal: psalmody
+# Psalmody
 
-> **Status:** proposal, 2026-12-27, awaiting the maintainer. Nothing here is implemented or part of the [specification](../SPECIFICATION.md) yet. The questions are in section 6.
+> **Status:** design approved by the maintainer on 2026-12-27, for phase 2b. Nothing here is implemented yet. The answers in section 6 are decided (A24 in the [specification](../SPECIFICATION.md)); the names of commands and keys are still provisional.
 
 ## 1. Goal
 
@@ -52,11 +52,11 @@ The melody is only an illustration, of a cadence with two accents. `mi-` is the 
 
 ## 4. Engraving
 
-1. Notes of the same part stay together, and the space between parts is wider than the space between words. If a part begins inside a word, the space is only that between syllables, so that the word stays readable (question P6).
+1. Notes of the same part stay together, and the space between parts is wider than the space between words. If a part begins inside a word, the space is only that between syllables, so that the word stays readable (P6).
 2. The reciting note keeps the shape of a double whole note. Its text starts at the left edge of the note.
 3. The text of a tenor may be longer than a line. It can then break between words, and the reciting note is repeated on the next line.
 4. Lines break preferably after the mediant, then after the flex, and never between the notes of a cadence unless nothing else fits.
-5. An `additional` note is drawn in parentheses in a formula, and as a normal note when every stanza sings a syllable on it. If only some stanzas do, it is in parentheses (question P7).
+5. An `additional` note is drawn in parentheses in a formula, and as a normal note when every stanza sings a syllable on it. If only some stanzas do, it is in parentheses (P7).
 6. Optional signs: names of the parts above the staff, and an accent sign over `accent` notes. Both are off by default.
 7. `†` and `*` remain marks linked to bars. The engine does not add them, but warns if a `flex` or a `mediant` is not followed by a bar.
 
@@ -70,9 +70,9 @@ The melody is only an illustration, of a cadence with two accents. `mi-` is the 
 
 Level 1 needs only sections 3 and 4. Level 2 needs a command to define a tone and another for the text. Level 3 depends on language rules, and difficult endings would still need an editor.
 
-## 6. Questions for the maintainer
+## 6. Decisions of the maintainer
 
-| | Question | Recommendation |
+| | Question | Decision |
 |---|---|---|
 | P1 | How are parts told apart by default? | By space and by the shape of the reciting note, with names optional |
 | P2 | Is there a sign between parts, such as a thin bar? | No, only space: a line could be mistaken for a *divisio* |

@@ -1,4 +1,4 @@
-% Neumatic groups; neumes.lua measures the PDF and has the expected values, in
+% Distances between notes and around bars; neumes.lua measures the PDF and has the expected values, in
 % the same order.
 \documentclass{article}
 \pdfvariable compresslevel=0 \pdfvariable objcompresslevel=0
@@ -25,6 +25,11 @@
   \utqueantsyllable[note=l, last=o]{a} \utqueantsyllable[note=p, last=s]{a}}
 \newcommand\melisma{%
   \syl{a}{g' / a' b' c'' d'' / bes' a' / c'' b' a' / bes' / a' g' f' e' / g' a' / fis' g' a' / bes' a' g' / a' / g' f' e' d' / f' g' / a' g'} \syl{a}{g'}}
+% a score without groups
+\newcommand\plain{\syl{a-}{g' bes'} \syl{a}{bes' a'} \syl{a}{bes'} \syl{a}{g'} \syl{a-}{a'} \syl{a}{g' a' b'} \syl{a}{g'}}
+% each bar followed by another accidental, or by none
+\newcommand\bars{\syl{a}{g'} \scorebar{maior} \syl{a}{a'} \scorebar{maior} \syl{a}{bes'} \scorebar{maior} \syl{a}{fis'}
+  \scorebar{maior} \syl{a}{beses'} \scorebar{maior} \syl{a}{f'}}
 % #1: width, #2: music
 \newcommand\column[2]{\begin{minipage}{#1}\begin{utqueant}[justify-last]#2\end{utqueant}\end{minipage}\par}
 \begin{document}
@@ -36,4 +41,11 @@
 \column{160mm}{\melisma}
 \column{80mm}{\melisma}
 \column{34mm}{\melisma}
+\begin{utqueant}\plain\end{utqueant}
+\column{90mm}{\plain}
+\column{54mm}{\plain}
+\column{32mm}{\plain}
+\begin{utqueant}\bars\end{utqueant}
+\column{80mm}{\bars}
+\column{42mm}{\bars}
 \end{document}

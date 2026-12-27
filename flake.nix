@@ -1,5 +1,5 @@
 {
-  description = "UtQueant: modern music engraving inside LuaLaTeX";
+  description = "UtQueant: modern music notation for LuaLaTeX, at home with chant";
 
   nixConfig = {
     extra-substituters = [ "https://lbssousa-texlive.cachix.org" ];

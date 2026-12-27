@@ -1,14 +1,14 @@
--- Measures neumatic groups in the PDF of neumes.tex, without the package's own
+-- Measures the distances between notes and around bars in the PDF of neumes.tex, without the package's own
 -- report. Usage: texlua neumes.lua file.pdf font
 local P = dofile((os.getenv("UTQUEANT_ROOT") or ".") .. "/tests/pdf.lua")
 local T = dofile(P.root .. "/tests/lib.lua")
 local tolerance = 0.05 -- pt
 local mm = 72.27 / 25.4
 local systems = P.systems(arg[1])
-local head, flat, sharp = 0xE0A4, 0xE260, 0xE262
+local head, flat, sharp, double_flat = 0xE0A4, 0xE260, 0xE262, 0xE264
 
 -- What comes before each note: n = a note of the same group, g = another group
--- of the syllable, s = another syllable, w = another word.
+-- of the syllable, s = another syllable, w = another word, b = a bar.
 local order = { "n", "g", "s", "w" }
 local names = { n = "inside a group", g = "between groups", s = "between syllables", w = "between words" }
 local phrase, melisma = "wngnngnsnsgwngnwngn", "wgnnngngnnggnnngngnngnnggnnngngnw"
@@ -16,7 +16,35 @@ local phrase, melisma = "wngnngnsnsgwngnwngn", "wgnnngngnnggnnngngnngnnggnnngngn
 local natural = { n = 0.35, g = 1.2, s = 1.6, w = 2.4 }
 local minimum = 0.15 -- before an accidental inside a group
 
+local before_bar, after_bar, bar_minimum = 1.2, 1.4, 0.5
+
 local at, tight, loose = 0, 0, 0
+local limited = 0 -- bars that an accidental keeps from the middle
+
+-- A bar between two notes: the room to the next ink does not depend on an
+-- accidental, and the bar is halfway between the heads if the accidental
+-- leaves it the minimum. All in points. Returns the free room.
+local function check_bar(label, system, before, ink, next_head, natural_line)
+  local bars = {}
+  for _, stroke in ipairs(P.strokes(system)) do
+    if stroke.x1 > before and stroke.x2 < next_head then bars[#bars + 1] = stroke end
+  end
+  if not T.equal(#bars, 1, label .. ": bars before the note") then return end
+  local bar, space = bars[1], system.space
+  local room = bar.x1 - before + ink - bar.x2
+  if natural_line then
+    T.near(room, (before_bar + after_bar) * space, tolerance, label .. ": room around the bar")
+  end
+  T.check(ink - bar.x2 >= bar_minimum * space - tolerance, label .. ": the bar is too near the next ink")
+  T.check(bar.x1 - before >= bar_minimum * space - tolerance, label .. ": the bar is too near the note before it")
+  if ink - bar.x2 > bar_minimum * space + tolerance then
+    T.near(bar.x1 - before, next_head - bar.x2, tolerance, label .. ": the bar is halfway between the heads")
+  else
+    limited = limited + 1
+    T.check(ink < next_head and bar.x1 - before <= next_head - bar.x2 + tolerance, label .. ": the bar is as near the middle as it can be")
+  end
+  return room
+end
 
 -- One score, which may take several lines. Returns the places of its notes.
 local function check_score(name, kinds, width, least_lines)
@@ -29,7 +57,8 @@ local function check_score(name, kinds, width, least_lines)
     local widest, narrowest = {}, {}
     local edge, sign, ledger
     local syllables = {}
-    local symbols = P.symbols(system, head, flat, sharp)
+    local room -- around the bars of this line
+    local symbols = P.symbols(system, head, flat, sharp, double_flat)
     for _, g in ipairs(symbols) do
       local left, right = P.ink(g)
       if g.codes[1] ~= head then
@@ -38,13 +67,17 @@ local function check_score(name, kinds, width, least_lines)
         count = count + 1
         local kind = kinds:sub(count, count)
         places[#places + 1] = left - system.x1
-        if kind == "s" or kind == "w" then syllables[#syllables + 1] = (left + right) / 2 end
+        if kind == "s" or kind == "w" or kind == "b" then syllables[#syllables + 1] = (left + right) / 2 end
         -- the ledger line of this note, if any
         local own
         for _, r in ipairs(system.rules) do
           if r.x1 < left and r.x2 > right and r.x2 - r.x1 < 3 * space then own = r end
         end
-        if edge then
+        if edge and kind == "b" then
+          local found = check_bar(("%s, note %d"):format(label, count), system, edge, sign or left, left, not width)
+          if room and found then T.near(found, room, tolerance, ("%s, note %d: the same room around every bar"):format(label, count)) end
+          room = room or found
+        elseif edge then
           local white = ((sign or left) - edge) / space
           widest[kind] = math.max(widest[kind] or 0, white)
           narrowest[kind] = math.min(narrowest[kind] or math.huge, white)
@@ -105,6 +138,15 @@ check_score("narrow", phrase, 32, 3)
 check_score("melisma, 160 mm", melisma, 160, 1)
 check_score("melisma, 80 mm", melisma, 80, 2)
 check_score("melisma, 34 mm", melisma, 34, 4)
+local ungrouped = "wnsnwwwsnnw"
+check_score("without groups", ungrouped, nil, 1)
+check_score("without groups, 90 mm", ungrouped, 90, 1)
+check_score("without groups, 54 mm", ungrouped, 54, 1)
+check_score("without groups, 32 mm", ungrouped, 32, 2)
+check_score("bars", "wbbbbb", nil, 1)
+check_score("bars, 80 mm", "wbbbbb", 80, 1)
+check_score("bars, 42 mm", "wbbbbb", 42, 1)
+T.check(limited > 0, "an accidental limits the place of some bar")
 T.equal(#systems, at, "number of systems")
 T.check(tight > 0 and loose > 0, ("distances narrower and wider than the natural ones: %d and %d"):format(tight, loose))
 T.finish("neumes " .. arg[2])

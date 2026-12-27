@@ -11,15 +11,17 @@ local M = {}
 
 local letters = { c = 0, d = 1, e = 2, f = 3, g = 4, a = 5, b = 6 }
 local alterations = { [""] = 0, is = 1, isis = 2, es = -1, eses = -2 }
+local short_flats = { s = -1, ses = -2 } -- es, as, eses, ases: only after e and a
 local durations = { [1] = true, [2] = true, [4] = true, [8] = true, [16] = true, [32] = true, [64] = true }
 
 -- step: diatonic distance from C0; alter: semitones
 local function parse_pitch(text)
   local letter, alter, octave = text:match("^([a-g])([ies]*)([',]*)$")
-  if not letter or not alterations[alter] then return nil end
+  local value = alterations[alter] or (letter == "e" or letter == "a") and short_flats[alter]
+  if not letter or not value then return nil end
   if octave:find("'") and octave:find(",") then return nil end
   local shift = octave:sub(1, 1) == "," and -#octave or #octave
-  return { step = letters[letter] + 7 * (3 + shift), alter = alterations[alter] }
+  return { step = letters[letter] + 7 * (3 + shift), alter = value }
 end
 
 local function parse_duration(text)

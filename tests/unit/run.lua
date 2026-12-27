@@ -41,7 +41,26 @@ for text, message in pairs {
 } do
   T.check(groups(text):find(message, 1, true), ("'%s' must be rejected: %s"):format(text, groups(text)))
 end
-for _, bad in ipairs { "h'", "g'3", "g'4x", "4", "", "g',", "<>" } do
+for short, long in pairs {
+  ["es"] = "ees", ["as"] = "aes", ["eses"] = "eeses", ["ases"] = "aeses", ["es''"] = "ees''", ["as,"] = "aes,",
+} do
+  local a, b = pitch.parse(short), pitch.parse(long)
+  if T.check(a and b, short .. " and " .. long .. " are notes") then
+    T.equal(a.pitches[1].step, b.pitches[1].step, short .. ": step")
+    T.equal(a.pitches[1].alter, b.pitches[1].alter, short .. ": alteration")
+  end
+end
+do
+  local list, out = pitch.parse_list("es' as'4./eses' <as, es ases'>8 e a es"), {}
+  for i, note in ipairs(list or {}) do
+    local names = {}
+    for k, p in ipairs(note.pitches) do names[k] = p.step .. ":" .. p.alter end
+    out[i] = table.concat(names, "+") .. "/" .. note.group .. "/" .. tostring(note.duration)
+  end
+  T.equal(table.concat(out, " "), "30:-1/1/nil 33:-1/1/3/8 30:-2/2/3/8 19:-1+23:-1+33:-2/2/1/8 23:0/2/1/8 26:0/2/1/8 23:-1/2/1/8",
+    "short names in a list")
+end
+for _, bad in ipairs { "bs'", "ds", "bses", "ass", "esis", "esses", "asas", "eeseses", "s", "h'", "g'3", "g'4x", "4", "", "g',", "<>" } do
   T.check(not pitch.parse(bad), "'" .. bad .. "' must be rejected")
 end
 
@@ -454,7 +473,7 @@ for trial = 1, 300 do
   local starts_word = true
   for _ = 1, 8 do
     local list = {}
-    for i = 1, math.random(1, 5) do
+    for i = 1, trial % 3 == 0 and 1 or math.random(1, 5) do -- also scores without groups
       local notes = {}
       for j = 1, math.random(1, 4) do
         notes[j] = pool[math.random(#pool)]
@@ -465,7 +484,6 @@ for trial = 1, 300 do
     starts_word = math.random() < 0.5
     m:add_shorthand { notes = table.concat(list, " / "), text = T.text(0.8, { continues = not starts_word }) }
   end
-  if not next(m.neumes) then m:add_note { text = "g'", neume = "x" } kinds[#kinds + 1] = 4 end
   m:finish()
   local width = 22 + math.random() * 50
   local lines, why = layout.score(m, { width = width, font = font, hyphens = { T.text(0.5) }, ragged_last = trial % 2 == 0 })
@@ -513,7 +531,7 @@ do
   T.check(list[1].penalty > list[2].penalty and list[2].penalty > list[4].penalty and list[4].penalty > list[5].penalty,
     "cost of a break inside a group, between groups, syllables and words")
 end
--- without groups the distances stay between heads, as before
+-- without groups too, the distances go from ink to ink
 do
   local m = score()
   m:add_shorthand { notes = "g' bes'", text = T.text(0.8) }
@@ -523,8 +541,8 @@ do
   for _, op in ipairs(layout.score(m, { width = 60, font = font })[1].ops) do
     if op.role == "note" then xs[#xs + 1] = op.x end
   end
-  T.near(xs[2] - xs[1], 1.18 + 0.2 + 0.9 + 0.15, 1e-9, "one syllable, with an accidental")
-  T.near(xs[3] - xs[2], 1.18 + 2.4, 1e-9, "two words, with an accidental")
+  T.near(xs[2] - xs[1], 1.18 + 0.15 + 0.9 + 0.2, 1e-9, "one syllable, with an accidental")
+  T.near(xs[3] - xs[2], 1.18 + 2.4 + 0.9 + 0.2, 1e-9, "two words, with an accidental")
 end
 
 -- the signature is on every line and takes its room from the music
@@ -548,7 +566,16 @@ for width = 14, 40, 2 do
     T.near(first, 0.5 + 2.7 + 0.5 + 7 + 6 * 0.1 + 1.2, 1e-9, ("first note of line %d at width %g"):format(i, width))
   end
 end
-T.check(#keyed(7, 30) > #keyed(0, 30), "a signature leaves less room for the music")
+for width = 20, 40, 2 do
+  local room = {}
+  for i, key in ipairs { 0, 7 } do
+    room[i] = 0
+    for _, op in ipairs(keyed(key, width)[1].ops) do
+      if op.role == "note" then room[i] = room[i] + 1 end
+    end
+  end
+  T.check(room[2] < room[1], ("a signature leaves less room for the music at width %g: %d and %d notes"):format(width, room[2], room[1]))
+end
 T.check(keyed(0, 12) and not keyed(7, 12), "the minimum width includes the signature")
 
 -- nothing to engrave is an error, with or without a declared voice
