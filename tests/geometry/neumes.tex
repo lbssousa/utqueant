@@ -36,7 +36,9 @@
 \begin{utqueant}\phrase\end{utqueant}
 \begin{utqueant}\linked\end{utqueant}
 \column{165mm}{\phrase}
-\column{74mm}{\phrase}
+% as narrow as one line can be; neumes.lua has the same widths
+\def\leland{Leland}
+\column{\ifx\musicfont\leland 82mm\else 79mm\fi}{\phrase}
 \column{32mm}{\phrase}
 \column{160mm}{\melisma}
 \column{80mm}{\melisma}

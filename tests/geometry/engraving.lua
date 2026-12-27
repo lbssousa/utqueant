@@ -205,7 +205,7 @@ check_line("mark over the clef", lines(systems[10], true)[1], { { "cleftouched",
 local seen = 0
 do
   s = systems[11]
-  T.check(s.x2 - s.x1 <= 80 * 72.27 / 25.4 + tolerance, "mark near the margin: width of the staff")
+  T.check(s.x2 - s.x1 <= 98 * 72.27 / 25.4 + tolerance, "mark near the margin: width of the staff")
   for _, line in ipairs(lines(s, true)) do
     seen = seen + 1
     check_line("mark near the margin", line, { { "Repetiturantiphona", bar_centres(s)[1] } })
@@ -217,7 +217,7 @@ T.equal(seen, 1, "mark near the margin: printed once")
 -- Wide marks near the left edge: { system, notes, justified width in mm }. The
 -- marks would start before the line if no room were reserved for them.
 T.equal(#systems, 18, "number of systems")
-for _, case in ipairs { { 12, 3 }, { 13, 6, 58 }, { 15, 3 }, { 17, 6, 58 } } do
+for _, case in ipairs { { 12, 3 }, { 13, 6, 57 }, { 15, 3 }, { 17, 6, 57 } } do
   s = systems[case[1]]
   local name = "left edge, system " .. case[1]
   n, b = heads(s), bar_centres(s)

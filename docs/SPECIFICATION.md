@@ -261,21 +261,21 @@ Measured music uses `single`, `double` and `final`; `invisible` draws nothing.
 
 - **[3]** Free chant is spaced by function: same neume, different neumes, syllables, words.
 - **[D]** In every free-rhythm score, with or without neumatic groups, these distances go from ink to ink, up to the accidental if there is one. A syllable without `/` counts as one group.
-- **[P]** Ledger lines are not counted. The values, in staff spaces, are initial ones, to be calibrated against printed editions (check V5):
+- **[D]** The preferred distances are those of the [model edition](references/nova-organi-harmonia.md) (A33). **[P]** The minimums and the costs are initial values (check V5). Everything is in staff spaces, and ledger lines are not counted:
 
   | Between | Preferred | Minimum | Cost of a line break |
   |---|---|---|---|
-  | Notes of a group | 0.35 | 0.15 | 5000 |
-  | Groups of a syllable | 1.2 | 1.0 | 600 |
-  | Syllables | 1.6 | 1.3 | 200 |
-  | Words | 2.4 | 1.8 | 120 |
+  | Notes of a group | 0.7 | 0.35 | 2000 |
+  | Groups of a syllable | 2.7 | 1.5 | 600 |
+  | Syllables | 3.0 | 1.8 | 200 |
+  | Words | 3.3 | 2.1 | 120 |
 
   - A line is justified by multiplying the preferred distances by one factor, never below the minimum. Both columns grow downwards, so the order holds on every line, at any width.
   - Inside a group, the preferred distance goes from head to head, and an accidental only needs the minimum before it. The group stays tight, but the heads around an accidental are further apart than the others.
   - The minimum between groups keeps their ledger lines apart. Inside a group, ledger lines may join.
   - **Limit:** a wide text pushes its syllable away from its neighbours, so two syllables can be further apart than two words elsewhere on the line. The text never separates the notes or the groups of a syllable.
-  - A line only breaks inside a group that does not fit on one line, or when keeping it whole would leave a line almost empty. With the present costs, a line may be stretched up to about 8 times before that happens, and the notes of a group are then about 3 spaces apart. This needs a long group in a narrow column, such as a long melisma without `/`. The cost is one of the values to calibrate.
-- **[D]** Around a bar the distances also go from ink to ink, so an accidental after it adds its own room. **[P]** The preferred ones are 1.2 before the bar and 1.4 after it, up to the next ink; the minimum is 0.5 on each side. The bar is then centred between the neighbouring heads, not counting the accidental, but always keeps the minimum from its ink.
+  - A line only breaks inside a group that does not fit on one line, or when keeping it whole would leave a line almost empty. With the present costs, a line may be stretched up to about 5.5 times before that happens, and the notes of a group are then nearly 4 spaces apart. This needs a long group in a narrow column, such as a long melisma without `/`. In columns of about 35 to 45 mm at the default size, even a group of three or four notes that would fit on a line is cut now and then, when the alternative is a very loose line. The cost is one of the values to calibrate.
+- **[D]** Around a bar the distances also go from ink to ink, so an accidental after it adds its own room. **[P]** The preferred ones are 2.0 before the bar and 2.2 after it, up to the next ink; the minimum is 0.5 on each side. The bar is then centred between the neighbouring heads, not counting the accidental, but always keeps the minimum from its ink.
 - **[3]** Measured music uses a logarithmic scale of durations, with optical correction.
 - **[3]** Consecutive syllables of a stanza keep their minimum distance even with several notes in between.
 - **[3]** Collisions are tested with boxes and `cutOut*` anchors first, and with outlines only when the boxes overlap.
@@ -376,6 +376,7 @@ On 2026-12-26, unless the decision has another date.
 | A30 | Distances (2026-12-27) | About ten pages of the model edition are measured first; the maintainer then approves the values |
 | A31 | *Minima* (2026-12-27) | From +1.2 to +2.8 on five lines, as in the model edition |
 | A32 | *Quilisma* (2026-12-27) | A zigzag sign, in phase 2a |
+| A33 | Values of the distances (2026-12-27) | Those of the model edition: white of 0.7 inside a group, 2.7 between groups, 3.0 between syllables and 3.3 between words |
 | S1 | Notes | `{g'4}`: the number is the duration |
 | S2 | Syllables | `\utqueantsyl` is the shorthand, `\utqueantsyllable` the linked element |
 | S3 | Bar type | Mandatory argument: `{minima}` |
@@ -399,7 +400,7 @@ On 2026-12-26, unless the decision has another date.
 | V2 | Vowel inside a ligature: the font's division or an estimate | Compare `fi` with and without the ligature, blind |
 | V3 | Dominican bars keep the line number from four to five lines | Opinion of chant editors |
 | V4 | Neumes shown by slurs and proximity, with proximity only as an option (A28) | Compare both transcriptions side by side |
-| V5 | Distances around bars, inside and between neumatic groups, and between groups and syllables, which now differ little (section 5) | Measure printed editions in modern notation |
+| V5 | Minimum distances, distances around bars and costs of a line break (section 5). The preferred distances between notes are decided (A33) | Measure tight lines and bars in the model edition; compare printed proofs in narrow columns |
 
 ## 10. Outside 1.0
 

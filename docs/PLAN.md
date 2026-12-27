@@ -66,14 +66,14 @@ Still to come: `gabc.lua`, `convert.lua` and `scripts/utqueant.lua` (phase 2a); 
 | *Minima* with a centred `†` | Met: measured in the PDF within 0.05 pt, with Bravura and Leland at 14, 18 and 22 pt |
 | Line breaking measured with real syllables | Met, see below |
 
-**Performance.** `benchmarks/real-syllables.tex` engraves the Magnificat 550 times: 770 systems on 69 pages, with EB Garamond. One run on an i5-10210U:
+**Performance.** `benchmarks/real-syllables.tex` engraves the Magnificat 550 times: 825 systems on 75 pages, with EB Garamond and the distances of decision A33. One run on an i5-10210U:
 
 | Step | Time | Per page |
 |---|---|---|
-| Reading commands, measuring text and PDF output | 7.5 s | 0.11 s |
-| Choosing breaks | 3.2 s | 0.05 s |
-| Rest of the layout and nodes | 0.7 s | 0.01 s |
-| **Total** | **11.4 s** | **0.17 s** |
+| Reading commands, measuring text and PDF output | 6.8 s | 0.09 s |
+| Choosing breaks | 3.0 s | 0.04 s |
+| Rest of the layout and nodes | 1.0 s | 0.01 s |
+| **Total** | **10.8 s** | **0.14 s** |
 
 This is well below the goal of 1 s per page. The earlier synthetic estimate, 0.36 s per page for chant, was dominated by line breaking; with the current method it is no longer the slowest step. The formal protocol, with five runs and memory use, is still to be done.
 

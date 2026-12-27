@@ -21,7 +21,7 @@ M.defaults = {
   end_gap_tight = 0.15, -- the least, when the other would put the end on a line
   clearance = 0.2, -- white between the ink and the obstacles, above and beside
   line_gap = 0.28, -- from a staff line to the middle of the stroke, at an end or at the top
-  height_limit = 1.4, height_slope = 0.45, -- preferred height: rises with the width up to a limit
+  height_limit = 1.4, height_slope = 0.37, -- preferred height: rises with the width up to a limit
   indent = 0.3, indent_limit = 2.6, -- a fraction of the width, up to so many spaces
 }
 

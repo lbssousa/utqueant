@@ -486,7 +486,8 @@ for trial = 1, 300 do
     m:add_shorthand { notes = table.concat(list, " / "), text = T.text(0.8, { continues = not starts_word }) }
   end
   m:finish()
-  local width = 22 + math.random() * 50
+  -- From 26 spaces on: in narrower lines even a short group may have to be cut.
+  local width = 26 + math.random() * 50
   local lines, why = layout.score(m, { width = width, font = font, hyphens = { T.text(0.5) }, ragged_last = trial % 2 == 0 })
   if T.check(lines, "groups at width " .. width .. ": " .. tostring(why and why.message)) then
     local count = 0
@@ -532,6 +533,25 @@ do
   T.check(list[1].penalty > list[2].penalty and list[2].penalty > list[4].penalty and list[4].penalty > list[5].penalty,
     "cost of a break inside a group, between groups, syllables and words")
 end
+-- a long group is cut before the line above it gets very loose, but a line that
+-- is only loose is kept
+do
+  local function first_line(width)
+    local m = score()
+    m:add_shorthand { notes = "d' f' g'", text = T.text(1.5, { continues = true }) }
+    m:add_shorthand { notes = "a'", text = T.text(1, { continues = true }) }
+    m:add_shorthand { notes = "a' c'' a' g' a' f' g' e' d' f' g' a' g' f' e' d'", text = T.text(0.8) }
+    m:finish()
+    local lines = layout.score(m, { width = width, font = font, hyphens = { T.text(0.5) } })
+    local notes = 0
+    for _, op in ipairs(lines[1].ops) do if op.role == "note" then notes = notes + 1 end end
+    return notes, lines[1].stretch
+  end
+  local notes, stretch = first_line(35)
+  T.check(notes > 4 and stretch < 2, ("a long group is cut: %d notes, stretch %.2f"):format(notes, stretch))
+  notes, stretch = first_line(31)
+  T.check(notes == 4 and stretch > 3, ("a long group is kept: %d notes, stretch %.2f"):format(notes, stretch))
+end
 -- without groups too, the distances go from ink to ink
 do
   local m = score()
@@ -542,8 +562,8 @@ do
   for _, op in ipairs(layout.score(m, { width = 60, font = font })[1].ops) do
     if op.role == "note" then xs[#xs + 1] = op.x end
   end
-  T.near(xs[2] - xs[1], 1.18 + 0.15 + 0.9 + 0.2, 1e-9, "one syllable, with an accidental")
-  T.near(xs[3] - xs[2], 1.18 + 2.4 + 0.9 + 0.2, 1e-9, "two words, with an accidental")
+  T.near(xs[2] - xs[1], 1.18 + 0.35 + 0.9 + 0.2, 1e-9, "one syllable, with an accidental")
+  T.near(xs[3] - xs[2], 1.18 + 3.3 + 0.9 + 0.2, 1e-9, "two words, with an accidental")
 end
 
 -- slurs: the curve alone, in random contours. The heads and accidentals are
@@ -593,7 +613,7 @@ for trial = 1, 300 do
     notes[i] = { y = y, sign = math.random() < 0.15 and math.random(2) or nil }
   end
   local thin, thick = trial % 2 == 0 and 0.1 or 0.05, trial % 2 == 0 and 0.22 or 0.21
-  local curve, obstacles = contour(notes, trial % 4 == 0 and math.random() * 3 or 0.35, thin, thick)
+  local curve, obstacles = contour(notes, trial % 4 == 0 and math.random() * 3 or trial % 4 == 1 and 0.35 or 0.7, thin, thick)
   local o, n = curve.outer, curve.inner
   local label = "slur " .. trial
   local first, last = notes[1], notes[#notes]
@@ -661,9 +681,9 @@ T.check(closest < 0.3, "the slurs stay near the notes")
 do
   local notes = {}
   for i = 1, 16 do notes[i] = { y = i % 2 / 2 } end
-  local curve = contour(notes, 0.35, 0.1, 0.22)
+  local curve = contour(notes, 0.7, 0.1, 0.22)
   T.check(curve.top < 3, ("a long slur stays flat: %.2f"):format(curve.top))
-  local pair = contour({ { y = -0.5 }, { y = -0.5 } }, 0.35, 0.1, 0.22)
+  local pair = contour({ { y = -0.5 }, { y = -0.5 } }, 0.7, 0.1, 0.22)
   T.check(pair.top - 0 < 1.1 and pair.top > 0.4, ("a short slur is an arch: %.2f"):format(pair.top))
 end
 T.check(not slur.extent({ x1 = 1, x2 = 2 }, 3, 4), "no ink beside a slur")

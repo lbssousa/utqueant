@@ -13,10 +13,12 @@ local order = { "n", "g", "s", "w" }
 local names = { n = "inside a group", g = "between groups", s = "between syllables", w = "between words" }
 local phrase, melisma = "wngnngnsnsgwngnwngn", "wgnnngngnnggnnngngnngnnggnnngngnw"
 -- on an unjustified line, in staff spaces, from ink to ink
-local natural = { n = 0.35, g = 1.2, s = 1.6, w = 2.4 }
-local minimum = 0.15 -- before an accidental inside a group
+local natural = { n = 0.7, g = 2.7, s = 3, w = 3.3 } -- decision A33
+local minimum = 0.35 -- before an accidental inside a group
+-- on a line with hardly any room to spare
+local least = { g = 1.5, s = 1.8, w = 2.1 }
 
-local before_bar, after_bar, bar_minimum = 1.2, 1.4, 0.5
+local before_bar, after_bar, bar_minimum = 2, 2.2, 0.5
 
 local at, tight, loose = 0, 0, 0
 local limited = 0 -- bars that an accidental keeps from the middle
@@ -46,8 +48,9 @@ local function check_bar(label, system, before, ink, next_head, natural_line)
   return room
 end
 
--- One score, which may take several lines. Returns the places of its notes.
-local function check_score(name, kinds, width, least_lines)
+-- One score, which may take several lines. full: every distance but those inside
+-- a group is the minimum. Returns the places of its notes.
+local function check_score(name, kinds, width, least_lines, full)
   local count, line, places = 0, 0, {}
   while count < #kinds do
     at, line = at + 1, line + 1
@@ -84,7 +87,12 @@ local function check_score(name, kinds, width, least_lines)
           if not width then
             T.near(white * space, (sign and kind == "n" and minimum or natural[kind]) * space, tolerance,
               ("%s, note %d: distance %s"):format(label, count, names[kind]))
-          elseif kind == "n" and not sign then
+          elseif full and (least[kind] or sign) then
+            T.near(white * space, (least[kind] or minimum) * space, tolerance, ("%s, note %d: minimum %s"):format(label, count, names[kind]))
+          elseif kind == "n" then
+            T.check(white >= minimum - tolerance / space, ("%s, note %d: too near the note before it"):format(label, count))
+          end
+          if width and kind == "n" and not sign then
             if white < 0.9 * natural.n then tight = tight + 1 elseif white > 1.5 * natural.n then loose = loose + 1 end
           end
           if ledger and own and kind ~= "n" then
@@ -133,7 +141,7 @@ local short = check_score("shorthand", phrase, nil, 1)
 local long = check_score("linked elements", phrase, nil, 1)
 for i, x in ipairs(short) do T.near(long[i], x, 0.001, "both forms: place of note " .. i) end
 check_score("wide", phrase, 165, 1)
-check_score("tight", phrase, 74, 1)
+check_score("tight", phrase, arg[2] == "Leland" and 82 or 79, 1, true) -- the heads of Leland are wider
 check_score("narrow", phrase, 32, 3)
 check_score("melisma, 160 mm", melisma, 160, 1)
 check_score("melisma, 80 mm", melisma, 80, 2)

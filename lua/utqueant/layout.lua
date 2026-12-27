@@ -19,15 +19,16 @@ local M = {}
 M.defaults = {
   clef_left = 0.5, clef_right = 1.2, -- clef_right follows the signature, if there is one
   key_left = 0.5, key_gap = 0.1,
-  -- Distances between notes, from ink to ink, accidentals included; initial
-  -- values, to be calibrated against printed editions. Gaps and pads must both
-  -- grow from the inside of a group (neume) to groups, syllables and words: a
-  -- distance is max(gap * s, pad), so the order then holds for every stretch s.
-  neume_gap = 0.35, neume_pad = 0.15,
-  group_gap = 1.2, group_pad = 1, -- more than two ledger line extensions
-  syllable_gap = 1.6, syllable_pad = 1.3,
-  word_gap = 2.4, new_word_pad = 1.8, -- word_pad is the one between texts
-  bar_before = 1.2, bar_after = 1.4, bar_pad = 0.5, -- from ink to ink too
+  -- Distances between notes, from ink to ink, accidentals included. The gaps
+  -- are those of the model edition (decision A33); the pads and the room around
+  -- bars are initial values. Gaps and pads must both grow from the inside of a
+  -- group (neume) to groups, syllables and words: a distance is
+  -- max(gap * s, pad), so the order then holds for every stretch s.
+  neume_gap = 0.7, neume_pad = 0.35,
+  group_gap = 2.7, group_pad = 1.5, -- more than two ledger line extensions
+  syllable_gap = 3, syllable_pad = 1.8,
+  word_gap = 3.3, new_word_pad = 2.1, -- word_pad is the one between texts
+  bar_before = 2, bar_after = 2.2, bar_pad = 0.5, -- from ink to ink too
   hyphen_pad = 0.12, word_pad = 0.9,
   accidental_gap = 0.2,
   mark_gap = 0.6, stack_gap = 0.35,
@@ -38,7 +39,7 @@ M.defaults = {
   slur_start = 0.8, slur_cut = 0.5,
   -- A loose line is better than a group cut in two; only a line with next to
   -- nothing in it is worse.
-  break_word = 120, break_syllable = 200, break_group = 600, break_neume = 5000,
+  break_word = 120, break_syllable = 200, break_group = 600, break_neume = 2000,
 }
 
 -- What separates two notes: the preferred distance, the minimum one and the
