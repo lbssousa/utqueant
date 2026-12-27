@@ -33,10 +33,12 @@ define("minor", {
   end,
 })
 define("minima", {
+  small = true,
   strokes = 1, penalty = 60,
   range = function(h) return h - 0.8, h + 0.8 end,
 })
 define("minimis", {
+  small = true,
   strokes = 1, penalty = 60,
   range = function(h, style)
     if style == "compact" then return h - 0.25, h + 0.25 end
@@ -171,7 +173,7 @@ function M.resolve(name, options)
   end
   return {
     name = name, strokes = strokes, glyph = spec.glyph, penalty = spec.penalty,
-    metrical = spec.metrical or false,
+    metrical = spec.metrical or false, small = spec.small,
     from = from, to = to, left = -total / 2, right = total / 2,
   }
 end

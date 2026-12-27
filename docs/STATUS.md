@@ -30,20 +30,18 @@
 | `a733ccb` | Distances of the model edition (A33) |
 | `68a58ea` | Phrasing slurs (A34) and this file |
 | `635fa63` | Room after the clef and before the end of a line (A36); cut slurs start 0.8 after the clef |
-| This commit | Clef and key changes inside a score (A38), including courtesy signs and corpus piece 12 |
+| `c020823` | Clef and key changes inside a score (A38), including courtesy signs and corpus piece 12 |
+| This commit | Clef after a *virgula* and 1.5 spaces from a *minima* or *minimis* to a signature (A39) |
 
-## Next step: repeat bars
+## Review notes
 
-The second and final review of A38 approved the change. The original numbered findings were unavailable. The reviewer verified the linked example and equivalence, both spacing checks in the PDF and the documentation. No findings were withdrawn or disputed. `just test` passed in Nix. The devcontainer was not run.
+The second and final review of A38 approved the change. All the numbered findings of the first round were checked again after the commit: each is fixed, and its test fails when the code is broken. The suite passes with Nix and in the container.
+
+The maintainer chose 1B and 2B in `build/review/a38-small-divisions.png`. The second review approved A39. Both findings were fixed and verified in the PDF, including invisible bars and custom bars derived from the three divisions. No findings were withdrawn or disputed. The full suite passed in Nix and in the devcontainer. The reviewer reran the unit tests separately after an interrupted run. The new proof is in `build/review/a39.png`.
+
+## Next step
 
 Before implementing repeat bars, confirm the names and the variants at line breaks with the maintainer. Section 3.2 specifies mark alignment and affinity.
-
-## Waiting for the maintainer
-
-See `build/review/a38-options.png` for both comparisons. The first row shows the current output.
-
-- Should a new clef at a *virgula* go after the comma instead of before it? The reviewer suggests it, because a breath mark belongs to the note before it.
-- Should the distance from a small division, such as the *minima*, to a signature be 1.5 instead of 1.0? The reviewer suggests it.
 
 ## Queue
 

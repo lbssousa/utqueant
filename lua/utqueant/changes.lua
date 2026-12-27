@@ -6,7 +6,8 @@
 -- No geometry here. Only the outcome of all the changes between two notes is
 -- shown: several in a row leave the last one, and one that leaves things as
 -- they were prints nothing. The printed signs go with the last visible bar
--- between those notes (the clef before it, the signature after it) or, without
+-- between those notes (the clef follows a virgula and precedes
+-- any other bar, the signature follows both) or, without
 -- one, before the next note.
 
 local bars = require("utqueant.bars")

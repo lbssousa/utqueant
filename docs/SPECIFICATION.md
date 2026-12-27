@@ -345,14 +345,14 @@ Measured music uses `single`, `double` and `final`; `invisible` draws nothing.
 
 ### 5.2 Clef and key changes
 
-**[D]** These are the rules of decision A38, except for those marked [P], which are still to be confirmed. The distances are in staff spaces, from ink to ink.
+**[D]** These are the rules of decisions A38 and A39, except for those marked [P], which are still to be confirmed. The distances are in staff spaces, from ink to ink.
 
 | Case | Signs |
 |---|---|
-| New clef | Small, right before the next note, or before the bar if there is one |
+| New clef | Small, right before the next note, or before the bar if there is one, except after a *virgula* |
 | New signature | Of normal size, before the next note, or after the bar if there is one |
 | New signature without signs | One natural for each sign of the old one, in the places that the clef in force gives them |
-| Both | Clef, bar, signature; without a bar, clef and signature |
+| Both | Clef, bar, signature. A *virgula* precedes both signs. Without a bar, clef and signature |
 | Line break at a change | The same signs end the line, as a courtesy; the next line begins with the new clef and signature, of normal size and without naturals |
 
 - **Size.** The small clef is the change glyph of the music font, such as `gClefChange`. No font tested has one for `treble_8`, so its normal glyph is scaled as much as the font reduces its G clef: 0.66 in Bravura and 0.75 in Leland. **[P]** Without any change glyph the scale is two thirds.
@@ -365,14 +365,15 @@ Measured music uses `single`, `double` and `final`; `invisible` draws nothing.
 | Note and sign | That of section 5 before the next note or bar, preferred and minimum: 3.0 between syllables, 0.7 inside a group, 2.0 before a bar |
 | Clef and note, or clef and bar | 1.0; inside a group 0.7, like its notes |
 | Clef and signature | 0.5, as at the start of a line |
-| Bar and signature | 1.0 |
+| *Virgula* and clef | 1.0, also at a line break |
+| Bar and signature | 1.5 after a *minima* or *minimis*, including before naturals. 1.0 after any other bar |
 | Signature and music | 2.0, as at the start of a line; after a bar, at least 2.0 and by preference 2.2, as after any bar |
 | Last note and courtesy sign, without a bar | 2.0, the preferred distance before a bar |
 | Last sign and end of the staff | 0.5, as before the first clef |
 
 - The distances after a sign do not stretch, so it stays with its note or bar when the line is loose, and whatever the lyrics add goes before it. Only the 2.2 between the signature of a bar and the next note stretches, as after any bar.
-- **[P]** A bar with signs around it is centred together with them between the neighbouring heads. Its marks stay centred on the bar alone.
-- **End of a line.** When a courtesy sign ends a line without a bar, the 2.0 between the last note and that sign replaces the 1.0 of A36. **[P]** It is larger only when a text reaches further, when the line has nothing to stretch or when an invisible bar ends it: the sign then stays at the end of the staff. With a bar the order is clef, bar, signature. A clef alone leaves the bar as the end of the staff; a signature follows the bar and is the last sign.
+- **[P]** A bar with signs around it is centred together with them between the neighbouring heads. A *virgula* followed by a clef alone stays with the clef next to the note. Its marks stay centred on the bar alone.
+- **End of a line.** When a courtesy sign ends a line without a bar, the 2.0 between the last note and that sign replaces the 1.0 of A36. **[P]** It is larger only when a text reaches further, when the line has nothing to stretch or when an invisible bar ends it: the sign then stays at the end of the staff. With a bar the order is the same as within a line. A clef alone leaves the bar as the end of the staff, except at a *virgula*, where the clef ends the line. A new signature always comes last.
 - **[P]** The 2.0 never shrinks, but the distance before a bar does, down to its own minimum of 0.5. On a very tight line, a courtesy clef before a bar can therefore be closer to the note than one without a bar.
 - **[P]** **Line breaking** knows the real width of both cases: the signs within a line, or the courtesy signs and the start of the next line, whose width depends on the clef and signature in force. A change does not make a break better or worse.
 - **Slurs.** A change inside a group does not cut its slur, which passes over the signs (under them with `melisma-slur=above`), and the phrasing slur passes on its own side. **[P]** Both clear the signs like the accidentals of the group. A part that is cut at the end of a line passes the courtesy signs too, and ends beyond them: above them, or below them for a slur under the notes.
@@ -471,6 +472,7 @@ On 2026-12-26, unless the decision has another date.
 | A36 | Room at the ends of a line (2026-12-27) | 2.0 between the clef or signature and the first note; at least 1.0 between the last note and the end of a line without a bar. Section 5 has the details |
 | A37 | Mixed systems (2026-12-27) | On the roadmap after version 1.0: Vatican notation above organ staves in modern notation. The aim is a real integration with GregorioTeX for the square notation |
 | A38 | Clef and key changes (2026-12-27) | The signs and places of section 5.2. 2.0 between the last note and a courtesy sign without a bar; the full distance of section 5 before a clef within a line |
+| A39 | Changes at small divisions (2026-12-27) | A new clef follows the *virgula*, including at a line break. Leave 1.5 spaces between a *minima* or *minimis* and the new signature |
 | S1 | Notes | `{g'4}`: the number is the duration |
 | S2 | Syllables | `\utqueantsyl` is the shorthand, `\utqueantsyllable` the linked element |
 | S3 | Bar type | Mandatory argument: `{minima}` |

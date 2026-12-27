@@ -28,7 +28,8 @@ M.defaults = {
   -- signature to the music; from the last note to a courtesy sign when no bar
   -- comes between; and from a sign that ends the line to the end of the staff.
   -- Elsewhere the distance before a sign is that of the note or bar after it.
-  clef_change_right = 1, clef_change_neume = 0.7, bar_key = 1, key_change_right = 2,
+  clef_change_right = 1, clef_change_neume = 0.7, key_change_right = 2,
+  bar_key = 1, small_bar_key = 1.5, virgula_clef = 1,
   courtesy_left = 2, sign_end = 0.5,
   -- Distances between notes, from ink to ink, accidentals included. The gaps
   -- are those of the model edition (decision A33); the pads and the room around
@@ -250,8 +251,8 @@ local function build_columns(voice, options)
         column.signs = {}
         add_signs(column.signs, list, -own_left - room)
         column.left = own_left + room
-      elseif previous and previous.keyed then
-        pad = d.key_change_right
+      elseif previous and previous.sign_pad then
+        pad = previous.sign_pad
       end
       column.lanes.staff = { left = column.left, first = own_left, right = column.half, pad = pad }
       for stanza, syllable in pairs(event.syllables or {}) do
@@ -266,7 +267,7 @@ local function build_columns(voice, options)
       end
       if previous then
         if previous.kind == "bar" then
-          column.gap = d.bar_after
+          column.gap = previous.ends_in_clef and 0 or d.bar_after
         else
           column.gap = d[column.link.gap]
         end
@@ -288,26 +289,37 @@ local function build_columns(voice, options)
         bar.left, bar.right = -column.left, column.right
         bar.from, bar.to = 2 + box.bottom, 2 + box.top
       end
-      if carried[event] then -- the clef before the bar, the signature after it
+      if carried[event] then
         local change = carried[event]
         column.signs = {}
-        local list, room = change_signs(change, change.clef, nil, font, d)
+        -- A breath mark belongs to the preceding note, so it comes first.
+        local comma = bar.glyph == "breathMarkComma"
+        local list, room = change_signs(change, not comma and change.clef, nil, font, d)
         if list then
           add_signs(column.signs, list, -column.left - d.clef_change_right - room)
           column.left = column.left + d.clef_change_right + room
         end
-        list, room = change_signs(change, nil, change.key, font, d)
+        local clef_after = comma and change.clef
+        list, room = change_signs(change, clef_after, change.key, font, d)
         if list then
-          add_signs(column.signs, list, column.right + d.bar_key)
-          column.right = column.right + d.bar_key + room
-          column.ending, column.keyed = d.sign_end, true
+          local gap = clef_after and d.virgula_clef or bar.small and d.small_bar_key or d.bar_key
+          add_signs(column.signs, list, column.right + gap)
+          column.right = column.right + gap + room
+          column.ending = d.sign_end
+          column.ends_in_clef = not change.key
+          column.sign_pad = change.key and d.key_change_right or d.clef_change_right
         end
       end
-      if previous and previous.keyed then -- an invisible bar hides nothing of the signature before it
-        column.ending, column.keyed = previous.ending, true
-      end
-      column.lanes.staff = { left = column.left, right = column.right, pad = previous and previous.kind == "bar" and d.neume_pad or d.bar_pad }
+      local pad = previous and previous.kind == "bar" and d.neume_pad or d.bar_pad
       column.gap = d.bar_before
+      if previous and previous.sign_pad then -- keep room even across an invisible bar
+        column.ending, column.sign_pad = previous.ending, previous.sign_pad
+        if previous.ends_in_clef then
+          -- The invisible bar sits at the right edge of the clef.
+          column.ends_in_clef, pad, column.gap = true, 0, 0
+        end
+      end
+      column.lanes.staff = { left = column.left, right = column.right, pad = pad }
       column.lead, column.reach = column.left, column.right -- room needed inside the margins
       -- a visible bar may end the staff; an invisible one leaves the room to the note before it
       if #bar.strokes > 0 or bar.glyph then column.room = column.right end
@@ -378,7 +390,9 @@ end
 -- accidental limits the room but does not move the middle. This runs after
 -- justification.
 local function recentre_bars(columns, first, last, xs, width, justified)
-  for k = first, last do
+  -- Work backwards so an invisible bar after a clef follows the note
+  -- before the clef itself moves up to that bar.
+  for k = last, first, -1 do
     local column = columns[k]
     if column.kind == "bar" then
       local low, high = column.lead, width - column.reach
@@ -407,6 +421,9 @@ local function recentre_bars(columns, first, last, xs, width, justified)
           for lane, extent in pairs(column.lanes) do edge = math.max(edge, extent.right) end
           xs[k] = math.max(xs[k], width - edge)
         end
+      elseif column.ends_in_clef then
+        -- Keep the small clef beside the note even when the lyrics push it away.
+        if low <= high then xs[k] = high end
       elseif k > first and before.kind == "note" and after.kind == "note" then
         local middle = (xs[k - 1] + before.half + xs[k + 1] - after.half) / 2
         -- a bar is centred together with the signs of a change around it

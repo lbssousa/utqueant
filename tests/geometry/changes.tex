@@ -11,6 +11,9 @@
 % #1: width, #2: settings, #3: music
 \newcommand\column[3]{\begin{minipage}{#1}\begin{utqueant}[#2]#3\end{utqueant}\end{minipage}\par}
 \newcommand\s[1]{\syl{a}{#1}}
+\utqueantnewbar{comma}{base=virgula}
+\utqueantnewbar{shortbar}{base=minima}
+\utqueantnewbar{shortest}{base=minimis}
 \begin{document}
 % 1. every clef as a change, without a bar
 \column{170mm}{}{\s{g'}\s{b'}\clef{bass}\s{c}\s{fis}\clef{treble_8}\s{g}\clef{alto}\s{c'}\clef{tenor}\s{a}\s{bes}\clef{treble}\s{g'}}
@@ -44,4 +47,15 @@
 \column{38mm}{justify-last,melisma-slur=above}{\g{e''}\g{d''}\g{e''}\g{d''}\g{e''}\g{d''}\g{e''}\g{d''}\clef{treble_8}\g{e'}\g{d'}\g{e'}\g{d'}\g{e'}\g{d'}\g{e'}\g{d'}\g{e'}}
 % 17. marks and lyrics near the signs
 \column{170mm}{lyric-centering=syllable}{\clef{bass}\s{d}\clef{treble}\scorebar[above=non ora,below=non ora]{maior}\key{5}\s{ais'}\s{b'}\clef{treble_8}\syl{Quemadmodum}{b}\s{ais}}
+% 18 and 19. Small divisions before sharps, flats and naturals
+\newcommand\smallbars[1]{\column{170mm}{}{\s{g'}\scorebar{#1}\key{3}\s{g'}\key{-2}\scorebar{#1}\s{g'}\scorebar{#1}\key{0}\s{g'}}}
+\smallbars{minima}
+\smallbars{minimis}
+% 20 and 21. The comma comes before the clef, including at a break.
+\column{170mm}{}{\s{g'}\scorebar{virgula}\clef{bass}\key{2}\s{d}\key{0}\scorebar{virgula}\s{d}\clef{treble}\scorebar{virgula}}
+\column{48mm}{justify-last}{\five{g'}\scorebar{virgula}\clef{bass}\five{d}\key{2}\clef{treble}\scorebar{virgula}\five{g'}}
+% 22 to 24. Inherited divisions and invisible bars after a comma
+\column{100mm}{}{\s{g'}\scorebar{comma}\clef{bass}\s{d}\scorebar{shortbar}\key{2}\s{d}\scorebar{shortest}\key{0}\s{d}}
+\column{100mm}{justify-last}{\s{g'}\scorebar{virgula}\scorebar{invisible}\clef{bass}\s{d}}
+\column{100mm}{justify-last}{\s{g'}\scorebar{virgula}\clef{bass}\scorebar{invisible}}
 \end{document}

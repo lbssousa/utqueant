@@ -1411,7 +1411,7 @@ do
               m:add_mark { bar = bar.id, side = math.random() < 0.5 and "above" or "below", text = T.text(math.random(1, 9)) }
             end
             gap.any, gap.hidden = true, name == "invisible" and #gap.bars > 0
-            if name ~= "invisible" then gap.bars[#gap.bars + 1] = bar.id end
+            if name ~= "invisible" then gap.bars[#gap.bars + 1], gap.bar_type = bar.id, name end
           end
         end
       end
@@ -1480,16 +1480,20 @@ do
         wanted[#wanted + 1] = { text = text, role = role, before = before, least = least, scaled = more }
       end
       local function want_change(gap, before, least, courtesy)
-        local after = before
+        local comma = gap.bar_type == "virgula"
+        if comma then
+          want("bar " .. gap.bars[#gap.bars], "bar", before, least)
+          before, least = 1, false
+        end
         if gap.clef then
           want(gap.clef, "clef-change", before, least, gap.small)
           wanted[#wanted].courtesy = courtesy
-          before, least, after = 1, false, 1
+          before, least = 0.5, false
         end
-        if #gap.bars > 0 then
+        if #gap.bars > 0 and not comma then
           want("bar " .. gap.bars[#gap.bars], "bar", gap.clef and 1 or before, least)
-          before, least = 1, false
-        elseif gap.clef then before = 0.5 end
+          before, least = gap.bar_type == "minima" and 1.5 or 1, false
+        end
         for i, sign in ipairs(gap.signs or {}) do
           want(sign, "key-change", i == 1 and before or 0.1, i == 1 and least)
           wanted[#wanted].courtesy = courtesy
@@ -1517,7 +1521,8 @@ do
             if gap.hidden then count("before an invisible bar") end
           end
           if gap.signs then before, least = 2, #gap.bars > 0
-          elseif gap.clef and #gap.bars == 0 then before, least = gap.inside and 0.7 or 1, false
+          elseif gap.clef and (#gap.bars == 0 or gap.bar_type == "virgula") then
+            before, least = gap.inside and 0.7 or 1, false
           else least = true before = #gap.bars > 0 and 0.5 or before end
         end
         if not ending then
@@ -1550,7 +1555,7 @@ do
         local reached = false -- a mark may reach the margin
         for _, mark in ipairs(marks) do if mark.x + mark.text.width > system.width - 1e-6 then reached = true end end
         if final.role == "clef-change" or final.role == "key-change" then
-          if not reached and not gaps[last + 1].hidden or #gaps[last + 1].bars == 0 then T.near(white, 0.5, 1e-6, label .. ": from the last sign to the end of the staff") end
+          if not reached and (not gaps[last + 1].hidden or final.role == "clef-change") or #gaps[last + 1].bars == 0 then T.near(white, 0.5, 1e-6, label .. ": from the last sign to the end of the staff") end
         elseif final.role == "bar" then T.check(reached or gaps[last + 1].hidden or math.abs(white) < 1e-6, label .. ": the bar ends the staff")
         else T.check(white >= 1 - 1e-6, label .. ": room after the last note") end
         if number < #systems or trial % 2 == 1 then T.near(system.width, width, 1e-6, label .. ": justified") end
