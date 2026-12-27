@@ -25,6 +25,26 @@ local function place(content, x, y)
   return before, after
 end
 
+-- A filled shape between two Bézier curves, relative to the point x, y. No
+-- operator here changes the graphics state, colour included.
+local function shape(outer, inner, x, y, unit)
+  local bp = unit / 65536 * 72 / 72.27
+  local function points(list)
+    local out = {}
+    for i, value in ipairs(list) do
+      value = math.floor((value - (i % 2 == 1 and x or y)) * bp * 1000 + 0.5)
+      out[i] = ("%s%d.%03d"):format(value < 0 and "-" or "", math.abs(value) // 1000, math.abs(value) % 1000)
+    end
+    return table.concat(out, " ")
+  end
+  local literal = node.new("whatsit", "pdf_literal")
+  literal.mode = 0 -- the current point is the origin
+  literal.data = ("%s m %s c %s l %s c h f"):format(
+    points { outer[1], outer[2] }, points { table.unpack(outer, 3) }, points { inner[7], inner[8] },
+    points { inner[5], inner[6], inner[3], inner[4], inner[1], inner[2] })
+  return literal
+end
+
 -- unit: staff space in sp; music_font: font id. Returns an hlist node.
 function M.system(system, unit, music_font)
   local function sp(value) return math.floor(value * unit + 0.5) end
@@ -41,6 +61,9 @@ function M.system(system, unit, music_font)
       content.font, content.char = music_font, smufl.codepoints[op.name]
       content.subtype = 256
       x, y = sp(op.x), sp(op.y)
+    elseif op.op == "curve" then
+      content = shape(op.outer, op.inner, op.outer[1], op.outer[2], unit)
+      x, y = sp(op.outer[1]), sp(op.outer[2])
     else
       content = node.copy_list(op.text.box)
       x, y = sp(op.x), sp(op.y)

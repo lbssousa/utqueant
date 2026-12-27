@@ -216,7 +216,7 @@ T.equal(seen, 1, "mark near the margin: printed once")
 
 -- Wide marks near the left edge: { system, notes, justified width in mm }. The
 -- marks would start before the line if no room were reserved for them.
-T.equal(#systems, 17, "number of systems")
+T.equal(#systems, 18, "number of systems")
 for _, case in ipairs { { 12, 3 }, { 13, 6, 58 }, { 15, 3 }, { 17, 6, 58 } } do
   s = systems[case[1]]
   local name = "left edge, system " .. case[1]
@@ -229,6 +229,24 @@ for _, case in ipairs { { 12, 3 }, { 13, 6, 58 }, { 15, 3 }, { 17, 6, 58 } } do
   for _, line in ipairs { above[1], below[1] } do
     check_line(name, line, { { "Repetiturantiphona", b[1] } })
     T.near(line.glyphs[1].x, s.x1, tolerance, name .. ": the mark starts where the line does")
+  end
+end
+
+-- staff-top and staff-bottom: 0.6 beyond the staff, or beyond the bar. The mark
+-- is an x, which has next to no depth and is about 0.4 of the size high.
+s = systems[18]
+local placed = {}
+for _, g in ipairs(s.text) do
+  if g.codes[1] == 0x78 then placed[#placed + 1] = g end
+end
+table.sort(placed, function(a, b) return a.x < b.x end)
+b = P.strokes(s)
+if T.equal(#placed, 5, "presets: marks") and T.equal(#b, 5, "presets: bars") then
+  for i, edge in ipairs { 2.8, 2.75, 2, -2.5, -2 } do
+    local g, label = placed[i], "presets, mark " .. i
+    T.near(g.x + g.width / 2, (b[i].x1 + b[i].x2) / 2, tolerance, label .. ": centred on its bar")
+    local at = g.y - s.y + (edge < 0 and 0.4 * g.size or 0)
+    T.near(at, (edge + (edge < 0 and -0.6 or 0.6)) * s.space, 0.3, label .. ": height")
   end
 end
 

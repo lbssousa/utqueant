@@ -21,6 +21,7 @@
 \tl_new:N \l__utqueant_language_tl
 \tl_new:N \l__utqueant_centering_tl
 \tl_new:N \l__utqueant_bar_style_tl
+\tl_new:N \l__utqueant_neume_style_tl
 \tl_new:N \l__utqueant_mode_tl
 \tl_new:N \l__utqueant_offset_tl
 \dim_new:N \l__utqueant_staff_size_dim
@@ -50,6 +51,9 @@
     bar-style         .choices:nn = { gregorio, compact }
       { \tl_set_eq:NN \l__utqueant_bar_style_tl \l_keys_choice_tl },
     bar-style         .initial:n  = gregorio,
+    neume-style       .choices:nn = { slur, spacing }
+      { \tl_set_eq:NN \l__utqueant_neume_style_tl \l_keys_choice_tl },
+    neume-style       .initial:n  = slur,
     bar-text-offset   .choices:nn = { strict }
       { \tl_set_eq:NN \l__utqueant_offset_tl \l_keys_choice_tl },
     bar-text-offset   .initial:n  = strict,
@@ -287,6 +291,7 @@
           language = \__utqueant_q:N \l__utqueant_language_tl ,
           centering = \__utqueant_q:N \l__utqueant_centering_tl ,
           bar_style = \__utqueant_q:N \l__utqueant_bar_style_tl ,
+          neume_style = \__utqueant_q:N \l__utqueant_neume_style_tl ,
           ragged_last = \__utqueant_b:N \l__utqueant_ragged_last_bool ,
           render = \__utqueant_b:N \l__utqueant_render_bool ,
           geometry = \__utqueant_b:N \l__utqueant_geometry_bool

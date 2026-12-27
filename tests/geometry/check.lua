@@ -39,7 +39,7 @@ end
 if kind == "bars" then
   local compact = style == "compact"
   local expected = {
-    { "minimis", compact and 1.75 or 2.25, compact and 2.25 or 2.75 }, { "minima", 1.5, 2.5 },
+    { "minimis", compact and 1.75 or 2.25, compact and 2.25 or 2.75 }, { "minima", 1.2, 2.8 },
     { "minor", compact and -1 or -1.5, compact and 1 or 1.5 }, { "maior", -2, 2 }, { "finalis", -2, 2, 2 },
     { "dominican(1)", -2, -0.5 }, { "dominican(2)", -2.5, -1 }, { "dominican(7)", 1, 2.5 },
     { "dominican(8)", 0.5, 2 }, { "final", -2, 2, 2 },

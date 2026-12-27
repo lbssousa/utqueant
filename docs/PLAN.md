@@ -31,7 +31,7 @@ Ported code keeps its credits.
 - **One factor per line.** Each distance is a fixed part plus a gap multiplied by *s*, and minimum distances apply between any two columns. The width grows with *s*, so a single value justifies the line and no syllables can overlap.
 - **Bars as strokes.** SMuFL's `chantDivisio*` glyphs are meant for four lines: in Bravura, `chantDivisioMaxima` goes from −1.5 to +1.5.
 - **Vowels found in the shaped text.** A temporary callback numbers the characters before the font shaper runs. Afterwards the numbers tell which characters each glyph stands for, ligatures included.
-- **Pure Lua core.** Only `lyrics`, `render` and `latex` call the TeX API. The rest runs in `texlua` and is tested in under a second.
+- **Pure Lua core.** Only `lyrics`, `render` and `latex` call the TeX API. The rest runs in `texlua` and is tested in a few seconds.
 
 ## 4. Repository
 
@@ -45,6 +45,7 @@ lua/utqueant/
   smufl.lua                 music font metadata
   lyrics.lua vowels.lua     text measurement and vowel rules
   bars.lua                  bar types and geometry
+  slur.lua                  the curve of a slur
   spacing.lua breaking.lua  columns and line breaks
   layout.lua render.lua     positioned objects; TeX nodes
 data/                       vowel rules per language
@@ -54,7 +55,7 @@ flake.nix nix/              Nix environment and font packages
 .devcontainer/              container environment for hosts without Nix
 ```
 
-Still to come: `gabc.lua`, `convert.lua` and `scripts/utqueant.lua` (phase 2a); `beam.lua`, `slur.lua` and `skyline.lua` (phase 3).
+Still to come: `gabc.lua`, `convert.lua` and `scripts/utqueant.lua` (phase 2a); `beam.lua` and `skyline.lua` (phase 3).
 
 ## 5. Phase 0 results
 
@@ -80,7 +81,7 @@ This is well below the goal of 1 s per page. The earlier synthetic estimate, 0.3
 
 | Phase | Criterion |
 |---|---|
-| **1. Base and bars** | Ends and centres checked in the PDF, on four and five lines; both fonts correct at three sizes; key signatures correct in every clef; notes of a neumatic group closer together than separate groups, measured in the PDF |
+| **1. Base and bars** | Ends and centres checked in the PDF, on four and five lines; both fonts correct at three sizes; key signatures correct in every clef; notes of a neumatic group closer together than separate groups, measured in the PDF; slurs clear of the notes, bars and marks |
 | **2a. Chant input** | Both ways of using GABC equivalent; no event lost without a warning |
 | **2b. Chant setting** | Chant corpus without manual adjustments; the three widths |
 | **2c. Version 0.x** | Transcribers take a GABC file to a score of several pages; decision on our own notation |

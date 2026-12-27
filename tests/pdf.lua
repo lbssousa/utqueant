@@ -1,4 +1,4 @@
--- Reads rules and glyphs from the pages of an uncompressed PDF made by LuaTeX,
+-- Reads rules, glyphs and curved shapes from the pages of an uncompressed PDF made by LuaTeX,
 -- so that the tests can measure the result without the package's own report.
 -- The document must set \pdfvariable compresslevel=0 and objcompresslevel=0.
 -- Positions are in TeX points, from the bottom left corner of the page.
@@ -63,13 +63,35 @@ local function read_font(objects, number)
   return font
 end
 
+-- Operators that change the graphics state, or the clipping path.
+local state_operators = {}
+for operator in ("w J j M d ri i gs CS cs SC SCN sc scn G g RG rg K k W W* Tc Tw Tz TL Tr Ts"):gmatch("%S+") do
+  state_operators[operator] = true
+end
+
 -- One page: a list of { kind = "rule", x1, x2, y1, y2 } and
--- { kind = "glyph", codes, x, y, width, size }, in drawing order.
+-- { kind = "glyph", codes, x, y, width, size } and { kind = "curve", outer,
+-- inner }, in drawing order. A curve is a filled shape between two Bézier
+-- curves, both given from left to right as eight coordinates. items.leaks has
+-- the operators that change the state for the rest of the page: those outside
+-- every q ... Q, except for the moves of the origin.
 local function read_page(stream, fonts, page)
-  local items = {}
+  local items = { leaks = {} }
   local x, y, stack, numbers = 0, 0, {}, {}
   local line_width, from, to, font, size, pen_x, pen_y = 1
   local position = 1
+  local path -- since the last "m": { operators, segments }
+  local function curve()
+    local edges = {}
+    for i, s in ipairs(path.segments) do
+      edges[i] = {}
+      for k = 1, 8, 2 do
+        local j = i == 1 and k or 8 - k -- the second edge is drawn backwards
+        edges[i][k], edges[i][k + 1] = (x + s[j]) * bp, (y + s[j + 1]) * bp
+      end
+    end
+    items[#items + 1] = { kind = "curve", page = page, outer = edges[1], inner = edges[2], operators = path.operators }
+  end
   local function rule(x1, x2, y1, y2)
     items[#items + 1] = {
       kind = "rule", page = page,
@@ -104,12 +126,27 @@ local function read_page(stream, fonts, page)
       end
       numbers = {}
     else
+      local moved = token == "cm" and table.concat(numbers, " ", n - 5, n - 2) ~= "1 0 0 1"
+      if #stack == 0 and (state_operators[token] or moved) then
+        items.leaks[#items.leaks + 1] = token
+      end
       if token == "q" then stack[#stack + 1] = { x, y }
       elseif token == "Q" then x, y = table.unpack(table.remove(stack))
       elseif token == "cm" then x, y = x + numbers[n - 1], y + numbers[n]
       elseif token == "w" then line_width = numbers[n]
-      elseif token == "m" then from = { numbers[n - 1], numbers[n] }
-      elseif token == "l" then to = { numbers[n - 1], numbers[n] }
+      elseif token == "m" then
+        from = { numbers[n - 1], numbers[n] }
+        path = { operators = "", segments = {}, last = from }
+      elseif token == "c" and path then
+        local segment = { path.last[1], path.last[2], table.unpack(numbers, n - 5, n) }
+        path.segments[#path.segments + 1] = segment
+        path.last = { numbers[n - 1], numbers[n] }
+      elseif token == "f" and path and #path.segments > 0 then
+        curve()
+        path = nil
+      elseif token == "l" then
+        to = { numbers[n - 1], numbers[n] }
+        if path then path.last = to end
       elseif token == "S" and from and to then -- LuaTeX strokes thin rules
         local dx = from[1] == to[1] and line_width / 2 or 0
         local dy = from[2] == to[2] and line_width / 2 or 0
@@ -122,15 +159,18 @@ local function read_page(stream, fonts, page)
       elseif token == "Tf" then size = numbers[n]
       elseif token == "Tm" then pen_x, pen_y = numbers[n - 1], numbers[n]
       end
+      if path then path.operators = path.operators .. token .. " " end
       if token:sub(1, 1) ~= "/" then numbers = {} end
     end
   end
+  assert(#stack == 0, "the page does not restore its graphics state")
   return items
 end
 
 -- The systems of a document, in drawing order. A system starts with its five
 -- staff lines; what is drawn up to the next one belongs to it:
--- { page, x1, x2, y (centre line), space, rules, music, text }
+-- { page, x1, x2, y (centre line), space, rules, music, text, curves }. The list
+-- has the leaks of all pages too, as in read_page.
 function P.systems(name)
   local objects, pages, fonts = {}, {}, {}
   for number, body in T.read(name):gmatch("(%d+) 0 obj(.-)endobj") do
@@ -143,9 +183,10 @@ function P.systems(name)
       if not fonts[label] and objects[number] then fonts[label] = read_font(objects, number) end
     end
   end
-  local systems = {}
+  local systems = { leaks = {} }
   for page, contents in ipairs(pages) do
     local items = read_page(objects[contents]:match("stream\r?\n(.-)endstream"), fonts, page)
+    table.move(items.leaks, 1, #items.leaks, #systems.leaks + 1, systems.leaks)
     local system
     local i = 1
     while i <= #items do
@@ -166,13 +207,13 @@ function P.systems(name)
       if ys[5] and first.x2 - first.x1 > ys[5] - ys[1] then
         system = {
           page = page, x1 = first.x1, x2 = first.x2, y = ys[3], height = ys[5] - ys[1], space = (ys[5] - ys[1]) / 4,
-          rules = {}, music = {}, text = {},
+          rules = {}, music = {}, text = {}, curves = {},
         }
         systems[#systems + 1] = system
         i = i + 5
       else
         if system then
-          local list = first.kind == "rule" and system.rules or first.music and system.music or system.text
+          local list = first.kind == "rule" and system.rules or first.kind == "curve" and system.curves or first.music and system.music or system.text
           list[#list + 1] = first
         end
         i = i + 1
@@ -191,6 +232,19 @@ function P.strokes(system)
   end
   table.sort(found, function(a, b) return a.x1 < b.x1 end)
   return found
+end
+
+-- Points along both edges of a curve: { x, y, t }, the outer edge first.
+function P.points(curve, count)
+  local points = {}
+  for _, e in ipairs { curve.outer, curve.inner } do
+    for i = 0, count do
+      local t = i / count
+      local a, b, c, d = (1 - t) ^ 3, 3 * (1 - t) ^ 2 * t, 3 * (1 - t) * t ^ 2, t ^ 3
+      points[#points + 1] = { x = a * e[1] + b * e[3] + c * e[5] + d * e[7], y = a * e[2] + b * e[4] + c * e[6] + d * e[8], t = t }
+    end
+  end
+  return points
 end
 
 -- Edges of the ink of a music glyph: x1, x2, y1, y2.

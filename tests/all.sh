@@ -32,9 +32,12 @@ equivalence() {
 
 determinism() {
   tests/tex.sh tests/integration/corpus.tex corpus
-  tests/tex.sh tests/integration/corpus.tex corpus-again
-  cmp build/corpus.utqgeom.json build/corpus-again.utqgeom.json
-  echo "corpus: compiled twice, same geometry"
+  cp build/corpus.pdf build/corpus-first.pdf
+  cp build/corpus.utqgeom.json build/corpus-first.utqgeom.json
+  tests/tex.sh tests/integration/corpus.tex corpus
+  cmp build/corpus.utqgeom.json build/corpus-first.utqgeom.json
+  cmp build/corpus.pdf build/corpus-first.pdf
+  echo "corpus: compiled twice, same geometry and same PDF"
 }
 
 engraving() {
@@ -54,6 +57,13 @@ neumes() { # font
   printf '\\def\\musicfont{%s}\\input{geometry/neumes.tex}\n' "$1" >"build/$job.tex"
   tests/tex.sh "build/$job.tex"
   texlua tests/geometry/neumes.lua "build/$job.pdf" "$1"
+}
+
+slurs() { # font
+  job="slurs-$1"
+  printf '\\def\\musicfont{%s}\\input{geometry/slurs.tex}\n' "$1" >"build/$job.tex"
+  tests/tex.sh "build/$job.tex"
+  texlua tests/geometry/slurs.lua "build/$job.pdf" "$1"
 }
 
 places() {
@@ -86,6 +96,8 @@ if [ $# -gt 0 ]; then "$@"; exit; fi
   echo "keys Leland"
   echo "neumes Bravura"
   echo "neumes Leland"
+  echo "slurs Bravura"
+  echo "slurs Leland"
   printf '%s\n' unit widths engraving equivalence determinism places slides report errors
 } | xargs -P 4 -I{} sh -c '
   name=$(echo "{}" | tr " " -)

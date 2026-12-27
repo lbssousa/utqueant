@@ -1,0 +1,52 @@
+% Slurs over neumatic groups; slurs.lua measures the PDF and has the expected
+% values, in the same order.
+\documentclass{article}
+\pdfvariable compresslevel=0 \pdfvariable objcompresslevel=0
+\usepackage[a4paper,margin=20mm]{geometry}
+\usepackage{fontspec}\setmainfont{EB Garamond}
+\ifdefined\musicfont\else\def\musicfont{Bravura}\fi
+\usepackage{utqueant}
+\edef\setup{\noexpand\utqueantsetup{music-font=\musicfont}}\setup
+\pagestyle{empty}\parindent0pt
+\newcommand\separated{\syl{a-}{g' a' / bes' a' g' / a'} \syl{a}{g'} \syl{a}{c' d'} \scorebar{minima} \syl{a}{g' fis' / g' b'}}
+\newcommand\named{%
+  \utqueantnote[id=a, neume=p]{g'} \utqueantnote[id=b, neume=p]{a'}
+  \utqueantnote[id=c, neume=q]{bes'} \utqueantnote[id=d, neume=q]{a'} \utqueantnote[id=e, neume=q]{g'}
+  \utqueantnote[id=f, neume=r]{a'} \utqueantnote[id=g]{g'} \utqueantnote[id=h]{c'} \utqueantnote[id=i]{d'}
+  \utqueantbar{minima}
+  \utqueantnote[id=j, neume=s]{g'} \utqueantnote[id=k, neume=s]{fis'} \utqueantnote[id=l, neume=t]{g'} \utqueantnote[id=m, neume=t]{b'}
+  \utqueantsyllable[note=a, last=f]{a-} \utqueantsyllable[note=g]{a} \utqueantsyllable[note=h, last=i]{a}
+  \utqueantsyllable[note=j, last=m]{a}}
+\begin{document}
+% 1 to 3. the same music with separators, with names, and without slurs
+\begin{utqueant}\separated\end{utqueant}
+\begin{utqueant}\named\end{utqueant}
+\begin{utqueant}[neume-style=spacing]\separated\end{utqueant}
+% 4. single notes and reciting notes
+\begin{utqueant}\syl{a}{g'} \syl{a}{g' / a'} \syl[role=recite]{aaa}{a'} \syl[role=recite]{aaa}{a' a'} \scorebar{maior} \syl{a}{a'}\end{utqueant}
+% 5. two notes, up and down, on lines and in spaces
+\begin{utqueant}\syl{a}{f' g'} \syl{a}{g' f'} \syl{a}{b' c''} \syl{a}{c'' b'} \syl{a}{c'' c''} \syl{a}{d'' d''} \syl{a}{e'' f''} \syl{a}{f'' e''}\end{utqueant}
+% 6. wide leaps
+\begin{utqueant}\syl{a}{d' a'} \syl{a}{a' d'} \syl{a}{d' d''} \syl{a}{d'' d'} \syl{a}{g' e'' g'} \syl{a}{e'' e' e''} \syl{a}{e' e'' e'}\end{utqueant}
+% 7. contours
+\begin{utqueant}\syl{a}{f' g' a'} \syl{a}{a' g' f'} \syl{a}{g' b' g'} \syl{a}{b' g' b'} \syl{a}{g' b' c'' b' a'} \syl{a}{b' g' a' b' g'}\end{utqueant}
+% 8. accidentals
+\begin{utqueant}\syl{a}{g' bes'} \syl{a}{bes' g'} \syl{a}{f' fis' g'} \syl{a}{fis' gis' ais'} \syl{a}{c'' beses' a'} \syl{a}{a' gisis' f'}\end{utqueant}
+% 9. ledger lines
+\begin{utqueant}\syl{a}{c' b} \syl{a}{a b c'} \syl{a}{c' g c'} \syl{a}{a'' b'' a''} \syl{a}{c''' f'' e''} \syl{a}{bes'' a'' cis'''}\end{utqueant}
+% 10. more than ten notes
+\begin{utqueant}\syl{a}{a' c'' a' g' a' f' g' e' d' f' g' a' g' f' e' d'} \syl{a}{d' e' f' g' a' b' c'' d'' c'' b' a'}\end{utqueant}
+% 11 and later. groups cut by line breaks
+\newcommand\column[2]{\begin{minipage}{#1}\begin{utqueant}#2\end{utqueant}\end{minipage}\par}
+\column{26mm}{\syl{a}{a' c'' a' g' bes' f' g' e' d' f' g' a' g' f' e' d' c' d' f' a' c'' e'' g'' e'' c'' a'}}
+\column{17mm}{\syl{a}{a' c'' bes' a' g' fis' g'}}
+\column{11.5mm}{\syl{a}{a' c'' bes' g'}}
+\pagebreak
+% marks beside slurs, then bars and marks between slurs
+\begin{utqueant}\syl{a}{g'} \scorebar[above=A much wider text]{maior} \syl{a}{e'' g'' e''}\end{utqueant}
+\begin{utqueant}\syl{a}{d'' f'' d''} \scorebar[above=A mark]{minima} \syl{a}{d'' f'' d''} \scorebar[above=†]{minimis} \syl{a}{d'' f''} \scorebar[above=†]{virgula} \syl{a}{d'' f''}\end{utqueant}
+\begin{utqueant}\syl{a}{a} \scorebar[below=A long mark]{maior} \syl{a}{f c'}\end{utqueant}
+% high slurs without any space between the systems
+\begin{utqueant}[system-skip=0pt]\syl{pgq}{g'} \scorebar{finalis}\end{utqueant}
+\begin{utqueant}[system-skip=0pt]\syl{pgq}{a'' c''' a''} \syl{a}{d'' f'' d''} \scorebar{finalis}\end{utqueant}
+\end{document}

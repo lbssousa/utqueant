@@ -7,6 +7,7 @@ local model = require("utqueant.model")
 local spacing = require("utqueant.spacing")
 local breaking = require("utqueant.breaking")
 local layout = require("utqueant.layout")
+local slur = require("utqueant.slur")
 local smufl = require("utqueant.smufl")
 local vowels = require("utqueant.vowels")
 
@@ -113,9 +114,9 @@ local function range(name, lines, style)
 end
 local expected = {
   { "minimis", 5, "gregorio", 2.25, 2.75 }, { "minimis", 5, "compact", 1.75, 2.25 },
-  { "minima", 5, "gregorio", 1.5, 2.5 }, { "minor", 5, "gregorio", -1.5, 1.5 },
+  { "minima", 5, "gregorio", 1.2, 2.8 }, { "minima", 5, "compact", 1.2, 2.8 }, { "minor", 5, "gregorio", -1.5, 1.5 },
   { "minor", 5, "compact", -1, 1 }, { "maior", 5, "gregorio", -2, 2 }, { "finalis", 5, "gregorio", -2, 2 },
-  { "minima", 4, "gregorio", 1, 2 }, { "maior", 4, "gregorio", -1.5, 1.5 },
+  { "minima", 4, "gregorio", 0.7, 2.3 }, { "maior", 4, "gregorio", -1.5, 1.5 },
   { "dominican(1)", 5, "gregorio", -2, -0.5 }, { "dominican(2)", 5, "gregorio", -2.5, -1 },
   { "dominican(7)", 5, "gregorio", 1, 2.5 }, { "dominican(8)", 5, "gregorio", 0.5, 2 },
 }
@@ -543,6 +544,241 @@ do
   end
   T.near(xs[2] - xs[1], 1.18 + 0.15 + 0.9 + 0.2, 1e-9, "one syllable, with an accidental")
   T.near(xs[3] - xs[2], 1.18 + 2.4 + 0.9 + 0.2, 1e-9, "two words, with an accidental")
+end
+
+-- slurs: the curve alone, in random contours. The heads and accidentals are
+-- steps, as smufl.lua gives them; the distances are sampled along both edges.
+local function edge(e, t)
+  local a, b, c, d = (1 - t) ^ 3, 3 * (1 - t) ^ 2 * t, 3 * (1 - t) * t ^ 2, t ^ 3
+  return a * e[1] + b * e[3] + c * e[5] + d * e[7], a * e[2] + b * e[4] + c * e[6] + d * e[8]
+end
+local function outside(o, x, y) -- distance from a point to an obstacle, which goes down for ever
+  local dx, dy = math.max(o.x1 - x, x - o.x2, 0), math.max(y - o.top, 0)
+  return math.sqrt(dx * dx + dy * dy)
+end
+local head_steps = { { 0, 0.21, 0.3 }, { 0.21, 1.18, 0.5 } }
+local sign_steps = { { { 0, 0.25, 1.75 }, { 0.25, 0.9, 0.65 } }, { { 0, 0.15, 0.55 }, { 0.15, 0.85, 1.4 }, { 0.85, 1, 0.9 } } }
+local staff_lines = { -2, -1, 0, 1, 2 }
+-- notes: { { y, sign = 1 or 2 }, ... }; gap: white between two notes
+local function contour(notes, gap, thin, thick)
+  local obstacles, x = {}, 0
+  local function add(steps, at, y)
+    for _, s in ipairs(steps) do obstacles[#obstacles + 1] = { x1 = at + s[1], x2 = at + s[2], top = y + s[3] } end
+  end
+  for i, note in ipairs(notes) do
+    if note.sign and i > 1 then
+      add(sign_steps[note.sign], x, note.y)
+      x = x + (note.sign == 1 and 0.9 or 1) + 0.2
+    end
+    add(head_steps, x, note.y)
+    note.top = note.y + 0.5
+    if math.abs(note.y) >= 3 then
+      local line = (note.y > 0 and math.floor(note.y) or -3) + 0.08
+      obstacles[#obstacles + 1] = { x1 = x - 0.4, x2 = x + 1.58, top = line }
+      note.top = math.max(note.top, line)
+    end
+    note.x = x + 0.59
+    x = x + 1.18 + gap
+  end
+  local a, b = notes[1], notes[#notes]
+  return slur.fit({ x = a.x, top = a.top, cut = notes.cut_left }, { x = b.x, top = b.top, cut = notes.cut_right }, obstacles,
+    { endpoint = thin, midpoint = thick, lines = staff_lines }), obstacles
+end
+local closest, on_line = math.huge, 0
+for trial = 1, 300 do
+  local notes, y = {}, math.random(-8, 8) / 2
+  local wide = trial % 5 == 0 -- wide leaps
+  for i = 1, trial % 3 == 0 and 2 or math.random(2, 18) do
+    y = math.max(-5, math.min(5, y + math.random(wide and -8 or -3, wide and 8 or 3) / 2))
+    notes[i] = { y = y, sign = math.random() < 0.15 and math.random(2) or nil }
+  end
+  local thin, thick = trial % 2 == 0 and 0.1 or 0.05, trial % 2 == 0 and 0.22 or 0.21
+  local curve, obstacles = contour(notes, trial % 4 == 0 and math.random() * 3 or 0.35, thin, thick)
+  local o, n = curve.outer, curve.inner
+  local label = "slur " .. trial
+  local first, last = notes[1], notes[#notes]
+  T.near((o[1] + n[1]) / 2, first.x, 1e-9, label .. ": it starts over the first head")
+  T.near((o[7] + n[7]) / 2, last.x, 1e-9, label .. ": it ends over the last head")
+  local low, high = (o[2] + n[2]) / 2 - first.top, (o[8] + n[8]) / 2 - last.top
+  local limit = 0.3 + 0.8 + 0.4 * math.abs(first.top - last.top) + 0.28
+  T.check(low >= 0.15 - 1e-9 and high >= 0.15 - 1e-9 and low <= limit and high <= limit,
+    ("%s: its ends are %.2f and %.2f above the heads"):format(label, low, high))
+  for _, end_y in ipairs { (o[2] + n[2]) / 2, (o[8] + n[8]) / 2 } do
+    for _, line in ipairs(staff_lines) do T.check(math.abs(end_y - line) >= 0.28 - 1e-6, label .. ": an end on a staff line") end
+  end
+  T.near(math.sqrt((o[1] - n[1]) ^ 2 + (o[2] - n[2]) ^ 2), thin, 1e-9, label .. ": thickness at the start")
+  T.near(math.sqrt((o[7] - n[7]) ^ 2 + (o[8] - n[8]) ^ 2), thin, 1e-9, label .. ": thickness at the end")
+  local ox, oy = edge(o, 0.5)
+  local ix, iy = edge(n, 0.5)
+  T.near(math.sqrt((ox - ix) ^ 2 + (oy - iy) ^ 2), thick, 1e-9, label .. ": thickness in the middle")
+  local least, top, bottom, thinnest, thickest = math.huge, -math.huge, math.huge, math.huge, 0
+  local before, before_slope
+  for i = 0, 60 do
+    local t = i / 60
+    local x1, y1 = edge(o, t)
+    local x2, y2 = edge(n, t)
+    top, bottom = math.max(top, y1, y2), math.min(bottom, y1, y2)
+    local thickness = math.sqrt((x1 - x2) ^ 2 + (y1 - y2) ^ 2)
+    thinnest, thickest = math.min(thinnest, thickness), math.max(thickest, thickness)
+    for _, item in ipairs(obstacles) do least = math.min(least, outside(item, x1, y1), outside(item, x2, y2)) end
+    local x, y = (x1 + x2) / 2, (y1 + y2) / 2
+    if before then
+      T.check(x > before[1], label .. ": it goes back")
+      local slope = (y - before[2]) / (x - before[1])
+      if before_slope then T.check(slope <= before_slope + 1e-6, label .. ": it is not one arch") end
+      before_slope = slope
+    end
+    before = { x, y }
+  end
+  closest = math.min(closest, least)
+  T.check(least > 0.1, ("%s: %.3f from a head, an accidental or a ledger line"):format(label, least))
+  T.near(curve.top, top, 0.02, label .. ": its top")
+  T.near(curve.bottom, bottom, 1e-9, label .. ": its bottom")
+  T.check(thinnest > 0.55 * thin and thickest < 1.4 * thick, ("%s: thickness from %.3f to %.3f"):format(label, thinnest, thickest))
+  if curve.top < 2.3 then
+    for _, line in ipairs(staff_lines) do
+      if math.abs(curve.top - thick / 2 - line) < 0.15 then on_line = on_line + 1 end
+    end
+  end
+  -- the ink between two places
+  local x1 = curve.x1 - 0.5 + math.random() * (curve.x2 - curve.x1)
+  local x2 = x1 + math.random() * 3
+  local high_part, low_part = slur.extent(curve, x1, x2)
+  local real_high, real_low = -math.huge, math.huge
+  for i = 0, 100 do
+    for _, e in ipairs { o, n } do
+      local x, y = edge(e, i / 100)
+      if x >= x1 and x <= x2 then real_high, real_low = math.max(real_high, y), math.min(real_low, y) end
+    end
+  end
+  if real_high > -math.huge then
+    T.check(high_part and high_part >= real_high - 1e-6 and low_part <= real_low + 1e-6, label .. ": the ink between two places")
+  end
+end
+T.check(on_line < 6, "slurs with the top on a staff line: " .. on_line)
+T.check(closest < 0.3, "the slurs stay near the notes")
+-- flat over long groups, and a higher slur is not needed
+do
+  local notes = {}
+  for i = 1, 16 do notes[i] = { y = i % 2 / 2 } end
+  local curve = contour(notes, 0.35, 0.1, 0.22)
+  T.check(curve.top < 3, ("a long slur stays flat: %.2f"):format(curve.top))
+  local pair = contour({ { y = -0.5 }, { y = -0.5 } }, 0.35, 0.1, 0.22)
+  T.check(pair.top - 0 < 1.1 and pair.top > 0.4, ("a short slur is an arch: %.2f"):format(pair.top))
+end
+T.check(not slur.extent({ x1 = 1, x2 = 2 }, 3, 4), "no ink beside a slur")
+
+-- slurs of a score: which groups have one, and the parts at a line break
+local function slurred(build, width, style)
+  local m = score()
+  build(m)
+  T.check(m:finish(), "a score with slurs")
+  local lines, why = layout.score(m, { width = width, font = font, neume_style = style, hyphens = { T.text(0.5) } })
+  T.check(lines, tostring(why and why.message))
+  local slurs, xs = {}, {}
+  for i, system in ipairs(lines) do
+    slurs[i] = {}
+    for _, op in ipairs(system.ops) do
+      if op.role == "slur" then
+        slurs[i][#slurs[i] + 1] = (op.cut_left and "<" or "") .. op.note .. "-" .. op.last .. (op.cut_right and ">" or "")
+        T.check(system.top >= op.top and system.bottom <= op.bottom, "the height of the system includes the slurs")
+      elseif op.role == "note" then xs[#xs + 1] = op.x end
+    end
+    slurs[i] = table.concat(slurs[i], " ")
+  end
+  return slurs, xs, lines
+end
+local function mixed(m)
+  m:add_shorthand { notes = "g' a' / b' / a' g' f'", text = T.text(1) } -- auto-3 and later
+  m:add_shorthand { notes = "g'", text = T.text(1) }
+  m:add_shorthand { notes = "g' b'", text = T.text(1) }
+  m:add_shorthand { notes = "a' a'", role = "recite", text = T.text(1) }
+  m:add_note { id = "p", text = "g'", neume = "x" }
+  m:add_note { id = "q", text = "a'", neume = "x" }
+  m:add_note { id = "r", text = "a'" }
+  m:add_note { id = "s", text = "a'" }
+end
+do
+  local slurs, xs = slurred(mixed, 90)
+  local plain, plain_xs = slurred(mixed, 90, "spacing")
+  T.equal(slurs[1], "auto-3-auto-4 auto-6-auto-8 auto-10-auto-11 p-q", "groups with a slur")
+  T.equal(plain[1], "", "no slurs with spacing only")
+  T.equal(table.concat(xs, " "), table.concat(plain_xs, " "), "the slurs do not move the notes")
+end
+do -- a group over several lines
+  local function long(m)
+    for i = 1, 20 do m:add_note { id = "n" .. i, text = i % 3 == 0 and "c''" or "g'", neume = "x" } end
+  end
+  local slurs, _, lines = slurred(long, 16)
+  T.check(#slurs > 2, "the group takes three lines")
+  for i, text in ipairs(slurs) do
+    T.check(text:match("^(<?)") == (i > 1 and "<" or "") and (text:match("(>?)$") == (i < #slurs and ">" or "")) and not text:find(" "),
+      ("line %d of a cut group: %s"):format(i, text))
+    for _, op in ipairs(lines[i].ops) do
+      if op.role == "slur" then
+        if op.cut_right then T.near((op.outer[7] + op.inner[7]) / 2, 16, 1e-9, "a cut slur goes to the end of the line") end
+        if op.cut_left then T.near((op.outer[1] + op.inner[1]) / 2, 0.5 + 2.7 + 1.2 - 0.8, 1e-9, "a cut slur begins before the music") end
+      end
+    end
+  end
+  -- a bar inside a syllable is not covered
+  slurs = slurred(function(m)
+    for i = 1, 3 do m:add_note { id = "a" .. i, text = "g'" } end
+    m:add_bar { type = "minima" }
+    m:add_note { id = "b1", text = "g'" }
+    m:add_syllable { note = "a1", last = "b1", text = T.text(1) }
+  end, 60)
+  T.equal(slurs[1], "a1-a3", "a slur stops at a bar")
+end
+-- a mark clears the slurs it would touch, but only the part under it
+do
+  local function marked_slur(notes, style)
+    local m = score()
+    m:add_shorthand { notes = "g'", text = T.text(1) }
+    local bar = m:add_bar { type = "maior" }
+    m:add_mark { bar = bar.id, side = "above", text = T.text(7) }
+    m:add_shorthand { notes = notes, text = T.text(1) }
+    m:finish()
+    local mark, curve
+    for _, op in ipairs(layout.score(m, { width = 60, font = font, neume_style = style })[1].ops) do
+      if op.role == "mark" then mark = op elseif op.role == "slur" then curve = op end
+    end
+    return mark, curve
+  end
+  local mark, curve = marked_slur("e'' f'' e''")
+  T.check(mark.x + 7 > curve.x1, "the mark is above a part of the slur")
+  T.near(mark.y - 0.5, slur.extent(curve, mark.x, mark.x + 7) + 0.6, 1e-9, "the mark clears the slur")
+  T.check(mark.y > marked_slur("e'' f'' e''", "spacing").y, "the slur moves the mark")
+end
+
+-- staff-top and staff-bottom: beyond the staff and the mark's own bar, whatever
+-- its type, and blind to everything else
+bars.new("tall", { from = -4, to = 4 }, "maior")
+for _, style in ipairs { "gregorio", "compact" } do
+  for _, case in ipairs {
+    { "virgula", 3 }, { "minimis", style == "compact" and 2.25 or 2.75 }, { "minima", 2.8 }, { "minor", 2 }, { "maior", 2 },
+    { "finalis", 2 }, { "dominican(7)", 2.5 }, { "dominican(1)", 2 }, { "dominican(2)", 2, -2.5 }, { "tall", 4, -4 },
+  } do
+    for _, side in ipairs { "above", "below" } do
+      local m, warnings = score(), 0
+      m:add_shorthand { notes = "g'", text = T.text(1) }
+      m:add_shorthand { notes = "g'", text = T.text(1) }
+      local bar = m:add_bar { type = case[1] }
+      m:add_mark { bar = bar.id, side = side, place = side == "above" and "staff-top" or "staff-bottom", text = T.text(1) }
+      m:add_shorthand { notes = "g'", text = T.text(1) }
+      m:finish()
+      local systems = layout.score(m, { width = 60, font = font, bar_style = style, warn = function() warnings = warnings + 1 end })
+      local label = ("%s, %s, mark %s the staff"):format(case[1], style, side)
+      T.equal(warnings, 0, label .. ": warnings")
+      for _, op in ipairs(systems[1].ops) do
+        if op.role == "mark" and side == "above" then
+          T.near(op.y - 0.5, case[2] + 0.6, 1e-9, label)
+        elseif op.role == "mark" then
+          T.near(op.y + 1.5, (case[3] or -2) - 0.6, 1e-9, label)
+        end
+      end
+    end
+  end
 end
 
 -- the signature is on every line and takes its room from the music

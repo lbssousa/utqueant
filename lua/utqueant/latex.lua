@@ -167,7 +167,7 @@ function M.finish(width, stray)
       for stanza = 1, score.stanzas do hyphens[stanza] = settings.hyphen end
       local result, problem = layout.score(score, {
         width = width / settings.unit, font = font, hyphens = hyphens,
-        bar_style = settings.bar_style, centering = settings.centering,
+        bar_style = settings.bar_style, neume_style = settings.neume_style, centering = settings.centering,
         ragged_last = settings.ragged_last, warn = warn,
       })
       if result then

@@ -172,6 +172,7 @@ Validity of accidentals:
 | `lyric-language` | `latin`, `portuguese`, `english`... | `latin` |
 | `lyric-centering` | `vowel`, `syllable` | `vowel` |
 | `bar-style` | `gregorio`, `compact` | `gregorio` |
+| `neume-style` | `slur`, `spacing` (no slurs); see section 5.1 | `slur` |
 | `bar-text-offset` | `strict`; `flexible` comes in phase 2b | `strict` |
 | `system-skip` | space between systems | `10pt plus 4pt minus 2pt` |
 | `justify-last` | `true`, `false` | `false` |
@@ -189,7 +190,7 @@ They can be given to the package, to `\utqueantsetup`, to `\utqueantscore` or to
 |---|---|---|---|
 | `virgula` | `` ` `` | Glyph on the top line | Same |
 | `minimis` | `^` | +2.25 to +2.75 | +1.75 to +2.25 |
-| `minima` | `,` | +1.5 to +2.5 | Same |
+| `minima` | `,` | +1.2 to +2.8 | Same |
 | `minor` | `;` | −1.5 to +1.5 | −1 to +1 |
 | `maior` | `:` | −2 to +2 | Same |
 | `maior-dotted` | `:?` | −2 to +2, dotted | Same |
@@ -198,11 +199,12 @@ They can be given to the package, to `\utqueantsetup`, to `\utqueantscore` or to
 Measured music uses `single`, `double` and `final`; `invisible` draws nothing.
 
 - **[3]** The defaults follow Gregorio's fonts for five lines, rounded. They still have to be compared with modern editions.
+- **[D]** The *minima* follows the model edition instead: 0.8 to each side of the top line, on four lines too. It crosses the line, while the *minimis* is shorter and, in the default style, stays above it.
 - **[3]** `dominican(n)` bars are 1.5 spaces long. Odd ones, 2k−1, rise from line *k*; even ones, 2k, hang from line *k*+1. Lines are counted from the bottom. The limit, 2 × (lines − 1), applies to the source staff, and the line number is kept when going from four to five lines.
 - **[3]** `\utqueantnewbar` creates new types, which can inherit from another one with `base=`, Dominican bars included. `strokes` is a whole number and `style` is `solid` or `dotted`.
 - **[3]** A chant division does not count measures. It has no effect on accidentals, which in chant apply only to their own note (A22).
 - **[3]** `span` sets the reach: `voice`, `staff`, `group` or `mensurstrich` (only between staves).
-- **[D]** In organ accompaniment, the divisions appear only on the vocal staff by default.
+- **[D]** In organ accompaniment, the divisions appear only on the vocal staff by default. The two organ staves have single and double bars instead, drawn through both: a double bar for a *finalis*, and a single one for every other division, from the *maior* to the smallest.
 
 ### 3.1 Horizontal position
 
@@ -234,11 +236,12 @@ Measured music uses `single`, `double` and `final`; `invisible` draws nothing.
 
 - `center` is the middle of the outer edges of the strokes, without repeat dots; `ink-center` includes the dots.
 - **[D]** `pitch(3)` is a height in staff spaces from the centre line. If it causes a collision there is a warning, and the mark is not moved silently.
+- **[P]** `staff-top` and `staff-bottom` put the mark 0.6 spaces beyond the staff, or beyond its own bar if the bar goes further, so they never collide with that bar. Unlike `auto`, they look at nothing else. `bar-tip` is 0.6 beyond the end of the bar, even inside the staff.
 - Only `both` may repeat a mark. With a single bar variant it is printed once.
 - Several marks stack without changing their horizontal position.
 - **[D]** Marks on the same lyric line stack downwards: the first sits on the baseline of the stanza and the others below it; the next stanza moves down.
 - **[D]** If a bar with a mark on the lyric line divides a word, the automatic hyphen comes before the mark.
-- **[D]** With `place=auto`, a mark moves away from the staff, never sideways, until it clears whatever it would touch: notes, accidentals, the clef, other bars and their marks.
+- **[D]** With `place=auto`, a mark moves away from the staff, never sideways, until it clears whatever it would touch: notes, slurs, accidentals, the clef, other bars and their marks.
 - **[D]** A mark with a place chosen by the user stays there, with a warning if it collides, as for `pitch(y)`.
 - **[D]** A mark above or below never passes the right margin: its bar moves back or the line breaks elsewhere.
 - **[D]** A mark above or below never starts before the line, on any line. The spacing and the breaks reserve the room, and the mark stays centred on its bar.
@@ -279,10 +282,24 @@ Measured music uses `single`, `double` and `final`; `invisible` draws nothing.
 - **[3]** Breaks are chosen by dynamic programming over the whole score.
 - **[3]** In chant the order of preference is *finalis* and *maior*, then *minor*, *minima* and *minimis*, then a syllable boundary. The inside of a melisma is the last resort.
 
+### 5.1 Slurs over neumes
+
+**[D]** Each neumatic group of two or more notes has a slur over it, by default. `neume-style=spacing` removes the slurs; the notes stay in the same places.
+
+- The groups are those of section 2.3, so a syllable without `/` counts as one. A bar inside a syllable ends the group.
+- A single note has no slur, and neither has a reciting note. **[P]** A reciting note inside a group divides it: only the other notes, two or more together, have a slur.
+- The slur is always above the notes, a filled curve with the thicknesses that the music font declares (`slurEndpointThickness` and `slurMidpointThickness`).
+- **[P]** It goes from the middle of the first head to the middle of the last, one arch with no other bend. Each end is 0.15 to 0.3 spaces above the head, or above the ledger lines under the staff. In a leap, the lower end may be up to 0.4 of the difference higher; when a high note or an accidental is next to an end, both may be up to 0.8 higher. Moving away from a staff line can add a little to both.
+- **[P]** The curve is designed for a white of 0.2 spaces to the heads, accidentals and ledger lines of its group, using the `cutOut*` anchors. The tests require at least 0.1 everywhere.
+- **[P]** The ends and the top keep 0.28 spaces from the staff lines, measured to the middle of the stroke. This is strict for the ends and a preference for the top.
+- **[P]** A group cut by a line break has one part of the slur on each line. The first goes to the end of the staff and the others begin 0.4 spaces after the clef or the signature. A line with a single note of the group has its part too.
+- The height of a system includes its slurs. The JSON report gives each one with its first and last notes and both edges of the curve.
+
 ## 6. GABC
 
 - **[3]** One reader, with the same options for conversion and direct inclusion. Both ways must give the same geometry.
-- **[3]** Defaults: `neume-style=spacing` (notes of a neume are only closer) and `breaks=respect`. Alternatives: `slur` and `auto`.
+- **[D]** Default: `neume-style=slur`, as in every score (A28). The alternative is `spacing`: the notes of a neume are only closer.
+- **[3]** Default: `breaks=respect`. The alternative is `auto`.
 - **[3]** The *custos* is optional and omitted on the last line.
 - **[3]** TeX commands inside GABC are never executed. All special characters of imported text are neutralised, and a fixed table recognises the common liturgical symbols.
 - **[3]** Whatever is not supported, NABC included, goes to a report with file, line and column. Nothing is lost silently.
@@ -292,11 +309,11 @@ Measured music uses `single`, `double` and `final`; `invisible` draws nothing.
 | Phase | Delivers |
 |---|---|
 | **0. Proofs** | LaTeX commands, model, corpus of ten pieces, prototype with staff, lyrics and *minima* |
-| **1. Base and bars** | Fonts, staff, clefs, key signatures, notes, accidentals, neumatic groups, every bar and its marks |
+| **1. Base and bars** | Fonts, staff, clefs, key signatures, notes, accidentals, neumatic groups and their slurs, every bar and its marks |
 | **2a. Chant input** | Preprocessor with the GABC reader, report, direct inclusion |
 | **2b. Chant setting** | Lyrics, stanzas, recitation and the parts of psalm tones, alignment, spacing, breaking, *custos* |
 | **2c. Version 0.x** | Examples, transcription guide, known limits, editing tests |
-| **3. Rhythm** | Measures, stems, beams, tuplets, slurs |
+| **3. Rhythm** | Measures, stems, beams, tuplets, the other slurs |
 | **4a. SATB** | Simultaneous voices, on two and on four staves |
 | **4b. Organ** | Brace, divisions on the vocal staff only by default, accompaniment of free chant |
 | **5. Version 1.0** | Manual, CTAN packages (`utqueant` and one per font), `texlive-nix` integration |
@@ -354,6 +371,11 @@ On 2026-12-26, unless the decision has another date.
 | A25 | Subtitle (2026-12-27) | "Modern music notation for LuaLaTeX, at home with chant" |
 | A26 | Model edition (2026-12-27) | [*Nova Organi Harmonia*](references/nova-organi-harmonia.md), for spacing and signs |
 | A27 | Place of the lyrics (2026-12-27) | Below the singer's staff, unlike the model edition |
+| A28 | Sign of a neume (2026-12-27) | A slur over each group of two or more notes, by default; it can be turned off. The notes stay close together in both cases |
+| A29 | Bars of the organ staves (2026-12-27) | They do not repeat the divisions of the vocal staff (A7). A *finalis* gives a double bar and every other division a single one, drawn through both organ staves |
+| A30 | Distances (2026-12-27) | About ten pages of the model edition are measured first; the maintainer then approves the values |
+| A31 | *Minima* (2026-12-27) | From +1.2 to +2.8 on five lines, as in the model edition |
+| A32 | *Quilisma* (2026-12-27) | A zigzag sign, in phase 2a |
 | S1 | Notes | `{g'4}`: the number is the duration |
 | S2 | Syllables | `\utqueantsyl` is the shorthand, `\utqueantsyllable` the linked element |
 | S3 | Bar type | Mandatory argument: `{minima}` |
@@ -373,10 +395,10 @@ On 2026-12-26, unless the decision has another date.
 
 | | Rule in use | How to validate it |
 |---|---|---|
-| V1 | *Minor* from −1.5 to +1.5 and *minimis* above the staff, with `compact` as an option | Compare both styles with modern editions |
+| V1 | *Minor* from −1.5 to +1.5 and *minimis* above the staff, with `compact` as an option. The *minima* is decided (A31) | Compare both styles with modern editions |
 | V2 | Vowel inside a ligature: the font's division or an estimate | Compare `fi` with and without the ligature, blind |
 | V3 | Dominican bars keep the line number from four to five lines | Opinion of chant editors |
-| V4 | Neumes shown by proximity only, slurs optional | Compare both transcriptions side by side |
+| V4 | Neumes shown by slurs and proximity, with proximity only as an option (A28) | Compare both transcriptions side by side |
 | V5 | Distances around bars, inside and between neumatic groups, and between groups and syllables, which now differ little (section 5) | Measure printed editions in modern notation |
 
 ## 10. Outside 1.0
@@ -385,7 +407,7 @@ Tablature, percussion, chord diagrams, part extraction, MIDI, MusicXML and MEI, 
 
 ## 11. What works today
 
-**Engraved:** one free-rhythm voice on one staff, with its clef and key signature, neumatic groups, all chant divisions, `single`, `double` and `final` bars, marks on bars, several stanzas, vowel centring, hyphens, reciting notes, justification and global line breaking.
+**Engraved:** one free-rhythm voice on one staff, with its clef and key signature, neumatic groups with their slurs, all chant divisions, `single`, `double` and `final` bars, marks on bars, several stanzas, vowel centring, hyphens, reciting notes, justification and global line breaking.
 
 **Read and checked, but not engraved:** measured music, several staves, two voices per staff, chords and rests. Trying to engrave them is an error.
 
@@ -394,7 +416,7 @@ Tablature, percussion, chord diagrams, part extraction, MIDI, MusicXML and MEI, 
 - the preprocessor and any GABC input (phase 2a);
 - clef and key changes inside a score, repeat bars and alternative text (phase 1);
 - `bar-text-offset=flexible`, elisions with `~`, melisma extenders and *custos* (phase 2b);
-- slurs over neumes, liquescence, *quilisma* and other special note shapes;
+- slurs between syllables, liquescence, *quilisma* and other special note shapes;
 - the parts of a psalm tone (phase 2b), for which there is an approved [design](proposals/psalmody.md);
 - the font's own division of ligatures: only the estimate is implemented;
 - `affinity`, `span` and `ink-center` are accepted but make no difference yet, because no bar has two variants or repeat dots and only one staff is engraved.

@@ -11,6 +11,7 @@ local pitch = require("utqueant.pitch")
 local keys = require("utqueant.keys")
 local spacing = require("utqueant.spacing")
 local breaking = require("utqueant.breaking")
+local slur = require("utqueant.slur")
 
 local M = {}
 
@@ -31,6 +32,10 @@ M.defaults = {
   accidental_gap = 0.2,
   mark_gap = 0.6, stack_gap = 0.35,
   lyric_gap = 0.7, stanza_gap = 0.25,
+  -- Where a line break cuts a slur: the second part begins this far before the
+  -- place where the music may start. A cut end is this far above the middle
+  -- between the note beside it and the highest one of the group on the line.
+  slur_start = 0.8, slur_cut = 0.5,
   -- A loose line is better than a group cut in two; only a line with next to
   -- nothing in it is worse.
   break_word = 120, break_syllable = 200, break_group = 600, break_neume = 5000,
@@ -143,6 +148,9 @@ local function build_columns(voice, options)
         link = neume == before and "neume" or "group"
       end
       column.link = links[link]
+      -- one slur covers a note and the one before it; a reciting note has none
+      column.slurred = options.neume_style ~= "spacing" and link == "neume"
+        and previous ~= nil and previous.kind == "note" and previous.event.role ~= "recite" and event.role ~= "recite"
       local pad = d[column.link.pad]
       if previous and previous.kind == "bar" then pad = d.bar_pad end
       column.lanes.staff = { left = column.left, right = column.half, pad = pad }
@@ -302,6 +310,64 @@ local function draw_bar(list, column, x)
   end
 end
 
+-- The slurs of a system: one for each group of two or more notes, or for the
+-- part of it on this line. A cut group has a note on another line, so even a
+-- single note may have a part of a slur here.
+local function find_slurs(columns, first, last, xs, width, options)
+  local d, font = options.metrics, options.font
+  local found = {}
+  local style = {
+    endpoint = font.defaults.slurEndpointThickness, midpoint = font.defaults.slurMidpointThickness,
+    lines = { -2, -1, 0, 1, 2 },
+  }
+  local extension, thickness = font.defaults.legerLineExtension, font.defaults.legerLineThickness / 2
+  local from = first
+  while from <= last do
+    local to = from
+    while to < last and columns[to + 1].slurred do to = to + 1 end
+    local cut_left = columns[from].slurred -- only the first column can be
+    local cut_right = to == last and columns[to + 1] and columns[to + 1].slurred
+    if to > from or cut_left or cut_right then
+      local obstacles, tops, highest = {}, {}, -math.huge
+      for k = from, to do
+        local column, x = columns[k], xs[k]
+        local y = column.positions[1]
+        local top = y + column.box.top
+        local function add(glyph, at) -- at: origin of the glyph
+          for _, step in ipairs(font:tops(glyph)) do
+            obstacles[#obstacles + 1] = { x1 = at + step.x1, x2 = at + step.x2, top = y + step.top }
+          end
+        end
+        add(column.glyph, x - column.half - column.box.left)
+        if math.abs(y) >= 3 then -- the highest ledger line
+          local line = (y > 0 and math.floor(y) or -3) + thickness
+          obstacles[#obstacles + 1] = { x1 = x - column.half - extension, x2 = x + column.half + extension, top = line }
+          top = math.max(top, line)
+        end
+        local sign = column.accidentals[1]
+        if sign then add(sign.name, x + sign.x) end
+        tops[k], highest = top, math.max(highest, top)
+      end
+      local left = { x = xs[from], top = tops[from] }
+      local right = { x = xs[to], top = tops[to] }
+      if cut_left then left = { x = options.prefix.start - d.slur_start, top = (tops[from] + highest) / 2 + d.slur_cut, cut = true } end
+      if cut_right then
+        right = { x = width, top = (tops[to] + highest) / 2 + d.slur_cut, cut = true }
+        -- a head at the margin leaves little room
+        if from == to and not cut_left then left.x = xs[from] - columns[from].half + style.endpoint end
+      end
+      local curve = slur.fit(left, right, obstacles, style)
+      curve.op, curve.role = "curve", "slur"
+      curve.note, curve.last = columns[from].event.id, columns[to].event.id
+      curve.neume = columns[from].event.neume and columns[from].event.neume.name
+      curve.cut_left, curve.cut_right = cut_left or nil, cut_right or nil
+      found[#found + 1] = curve
+    end
+    from = to + 1
+  end
+  return found
+end
+
 local function draw_system(columns, first, last, xs, width, options, stanzas)
   local d, font = options.metrics, options.font
   local list = {}
@@ -355,6 +421,17 @@ local function draw_system(columns, first, last, xs, width, options, stanzas)
     end
   end
 
+  for _, curve in ipairs(find_slurs(columns, first, last, xs, width, options)) do
+    list[#list + 1] = curve
+    top, bottom = math.max(top, curve.top), math.min(bottom, curve.bottom)
+    objects[#objects + 1] = { name = "a slur", x1 = curve.x1, x2 = curve.x2, curve = curve }
+  end
+  -- highest and lowest ink of an object from x1 to x2
+  local function extent(object, x1, x2)
+    if object.curve then return slur.extent(object.curve, x1, x2) end
+    if object.x1 < x2 and object.x2 > x1 then return object.top, object.bottom end
+  end
+
   -- Marks above and below, stacked in input order. With place=auto a mark goes
   -- beyond everything it would touch; a place chosen by the user is kept, with
   -- a warning.
@@ -377,16 +454,15 @@ local function draw_system(columns, first, last, xs, width, options, stanzas)
             edge = stack.edge + direction * d.stack_gap
           elseif mark.place == "bar-tip" then
             edge = tip + direction * d.mark_gap
-          elseif fixed then
-            edge = direction * (2 + d.mark_gap)
-          else
+          else -- beyond the staff and the mark's own bar; auto may go further
             edge = direction * (math.max(2, direction * tip) + d.mark_gap)
           end
           if not fixed then
             for _, object in ipairs(objects) do
               local space = object.space or 0
-              if object.x1 - space < x2 and object.x2 + space > x1 then
-                local limit = (up and object.top or object.bottom) + direction * (object.gap or d.mark_gap)
+              local high, low = extent(object, x1 - space, x2 + space)
+              if high then
+                local limit = (up and high or low) + direction * (object.gap or d.mark_gap)
                 edge = direction * math.max(direction * edge, direction * limit)
               end
             end
@@ -394,8 +470,8 @@ local function draw_system(columns, first, last, xs, width, options, stanzas)
           local y = mark.height or (up and edge + text.depth or edge - text.height)
           if fixed then
             for _, object in ipairs(objects) do
-              if object.x1 < x2 and object.x2 > x1 and object.top > y - text.depth
-                and object.bottom < y + text.height then
+              local high, low = extent(object, x1, x2)
+              if high and high > y - text.depth and low < y + text.height then
                 options.warn(mark.origin, ("the mark '%s' at the fixed place %s touches %s")
                   :format(mark.id, mark.place, object.name))
                 break
@@ -469,8 +545,8 @@ local function draw_system(columns, first, last, xs, width, options, stanzas)
   return { ops = list, top = top, bottom = bottom, width = width }
 end
 
--- options: width, font (smufl), hyphens, bar_style, centering, ragged_last,
--- warn(origin, message). Returns a list of systems, or nil and an error.
+-- options: width, font (smufl), hyphens, bar_style, neume_style, centering,
+-- ragged_last, warn(origin, message). Returns a list of systems, or nil and an error.
 function M.score(score, options)
   if score.mode ~= "free" then
     return nil, { message = "mode=measured is read and checked, but not engraved yet" }

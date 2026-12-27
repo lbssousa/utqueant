@@ -5,7 +5,8 @@
 --
 -- Positions are in staff spaces; 0 is the centre line. With N lines,
 -- h = (N - 1) / 2 is the position of the top line. The chant heights follow
--- Gregorio's fonts for five lines, rounded (see docs/SPECIFICATION.md).
+-- Gregorio's fonts for five lines, rounded, except for the minima, which
+-- follows the model edition (see docs/SPECIFICATION.md).
 
 local M = {}
 
@@ -33,7 +34,7 @@ define("minor", {
 })
 define("minima", {
   strokes = 1, penalty = 60,
-  range = function(h) return h - 0.5, h + 0.5 end,
+  range = function(h) return h - 0.8, h + 0.8 end,
 })
 define("minimis", {
   strokes = 1, penalty = 60,
