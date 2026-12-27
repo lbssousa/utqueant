@@ -70,6 +70,7 @@ end
 function M.staff(t) score:add_staff(blank_to_nil(t)) end
 function M.voice(t) score:add_voice(blank_to_nil(t)) end
 function M.clef(name) score:set_clef(name, origin()) end
+function M.key(value) score:set_key(value, origin()) end
 function M.note(t) score:add_note(blank_to_nil(t)) end
 function M.bar(t) return score:add_bar(blank_to_nil(t)) end
 

@@ -8,6 +8,7 @@
 
 local bars = require("utqueant.bars")
 local pitch = require("utqueant.pitch")
+local keys = require("utqueant.keys")
 local spacing = require("utqueant.spacing")
 local breaking = require("utqueant.breaking")
 
@@ -15,7 +16,8 @@ local M = {}
 
 -- Starting values, in staff spaces.
 M.defaults = {
-  clef_left = 0.5, clef_right = 1.2,
+  clef_left = 0.5, clef_right = 1.2, -- clef_right follows the signature, if there is one
+  key_left = 0.5, key_gap = 0.1,
   neume_gap = 0.55, syllable_gap = 1.6, word_gap = 2.4,
   neume_pad = 0.15, note_pad = 0.4,
   bar_before = 1.2, bar_after = 1.4, bar_pad = 0.5,
@@ -27,11 +29,33 @@ M.defaults = {
 }
 
 local accidentals = {
-  [-2] = "accidentalDoubleFlat", [-1] = "accidentalFlat",
+  [-2] = "accidentalDoubleFlat", [-1] = "accidentalFlat", [0] = "accidentalNatural",
   [1] = "accidentalSharp", [2] = "accidentalDoubleSharp",
 }
 
-local function note_column(note, font, clef, d)
+-- The clef and the key signature that begin every system: the glyphs, with the
+-- edges of their ink, and the place where the music may start.
+local function build_prefix(staff, font, d)
+  local glyphs = {}
+  local function add(name, x, y, role, label) -- x: left edge of the ink, or nil for the clef
+    local box = font:box(name)
+    x = x and x - box.left or d.clef_left
+    glyphs[#glyphs + 1] = {
+      name = name, x = x, y = y, role = role, label = label,
+      x1 = x + box.left, x2 = x + box.right, top = y + box.top, bottom = y + box.bottom,
+    }
+    return x + box.right
+  end
+  local clef = pitch.clefs[staff.clef]
+  local edge = add(clef.glyph, nil, clef.line, "clef", "the clef")
+  for i, sign in ipairs(keys.signature(staff.key, staff.clef)) do
+    edge = add(accidentals[sign.alter], edge + (i == 1 and d.key_left or d.key_gap), sign.y, "key", "the key signature")
+  end
+  return { glyphs = glyphs, start = edge + d.clef_right }
+end
+
+-- signs: alteration to print before each pitch, from keys.signs
+local function note_column(note, signs, font, clef, d)
   local head = note.role == "recite" and "noteheadDoubleWhole" or "noteheadBlack"
   local box = font:box(head)
   local half = (box.right - box.left) / 2
@@ -42,7 +66,7 @@ local function note_column(note, font, clef, d)
   local left = half
   for i, p in ipairs(note.pitches) do
     column.positions[i] = pitch.position(p, clef)
-    local name = accidentals[p.alter]
+    local name = accidentals[signs[i]]
     if name then
       local sign = font:box(name)
       column.accidentals[i] = { name = name, x = -half - d.accidental_gap - sign.right }
@@ -67,6 +91,7 @@ end
 local function build_columns(voice, options)
   local d, font, clef = options.metrics, options.font, voice.staff.clef
   local columns = {}
+  local signs = keys.signs(voice.events, voice.staff.key)
   local function hyphen_room(stanza)
     local hyphen = options.hyphens[stanza]
     return hyphen and hyphen.width + 2 * d.hyphen_pad or 0
@@ -83,7 +108,7 @@ local function build_columns(voice, options)
       if #event.pitches > 1 then
         return nil, { origin = event.origin, message = "chords are not supported yet when mode=free" }
       end
-      column = note_column(event, font, clef, d)
+      column = note_column(event, signs[event], font, clef, d)
       local same_syllable, starts_word = false, true
       for stanza, last in pairs(open) do
         if event.index <= last then same_syllable = true end
@@ -255,21 +280,16 @@ local function draw_system(columns, first, last, xs, width, options, stanzas)
   local d, font = options.metrics, options.font
   local list = {}
   local top, bottom = 2, -2
-  local clef = pitch.clefs[options.clef]
-  local clef_box = font:box(clef.glyph)
   local line = font.defaults.staffLineThickness / 2
   for y = -2, 2 do rule(list, 0, width, y - line, y + line, "staff") end
-  list[#list + 1] = { op = "glyph", name = clef.glyph, x = d.clef_left, y = clef.line, role = "clef" }
-  top = math.max(top, clef.line + clef_box.top)
-  bottom = math.min(bottom, clef.line + clef_box.bottom)
 
   -- ink the marks must not touch; gap and space keep two marks apart
-  local objects = {
-    {
-      name = "the clef", x1 = d.clef_left + clef_box.left, x2 = d.clef_left + clef_box.right,
-      top = clef.line + clef_box.top, bottom = clef.line + clef_box.bottom,
-    },
-  }
+  local objects = {}
+  for _, g in ipairs(options.prefix.glyphs) do
+    list[#list + 1] = { op = "glyph", name = g.name, x = g.x, y = g.y, role = g.role }
+    top, bottom = math.max(top, g.top), math.min(bottom, g.bottom)
+    objects[#objects + 1] = { name = g.label, x1 = g.x1, x2 = g.x2, top = g.top, bottom = g.bottom }
+  end
   for k = first, last do
     local column, x = columns[k], xs[k]
     if column.kind == "note" then
@@ -440,7 +460,6 @@ function M.score(score, options)
   options.metrics = setmetatable(options.metrics or {}, { __index = M.defaults })
   options.warn = options.warn or function() end
   options.hyphens = options.hyphens or {}
-  options.clef = voice.staff.clef
   local columns, problem = build_columns(voice, options)
   if not columns then return nil, problem end
 
@@ -462,8 +481,8 @@ function M.score(score, options)
   options.stanza_extents = extents
 
   local d = options.metrics
-  local clef_box = options.font:box(pitch.clefs[options.clef].glyph)
-  local starts = { staff = d.clef_left + clef_box.right + d.clef_right }
+  options.prefix = build_prefix(voice.staff, options.font, d)
+  local starts = { staff = options.prefix.start }
   local lines, column, needed = breaking.choose(columns, {
     target = options.width, starts = starts, ragged_last = options.ragged_last,
   })

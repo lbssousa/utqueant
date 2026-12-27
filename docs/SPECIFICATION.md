@@ -1,6 +1,6 @@
 # UtQueant: specification
 
-> **Status:** draft 9, 2026-12-27. Phase 0 is implemented; [section 11](#11-what-works-today) lists what works.
+> **Status:** draft 10, 2026-12-27. Phase 0 is implemented and phase 1 has begun; [section 11](#11-what-works-today) lists what works.
 > **Purpose:** the rules every part of the project follows. If another document disagrees, this one prevails.
 
 It consolidates three design plans, called alfa, beta and gama.
@@ -92,13 +92,14 @@ utqueant convert kyrie.gabc -o kyrie.utq.tex --report kyrie.json
 
 | Command | Keys | Short name |
 |---|---|---|
-| `\utqueantstaff[...]` | `id`, `clef` | |
+| `\utqueantstaff[...]` | `id`, `clef`, `key` | |
 | `\utqueantvoice[...]` | `id`, `staff` | |
 | `\utqueantnote[...]{g'}` | `id`, `voice`, `role` | |
 | `\utqueantsyllable[...]{Glo-}` | `note`, `last`, `stanza` | |
 | `\utqueantbar[...]{minima}` | `id`, `voice`, `span` | |
 | `\utqueantmark[...]{†}` | `id`, `bar`, `side`, `align`, `place`, `affinity` | |
 | `\utqueantclef{treble}` | | `\clef` |
+| `\utqueantkey{-1}` | | `\key` |
 | `\utqueantsyl[...]{Glo-}{g' a'}` | `voice`, `role` | `\syl` |
 | `\utqueantscorebar[...]{minima}` | `id`, `voice`, `span`, `above`, `below`, `align`, `place`, `affinity` | `\scorebar` |
 | `\utqueantnewbar{name}{...}` | `from`, `to`, `strokes`, `style`, `base` | |
@@ -109,6 +110,7 @@ Rules:
 
 - **Without `voice=`**, an element belongs to the last voice declared. Without any declaration, a treble staff with one voice is created.
 - **[D] `\clef`** applies to the staff of the last voice declared, or to a staff declared after that voice.
+- **[P] `\key`** follows the same rule and does the same as `key=`. Section 2.3 explains the value.
 - **[P] Syllables arrive already divided.** A final hyphen, as in `Glo-`, says that the word continues; the engine draws the hyphens itself, after justification.
 - **[P] Melismas:** the syllable points to its first note and `last=` gives the final one. `\syl` does this by itself.
 - **[P] Errors:** a repeated identifier, a missing reference or a link to the wrong kind of element stops the score and reports the line.
@@ -124,6 +126,15 @@ Rules:
 - Accidentals are suffixes: `fis` (sharp), `bes` (flat), `fisis`, `beses`.
 - Dots follow the number: `g'4.`. Rests are `r4`. Chords are `<c' e'>2`.
 - Inside one `\syl`, a duration carries over to the next notes: `{a'8 b'}`.
+
+**[P]** Key signatures:
+
+- The key is a whole number from −7 to 7: positive for sharps, negative for flats, 0 or absent for none. It names no tonic and no mode, because chant is modal. Any other value is an error, also with `render=false`.
+- It is given before the first note or bar of the staff. Later it is an error, and so is a key on a staff that no voice uses.
+- Every system shows the signature after the clef, in the conventional order and octaves of each clef. In the tenor clef, the sharps start on the second line from the bottom.
+- The distances are 0.5 staff spaces from the clef, 0.1 between signs and 1.2 before the music, measured on the ink. Marks with `place=auto` and the lyrics clear the signature as they clear the clef.
+- Note names stay absolute, as in LilyPond: with `key=2`, F sharp is still written `fis`, and `f` is F natural.
+- A note shows a sign when its alteration differs from the signature, and only then: with `key=2`, `f` shows a natural and `fis` shows nothing. Every such note shows its sign, each time. How long an accidental stays valid is still to be decided.
 
 ### 2.4 Settings
 
@@ -206,7 +217,7 @@ Measured music uses `single`, `double` and `final`; `invisible` draws nothing.
 - **[D]** A mark with a place chosen by the user stays there, with a warning if it collides, as for `pitch(y)`.
 - **[D]** A mark above or below never passes the right margin: its bar moves back or the line breaks elsewhere.
 - **[D]** A mark above or below never starts before the line, on any line. The spacing and the breaks reserve the room, and the mark stays centred on its bar.
-- **[P]** A mark wider than the whole line cannot follow the last two rules: it gets no room and gives a warning.
+- **[D]** A mark wider than the whole line cannot follow the last two rules: it gets no room and gives a warning.
 - `†` and `*` above the bar are always centred on it.
 
 ## 4. Lyrics
@@ -240,9 +251,9 @@ Measured music uses `single`, `double` and `final`; `invisible` draws nothing.
 | Phase | Delivers |
 |---|---|
 | **0. Proofs** | LaTeX commands, model, corpus of ten pieces, prototype with staff, lyrics and *minima* |
-| **1. Base and bars** | Fonts, staff, clefs, notes, accidentals, every bar and its marks |
+| **1. Base and bars** | Fonts, staff, clefs, key signatures, notes, accidentals, neumatic groups, every bar and its marks |
 | **2a. Chant input** | Preprocessor with the GABC reader, report, direct inclusion |
-| **2b. Chant setting** | Lyrics, stanzas, recitation, alignment, spacing, breaking, *custos* |
+| **2b. Chant setting** | Lyrics, stanzas, recitation and the parts of psalm tones, alignment, spacing, breaking, *custos* |
 | **2c. Version 0.x** | Examples, transcription guide, known limits, editing tests |
 | **3. Rhythm** | Measures, stems, beams, tuplets, slurs |
 | **4a. SATB** | Simultaneous voices, on two and on four staves |
@@ -293,6 +304,8 @@ On 2026-12-26, unless the decision has another date.
 | A16 | Collisions with `place=auto` (2026-12-27) | The mark moves away from the staff, not sideways |
 | A17 | Collisions with a place chosen by the user (2026-12-27) | The mark stays there, with a warning |
 | A18 | Staff changed by `\clef` (2026-12-27) | That of the last voice declared, or a staff declared after that voice |
+| A19 | Mark wider than the whole line (2026-12-27) | It passes the margins, with a warning |
+| A20 | Neumatic groups (2026-12-27) | Moved forward from phase 2b to phase 1 |
 | S1 | Notes | `{g'4}`: the number is the duration |
 | S2 | Syllables | `\utqueantsyl` is the shorthand, `\utqueantsyllable` the linked element |
 | S3 | Bar type | Mandatory argument: `{minima}` |
@@ -323,15 +336,17 @@ Tablature, percussion, chord diagrams, part extraction, MIDI, MusicXML and MEI, 
 
 ## 11. What works today
 
-**Engraved:** one free-rhythm voice on one staff, all chant divisions, `single`, `double` and `final` bars, marks on bars, several stanzas, vowel centring, hyphens, reciting notes, justification and global line breaking.
+**Engraved:** one free-rhythm voice on one staff, with its clef and key signature, all chant divisions, `single`, `double` and `final` bars, marks on bars, several stanzas, vowel centring, hyphens, reciting notes, justification and global line breaking.
 
 **Read and checked, but not engraved:** measured music, several staves, two voices per staff, chords and rests. Trying to engrave them is an error.
 
 **Not there yet:**
 
 - the preprocessor and any GABC input (phase 2a);
-- key signatures and the validity of accidentals: for now every altered note shows its sign (phase 1);
-- clef changes, repeat bars and alternative text (phase 1);
-- `bar-text-offset=flexible`, elisions with `~`, melisma extenders, *custos* and grouping several neumes in one syllable (phase 2b);
+- the validity of accidentals: for now every note that differs from the key signature shows its sign (phase 1);
+- clef and key changes inside a score, repeat bars and alternative text (phase 1);
+- `bar-text-offset=flexible`, elisions with `~`, melisma extenders and *custos* (phase 2b);
+- several neumatic groups in one syllable (phase 1);
+- the parts of a psalm tone (phase 2b), for which there is a [proposal](proposals/psalmody.md);
 - the font's own division of ligatures: only the estimate is implemented;
 - `affinity`, `span` and `ink-center` are accepted but make no difference yet, because no bar has two variants or repeat dots and only one staff is engraved.

@@ -8,6 +8,7 @@
 
 local fraction = require("utqueant.fraction")
 local pitch = require("utqueant.pitch")
+local keys = require("utqueant.keys")
 local bars = require("utqueant.bars")
 
 local M = {}
@@ -72,7 +73,9 @@ function Score:add_staff(t)
     self:fail(t.origin, "unknown clef '%s'", clef)
     clef = "treble"
   end
-  local staff = self:register({ clef = clef, origin = t.origin }, "staff", t.id)
+  local key, message = keys.parse(t.key or 0)
+  if not key then self:fail(t.origin, "%s", message) end
+  local staff = self:register({ clef = clef, key = key or 0, origin = t.origin }, "staff", t.id)
   if staff then
     self.staves[#self.staves + 1] = staff
     self.current_staff, self.current_voice = staff, nil
@@ -97,18 +100,28 @@ function Score:voice_for(id, origin)
   return self.current_voice or self:add_voice { origin = origin }
 end
 
--- \clef: the clef of the staff of the last voice declared, or of a staff
--- declared after it; only before the staff's first event
-function Score:set_clef(clef, origin)
-  if not pitch.clefs[clef] then return self:fail(origin, "unknown clef '%s'", clef) end
+-- \clef and \key: a property of the staff of the last voice declared, or of a
+-- staff declared after it; only before the staff's first event
+function Score:set_on_staff(name, value, origin)
   local staff = self.current_voice and self.current_voice.staff or self.current_staff
-  if not staff then return self:add_staff { clef = clef, origin = origin } end
+  if not staff then return self:add_staff { [name] = value, origin = origin } end
   for _, voice in ipairs(self.voices) do
     if voice.staff == staff and #voice.events > 0 then
-      return self:fail(origin, "clef changes inside a staff are not supported yet")
+      return self:fail(origin, "%s changes inside a staff are not supported yet; give the %s before the first note or bar", name, name)
     end
   end
-  staff.clef = clef
+  staff[name] = value
+end
+
+function Score:set_clef(clef, origin)
+  if not pitch.clefs[clef] then return self:fail(origin, "unknown clef '%s'", clef) end
+  return self:set_on_staff("clef", clef, origin)
+end
+
+function Score:set_key(text, origin)
+  local key, message = keys.parse(text)
+  if not key then return self:fail(origin, "%s", message) end
+  return self:set_on_staff("key", key, origin)
 end
 
 function Score:append_note(parsed, t)
@@ -238,6 +251,14 @@ function Score:finish()
       self:fail(mark.origin, "the mark points to stanza %d, but the score has %d", mark.stanza, self.stanzas)
     end
   end
+  -- such a key would be lost: another staff was declared for the music
+  local sung = {}
+  for _, voice in ipairs(self.voices) do sung[voice.staff] = true end
+  for _, staff in ipairs(self.staves) do
+    if staff.key ~= 0 and not sung[staff] then
+      self:fail(staff.origin, "the staff '%s' has a key signature, but no voice uses it; give the key to the staff of the music", staff.id)
+    end
+  end
   if self.mode == "measured" then
     for _, voice in ipairs(self.voices) do
       local time = fraction.new(0)
@@ -274,7 +295,9 @@ end
 -- A plain description, for tests and diagnostics.
 function Score:describe()
   local out = { mode = self.mode, staves = {}, voices = {} }
-  for i, staff in ipairs(self.staves) do out.staves[i] = { id = staff.id, clef = staff.clef } end
+  for i, staff in ipairs(self.staves) do
+    out.staves[i] = { id = staff.id, clef = staff.clef, key = staff.key ~= 0 and staff.key or nil }
+  end
   for i, voice in ipairs(self.voices) do
     local events = {}
     for j, event in ipairs(voice.events) do

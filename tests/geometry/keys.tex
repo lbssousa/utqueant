@@ -1,0 +1,51 @@
+% Key signatures; keys.lua measures the PDF and has the expected values, in
+% the same order.
+\documentclass{article}
+\pdfvariable compresslevel=0 \pdfvariable objcompresslevel=0
+\usepackage[a4paper,margin=20mm]{geometry}
+\usepackage{fontspec}\setmainfont{EB Garamond}
+\ifdefined\musicfont\else\def\musicfont{Bravura}\fi
+\usepackage{utqueant}
+\edef\setup{\noexpand\utqueantsetup{music-font=\musicfont}}\setup
+\pagestyle{empty}\parindent0pt
+% #1: clef, #2: key, #3: note, eight times in a narrow column
+\newcommand\narrow[3]{\begin{minipage}{36mm}\begin{utqueant}
+  \utqueantstaff[clef=#1, key=#2]
+  \syl{a}{#3} \syl{a}{#3} \syl{a}{#3} \syl{a}{#3} \syl{a}{#3} \syl{a}{#3} \syl{a}{#3} \syl{a}{#3}
+\end{utqueant}\end{minipage}\par}
+\begin{document}
+% 1 to 10. every sign in every clef
+\narrow{treble}{7}{ais'} \narrow{treble}{-7}{aes'}
+\narrow{treble_8}{7}{ais} \narrow{treble_8}{-7}{aes}
+\narrow{bass}{7}{cis} \narrow{bass}{-7}{ces}
+\narrow{alto}{7}{bis} \narrow{alto}{-7}{bes}
+\narrow{tenor}{7}{gis} \narrow{tenor}{-7}{ges}
+% 11. a column with room for little more than the signature
+\begin{minipage}{24mm}\begin{utqueant}
+  \key{7} \syl{a}{ais'} \syl{a}{ais'} \syl{a}{a'}
+\end{utqueant}\end{minipage}\par
+% 12 to 15. the signs of the notes
+\begin{utqueant}
+  \key{2} \syl{a}{fis'} \syl{a}{f'} \syl{a}{f'} \syl{a}{cis''} \syl{a}{c''} \syl{a}{g'} \syl{a}{bes'} \syl{a}{fisis'} \syl{a}{fis'}
+\end{utqueant}
+\begin{utqueant}
+  \clef{bass} \key{-3} \syl{a}{b,} \syl{a}{bes,} \syl{a}{ees} \syl{a}{e} \syl{a}{aes} \syl{a}{a} \syl{a}{beses,} \syl{a}{fis}
+\end{utqueant}
+\begin{utqueant}
+  \key{0} \syl{a}{f'} \syl{a}{fis'} \syl{a}{bes'}
+\end{utqueant}
+\begin{utqueant}
+  \key{-1} \clef{tenor} \syl{a}{bes} \syl{a}{b}
+\end{utqueant}
+% 16 and 17. marks and lyrics near the signature, on the first line and on the second
+\newcommand\marked[1]{\syl{Quemadmodum}{#1} \scorebar[above=Repetitur antiphona tota usque, below=Repetitur antiphona tota usque]{maior} \syl{a}{#1}}
+\newcommand\twice[3]{\begin{minipage}{58mm}\begin{utqueant}[lyric-centering=syllable]
+  \clef{#1} \key{#2} \marked{#3} \syl{a}{#3} \syl{a}{#3} \syl{a}{#3} \scorebar{finalis} \marked{#3}
+\end{utqueant}\end{minipage}\par}
+\twice{treble}{7}{ais'}
+\twice{bass}{-7}{ces}
+% 18. lyrics alone, without marks to push them down
+\begin{utqueant}[lyric-centering=syllable]
+  \clef{bass} \key{-7} \syl{Quemadmodum}{ces}
+\end{utqueant}
+\end{document}

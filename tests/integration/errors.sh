@@ -49,10 +49,20 @@ expect stroke "has no stroke 2" "$(env "\\syl{a}{g'4}\\scorebar[above=x,align=st
 expect strokes "needs a number in 'strokes', not 'two'" '\utqueantnewbar{odd}{strokes=two}'
 expect style "unknown style 'dashed'" '\utqueantnewbar{odd}{style=dashed}'
 expect silent "the score has no notes" "$(env '\utqueantstaff[id=a]\utqueantvoice[id=v]')"
+keyrange="the key must be a whole number from -7 (seven flats) to 7 (seven sharps), not"
+expect keyhigh "$keyrange '8'" "$(env "\\key{8}\\syl{a}{g'}")"
+expect keyword "$keyrange 'd-major'" "$(env "\\utqueantstaff[key=d-major]\\syl{a}{g'}" '[render=false]')"
+expect keyhalf "$keyrange '1.5'" "$(env "\\utqueantkey{1.5}\\syl{a}{g'}" '[render=false]')"
+expect keylate "key changes inside a staff are not supported yet" "$(env "\\syl{a}{g'}\\key{2}\\syl{a}{g'}")"
+expect keystaff "has a key signature, but no voice uses it" "$(env "\\syl{a}{g'}\\utqueantstaff[key=2]")"
+expect keyoutside "only works inside" '\utqueantkey{2}'
+expect keywide "needs" "\\begin{minipage}{20mm}$(env "\\key{7}\\syl{a}{gis'}")\\end{minipage}"
+warns keywide "" "\\begin{minipage}{20mm}$(env "\\syl{a}{gis'}")\\end{minipage}"
+warns keyplace "at the fixed place pitch(1) touches the key signature" "$(env "\\key{7}\\syl{a}{gis'}\\scorebar[above=not the clef,place=pitch(1)]{maior}\\syl{a}{gis'}")"
 warns wide "but the line has" "\\begin{minipage}{30mm}$(env "\\syl{a}{g'}\\scorebar[above=A mark that is much wider than this line]{maior}\\syl{a}{g'}")\\end{minipage}"
 warns left "" "$(env "\\syl{a}{g'}\\scorebar[above=A mark much wider than this]{maior}\\syl{a}{g'}")"
 warns pitch "at the fixed place pitch(3) touches" "$(env "\\syl{a}{g'}\\syl{a}{g'}\\scorebar[above=wide mark,place=pitch(3)]{maior}\\syl{a}{bes''}")"
 warns none "" "$(env "\\syl{a}{g'}\\syl{a}{g'}\\scorebar[above=wide mark]{maior}\\syl{a}{bes''}")"
 warns base "" "\\utqueantnewbar{mine}{base=dominican(1)}$(env "\\syl{a}{g'}\\scorebar{mine}")"
-[ "$failures" = 0 ] && echo "errors: 22 errors and 5 warnings, 0 failures"
+[ "$failures" = 0 ] && echo "errors: 29 errors and 7 warnings, 0 failures"
 exit "$failures"

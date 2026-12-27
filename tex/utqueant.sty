@@ -94,7 +94,7 @@
 % ---- keys of the commands -----------------------------------------------
 
 \clist_map_inline:nn
-  { id, clef, staff, voice, role, stanza, note, last, type, span, bar, side, align, place, affinity,
+  { id, clef, key, staff, voice, role, stanza, note, last, type, span, bar, side, align, place, affinity,
     from, to, strokes, style, base }
   { \tl_new:c { l__utqueant_key_ #1 _tl } }
 
@@ -114,7 +114,7 @@
 \cs_new:Npn \__utqueant_field:n #1
   { ["#1"] = \exp_args:Nc \__utqueant_q:N { l__utqueant_key_ #1 _tl } , }
 
-\__utqueant_command_keys:nn { staff }    { id, clef }
+\__utqueant_command_keys:nn { staff }    { id, clef, key }
 \__utqueant_command_keys:nn { voice }    { id, staff }
 \__utqueant_command_keys:nn { note }     { id, voice, role }
 \__utqueant_command_keys:nn { syllable } { stanza, note, last }
@@ -210,6 +210,12 @@
       { \lua_now:e { utqueant.clef( \__utqueant_q:n {#1} ) } }
   }
 
+\NewDocumentCommand \utqueantkey { m }
+  {
+    \__utqueant_inside:Nn \utqueantkey
+      { \lua_now:e { utqueant.key( \__utqueant_q:n {#1} ) } }
+  }
+
 \NewDocumentCommand \utqueantsyl { O{} m m }
   {
     \__utqueant_inside:Nn \utqueantsyl
@@ -291,6 +297,7 @@
     \lua_now:n { utqueant.hyphen() }
     % local names; the previous meanings return when the environment ends
     \cs_set_eq:NN \clef \utqueantclef
+    \cs_set_eq:NN \key \utqueantkey
     \cs_set_eq:NN \syl \utqueantsyl
     \cs_set_eq:NN \scorebar \utqueantscorebar
     \hbox_set:Nw \l__utqueant_body_box

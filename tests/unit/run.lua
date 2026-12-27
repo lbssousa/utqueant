@@ -1,6 +1,7 @@
 local T = dofile((os.getenv("UTQUEANT_ROOT") or ".") .. "/tests/lib.lua")
 local json = require("utqueant.json")
 local pitch = require("utqueant.pitch")
+local keys = require("utqueant.keys")
 local bars = require("utqueant.bars")
 local model = require("utqueant.model")
 local spacing = require("utqueant.spacing")
@@ -26,6 +27,47 @@ T.equal(#pitch.parse_list("<g b> a'"), 2, "a chord with spaces is one note")
 for _, bad in ipairs { "h'", "g'3", "g'4x", "4", "", "g',", "<>" } do
   T.check(not pitch.parse(bad), "'" .. bad .. "' must be rejected")
 end
+
+-- key signatures
+for text, key in pairs { ["0"] = 0, ["7"] = 7, ["-7"] = -7, [" +3 "] = 3, ["-0"] = 0 } do
+  T.equal(keys.parse(text), key, "the key '" .. text .. "'")
+end
+for _, bad in ipairs { "", "8", "-8", "1.5", "2.0", "0x2", "1e0", "d", "2 sharps", "--1", "99999999999999999999" } do
+  local key, message = keys.parse(bad)
+  T.check(not key and message:find("not '" .. bad .. "'", 1, true), "the key '" .. bad .. "' must be rejected")
+end
+local sharps, flats = "fcgdaeb", "beadgcf"
+for clef, info in pairs(pitch.clefs) do
+  T.equal(#keys.signature(0, clef), 0, clef .. ": no signature")
+  for key = -7, 7 do
+    local signs, letters = keys.signature(key, clef), ""
+    for _, sign in ipairs(signs) do
+      letters = letters .. ("cdefgab"):sub((info.center + 2 * sign.y) % 7 + 1):sub(1, 1)
+      T.equal(sign.alter, key > 0 and 1 or -1, clef .. ": kind of sign")
+      T.check(math.abs(sign.y) <= 2.5, clef .. ": a sign off the staff")
+    end
+    T.equal(letters, (key > 0 and sharps or flats):sub(1, math.abs(key)), ("%s: order for %d"):format(clef, key))
+  end
+end
+-- which notes show a sign: only those that differ from the signature, each time
+local function shown(key, text)
+  local events, out = {}, {}
+  for i, note in ipairs(pitch.parse_list(text)) do
+    events[i] = { kind = "note", pitches = note.pitches }
+  end
+  table.insert(events, 2, { kind = "bar" })
+  local signs = keys.signs(events, key)
+  for _, event in ipairs(events) do
+    for i in ipairs(event.pitches or {}) do out[#out + 1] = tostring(signs[event][i] or "-") end
+  end
+  return table.concat(out, " ")
+end
+T.equal(shown(0, "f fis bes b beses"), "- 1 -1 - -2", "signs without a signature")
+T.equal(shown(2, "fis f f' fis' cis c g gis fisis fes"), "- 0 0 - - 0 - 1 2 -1", "signs with two sharps")
+T.equal(shown(-3, "bes b ees' e' aes a beses d"), "- 0 - 0 - 0 -2 -", "signs with three flats")
+T.equal(shown(7, "c cis b bis"), "0 - 0 -", "signs with seven sharps")
+T.equal(shown(-7, "c ces f fes"), "0 - 0 -", "signs with seven flats")
+T.equal(shown(1, "<d f> <d fis>"), "- 0 - -", "signs of chords")
 
 -- bars: both ends, on five and four lines
 local defaults = { thinBarlineThickness = 0.16, thickBarlineThickness = 0.5, barlineSeparation = 0.4, thinThickBarlineSeparation = 0.4 }
@@ -103,6 +145,33 @@ T.equal(s.ids.a.clef .. " " .. s.ids.b.clef, "bass treble", "the clef of the las
 s:add_staff { id = "c" }
 s:set_clef("alto")
 T.equal(s.ids.a.clef .. " " .. s.ids.c.clef, "bass alto", "the clef of a staff declared after the voice")
+-- the key follows the same rule, and is never lost
+s = score()
+s:add_staff { id = "a", key = "1" }
+s:add_staff { id = "b" }
+s:add_voice { id = "v", staff = "a" }
+s:set_key("-2")
+T.equal(s.ids.a.key .. " " .. s.ids.b.key, "-2 0", "the key of the last voice's staff")
+s:add_staff { id = "c" }
+s:set_key("3")
+T.equal(s.ids.a.key .. " " .. s.ids.c.key, "-2 3", "the key of a staff declared after the voice")
+s:set_key("9")
+T.check(#s.errors == 1 and s.ids.c.key == 3, "a wrong key is an error")
+s:set_key("0")
+T.check(s:finish() == false and #s.errors == 1, "a staff without a voice and without a key is accepted")
+s = score()
+s:add_bar { type = "maior" }
+s:set_key("2")
+T.check(#s.errors == 1 and s.errors[1].message:find("key changes", 1, true), "a key after the first bar")
+s = score()
+s:set_key("2")
+s:add_staff { id = "music" }
+s:add_note { text = "g'" }
+T.check(not s:finish() and s.errors[1].message:find("no voice uses it", 1, true), "a key on a staff without music")
+s = score()
+s:set_key("0")
+s:add_note { text = "g'" }
+T.check(s:finish() and s:describe().staves[1].key == nil, "a key of 0 is no key")
 s = score()
 s:add_note { text = "g'4" }
 T.equal(#s.errors, 1, "a duration in free rhythm is an error")
@@ -195,6 +264,9 @@ local font = smufl.from_metadata(json.encode {
     noteheadBlack = { bBoxSW = { 0, -0.5 }, bBoxNE = { 1.18, 0.5 } },
     noteheadDoubleWhole = { bBoxSW = { 0, -0.62 }, bBoxNE = { 2.4, 0.62 } },
     gClef = { bBoxSW = { 0, -2.6 }, bBoxNE = { 2.7, 4.4 } },
+    accidentalSharp = { bBoxSW = { 0, -1.4 }, bBoxNE = { 1, 1.4 } },
+    accidentalFlat = { bBoxSW = { 0, -0.7 }, bBoxNE = { 0.9, 1.75 } },
+    accidentalNatural = { bBoxSW = { 0, -1.35 }, bBoxNE = { 0.7, 1.35 } },
     breathMarkComma = { bBoxSW = { 0, 0 }, bBoxNE = { 0.6, 1 } },
   },
 })
@@ -306,6 +378,30 @@ local lines = layout.score(marked(40, "above"),
   { width = 30, font = font, warn = function(_, message) messages[#messages + 1] = message end })
 T.check(lines, "marks wider than the line are engraved")
 T.check(#messages == 3 and messages[1]:find("40.0 staff spaces wide", 1, true), "one warning for each mark wider than the line")
+
+-- the signature is on every line and takes its room from the music
+local function keyed(key, width)
+  local m = score()
+  m:set_key(key)
+  for _ = 1, 12 do m:add_shorthand { notes = key > 0 and "fis'" or "g'", text = T.text(1) } end
+  m:finish()
+  return layout.score(m, { width = width, font = font })
+end
+for width = 14, 40, 2 do
+  for i, system in ipairs(T.check(keyed(7, width), "seven sharps fit at width " .. width) and keyed(7, width) or {}) do
+    local signs, first = 0, nil
+    for _, op in ipairs(system.ops) do
+      if op.role == "key" then signs = signs + 1 end
+      if op.role == "accidental" then T.check(false, "fis' needs no sign with seven sharps") end
+      if op.role == "note" then first = first or op.x end
+    end
+    T.equal(signs, 7, ("signature of line %d at width %g"):format(i, width))
+    -- the clef, seven sharps of one space with their gaps, and the usual room
+    T.near(first, 0.5 + 2.7 + 0.5 + 7 + 6 * 0.1 + 1.2, 1e-9, ("first note of line %d at width %g"):format(i, width))
+  end
+end
+T.check(#keyed(7, 30) > #keyed(0, 30), "a signature leaves less room for the music")
+T.check(keyed(0, 12) and not keyed(7, 12), "the minimum width includes the signature")
 
 -- nothing to engrave is an error, with or without a declared voice
 for _, voice in ipairs { false, true } do

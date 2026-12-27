@@ -7,7 +7,7 @@
   \syl{Glo-}{g'} \syl{ri-}{a' b'} \syl{a}{a'} \scorebar[above=†]{minima} \syl{Pa-}{g'} \syl{tri}{a'} \scorebar{finalis}
 \end{utqueant}}
 \begin{document}
-\newcommand\syl{kept}\newcommand\clef{kept}\newcommand\scorebar{kept}
+\newcommand\syl{kept}\newcommand\clef{kept}\newcommand\scorebar{kept}\newcommand\key{kept}
 On the page.
 \phrase
 In a footnote.\footnote{The same phrase: \phrase}
@@ -18,5 +18,5 @@ In a footnote.\footnote{The same phrase: \phrase}
 \begin{quote}\phrase\end{quote}
 \newcommand\kept{kept}
 \newcommand\unchanged[1]{\ifx#1\kept\else\errmessage{the short name \string#1 leaked}\fi}
-\unchanged\syl \unchanged\clef \unchanged\scorebar
+\unchanged\syl \unchanged\clef \unchanged\scorebar \unchanged\key
 \end{document}

@@ -21,16 +21,20 @@ local function utf16(hex)
 end
 
 -- The PDF gives no characters for the symbols of a music font, only glyph
--- numbers, so their names come from the font file.
+-- numbers, so their names come from the font file. ink: { left, bottom, right,
+-- top } in ems, also from the font file and not from its metadata.
 local function music_characters(name)
   kpse.set_program_name("luatex")
   local file = assert(fontloader.open(assert(kpse.find_file(name .. ".otf", "opentype fonts"))))
-  local chars = {}
+  local chars, ink = {}, {}
   for unicode, glyph in pairs(file.map.map) do
-    if unicode >= 0xE000 and unicode < 0xF400 then chars[glyph] = { unicode } end
+    if unicode >= 0xE000 and unicode < 0xF400 then
+      chars[glyph], ink[glyph] = { unicode }, {}
+      for i, value in ipairs(file.glyphs[glyph].boundingbox) do ink[glyph][i] = value / file.units_per_em end
+    end
   end
   fontloader.close(file)
-  return chars
+  return chars, ink
 end
 
 -- Codes and advance widths (in thousandths) of a font with two-byte codes.
@@ -45,7 +49,8 @@ local function read_font(objects, number)
     font.chars[tonumber(code, 16)] = utf16(text)
   end
   if name == "Bravura" or name == "Leland" then
-    font.chars, font.music = music_characters(name), true
+    font.chars, font.ink = music_characters(name)
+    font.music = true
   end
   local widths = objects[objects[descendant]:match("/W (%d+) 0 R")]
   for first, list in widths:match("%[(.*)%]"):gmatch("(%d+) %[([^%]]*)%]") do
@@ -88,7 +93,7 @@ local function read_page(stream, fonts, page)
               local width = (font.widths[code] or 0) * size / 1000
               items[#items + 1] = {
                 kind = "glyph", page = page, music = font.music, codes = font.chars[code] or {}, size = size * bp,
-                x = (x + pen_x) * bp, y = (y + pen_y) * bp, width = width * bp,
+                x = (x + pen_x) * bp, y = (y + pen_y) * bp, width = width * bp, ink = font.ink and font.ink[code],
               }
               pen_x = pen_x + width
             end
@@ -186,6 +191,11 @@ function P.strokes(system)
   end
   table.sort(found, function(a, b) return a.x1 < b.x1 end)
   return found
+end
+
+-- Edges of the ink of a music glyph: x1, x2, y1, y2.
+function P.ink(g)
+  return g.x + g.ink[1] * g.size, g.x + g.ink[3] * g.size, g.y + g.ink[2] * g.size, g.y + g.ink[4] * g.size
 end
 
 -- Music glyphs with one of the given codes, from left to right.

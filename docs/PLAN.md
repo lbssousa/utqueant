@@ -40,6 +40,7 @@ tex/utqueant.sty            LaTeX interface (expl3)
 lua/utqueant/
   latex.lua                 bridge between the interface and the engine
   model.lua pitch.lua       musical content, identifiers and notes
+  keys.lua                  key signatures, and which notes show a sign
   fraction.lua json.lua     exact time; JSON reader and writer
   smufl.lua                 music font metadata
   lyrics.lua vowels.lua     text measurement and vowel rules
@@ -79,7 +80,7 @@ This is well below the goal of 1 s per page. The earlier synthetic estimate, 0.3
 
 | Phase | Criterion |
 |---|---|
-| **1. Base and bars** | Ends and centres checked in the PDF, on four and five lines; both fonts correct at three sizes |
+| **1. Base and bars** | Ends and centres checked in the PDF, on four and five lines; both fonts correct at three sizes; key signatures correct in every clef; notes of a neumatic group closer together than separate groups, measured in the PDF |
 | **2a. Chant input** | Both ways of using GABC equivalent; no event lost without a warning |
 | **2b. Chant setting** | Chant corpus without manual adjustments; the three widths |
 | **2c. Version 0.x** | Transcribers take a GABC file to a score of several pages; decision on our own notation |

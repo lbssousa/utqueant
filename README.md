@@ -2,7 +2,7 @@
 
 Modern music engraving inside LuaLaTeX, with the care GregorioTeX gives to square notation: syllables centred on their vowels, bars of any size, and symbols aligned with them.
 
-> **Experimental.** UtQueant is in phase 0. It engraves one voice of free-rhythm chant; commands may still change. See [what works today](docs/SPECIFICATION.md#11-what-works-today).
+> **Experimental.** UtQueant is in phase 1. It engraves one voice of free-rhythm chant; commands may still change. See [what works today](docs/SPECIFICATION.md#11-what-works-today).
 
 ```latex
 \documentclass{article}
@@ -20,6 +20,26 @@ Modern music engraving inside LuaLaTeX, with the care GregorioTeX gives to squar
 ```
 
 Compile with `lualatex`. No shell escape, external program or second run is needed. More examples are in [`examples/corpus`](examples/corpus).
+
+## Mission
+
+UtQueant aims to be a solution of excellence for writing scores in modern notation. It draws on the best that LuaLaTeX can offer in graphic quality, as the [Gregorio project](https://gregorio-project.github.io/) does for scores in Gregorian notation.
+
+What sets it apart from other software for modern notation is that **transcriptions of Gregorian chant are first-class citizens**. Among other things, this means:
+
+- **Neumes, without workarounds.** The notes of a neumatic group are engraved close together, and apart from the other groups.
+- **Psalmody.** The parts of a psalm tone are told apart: intonation, reciting tone, flex, mediant cadence and final cadence.
+- **Organ accompaniment of chant.** Harmonisations are engraved with the same care, following the example of the *Nova Organi Harmonia*.
+
+UtQueant does not replace Gregorio, which remains the tool for square notation. It serves those who need the same chant, or other music, in modern notation.
+
+These are goals, and most of the work is still ahead:
+
+| Goal | Today | Planned |
+|---|---|---|
+| Neumes | The notes of one syllable form a single group | Several groups in one syllable, in phase 1 |
+| Psalmody | Reciting notes, and signs such as `†` and `*` aligned with the bars | The parts of the tone, in phase 2b; see the [proposal](docs/proposals/psalmody.md) |
+| Organ | Read and checked, not engraved | Phase 4b, before version 1.0 |
 
 ## AI-assisted development
 

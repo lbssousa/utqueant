@@ -42,6 +42,13 @@ engraving() {
   texlua tests/geometry/engraving.lua build/engraving.pdf
 }
 
+keys() { # font
+  job="keys-$1"
+  printf '\\def\\musicfont{%s}\\input{geometry/keys.tex}\n' "$1" >"build/$job.tex"
+  tests/tex.sh "build/$job.tex"
+  texlua tests/geometry/keys.lua "build/$job.pdf" "$1"
+}
+
 places() {
   tests/tex.sh tests/integration/places.tex
   texlua tests/integration/check.lua build/places.pdf 8 6 GloriaPatri
@@ -68,6 +75,8 @@ if [ $# -gt 0 ]; then "$@"; exit; fi
     for size in 14 18 22; do echo "bars $font $size gregorio"; done
   done
   echo "bars Bravura 18 compact"
+  echo "keys Bravura"
+  echo "keys Leland"
   printf '%s\n' unit widths engraving equivalence determinism places slides report errors
 } | xargs -P 4 -I{} sh -c '
   name=$(echo "{}" | tr " " -)
