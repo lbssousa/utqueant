@@ -356,6 +356,7 @@ local font = smufl.from_metadata(json.encode {
     accidentalFlat = { bBoxSW = { 0, -0.7 }, bBoxNE = { 0.9, 1.75 } },
     accidentalDoubleFlat = { bBoxSW = { 0, -0.7 }, bBoxNE = { 1.6, 1.75 } },
     accidentalNatural = { bBoxSW = { 0, -1.35 }, bBoxNE = { 0.7, 1.35 } },
+    repeatDot = { bBoxSW = { 0, -0.2 }, bBoxNE = { 0.4, 0.2 } },
     breathMarkComma = { bBoxSW = { 0, 0 }, bBoxNE = { 0.6, 1 } },
   },
 })
@@ -1693,6 +1694,869 @@ for trial = 1, 30 do
   local lines, cost = breaking.choose(cols, options), exhaustive(cols, options)
   if T.check(lines, "breaks with changes, trial " .. trial) then
     T.near(lines.cost, cost, 1e-6 * cost, "optimal breaks with changes, trial " .. trial)
+  end
+end
+
+-- repeat bars: the strokes and dots of each form, on five and four lines
+do
+  local dot = { left = 0.1, right = 0.5, top = 0.2, bottom = -0.2 }
+  local wide = { thinBarlineThickness = 0.2, thickBarlineThickness = 0.6, barlineSeparation = 9, thinThickBarlineSeparation = 0.3, repeatBarlineDotSeparation = 0.1 }
+  local function shape(name, options)
+    options = options or {}
+    options.defaults, options.dot = wide, dot
+    local bar = T.check(bars.resolve(name, options), name)
+    local list = {}
+    for _, d in ipairs(bar.dots) do
+      if d.y > 0 then list[#list + 1] = { d.x + dot.left, d.x + dot.right, ".5" } end
+      local h = options.lines == 4 and 1 or 0.5
+      T.near(math.abs(d.y), h, 1e-9, name .. ": the dots are in the spaces next to the centre")
+    end
+    for _, k in ipairs(bar.strokes) do list[#list + 1] = { k.x1, k.x2 } end
+    table.sort(list, function(a, b) return a[1] < b[1] end)
+    local out = {}
+    for i, k in ipairs(list) do
+      out[i] = (i > 1 and ("%.1f "):format(k[1] - list[i - 1][2]) or "") .. (k[3] and "o" or ("%.1f"):format(k[2] - k[1]))
+    end
+    T.near(bar.strokes[1].x1 + bar.strokes[#bar.strokes].x2, 0, 1e-9, name .. ": the strokes are centred")
+    T.near(bar.ink_left, list[1][1], 1e-9, name .. ": left edge")
+    T.near(bar.ink_right, list[#list][2], 1e-9, name .. ": right edge")
+    return table.concat(out, " "), bar
+  end
+  T.equal(shape("repeat-end"), "o 0.1 0.2 0.3 0.6", "the end of a repeat")
+  T.equal(shape("repeat-start"), "0.6 0.3 0.2 0.1 o", "the start of a repeat")
+  T.equal(shape("repeat-both"), "o 0.1 0.2 0.3 0.6 0.3 0.2 0.1 o", "both")
+  T.equal(shape("repeat-both", { variant = "end" }), "o 0.1 0.2 0.3 0.6", "the end of a divided bar")
+  T.equal(shape("repeat-both", { variant = "start", lines = 4 }), "0.6 0.3 0.2 0.1 o", "the start of a divided bar")
+  T.equal(shape("repeat-end", { lines = 4 }), "o 0.1 0.2 0.3 0.6", "four lines")
+  local _, last = shape("repeat-end")
+  T.near(bars.anchor(last, "center"), 0, 1e-9, "center leaves out the dots")
+  T.near(bars.anchor(last, "ink-center"), -0.25, 1e-9, "ink-center includes the dots")
+  T.near(bars.anchor(last, "left"), last.left, 1e-9, "left leaves out the dots")
+  local _, first = shape("repeat-both", { variant = "start" })
+  local _, both = shape("repeat-both")
+  T.near(bars.anchor(both, "stroke(2)"), 0, 1e-9, "stroke(2) of repeat-both is the thick one")
+  T.near(bars.anchor(first, "stroke(2)"), first.left + 0.3, 1e-9, "it keeps its number on the next line")
+  T.near(bars.anchor(first, "stroke(3)"), first.right - 0.1, 1e-9, "and so does the thin one after it")
+  T.near(bars.anchor(first, "stroke(1)"), first.left + 0.3, 1e-9, "a stroke of the other line gives way to the thick one")
+  T.check(bars.new("short-repeat", { from = "-1", to = "1", style = "dotted" }, "repeat-both"), "a new repeat bar")
+  local text, short = shape("short-repeat", { variant = "end" })
+  T.equal(text .. " " .. short.from .. " " .. short.to .. " " .. short.strokes[1].style, "o 0.1 0.2 0.3 0.6 -1 1 dotted", "a new repeat bar divides too")
+  local _, message = bars.new("bad", { strokes = "1" }, "repeat-end")
+  T.check(message and message:find("cannot change the strokes of a repeat bar", 1, true), "the strokes of a repeat bar are fixed")
+end
+
+-- repeats that are not balanced
+for text, expected in pairs {
+  ["n E"] = "", ["n E n E"] = "", ["S n E n S n E"] = "", ["S n B n E"] = "", ["n B n E"] = "", ["n S n E | S n E"] = "",
+  ["n S n"] = "b1 has no end", ["n S n S n E"] = "b1 has no end before", ["S n B n"] = "b2 has no end",
+  ["n B"] = "b1 has no end", ["n S"] = "b1 has no end", ["E n"] = "b1 ends a repeat without", ["n S | E n"] = "b3 ends a repeat without",
+  ["n S n B n"] = "b2 has no end", ["B n E"] = "b1 ends a repeat without", ["n E n S n"] = "b2 has no end",
+} do
+  local m, count = score(), 0
+  for token in text:gmatch("%S") do
+    if token == "n" then m:add_note { text = "g'" } else
+      count = count + 1
+      m:add_bar { id = "b" .. count, type = ({ S = "repeat-start", E = "repeat-end", B = "repeat-both", ["|"] = "maior" })[token] }
+    end
+  end
+  T.check(m:finish(), "repeats that are not balanced are no error: " .. text)
+  T.equal(#m.warnings, expected == "" and 0 or 1, "warnings for " .. text)
+  if m.warnings[1] then
+    local id, rest = expected:match("^(%S+) (.*)$")
+    local message = m.warnings[1].message
+    T.check(message:find("'" .. id .. "'", 1, true) and message:find(rest, 1, true), text .. ": " .. message)
+  end
+end
+
+-- preferred distances: the ink of a repeat bar, with its dots, is centred between
+-- the notes, also when the lyrics push them apart; at the start of a line, 2
+-- before the bar and 2.2 after it. A break there costs as much as at a finalis.
+do
+  local function whites(build, width) -- of the last line
+    local m = score()
+    build(m)
+    m:finish()
+    local lines, _, cols = layout.score(m, { width = width or 90, font = font })
+    local edges, out = {}, {}
+    for _, op in ipairs(lines[#lines].ops) do
+      if op.op == "glyph" then
+        local box = font:box(op.name)
+        edges[#edges + 1] = { op.x + box.left, op.x + box.right }
+      elseif op.role == "bar" then edges[#edges + 1] = { op.x1, op.x2 } end
+    end
+    table.sort(edges, function(a, b) return a[1] < b[1] end)
+    for i = 2, #edges do
+      local white = edges[i][1] - edges[i - 1][2]
+      if white > 0.45 then out[#out + 1] = ("%.2f"):format(white) end
+    end
+    return table.concat(out, " "), cols
+  end
+  for _, name in ipairs { "repeat-start", "repeat-end", "repeat-both", "finalis" } do
+    for _, width in ipairs { 0.8, 20 } do
+      local text, cols = whites(function(m)
+        m:add_shorthand { notes = "g'", text = T.text(width) }
+        m:add_bar { type = name }
+        m:add_shorthand { notes = "g'", text = T.text(width) }
+      end)
+      local _, before, after = text:match("^(%S+) (%S+) (%S+)$")
+      T.check(before == after and (width > 1 and tonumber(before) > 4 or before == "2.10"), name .. " is centred with its dots: " .. text)
+      T.equal(cols[2].penalty, 0, "the cost of a break at " .. name)
+    end
+  end
+  T.equal((whites(function(m)
+    m:add_bar { type = "repeat-start" }
+    m:add_shorthand { notes = "g'", text = T.text(0.8) }
+  end)), "2.00 2.20", "a repeat at the start of a score")
+  for _, name in ipairs { "repeat-start", "repeat-both" } do
+    for _, key in ipairs { 0, 1 } do
+      local text = whites(function(m)
+        for _ = 1, 8 do m:add_shorthand { notes = "g'", text = T.text(0.8) } end
+        if key ~= 0 then m:set_key(key) end
+        m:add_bar { type = name }
+        m:add_shorthand { notes = "g'", text = T.text(0.8) }
+      end, 38)
+      T.equal(text, key == 0 and "2.00 2.20" or "0.50 2.00 2.20", name .. " at the start of a new line")
+    end
+    -- another bar after the one that opens the line
+    T.equal((whites(function(m)
+      for _ = 1, 8 do m:add_shorthand { notes = "g'", text = T.text(0.8) } end
+      m:add_bar { type = name }
+      m:add_bar { type = "maior" }
+      m:add_shorthand { notes = "g'", text = T.text(0.8) }
+    end, 38)), "2.00 2.00 2.20", name .. " and another bar at the start of a new line")
+  end
+  -- clef and signature: both before a bar that starts a repeat, around the others
+  for text, expected in pairs {
+    ["repeat-start"] = "2.10 0.50 1.00 2.10", ["repeat-both"] = "2.10 0.50 1.00 2.10", ["repeat-end"] = "2.10 1.00 1.00 2.10",
+    ["repeat-end repeat-start"] = "2.00 1.00 1.00 1.00 2.20", ["maior repeat-both"] = "2.00 1.00 0.50 1.00 2.20",
+    ["minima repeat-start"] = "2.00 1.00 0.50 1.00 2.20", ["virgula repeat-start"] = "2.00 1.00 0.50 1.00 2.20",
+  } do
+    for _, written_first in ipairs { true, false } do
+      T.equal((whites(function(m)
+        m:add_shorthand { notes = "g'", text = T.text(0.8) }
+        if written_first then m:set_clef("bass") m:set_key("1") end
+        for name in text:gmatch("%S+") do m:add_bar { type = name } end
+        if not written_first then m:set_clef("bass") m:set_key("1") end
+        m:add_shorthand { notes = "d", text = T.text(0.8) }
+      end)), "2.00 " .. expected, "clef and signature at " .. text)
+    end
+  end
+  for before, expected in pairs { minima = "1.50", minimis = "1.50", virgula = "1.00", maior = "1.00" } do
+    T.equal((whites(function(m)
+      m:add_shorthand { notes = "g'", text = T.text(0.8) }
+      m:add_bar { type = before }
+      m:set_key("1")
+      m:add_bar { type = "repeat-both" }
+      m:add_shorthand { notes = "g'", text = T.text(0.8) }
+    end)), "2.00 2.00 " .. expected .. " 1.00 2.20", "a signature between " .. before .. " and repeat-both")
+  end
+  -- naturals too: flats before, no signs after
+  for _, name in ipairs { "repeat-both", "repeat-start", "repeat-end" } do
+    local m = score()
+    m:set_key("-2")
+    m:add_shorthand { notes = "g'", text = T.text(0.8) }
+    m:set_key("0")
+    m:add_bar { type = name }
+    m:add_shorthand { notes = "g'", text = T.text(0.8) }
+    m:finish()
+    local order = {}
+    for _, op in ipairs(layout.score(m, { width = 200, font = font })[1].ops) do
+      if op.role == "key-change" then T.equal(op.name, "accidentalNatural", "a natural at " .. name) order[#order + 1] = { op.x, "natural" }
+      elseif op.role == "bar" then order[#order + 1] = { op.x1, "stroke" } end
+    end
+    table.sort(order, function(a, b) return a[1] < b[1] end)
+    for i, item in ipairs(order) do order[i] = item[2] end
+    local strokes = ("stroke "):rep(name == "repeat-both" and 3 or 2)
+    T.equal(table.concat(order, " ") .. " ", name == "repeat-end" and strokes .. "natural natural " or "natural natural " .. strokes, "naturals at " .. name)
+  end
+  -- on the tightest line that holds it all, 0.5 before the dots
+  local low, high, white = 5, 30, nil
+  for _ = 1, 30 do
+    local m = score()
+    m:add_shorthand { notes = "g' a' b'", text = T.text(0.8) }
+    m:add_bar { type = "repeat-end" }
+    m:finish()
+    local width = (low + high) / 2
+    local lines = layout.score(m, { width = width, font = font, ragged_last = false })
+    if lines and #lines == 1 then
+      high = width
+      local note, dot = 0, nil
+      for _, op in ipairs(lines[1].ops) do
+        if op.role == "note" then note = math.max(note, op.x + 1.18) elseif op.role == "repeat-dot" then dot = op.x end
+      end
+      white = dot - note
+    else low = width end
+  end
+  T.near(white, 0.5, 1e-3, "before the dots on the tightest line")
+end
+
+-- the ends of the lines at a repeat
+do
+  -- a single bar unless a visible bar, and not only a virgula, ends the line already
+  bars.new("full-custom", { from = "-3", to = "2" }, "minima")
+  bars.new("short-custom", { from = "-1", to = "1" }, "maior")
+  bars.new("own-virgula", {}, "virgula")
+  bars.new("nothing", { strokes = "0" }, "minima")
+  bars.new("short-start", { from = "-1", to = "1.5", style = "dotted" }, "repeat-start")
+  for before, single in pairs {
+    [""] = true, maior = false, finalis = false, ["maior-dotted"] = false, final = false, ["repeat-end"] = false, ["full-custom"] = false,
+    minor = false, minima = false, minimis = false, ["dominican(2)"] = false, ["short-custom"] = false, ["short-start"] = false,
+    virgula = true, ["own-virgula"] = true, invisible = true, nothing = true, ["virgula invisible"] = true, ["virgula virgula"] = true,
+    ["maior invisible"] = false, ["finalis minima"] = false, ["maior virgula"] = false, ["minima virgula"] = false, ["virgula minima"] = false,
+  } do
+    local m = score()
+    for _ = 1, 8 do m:add_shorthand { notes = "g'", text = T.text(0.8) } end
+    for name in before:gmatch("%S+") do m:add_bar { type = name } end
+    local bar = m:add_bar { type = "repeat-start" }
+    for i, affinity in ipairs { "end", "start", "both" } do
+      m:add_mark { bar = bar.id, affinity = affinity, side = ({ "above", "below", "lyrics-line(1)" })[i], text = T.text(1) }
+    end
+    m:add_shorthand { notes = "g'", text = T.text(0.8) }
+    m:finish()
+    local lines = layout.score(m, { width = 40, font = font })
+    T.equal(#lines, 2, "a repeat-start after '" .. before .. "' begins a line")
+    local variants, marks = {}, { 0, 0 }
+    for i, system in ipairs(lines) do
+      for _, op in ipairs(system.ops) do
+        if op.role == "mark" then marks[i] = marks[i] + 1 end
+        if op.role == "bar" and op.id == bar.id then
+          variants[#variants + 1] = i .. op.variant
+          if op.variant == "single" then
+            T.near(op.x2 - op.x1, defaults.thinBarlineThickness, 1e-9, "the single bar is thin")
+            T.near(op.x2, system.width, 1e-9, "the single bar ends the staff")
+          end
+        end
+      end
+    end
+    T.equal(table.concat(variants, " "), (single and "1single " or "") .. "2start 2start", "the bars at a line break, after '" .. before .. "'")
+    T.equal(marks[1] .. " " .. marks[2], "0 3", "the marks of a repeat-start stay with it")
+  end
+  -- the single bar has the ends and the style of its type
+  local short = bars.resolve("short-start", { defaults = defaults, variant = "single" })
+  T.equal(#short.strokes .. " " .. short.from .. " " .. short.to .. " " .. short.strokes[1].style .. " " .. #short.dots, "1 -1 1.5 dotted 0", "a custom single bar")
+
+  -- texts that reach further than the bar that ends the line, or than its start
+  for _, name in ipairs { "repeat-start", "repeat-both" } do
+    local reached = 0
+    for width = 24, 60, 0.5 do
+      local m = score()
+      for i = 1, 10 do
+        m:add_shorthand { notes = "g'", text = T.text(i % 5 == 0 and 12 or 1, { continues = i == 5 }) }
+        if i % 5 == 0 then m:add_bar { type = name } end
+      end
+      m:add_shorthand { notes = "g'", text = T.text(1) }
+      m:finish()
+      for i, system in ipairs(layout.score(m, { width = width, font = font, hyphens = { T.text(0.5) } }) or {}) do
+        for _, op in ipairs(system.ops) do
+          if op.role == "syllable" or op.role == "hyphen" then
+            T.check(op.x + op.text.width <= system.width + 1e-6, ("%s, width %g, line %d: a text ends inside the line"):format(name, width, i))
+            if op.role == "hyphen" and op.x + op.text.width > system.width - 0.2 then reached = reached + 1 end
+          end
+        end
+      end
+    end
+    T.check(reached > 0, "a hyphen of a divided word ends the line before " .. name)
+  end
+
+  -- an invisible bar after the small division that ends the line: it is 2.0 from
+  -- the courtesy signs, or from the division if they are before it, as the division
+  -- is from the last note, and the staff ends there. One factor stretches these
+  -- distances and the 3.3 between words; those around the signs do not stretch
+  for change, expected in pairs {
+    clef = { 2, "1.00", 2 }, key = { 2, "1.50", 2 }, both = { 2, "1.00", "1.50", 2 },
+  } do
+    for width = 34, 46, 4 do
+      local m = score()
+      for _ = 1, 6 do m:add_shorthand { notes = "g'", text = T.text(0.8) } end
+      if change ~= "key" then m:set_clef("bass") end
+      if change ~= "clef" then m:set_key("1") end
+      for _, name in ipairs { "minima", "invisible", "repeat-start" } do m:add_bar { type = name } end
+      for _ = 1, 6 do m:add_shorthand { notes = "d", text = T.text(0.8) } end
+      m:finish()
+      local label = ("minima, invisible, repeat-start, change: %s, width %g"):format(change, width)
+      local lines = layout.score(m, { width = width, font = font, ragged_last = false })
+      if T.equal(lines and #lines, 2, label .. ": lines") then
+        local ink = {}
+        for _, op in ipairs(lines[1].ops) do
+          if op.role == "bar" then ink[#ink + 1] = { op.x1, op.x2 }
+          elseif op.role == "note" or op.role == "clef-change" or op.role == "key-change" then
+            local box, size = font:box(op.name), op.scale or 1
+            ink[#ink + 1] = { op.x + box.left * size, op.x + box.right * size }
+          end
+        end
+        table.sort(ink, function(a, b) return a[1] < b[1] end)
+        ink[#ink + 1] = { width, width }
+        local stretched, fixed = { 3.3, 3.3, 3.3, 3.3, 3.3 }, {}
+        for i, white in ipairs(expected) do
+          if type(white) == "string" then fixed[5 + i] = tonumber(white) else stretched[5 + i] = white end
+        end
+        T.equal(#ink, 7 + #expected - 1, label .. ": what the line has")
+        -- the factor is what the line leaves for the whites that stretch
+        local room, total = width - ink[1][1], 0
+        for i = 1, #ink - 1 do
+          room = room - (ink[i][2] - ink[i][1]) - (fixed[i] or 0)
+          total = total + (stretched[i] or 0)
+        end
+        for i = 1, #ink - 1 do
+          T.near(ink[i + 1][1] - ink[i][2], fixed[i] or stretched[i] * room / total, 1e-5, ("%s: white %d"):format(label, i))
+        end
+      end
+    end
+  end
+
+  -- a text under the small division that ends the line keeps room for the hyphen
+  -- before it: its width and 0.12 on both sides, and not the 0.9 between two words
+  for _, hyphen_width in ipairs { 0.5, 1.5 } do
+    local seen, least = 0, math.huge
+    for width = 24, 40, 0.5 do
+      local m = score()
+      for i = 1, 4 do m:add_shorthand { notes = "g'", text = T.text(i == 4 and 12 or 1, { continues = i == 4 }) } end
+      m:set_key("2")
+      m:add_bar { id = "b", type = "minima" }
+      m:add_mark { bar = "b", side = "lyrics-line(1)", text = T.text(6) }
+      m:add_bar { type = "repeat-start" }
+      for _ = 1, 4 do m:add_shorthand { notes = "g'", text = T.text(1) } end
+      m:finish()
+      for _, system in ipairs(layout.score(m, { width = width, font = font, hyphens = { T.text(hyphen_width) } }) or {}) do
+        local hyphen, mark, courtesy, syllable
+        for _, op in ipairs(system.ops) do
+          if op.role == "syllable" then syllable = op elseif op.role == "hyphen" then hyphen = op elseif op.role == "mark" then mark = op elseif op.role == "key-change" then courtesy = op.courtesy end
+        end
+        if hyphen and mark and courtesy then
+          seen = seen + 1
+          local label, ends = ("width %g, hyphen %g: "):format(width, hyphen_width), syllable.x + 12
+          least = math.min(least, mark.x - ends)
+          T.near(hyphen.x - ends, mark.x - hyphen.x - hyphen_width, 1e-6, label .. "the hyphen is in the middle")
+        end
+      end
+    end
+    T.check(seen > 0, "a text under a minima that ends the line")
+    T.near(least, hyphen_width + 0.24, 1e-6, ("the least white before a text under a minima, with a hyphen of %g"):format(hyphen_width))
+  end
+
+  -- marks on the lyric line are measured on each part: the second one of the whole
+  -- bar is the first one on its line, where it needs its height
+  for number, tall in ipairs { "end", "start" } do
+    local m = score()
+    for _ = 1, 8 do m:add_shorthand { notes = "g'", text = T.text(0.8) } end
+    m:add_bar { id = "b", type = "repeat-both" }
+    m:add_mark { bar = "b", side = "lyrics-line(1)", affinity = tall == "end" and "start" or "end", text = T.text(1) }
+    m:add_mark { bar = "b", side = "lyrics-line(1)", affinity = tall, text = T.text(1, { height = 6 }) }
+    m:add_shorthand { notes = "g'", text = T.text(0.8) }
+    m:finish()
+    local lines = layout.score(m, { width = 38, font = font })
+    local found = 0
+    for _, op in ipairs(lines[number].ops) do
+      if op.role == "mark" then
+        found = found + 1
+        T.check(op.y + 6 <= -2.7 + 1e-6, "a tall mark stays under the staff, affinity=" .. tall)
+      end
+    end
+    T.equal(found, 1, "the tall mark is on its line, affinity=" .. tall)
+  end
+
+  -- a line never has only the end of a repeat, even if the music fits in no other way
+  local m = score()
+  m:add_bar { type = "repeat-both" }
+  m:add_shorthand { notes = "g'", text = T.text(0.8) }
+  m:finish()
+  T.check(layout.score(m, { width = 10.7, font = font }) and not layout.score(m, { width = 9.8, font = font }), "no line break before the first note")
+end
+
+-- the part of a phrasing slur after a break begins beyond the bar that opens the
+-- line and goes on from there without a hook around it
+for _, side in ipairs { "below", "above" } do
+  for _, name in ipairs { "repeat-start", "repeat-both", "repeat-start minima", "repeat-both maior" } do
+    for _, notes in ipairs { "d'' e'' d'' / e'' d'' e''", "b' c'' b' / c'' b' c''", "g' a' g' / a' g' a'", "d' e' d' / e' d' e'" } do
+      local m, count = score(), 0
+      local function add(text)
+        for group in (text .. "/"):gmatch("(.-)/") do
+          for note in group:gmatch("%S+") do
+            count = count + 1
+            m:add_note { id = "n" .. count, text = note, neume = text .. group }
+          end
+        end
+      end
+      add("g' a' g' / a' b' c''")
+      for bar in name:gmatch("%S+") do m:add_bar { type = bar } end
+      add(notes)
+      m:add_syllable { note = "n1", last = "n" .. count, text = T.text(1) }
+      m:add_bar { type = "repeat-end" }
+      T.check(m:finish(), "a melisma over a repeat")
+      local lines = layout.score(m, { width = 28, font = font, melisma_slur = side, ragged_last = false })
+      local label = ("the slur %s after %s, %s"):format(side, name, notes)
+      T.equal(#lines, 2, label .. ": lines")
+      local sign = side == "below" and -1 or 1
+      for _, op in ipairs(lines[2].ops) do
+        if op.role == "phrasing-slur" then
+          local start, finish = sign * (op.outer[2] + op.inner[2]) / 2, sign * (op.outer[8] + op.inner[8]) / 2
+          local furthest = side == "below" and -op.bottom or op.top
+          T.check(op.cut_left and start >= 2, ("%s: it begins at %.2f"):format(label, start))
+          T.check(furthest - math.max(start, finish) < 1.5, ("%s: it goes %.2f beyond its ends"):format(label, furthest - math.max(start, finish)))
+        end
+      end
+    end
+  end
+end
+
+-- the width with one more column is the width after placing it
+for _ = 1, 300 do
+  local function column()
+    local out = { lanes = {}, body = math.random() * 2, gap = math.random() * 3, room = math.random() < 0.5 and math.random() * 3 or nil,
+      ending = math.random() < 0.5 and math.random() * 3 or nil, lead = math.random(), reach = math.random() * 6 }
+    for lane = 1, 3 do
+      if math.random() < 0.6 then out.lanes[lane] = { left = math.random() * 4, right = math.random() * 9, tail = math.random(), pad = 0.4 } end
+    end
+    return out
+  end
+  local state = spacing.start(math.random() * 2, { 1 })
+  for _ = 1, math.random(4) do spacing.advance(state, column()) end
+  local extra = column()
+  local width = spacing.width_with(state, extra)
+  spacing.advance(state, extra)
+  T.near(width, spacing.width(state), 1e-9, "the width with one more column")
+end
+
+-- a part that ends a line may be too wide where the whole bar, and more music after it, fits
+do
+  local cols = columns { 0, 0, 0 }
+  local wide = setmetatable({ lanes = { staff = { left = 0.59, right = 20, pad = 0.4 } } }, { __index = cols[2] })
+  cols[2].split = { closing = { first = 2, last = 2, [2] = wide }, opening = { [2] = cols[2] } }
+  local lines = breaking.choose(cols, { target = 12, starts = { staff = 4 }, ragged_last = true })
+  T.check(lines and #lines == 1 and lines[1][2] == 3, "a longer line fits where the break does not")
+end
+
+-- a line that ends with other columns before the divided bar: its width counts
+-- from the first of them
+do
+  local cols = columns { 0, 0, 0, 0 }
+  local wide = setmetatable({ lanes = { staff = { left = 0.59, right = 3, pad = 0.4 } }, room = 3 }, { __index = cols[2] })
+  cols[2].penalty, cols[2].keep = nil, true
+  cols[3].split = { closing = { first = 2, last = 2, [2] = wide }, opening = { [3] = cols[3] } }
+  local first = select(2, spacing.place({ cols[1], wide }, 1, 2, 0, { staff = 4 }))
+  local second = select(2, spacing.place(cols, 3, 4, 0, { staff = 4 }))
+  local least = math.max(first, second)
+  T.check(first > second, "the case has a wide first line")
+  local lines = breaking.choose(cols, { target = least + 1e-3, starts = { staff = 4 }, ragged_last = true })
+  T.check(lines and lines[1][2] == 2 and lines[1].columns[2] == wide, "the line fits with its own columns")
+  lines = breaking.choose(cols, { target = least - 1e-2, starts = { staff = 4 }, ragged_last = true })
+  T.check(not lines or lines[1][2] ~= 2, "and not when they are too wide")
+end
+
+-- random scores with repeats, against an account kept here: what each line has,
+-- in order, with the white before it, and the marks
+do
+  local thin, thick, apart, dots = "thin", "thick", 0.4, "dots"
+  local forms = {
+    ["end"] = { dots, thin, thick }, start = { thick, thin, dots }, both = { dots, thin, thick, thin, dots }, single = { thin },
+    maior = { thin }, finalis = { thin, thin }, minima = { thin }, minimis = { thin }, minor = { thin }, ["dominican(2)"] = { thin },
+    ["short-custom"] = { thin }, invisible = {}, nothing = {}, virgula = { "comma" }, ["own-virgula"] = { "comma" },
+  }
+  local widths = { thin = 0.16, thick = 0.5 }
+  local others = { "maior", "finalis", "minima", "minimis", "minor", "dominican(2)", "short-custom", "invisible", "nothing", "virgula", "own-virgula" }
+  local comma, small = { virgula = true, ["own-virgula"] = true }, { minima = true, minimis = true }
+  local hidden_bar = { invisible = true, nothing = true }
+  local full = { maior = true, finalis = true, ["end"] = true, start = true, both = true }
+  -- after the random ones: every small division before the start of a repeat, with
+  -- every change, within a line and at a break
+  local plans = {}
+  for _, division in ipairs { "minimis", "minima", "minor", "dominican(2)", "short-custom", "virgula", "own-virgula", "invisible", "nothing" } do
+    for _, tail in ipairs { "none", "virgula", "own-virgula", "invisible" } do
+      for _, change in ipairs { "none", "clef", "key", "both", "naturals" } do
+        for _, opener in ipairs { "start", "both" } do
+          for _, breaks in ipairs { true, false } do
+            for _, written_first in ipairs { true, false } do
+              if change ~= "none" or written_first then
+                plans[#plans + 1] = {
+                  bars = tail == "none" and { division, opener } or { division, tail, opener }, breaks = breaks, change = change,
+                  written = written_first and 1 or tail == "none" and 2 or 3,
+                }
+              end
+            end
+          end
+        end
+      end
+    end
+  end
+  local clefs = { treble = "gClef", bass = "fClef", alto = "cClef" }
+  local seen = {}
+  local function count(what) seen[what] = (seen[what] or 0) + 1 end
+  -- one set of breaks, each line as a list of columns of its own
+  local function best_cost(cols, target, ragged)
+    local places = {}
+    for k = 1, #cols - 1 do if cols[k].penalty then places[#places + 1] = k end end
+    if #places > 7 then return nil end
+    local best = math.huge
+    for mask = 0, 2 ^ #places - 1 do
+      local cost, line, starts = 0, {}, cols[1].starts
+      local opening = {}
+      local place = 1
+      for k = 1, #cols do
+        local ends = k == #cols
+        if places[place] == k then
+          ends = (mask >> (place - 1)) & 1 == 1
+          place = place + 1
+        end
+        local column = opening[k] or cols[k]
+        if ends and cols[k].split then
+          column = nil
+          local closing = cols[k].split.closing
+          for j = closing and closing.first or k, closing and closing.last or k - 1 do
+            line[#line + 1 - math.max(k - j, 0)] = setmetatable({ penalty = false, split = false, keep = false }, { __index = closing[j] })
+          end
+        end
+        if column then line[#line + 1] = setmetatable({ penalty = false, split = false, keep = false }, { __index = column }) end
+        if ends then
+          line[1].starts = starts
+          local found = breaking.choose(line, { target = target, ragged_last = k == #cols and ragged })
+          if not found then cost = math.huge break end
+          cost = cost + (math.sqrt(found.cost) + (k == #cols and 0 or cols[k].penalty)) ^ 2
+          line, opening = {}, {}
+          if k < #cols then
+            if cols[k].split then
+              opening = cols[k].split.opening
+              line[1] = setmetatable({ penalty = false }, { __index = opening[k] })
+              starts = opening[k].starts
+            else starts = cols[k + 1].starts end
+          end
+        end
+      end
+      best = math.min(best, cost)
+    end
+    return best
+  end
+
+  for trial = 1, 500 + #plans do
+    local plan = plans[trial - 500]
+    local m, total = score(), plan and 6 or math.random(3, 14)
+    local gaps, notes, clef, key = {}, {}, "treble", 0
+    local groups = 0
+    local first_of_syllable, syllables = 1, {}
+    for i = 1, total + 1 do
+      local gap = { bars = {} }
+      local before_clef, before_key = clef, key
+      local kinds = {}
+      if plan then
+        kinds = i == 4 and plan.bars or i == 2 and plan.change == "naturals" and { "maior" } or {}
+      elseif (i > 1 or trial % 4 == 0) and math.random() < 0.6 then
+        for turn = 1, math.random() < 0.6 and 1 or math.random(2, 3) do
+          kinds[turn] = math.random() < 0.7 and ({ "start", "end", "both" })[math.random(3)] or others[math.random(#others)]
+        end
+      end
+      if #kinds > 0 then
+        for turn, kind in ipairs(kinds) do
+          local bar = m:add_bar { type = (kind == "start" or kind == "end" or kind == "both") and "repeat-" .. kind or kind }
+          bar.shape, bar.expected = kind, {}
+          gap.bars[turn] = bar
+          for _ = 1, not plan and math.random() < 0.5 and math.random(2) or 0 do
+            local side = ({ "above", "below", "lyrics-line(1)" })[math.random(3)]
+            local mark = m:add_mark {
+              bar = bar.id, side = side, affinity = ({ "end", "start", "both" })[math.random(3)],
+              align = ({ "center", "ink-center", "left", "right" })[math.random(4)], text = T.text(math.random(1, 9)),
+            }
+            bar.expected[#bar.expected + 1] = mark
+          end
+          if plan and i == 2 then key = 2 m:set_key(key) end
+          if plan and i == 4 and turn == plan.written then
+            if plan.change == "clef" or plan.change == "both" then clef = "bass" m:set_clef(clef) end
+            if plan.change == "key" or plan.change == "both" then key = 1 m:set_key(key) end
+            if plan.change == "naturals" then key = 0 m:set_key(key) end
+          end
+          if not plan and i > 1 and math.random() < 0.3 then clef = ({ "treble", "bass", "alto" })[math.random(3)] m:set_clef(clef) end
+          if not plan and i > 1 and math.random() < 0.3 then key = math.random(0, 3) m:set_key(key) end
+        end
+      end
+      if clef ~= before_clef then gap.clef = clef end
+      if key ~= before_key then gap.key = key end
+      -- where a line break falls, and the bar that the signs go with
+      local at
+      for j, bar in ipairs(gap.bars) do if bar.shape == "start" or bar.shape == "both" then at = j end end
+      local visible -- the last one, before the start of a repeat if there is one
+      for j, bar in ipairs(gap.bars) do
+        if not hidden_bar[bar.shape] and (not at or j < at) then
+          visible = j
+          gap.ended = gap.ended or not comma[bar.shape]
+        end
+      end
+      gap.at, gap.carrier = i > 1 and i <= total and at or nil, visible
+      if at then
+        -- any bar but a virgula ends the line before a repeat-start; else a single bar does
+        local both = gap.bars[at].shape == "both"
+        gap.single = not both and not gap.ended
+        gap.last_carrier = (both or gap.single) and at or visible
+        -- within the line, the signs stay at a bar of full height
+        if both or not (visible and full[gap.bars[visible].shape]) then gap.carrier = at end
+      end
+      gap.last_carrier = gap.last_carrier or gap.carrier
+      gaps[i] = gap
+      if i <= total then
+        local starts = i == 1 or math.random() < 0.6
+        if starts and i > 1 then syllables[#syllables + 1] = { first_of_syllable, i - 1 } first_of_syllable = i end
+        if starts or #gap.bars > 0 or math.random() < 0.4 then groups = groups + 1 end
+        local y = math.random(-8, 8)
+        local step = pitch.clefs[clef].center + y
+        local octave, sign = step // 7 - 3, math.random() < 0.3
+        m:add_note {
+          id = "n" .. i, neume = "g" .. groups, text = ("cdefgab"):sub(step % 7 + 1, step % 7 + 1) .. (sign and "eses" or "")
+            .. (octave > 0 and ("'"):rep(octave) or (","):rep(-octave)),
+        }
+        notes[i] = { clef = clef, key = key, y = y / 2 }
+      end
+    end
+    syllables[#syllables + 1] = { first_of_syllable, total }
+    for _, item in ipairs(syllables) do
+      m:add_syllable { note = "n" .. item[1], last = "n" .. item[2], text = T.text(math.random() < 0.2 and 7 or 0.8, { continues = math.random() < 0.5 }) }
+    end
+    T.check(m:finish(), "random repeats: " .. tostring(m.errors[1] and m.errors[1].message))
+    local width = trial % 7 == 0 and 500 or trial % 5 == 0 and 13 + math.random() * 12 or 30 + math.random() * 45
+    local ragged = trial % 2 == 0
+    local options = { font = font, hyphens = { T.text(0.5) }, ragged_last = ragged, melisma_groups = 2 }
+    local function engrave(w)
+      return layout.score(m, setmetatable({ width = w }, { __index = options }))
+    end
+    local systems, why, cols = engrave(width)
+    if plan then
+      options.ragged_last, ragged = plan.breaks, plan.breaks
+      local function divided()
+        for number, system in ipairs(systems or {}) do
+          for _, op in ipairs(system.ops) do
+            if op.role == "note" then
+              if number > 1 and op.id == "n4" then return true end
+              break
+            end
+          end
+        end
+        return false
+      end
+      width = plan.breaks and 16 or 100
+      repeat
+        width = width + 0.7
+        systems, why, cols = engrave(width)
+      until divided() or not plan.breaks or width > 60
+      T.equal(divided(), plan.breaks, ("%s, change: %s: a break"):format(table.concat(plan.bars, " "), plan.change))
+      count(plan.breaks and "a small division at a break" or "a small division in the line")
+    end
+    local all = cols or select(3, engrave(2000))
+    local cost = best_cost(all, width, ragged)
+    if cost then
+      T.equal(systems ~= nil, cost < math.huge, ("repeats, trial %d: only music that does not fit is refused"):format(trial))
+      if systems then
+        count("optimal")
+        T.near(breaking.choose(cols, { target = width, ragged_last = ragged }).cost, cost, 1e-6 * cost, "optimal breaks with repeats, trial " .. trial)
+      else count("refused") end
+    end
+    local done = systems and 0 or total
+    for number, system in ipairs(systems or {}) do
+      local label = ("repeats, trial %d, line %d"):format(trial, number)
+      local found, marks, curves, heads, hyphens, texts = {}, {}, {}, 0, 0, {}
+      for _, op in ipairs(system.ops) do
+        local box = op.op == "glyph" and font:box(op.name)
+        local size = op.scale or 1
+        local item = box and { x1 = op.x + box.left * size, x2 = op.x + box.right * size, y1 = op.y + box.bottom * size, y2 = op.y + box.top * size } or op
+        if op.role == "bar" then
+          found[#found + 1] = { text = (box and "comma" or op.x2 - op.x1 > 0.3 and thick or thin) .. " " .. op.id, x1 = item.x1, x2 = item.x2, y1 = item.y1, y2 = item.y2, variant = op.variant, bar = true }
+        elseif op.role == "repeat-dot" then
+          T.equal(math.abs(op.y), 0.5, label .. ": height of a dot")
+          if op.y > 0 then found[#found + 1] = { text = dots .. " " .. op.id, x1 = item.x1, x2 = item.x2, y1 = -0.7, y2 = 0.7, variant = op.variant, bar = true } end
+        elseif op.role == "note" then
+          heads = heads + 1
+          found[#found + 1] = { text = "note " .. op.id, x1 = item.x1, x2 = item.x2 }
+        elseif op.op == "glyph" then
+          local last = found[#found]
+          if op.role == "accidental" then found[#found + 1] = { text = "accidental", x1 = item.x1, x2 = item.x2 }
+          elseif last and last.text == op.role then last.x1, last.x2 = math.min(last.x1, item.x1), math.max(last.x2, item.x2)
+          else found[#found + 1] = { text = op.role, x1 = item.x1, x2 = item.x2, y1 = item.y1, y2 = item.y2 } end
+          found[#found].glyph = op.name
+        elseif op.op == "curve" then curves[#curves + 1] = op
+        elseif op.role == "mark" then marks[#marks + 1] = op
+        elseif op.role == "hyphen" or op.role == "syllable" then texts[#texts + 1] = op end
+      end
+      table.sort(found, function(a, b) return a.x1 < b.x1 end)
+
+      local wanted, wanted_marks = {}, {}
+      local function want(text, before, least) wanted[#wanted + 1] = { text = text, before = before, least = least } end
+      -- one bar, or a part of it; before: the least white before it
+      local function want_bar(bar, before, exact, form)
+        for j, piece in ipairs(forms[form or bar.shape]) do
+          local inner = (piece == dots or wanted[#wanted].text:find(dots)) and 0.16 or apart
+          if j == 1 then want(piece .. " " .. bar.id, before, not exact) else want(piece .. " " .. bar.id, inner) end
+          wanted[#wanted].variant = form == "single" and form or (bar.shape == "start" or bar.shape == "end" or bar.shape == "both") and (form or bar.shape) or nil
+        end
+        for _, mark in ipairs(bar.expected) do
+          if not form or form ~= "single" and mark.affinity == form or form ~= "single" and mark.affinity == "both" then wanted_marks[#wanted_marks + 1] = { mark = mark, bar = bar } end
+        end
+      end
+      local first, last = done + 1, done + heads
+      want("clef", nil)
+      if notes[first].key ~= 0 then want("key", 0.5) end
+      local shown = notes[first]
+      local function gap_items(gap, from, to, position) -- position: "start", "end" or nil in the line
+        local opens = position == "start" or #wanted > 0 and not wanted[#wanted].text:find("^note")
+        local before, exact = opens and 2, opens -- what the last item asks for
+        local after, near -- the shape of the last visible bar, and if nothing pushes the next one away
+        local texts_under = 0 -- wide texts on the lyric line keep two bars apart
+        for j = from, to do
+          for _, mark in ipairs(gap.bars[j].expected) do
+            if mark.side == "lyrics" then texts_under = texts_under + 1 end
+          end
+          local bar = gap.bars[j]
+          local form = j == gap.at and (position == "start" and bar.shape == "both" and "start"
+            or position == "end" and (bar.shape == "both" and "end" or bar.shape == "start" and "single")) or nil
+          local shape = form or bar.shape
+          local change = j == (position == "end" and gap.last_carrier or gap.carrier) and position ~= "start" and gap or {}
+          local starts = shape == "start" or shape == "both"
+          local white = after and 0.35 or 0.5
+          if hidden_bar[shape] then
+            want_bar(bar)
+            exact, near = false, false
+          else
+            local clef, key = change.clef, change.key
+            local first_sign = not comma[shape] and clef or starts and key
+            if before == 2 and not opens then before, exact = 1, exact and texts_under < 2 end -- a signature, and the start of a repeat
+            if first_sign then
+              if after and (bar.shape == "start" or bar.shape == "both") then
+                before, exact = not clef and small[after] and 1.5 or 1, near and texts_under < 2
+              end
+              if clef then
+                want("clef-change", before or white, not exact)
+                before, exact = 0.5, true
+              end
+              if key and starts then want("key-change", before or white, not exact) end
+              before, exact = 1, true
+            end
+            want_bar(bar, before or white, exact, form)
+            before, exact = nil, false
+            if comma[shape] and clef then
+              want("clef-change", 1)
+              before, exact = 1, true
+            end
+            if key and not starts then
+              want("key-change", before and 0.5 or small[shape] and 1.5 or 1)
+              before, exact = 2, true
+            end
+            after, near, opens = shape, true, false
+          end
+        end
+        if after then return before or 0.5 end
+      end
+      for i = first, last + 1 do
+        local gap = gaps[i]
+        local before, exact = 2, true
+        local opens, ends = i == first, i == last + 1
+        if opens and i > 1 then
+          if gap.at then
+            count("a line begins with a repeat")
+            if gap.bars[gap.at].shape == "both" then count("divided") end
+            if gap.single then count(gap.clef and gap.key and "single bar and both signs" or "single bar") end
+            gap_items(gap, gap.at, #gap.bars, "start")
+            before, exact = 0.5, false
+          end
+        elseif opens then
+          if #gap.bars > 0 then
+            gap_items(gap, 1, #gap.bars)
+            for _, bar in ipairs(gap.bars) do if not hidden_bar[bar.shape] then before = 0.5 end end
+            exact = false
+          end
+        elseif ends then
+          local to = last < total and gap.at or #gap.bars
+          if to == gap.at and gap.bars[to].shape == "start" and not gap.single then to = to - 1 end
+          gap_items(gap, 1, to, last < total and "end")
+          if not gap.carrier then -- only invisible bars
+            if gap.clef then want("clef-change", 2, true) end
+            if gap.key then want("key-change", gap.clef and 0.5 or 2, not gap.clef) end
+          end
+        elseif #gap.bars > 0 then
+          before = gap_items(gap, 1, #gap.bars) or 0.5
+          exact = false
+          if not gap.carrier and (gap.clef or gap.key) then -- only invisible bars
+            if gap.clef then want("clef-change", 0.35, true) end
+            if gap.key then want("key-change", gap.clef and 0.5 or 0.35, not gap.clef) end
+            before, exact = gap.key and 2 or 1, true
+          end
+          if gap.at then count("a repeat in the line") end
+          if #gap.bars > 1 and gap.at then count("several bars") end
+        else before, exact = 0.3, false end
+        if not ends then
+          local here = found[#wanted + 1]
+          if here and here.text == "accidental" then
+            want("accidental", before, not exact)
+            before, exact = 0.2, true
+          end
+          want("note n" .. i, before, not exact)
+        end
+      end
+      local list, expected = {}, {}
+      for i, item in ipairs(found) do list[i] = item.text end
+      for i, item in ipairs(wanted) do expected[i] = item.text end
+      if T.equal(table.concat(list, ", "), table.concat(expected, ", "), label .. ": what the line has") then
+        for i, item in ipairs(wanted) do
+          T.equal(found[i].variant, item.variant, label .. ": the variant of " .. item.text)
+          if item.before then
+            local white = found[i].x1 - found[i - 1].x2
+            -- a wide mark or text moves the first note or bar
+            local at_start = found[i - 1].text == "clef" or found[i - 1].text == "key"
+            if item.least or at_start and item.text ~= "key" then T.check(white >= item.before - 1e-6, ("%s: %.3f before %s, and at least %.2f are needed"):format(label, white, item.text, item.before))
+            else T.near(white, item.before, 1e-6, label .. ": white before " .. item.text) end
+          end
+        end
+      end
+      -- the end of the line
+      local edge, white = found[#found], nil
+      white = system.width - edge.x2
+      local reached = false
+      for _, op in ipairs(marks) do reached = reached or op.x + op.text.width > system.width - 1e-6 end
+      for _, op in ipairs(texts) do reached = reached or op.x + op.text.width > system.width - 0.13 end
+      local final, hidden = gaps[last + 1], nil
+      hidden = final.bars[last < total and final.at and (final.bars[final.at].shape == "both" or final.single) and final.at
+        or last < total and final.at and final.at - 1 or #final.bars]
+      hidden = hidden and hidden_bar[hidden.shape]
+      if edge.text:find("^note") then
+        T.check(white >= 1 - 1e-6, label .. ": room after the last note")
+      elseif not reached and not hidden then
+        T.near(white, edge.bar and 0 or 0.5, 1e-6, label .. ": the end of the staff after " .. edge.text)
+      end
+      if number < #systems or not ragged then T.near(system.width, width, 1e-6, label .. ": justified") end
+      -- each mark once on each part it belongs to, in its place on the bar
+      T.equal(#marks, #wanted_marks, label .. ": marks")
+      for _, op in ipairs(marks) do
+        local x1, x2, ink1, ink2 = math.huge, -math.huge, math.huge, -math.huge
+        for _, item in ipairs(found) do
+          if item.bar and item.text:match("%S+$") == op.bar then
+            ink1, ink2 = math.min(ink1, item.x1), math.max(ink2, item.x2)
+            if not item.text:find(dots) then x1, x2 = math.min(x1, item.x1), math.max(x2, item.x2) end
+          end
+        end
+        local mark
+        for _, item in ipairs(wanted_marks) do if item.mark.id == op.id then mark = item.mark end end
+        T.check(op.x >= -1e-6 and op.x + op.text.width <= system.width + 1e-6, label .. ": a mark is inside the line")
+        if T.check(mark, label .. ": the mark belongs to this part") and x2 > x1 then
+          local place = ({ center = (x1 + x2) / 2, ["ink-center"] = (ink1 + ink2) / 2, left = x1, right = x2 })[mark.align]
+          T.near(op.x + op.text.width / 2, place, 1e-6, label .. ": a mark at " .. mark.align)
+          count(mark.align .. " " .. mark.affinity)
+        end
+      end
+      -- slurs keep away from strokes and dots
+      for _, curve in ipairs(curves) do
+        local least = math.huge
+        for _, p in ipairs(sample(curve)) do
+          for _, item in ipairs(found) do
+            if item.bar then
+              least = math.min(least, math.max(item.x1 - p[1], p[1] - item.x2, item.y1 - p[2], p[2] - item.y2))
+            end
+          end
+        end
+        if least < 0.5 then count("a slur near a bar") end
+        T.check(least > 0.1, ("%s: a slur is %.3f from a bar"):format(label, least))
+      end
+      done = last
+    end
+    T.equal(done, total, ("repeats, trial %d: notes"):format(trial))
+  end
+  for what, least in pairs {
+    optimal = 150, refused = 5, divided = 100, ["a line begins with a repeat"] = 200, ["single bar"] = 40, ["single bar and both signs"] = 5, ["a small division at a break"] = 600, ["a small division in the line"] = 600, ["a repeat in the line"] = 200,
+    ["several bars"] = 50, ["ink-center start"] = 20, ["center both"] = 20, ["left end"] = 20,
+  } do
+    T.check((seen[what] or 0) >= least, ("too few cases with repeats: %s, %d"):format(what, seen[what] or 0))
   end
 end
 

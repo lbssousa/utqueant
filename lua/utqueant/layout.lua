@@ -30,6 +30,8 @@ M.defaults = {
   -- Elsewhere the distance before a sign is that of the note or bar after it.
   clef_change_right = 1, clef_change_neume = 0.7, key_change_right = 2,
   bar_key = 1, small_bar_key = 1.5, virgula_clef = 1,
+  -- where a repeat starts: from the signs to the bar after them
+  sign_repeat = 1,
   courtesy_left = 2, sign_end = 0.5,
   -- Distances between notes, from ink to ink, accidentals included. The gaps
   -- are those of the model edition (decision A33); the pads and the room around
@@ -178,6 +180,153 @@ local function syllable_extent(syllable, column, options)
   return center, text.width - center
 end
 
+-- One bar with its signs and its marks. change: the clef and key change that it
+-- carries. lyric_pad: a function that gives the room before a text under the bar,
+-- for each stanza. variant: only this part of a repeat bar: "end" or "start" of a
+-- repeat-both, with the marks whose affinity puts them there, or "single", what a
+-- repeat-start leaves on the line before it, without marks.
+local function bar_column(event, change, options, lyric_pad, variant)
+  local d, font = options.metrics, options.font
+  local bar, message = bars.resolve(event.type, {
+    lines = 5, style = options.bar_style, defaults = font.defaults, variant = variant,
+    dot = bars.repeats(event.type) and font:box("repeatDot"),
+  })
+  if not bar then return nil, { origin = event.origin, message = message } end
+  local column = { kind = "bar", event = event, bar = bar, lanes = {}, marks = {} }
+  column.left, column.right = -bar.ink_left, bar.ink_right
+  if bar.glyph then
+    local box = font:box(bar.glyph)
+    column.glyph_box = box
+    column.left = (box.right - box.left) / 2
+    column.right = column.left
+    bar.left, bar.right = -column.left, column.right
+    bar.from, bar.to = 2 + box.bottom, 2 + box.top
+  end
+  if change then
+    column.signs = {}
+    -- A breath mark belongs to the preceding note, so it comes first.
+    local comma = bar.glyph == "breathMarkComma"
+    -- A bar that starts a repeat has both signs before it.
+    local starts = bar.variant == "start" or bar.variant == "both"
+    local list, room = change_signs(change, not comma and change.clef, starts and change.key, font, d)
+    if list then
+      local gap = starts and d.sign_repeat or d.clef_change_right
+      add_signs(column.signs, list, -column.left - gap - room)
+      column.left = column.left + gap + room
+      column.begins = list[1].role
+    end
+    local clef_after = comma and change.clef
+    list, room = change_signs(change, clef_after, not starts and change.key, font, d)
+    if list then
+      local gap = clef_after and d.virgula_clef or bar.small and d.small_bar_key or d.bar_key
+      add_signs(column.signs, list, column.right + gap)
+      column.right = column.right + gap + room
+      column.ending = d.sign_end
+      column.ends_in_clef = not change.key
+      column.sign_pad = change.key and d.key_change_right or d.clef_change_right
+    end
+  end
+  column.lead, column.reach = column.left, column.right -- room needed inside the margins
+  -- a visible bar may end the staff; an invisible one leaves the room to the note before it
+  if #bar.strokes > 0 or bar.glyph then column.room = column.right end
+  for _, mark in ipairs(event.marks) do
+    if variant == "single" or variant and mark.affinity ~= variant and mark.affinity ~= "both" then goto continue end
+    local anchor, problem = bars.anchor(bar, mark.align)
+    if not anchor then return nil, { origin = mark.origin, message = problem } end
+    local half = mark.text.width / 2
+    local item = { mark = mark, x = anchor, half = half }
+    column.marks[#column.marks + 1] = item
+    if mark.side == "lyrics" then
+      -- strict centring (decision A5): the text never moves off the bar
+      local lane = column.lanes[mark.stanza]
+      if not lane then
+        lane = { left = 0, right = 0, pad = lyric_pad(mark.stanza) }
+        column.lanes[mark.stanza] = lane
+      end
+      -- the first mark sits on the stanza's baseline, the others below it
+      item.drop = lane.bottom and lane.bottom + d.stack_gap + mark.text.height or 0
+      lane.bottom = item.drop + mark.text.depth
+      lane.left = math.max(lane.left, half - anchor)
+      lane.right = math.max(lane.right, half + anchor)
+    elseif mark.text.width <= options.width + 1e-6 then -- a wider one gets no room
+      column.lead = math.max(column.lead, half - anchor)
+      column.reach = math.max(column.reach, anchor + half)
+    end
+    ::continue::
+  end
+  return column
+end
+
+-- The distances between a bar and what comes before it on its line.
+local function follow_bar(column, previous, d)
+  local bar = column.bar
+  local visible = #bar.strokes > 0 or bar.glyph
+  local pad = previous and previous.kind == "bar" and d.neume_pad or d.bar_pad
+  column.gap = d.bar_before
+  column.after = visible and bar or previous and previous.after -- the last visible bar in the row
+  if previous and previous.sign_pad and visible then
+    pad, column.gap = d.sign_repeat, 0 -- a repeat starts after the signs of another bar
+  elseif previous and previous.sign_pad then -- keep room even across an invisible bar
+    column.ending, column.sign_pad = previous.ending, previous.sign_pad
+    if previous.ends_in_clef then
+      -- The invisible bar sits at the right edge of the clef.
+      column.ends_in_clef, pad, column.gap = true, 0, 0
+    end
+  elseif column.begins and previous and previous.after and changes.opener { column.event } then
+    -- the signs of a bar that starts a repeat come after another bar
+    local clef, before = column.begins == "clef-change", previous.after
+    pad, column.gap = clef and d.virgula_clef or before.small and d.small_bar_key or d.bar_key, 0
+  end
+  column.lanes.staff = { left = column.left, right = column.right, pad = pad }
+  column.body = previous and previous.right + column.left or 0
+end
+
+-- The last column is the first note after one or more bars. If a repeat starts
+-- there, a line break divides these bars at it: see split in breaking.lua. The
+-- line that ends there may have the signs of a change at another bar, and the
+-- line that begins with the repeat has only the second part of the bar, without
+-- signs, so the next column is at another distance from its origin.
+local function split_row(columns, prefix, options)
+  local d, last = options.metrics, #columns
+  local first = last - 1
+  while first > 1 and columns[first - 1].kind == "bar" do first = first - 1 end
+  local row = {}
+  for k = first, last - 1 do row[#row + 1] = columns[k].event end
+  local opener = changes.opener(row)
+  if not opener then return end
+  if first == 1 then -- nothing comes before these bars, and a line with nothing else makes no sense
+    columns[last - 1].break_at = false
+    return
+  end
+  local index = first + opener - 1
+  columns[last - 1].break_at = index
+  local column, following = columns[index], columns[index + 1]
+  local closing
+  if column.closing then
+    closing = { first = index, last = index, [index] = column.closing }
+  elseif not changes.line_ends(row, opener) then
+    closing = { first = index, last = index, [index] = bar_column(column.event, column.change, options, nil, "single") }
+    follow_bar(closing[index], columns[index - 1], d)
+  elseif column.change then
+    -- a small division ends the line: there, and not within a line, it has the signs
+    local carrier = first + changes.last_visible(row, opener) - 1
+    closing = { first = carrier, last = index - 1 }
+    columns[carrier].keep = true
+    for k = carrier, index - 1 do
+      local function pad(stanza) return columns[k].lanes[stanza].pad end
+      closing[k] = bar_column(columns[k].event, k == carrier and column.change, options, pad)
+      follow_bar(closing[k], closing[k - 1] or columns[k - 1], d)
+    end
+  end
+  local bar = bar_column(column.event, nil, options, function() return 0 end, column.closing and "start")
+  follow_bar(bar, nil, d)
+  bar.gap, bar.prefix, bar.starts = 0, prefix, prefix.starts
+  column.split = {
+    closing = closing,
+    opening = { [index] = bar, [index + 1] = setmetatable({ body = bar.right + following.left }, { __index = following }) },
+  }
+end
+
 -- Returns the columns and the melismas: for each stretch of notes without a new
 -- syllable in any stanza, { first, last = columns, groups = how many, named }.
 -- Without separators or names the notes are one group, whatever bars divide them.
@@ -196,7 +345,11 @@ local function build_columns(voice, options)
     local hyphen = options.hyphens[stanza]
     return hyphen and hyphen.width + 2 * d.hyphen_pad or 0
   end
-  local continues = {} -- per stanza: the previous syllable's word goes on
+  local continues -- see below
+  local function lyric_pad(stanza) -- before a text under a bar; in the middle of a word, its hyphen comes first
+    return continues[stanza] and hyphen_room(stanza) or d.word_pad
+  end
+  continues = {} -- per stanza: the previous syllable's word goes on
   local open = {}      -- per stanza: event index where the current syllable ends
   for _, event in ipairs(voice.events) do
     if event.kind == "clef" or event.kind == "key" then goto continue end -- see states and carried
@@ -275,80 +428,20 @@ local function build_columns(voice, options)
       column.right = column.half
       column.room = column.half + d.line_right
     else
-      local bar, message = bars.resolve(event.type, {
-        lines = 5, style = options.bar_style, defaults = font.defaults,
-      })
-      if not bar then return nil, { origin = event.origin, message = message } end
-      column = { kind = "bar", event = event, bar = bar, lanes = {}, marks = {} }
-      column.left, column.right = -bar.left, bar.right
-      if bar.glyph then
-        local box = font:box(bar.glyph)
-        column.glyph_box = box
-        column.left = (box.right - box.left) / 2
-        column.right = column.left
-        bar.left, bar.right = -column.left, column.right
-        bar.from, bar.to = 2 + box.bottom, 2 + box.top
+      local problem
+      column, problem = bar_column(event, carried[event], options, lyric_pad)
+      if not column then return nil, problem end
+      column.change = carried[event]
+      follow_bar(column, previous, d)
+      if bars.repeats(event.type) == "both" then
+        column.closing = bar_column(event, carried[event], options, lyric_pad, "end")
+        follow_bar(column.closing, previous, d)
       end
-      if carried[event] then
-        local change = carried[event]
-        column.signs = {}
-        -- A breath mark belongs to the preceding note, so it comes first.
-        local comma = bar.glyph == "breathMarkComma"
-        local list, room = change_signs(change, not comma and change.clef, nil, font, d)
-        if list then
-          add_signs(column.signs, list, -column.left - d.clef_change_right - room)
-          column.left = column.left + d.clef_change_right + room
-        end
-        local clef_after = comma and change.clef
-        list, room = change_signs(change, clef_after, change.key, font, d)
-        if list then
-          local gap = clef_after and d.virgula_clef or bar.small and d.small_bar_key or d.bar_key
-          add_signs(column.signs, list, column.right + gap)
-          column.right = column.right + gap + room
-          column.ending = d.sign_end
-          column.ends_in_clef = not change.key
-          column.sign_pad = change.key and d.key_change_right or d.clef_change_right
-        end
-      end
-      local pad = previous and previous.kind == "bar" and d.neume_pad or d.bar_pad
-      column.gap = d.bar_before
-      if previous and previous.sign_pad then -- keep room even across an invisible bar
-        column.ending, column.sign_pad = previous.ending, previous.sign_pad
-        if previous.ends_in_clef then
-          -- The invisible bar sits at the right edge of the clef.
-          column.ends_in_clef, pad, column.gap = true, 0, 0
-        end
-      end
-      column.lanes.staff = { left = column.left, right = column.right, pad = pad }
-      column.lead, column.reach = column.left, column.right -- room needed inside the margins
-      -- a visible bar may end the staff; an invisible one leaves the room to the note before it
-      if #bar.strokes > 0 or bar.glyph then column.room = column.right end
       for _, mark in ipairs(event.marks) do
-        local anchor, problem = bars.anchor(bar, mark.align)
-        if not anchor then return nil, { origin = mark.origin, message = problem } end
-        local half = mark.text.width / 2
-        local item = { mark = mark, x = anchor, half = half }
-        column.marks[#column.marks + 1] = item
-        if mark.side == "lyrics" then
-          -- strict centring (decision A5): the text never moves off the bar
-          local lane = column.lanes[mark.stanza]
-          if not lane then
-            -- in the middle of a word, its hyphen comes before the mark
-            lane = { left = 0, right = 0, pad = continues[mark.stanza] and hyphen_room(mark.stanza) or d.word_pad }
-            column.lanes[mark.stanza] = lane
-          end
-          -- the first mark sits on the stanza's baseline, the others below it
-          item.drop = lane.bottom and lane.bottom + d.stack_gap + mark.text.height or 0
-          lane.bottom = item.drop + mark.text.depth
-          lane.left = math.max(lane.left, half - anchor)
-          lane.right = math.max(lane.right, half + anchor)
-          continues[mark.stanza] = false
-        elseif mark.text.width > options.width + 1e-6 then
+        if mark.side == "lyrics" then continues[mark.stanza] = false end
+        if mark.side ~= "lyrics" and mark.text.width > options.width + 1e-6 then
           options.warn(mark.origin, ("the mark '%s' is %.1f staff spaces wide, but the line has %.1f; it will pass the margins")
             :format(mark.id, mark.text.width, options.width))
-        else
-          column.lead = math.max(column.lead, half - anchor)
-          column.reach = math.max(column.reach, anchor + half)
         end
       end
     end
@@ -361,6 +454,9 @@ local function build_columns(voice, options)
     column.prefix = prefix_for(states[event])
     column.starts = column.prefix.starts
     columns[#columns + 1] = column
+    if column.kind == "note" and previous and previous.kind == "bar" then
+      split_row(columns, column.prefix, options)
+    end
     ::continue::
   end
   if trailing then -- as at a line break
@@ -373,7 +469,9 @@ local function build_columns(voice, options)
     local next_column = columns[k + 1]
     if next_column and next_column.kind ~= "bar" then
       if column.kind == "bar" then
-        column.penalty = column.bar.penalty
+        local at = column.break_at
+        if at == nil then at = k end
+        if at then columns[at].penalty = columns[at].bar.penalty end
       else
         column.penalty = d[next_column.link.penalty]
       end
@@ -426,8 +524,8 @@ local function recentre_bars(columns, first, last, xs, width, justified)
         if low <= high then xs[k] = high end
       elseif k > first and before.kind == "note" and after.kind == "note" then
         local middle = (xs[k - 1] + before.half + xs[k + 1] - after.half) / 2
-        -- a bar is centred together with the signs of a change around it
-        if column.signs then middle = middle + (column.left - column.right) / 2 end
+        -- a bar is centred together with its repeat dots and the signs of a change around it
+        middle = middle + (column.left - column.right) / 2
         if low <= high then
           xs[k] = math.min(math.max(middle, low), high)
           column.centred = math.abs(xs[k] - middle) < 1e-9
@@ -442,7 +540,7 @@ local function rule(list, x1, x2, y1, y2, role)
 end
 
 local function draw_bar(list, column, x)
-  local bar = column.bar
+  local bar, before = column.bar, #list
   if bar.glyph then
     list[#list + 1] = { op = "glyph", name = bar.glyph, x = x + bar.left - column.glyph_box.left, y = 2, role = "bar", id = column.event.id }
   end
@@ -458,6 +556,12 @@ local function draw_bar(list, column, x)
       rule(list, x + stroke.x1, x + stroke.x2, stroke.from, stroke.to, "bar")
     end
     list[#list].id = column.event.id
+  end
+  for _, dot in ipairs(bar.dots) do
+    list[#list + 1] = { op = "glyph", name = "repeatDot", x = x + dot.x, y = dot.y, role = "repeat-dot" }
+  end
+  if bar.variant then -- a repeat bar can have pieces on two lines
+    for i = before + 1, #list do list[i].id, list[i].variant = column.event.id, bar.variant end
   end
 end
 
@@ -489,6 +593,7 @@ local function fit_slur(columns, from, to, xs, width, side, cut_left, cut_right,
   local extension, thickness = font.defaults.legerLineExtension, font.defaults.legerLineThickness / 2
   local obstacles, highest = {}, -math.huge
   local first, last -- the columns of the first and last notes
+  local opening = -math.huge -- the highest end of the bars before the first note
   local tops = {}
   local courtesy = -math.huge -- the highest courtesy sign after the last note
   for k = from, to do
@@ -523,12 +628,20 @@ local function fit_slur(columns, from, to, xs, width, side, cut_left, cut_right,
       tops[k], highest = top, math.max(highest, top)
     elseif #column.bar.strokes > 0 or column.bar.glyph then
       local bar = column.bar
+      for _, dot in ipairs(bar.dots) do -- before the strokes, which must be the last obstacle
+        local box = font:box("repeatDot")
+        obstacles[#obstacles + 1] = { x1 = x + dot.x + box.left, x2 = x + dot.x + box.right, top = side * dot.y + box.top }
+      end
       obstacles[#obstacles + 1] = { x1 = x + bar.left, x2 = x + bar.right, top = side > 0 and bar.to or -bar.from }
+      if not first then opening = math.max(opening, obstacles[#obstacles].top) end
     end
   end
   local left = { x = xs[first], top = tops[first] }
   local right = { x = xs[last], top = tops[last] }
-  if cut_left then left = { x = options.prefix.edge + d.slur_start, top = (tops[first] + highest) / 2 + d.slur_cut, cut = true } end
+  if cut_left then
+    -- it begins beyond the bars that open the line, instead of diving around them
+    left = { x = options.prefix.edge + d.slur_start, top = math.max((tops[first] + highest) / 2 + d.slur_cut, opening), cut = true }
+  end
   if cut_right then
     right = { x = width, top = (tops[last] + highest) / 2 + d.slur_cut, cut = true }
     -- a bar at the end of the line is under the end of the slur
@@ -644,6 +757,13 @@ local function draw_system(columns, first, last, xs, width, options, stanzas)
           name = "a bar", x1 = x + column.bar.left, x2 = x + column.bar.right,
           top = column.bar.to, bottom = column.bar.from,
         }
+        for _, dot in ipairs(column.bar.dots) do
+          local box = font:box("repeatDot")
+          objects[#objects + 1] = {
+            name = "a repeat dot", x1 = x + dot.x + box.left, x2 = x + dot.x + box.right,
+            top = dot.y + box.top, bottom = dot.y + box.bottom,
+          }
+        end
       end
     end
   end
@@ -720,7 +840,7 @@ local function draw_system(columns, first, last, xs, width, options, stanzas)
           top, bottom = math.max(top, y + text.height), math.min(bottom, y - text.depth)
           list[#list + 1] = {
             op = "text", text = text, x = x1, y = y, role = "mark", id = mark.id,
-            bar = column.event.id, center = xs[k] + item.x,
+            bar = column.event.id, center = xs[k] + item.x, variant = column.bar.variant,
           }
         end
       end
@@ -759,7 +879,7 @@ local function draw_system(columns, first, last, xs, width, options, stanzas)
         if item.mark.side == "lyrics" and item.mark.stanza == stanza then
           list[#list + 1] = {
             op = "text", text = item.mark.text, x = xs[k] + item.x - item.half, y = y - item.drop,
-            role = "mark", id = item.mark.id, bar = column.event.id, center = xs[k] + item.x,
+            role = "mark", id = item.mark.id, bar = column.event.id, center = xs[k] + item.x, variant = column.bar.variant,
           }
         end
       end
@@ -807,12 +927,19 @@ function M.score(score, options)
     extents[stanza] = e
   end
   for _, syllable in ipairs(score.syllables) do measure(syllable.stanza, syllable.text) end
-  for _, column in ipairs(columns) do
-    for _, item in ipairs(column.marks or {}) do
+  local function measure_marks(column)
+    for _, item in ipairs(column and column.marks or {}) do
       if item.drop then
         local text = item.mark.text
         measure(item.mark.stanza, { height = item.drop == 0 and text.height or 0, depth = item.drop + text.depth })
       end
+    end
+  end
+  for k, column in ipairs(columns) do
+    measure_marks(column)
+    if column.split then -- each part may have other marks
+      measure_marks(column.split.closing and column.split.closing[k])
+      measure_marks(column.split.opening[k])
     end
   end
   options.stanza_extents = extents
@@ -830,19 +957,19 @@ function M.score(score, options)
 
   local systems = {}
   for i, line in ipairs(lines) do
-    local first, last = line[1], line[2]
-    local s, starts = 1, columns[first].starts
-    options.prefix, options.line = columns[first].prefix, { first = first, last = last }
-    local xs, width = spacing.place(columns, first, last, s, starts)
+    local first, last, row = line[1], line[2], line.columns
+    local s, starts = 1, row[first].starts
+    options.prefix, options.line = row[first].prefix, { first = first, last = last }
+    local xs, width = spacing.place(row, first, last, s, starts)
     local justified = true
     if i == #lines and options.ragged_last ~= false and width <= options.width then
       justified = false
     else
-      xs, s, width = spacing.justify(columns, first, last, options.width, starts)
+      xs, s, width = spacing.justify(row, first, last, options.width, starts)
       width = options.width
     end
-    recentre_bars(columns, first, last, xs, width, justified)
-    local system = draw_system(columns, first, last, xs, width, options, score.stanzas)
+    recentre_bars(row, first, last, xs, width, justified)
+    local system = draw_system(row, first, last, xs, width, options, score.stanzas)
     system.stretch, system.first, system.last = s, first, last
     systems[i] = system
   end

@@ -161,6 +161,7 @@ function M.finish(width, stray)
     score:fail(origin(), "there is text outside the UtQueant commands in the environment")
   end
   local ok = score:finish()
+  for _, w in ipairs(ok and score.warnings or {}) do warn(w.origin, w.message) end
   if not ok then
     for _, e in ipairs(score.errors) do fail(e.origin, e.message) end
   elseif settings.render then

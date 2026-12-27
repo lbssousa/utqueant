@@ -1,6 +1,6 @@
 # UtQueant: specification
 
-> **Status:** draft 14, 2026-12-27. Phase 0 is implemented and phase 1 has begun; [section 11](#11-what-works-today) lists what works.
+> **Status:** draft 15, 2026-12-27. Phase 0 is implemented and phase 1 has begun; [section 11](#11-what-works-today) lists what works.
 > **Purpose:** the rules every part of the project follows. If another document disagrees, this one prevails.
 
 It consolidates three design plans, called alfa, beta and gama.
@@ -218,7 +218,7 @@ They can be given to the package, to `\utqueantsetup`, to `\utqueantscore` or to
 | `maior-dotted` | `:?` | −2 to +2, dotted | Same |
 | `finalis` | `::` | −2 to +2, double | Same |
 
-Measured music uses `single`, `double` and `final`; `invisible` draws nothing.
+Measured music uses `single`, `double` and `final`; `invisible` draws nothing. Repeats have `repeat-start`, `repeat-end` and `repeat-both`; [section 3.3](#33-repeat-bars) has their rules.
 
 - **[3]** The defaults follow Gregorio's fonts for five lines, rounded. They still have to be compared with modern editions.
 - **[D]** The *minima* follows the model edition instead: 0.8 to each side of the top line, on four lines too. It crosses the line, while the *minimis* is shorter and, in the default style, stays above it.
@@ -269,6 +269,70 @@ Measured music uses `single`, `double` and `final`; `invisible` draws nothing.
 - **[D]** A mark above or below never starts before the line, on any line. The spacing and the breaks reserve the room, and the mark stays centred on its bar.
 - **[D]** A mark wider than the whole line cannot follow the last two rules: it gets no room and gives a warning.
 - `†` and `*` above the bar are always centred on it.
+
+### 3.3 Repeat bars
+
+The rules marked [D] are those of decision A40. All others are **[P]**, still to be confirmed. The distances are in staff spaces.
+
+| Bar | Drawing, from left to right |
+|---|---|
+| `repeat-start` | Thick stroke, thin stroke, dots |
+| `repeat-end` | Dots, thin stroke, thick stroke |
+| `repeat-both` | Dots, thin stroke, thick stroke, thin stroke, dots |
+
+- **Measures** come from the music font: `thickBarlineThickness`, `thinBarlineThickness`, `thinThickBarlineSeparation` and `repeatBarlineDotSeparation`. The strokes are drawn; each dot is the glyph `repeatDot`.
+- **[D] One thick stroke in `repeat-both`**, shared by the two repeats. The bar is narrower, its centre is a stroke, and Bravura's own glyph `repeatRightLeft` has the width of this form.
+- **Dots** are in the middle of the two spaces next to the centre, so they never touch a line: at ±0.5 on five lines. On four lines the centre is itself a space, which stays empty, and they are at ±1.
+- The strokes go from −2 to +2 in both values of `bar-style`. `\utqueantnewbar` accepts `from`, `to` and `style` with a repeat bar as `base=`, and the new bar divides like its base. With `style=dotted`, the thick stroke looks solid, because its squares are higher than the space between them; the same happens with `final` as the base. The single bar that a `repeat-start` leaves before a line break has the same ends and style. The dots do not move. `strokes` is an error, because the strokes are what tells the three forms apart.
+- `span` changes nothing yet. With several staves, the strokes may go through all of them, but each staff has its own dots.
+
+**Distances.** The dots are part of the ink of the bar.
+
+- Within a line, the distances of section 5 apply: 2.0 before the bar and 2.2 after it by preference. The bar is centred between the heads together with its dots. **[D]** The minimum is 0.5 on both sides, also between a note and the dots after it.
+- Accidentals and ledger lines have no rule of their own. An accidental counts as ink. The ledger lines are never at the height of the dots.
+- **[D]** A bar that begins a line is 2.0 after the clef or the signature, like any first ink (A36), and further only if a wide mark or text on it needs the room. The note after it has the same distances as within a line. The first bar of a score is the same case.
+
+**Line breaks.**
+
+- `repeat-end` ends the line, like any bar.
+- **[D]** `repeat-start` appears on the new line, after the clef and the signature. If no other bar ends the line before it, or only a *virgula* or an invisible bar, it leaves a single bar there, one thin stroke.
+- **[D]** Every other visible bar before the `repeat-start` takes the place of the single bar, however short: a *finalis*, a `repeat-end`, a *minor*, *minima* or *minimis*, a Dominican bar or a custom one. **[P]** One such bar anywhere in the row is enough: with *maior*, *virgula* and `repeat-start`, the line ends with *maior* and *virgula*.
+- A type based on the *virgula* counts as one, and a type with `strokes=0` as an invisible bar.
+- **[D]** `repeat-both` divides: its end closes the line and its start opens the next one.
+- Among several bars in a row, the line breaks at the bar where a repeat starts: what comes before it ends the line, and the rest opens the next one. If more than one starts a repeat, the last one counts.
+- The cost of the break is that of a *finalis* or a *maior*, the lowest. Line breaking knows the real width of each part.
+- Two bars in a row are not joined: `repeat-end` followed by `repeat-start` prints both. `repeat-both` is the bar for that place.
+
+**Clef and key changes.** Within a line:
+
+- **[D]** Before a `repeat-start` or a `repeat-both`, both signs come before the bar: clef, signature, bar. A `repeat-end` has the order of section 5.2: clef, bar, signature. **[P]** The naturals of a signature without signs have the place of the signature.
+- **[D]** The last sign is 1.0 before the bar, and the clef 0.5 before the signature. Neither distance stretches. The note after the bar follows it as if there were no signs.
+- **[D]** If the last visible bar before a `repeat-start` has full height, at least from the bottom line to the top one, the signs go with that bar, in the order of section 5.2: clef, `repeat-end`, signature, `repeat-start`. The signature is 1.0 from the bars on both sides.
+- **[D]** In any other case the signs come between the bar before and the one that starts the repeat: *maior*, clef, signature, `repeat-both`; or *minima*, clef, signature, `repeat-start`. They are 1.0 from the bar before them. **[P]** A signature without a clef is 1.5 from a *minima* or *minimis*, as in section 5.2.
+- **[D]** A `repeat-start` after the last note of the score is engraved as within a line, with the signs before it. **[P]** So is a `repeat-both`.
+
+At a line break:
+
+- **[D]** The courtesy signs go around the bar that ends the line, in the order of section 5.2: clef, bar, signature. This bar is the single bar, the end of a `repeat-both` or the last visible bar before a `repeat-start`, small divisions included. The order may thus differ from that within a line: a *minima* before a `repeat-start` ends the line as clef, *minima*, signature.
+- **[D]** If a *virgula* comes before the single bar, the order is *virgula*, clef, bar, signature. **[P]** If the *virgula* is the last bar of a line that another bar ends, it precedes both signs, as in section 5.2.
+- **[D]** The next line always has clef, signature and bar, in this order.
+
+**Marks.**
+
+- **[D]** `center` leaves out the dots and `ink-center` includes them. **[P]** `left`, `right` and `stroke(i)` leave them out too.
+- **[D]** On a divided `repeat-both`, a mark stays at the end of the line. `affinity=start` moves it to the new line and `both` prints it on both, each time in its place on that part. In every other case the mark appears once, whatever its `affinity`. The single bar has no marks: those of the `repeat-start`, texts on the lyric line included, stay with it on the new line.
+- A stroke keeps its number on both parts: `stroke(2)` is always the thick one of a `repeat-both`. If the stroke is on the other line, the mark goes on the thick one.
+- The lyrics and the marks with `place=auto` stay outside the staff, where there are no dots. A mark with a chosen place that touches a dot gives a warning.
+- A text on the lyric line is centred on its part of the bar, and the hyphen of a divided word comes before it, as at any bar. If the text is only on the new line, the hyphen ends the line before it, also under a single bar.
+
+**Slurs.** A repeat bar ends a group, and a phrasing slur passes it, as at any bar. After a break, the next part of the phrasing slur begins 0.8 after the clef or signature, before the bar that opens the line and at least as far from the staff as the end of that bar. It would otherwise turn around the bar like a hook.
+
+**[D] Repeats that are not balanced** are engraved as written.
+
+- An end without a start is normal: the repeat goes back to the end before it or to the beginning.
+- A start without an end, before the next start or before the end of the score, gives a warning. **[P]** So does an end without any notes to repeat. They are not errors, because the score may be a fragment.
+
+**JSON report.** Every stroke and dot of a repeat bar has the `id` of the bar and `variant`: `start`, `end`, `both`, or `single` for the bar that a `repeat-start` leaves on the line before it. The dots have the role `repeat-dot`. A mark on the bar has the `variant` too, and a mark printed twice appears twice with the same `id`.
 
 ## 4. Lyrics
 
@@ -345,20 +409,21 @@ Measured music uses `single`, `double` and `final`; `invisible` draws nothing.
 
 ### 5.2 Clef and key changes
 
-**[D]** These are the rules of decisions A38 and A39, except for those marked [P], which are still to be confirmed. The distances are in staff spaces, from ink to ink.
+**[D]** These are the rules of decisions A38, A39 and A40, except for those marked [P], which are still to be confirmed. The distances are in staff spaces, from ink to ink.
 
 | Case | Signs |
 |---|---|
 | New clef | Small, right before the next note, or before the bar if there is one, except after a *virgula* |
 | New signature | Of normal size, before the next note, or after the bar if there is one |
 | New signature without signs | One natural for each sign of the old one, in the places that the clef in force gives them |
+| Before a `repeat-start` or `repeat-both` within a line | Clef, signature, bar (A40, section 3.3) |
 | Both | Clef, bar, signature. A *virgula* precedes both signs. Without a bar, clef and signature |
 | Line break at a change | The same signs end the line, as a courtesy; the next line begins with the new clef and signature, of normal size and without naturals |
 
 - **Size.** The small clef is the change glyph of the music font, such as `gClefChange`. No font tested has one for `treble_8`, so its normal glyph is scaled as much as the font reduces its G clef: 0.66 in Bravura and 0.75 in Leland. **[P]** Without any change glyph the scale is two thirds.
 - **Naturals** appear only when the new signature is empty, because then nothing else would announce the change. Between two signatures with signs, the new one is enough.
 - **A new clef does not repeat the signature** in the middle of a line. The next line shows it in the places of the new clef.
-- **Bar.** The signs go with a bar as in the table. **[P]** Every visible bar counts, from the *virgula* to the *finalis*; of several in a row, the last one. An invisible bar does not count: it would leave a clef alone, far from its note.
+- **Bar.** The signs go with a bar as in the table. **[P]** Every visible bar counts, from the *virgula* to the *finalis*; of several in a row, the last one. Where a repeat starts, section 3.3 says which bar has the signs. An invisible bar does not count: it would leave a clef alone, far from its note.
 
 | Between | Distance |
 |---|---|
@@ -373,7 +438,7 @@ Measured music uses `single`, `double` and `final`; `invisible` draws nothing.
 
 - The distances after a sign do not stretch, so it stays with its note or bar when the line is loose, and whatever the lyrics add goes before it. Only the 2.2 between the signature of a bar and the next note stretches, as after any bar.
 - **[P]** A bar with signs around it is centred together with them between the neighbouring heads. A *virgula* followed by a clef alone stays with the clef next to the note. Its marks stay centred on the bar alone.
-- **End of a line.** When a courtesy sign ends a line without a bar, the 2.0 between the last note and that sign replaces the 1.0 of A36. **[P]** It is larger only when a text reaches further, when the line has nothing to stretch or when an invisible bar ends it: the sign then stays at the end of the staff. With a bar the order is the same as within a line. A clef alone leaves the bar as the end of the staff, except at a *virgula*, where the clef ends the line. A new signature always comes last.
+- **End of a line.** When a courtesy sign ends a line without a bar, the 2.0 between the last note and that sign replaces the 1.0 of A36. **[P]** It is larger only when a text reaches further, when the line has nothing to stretch or when an invisible bar ends it: the sign then stays at the end of the staff. With a bar the order is the same as within a line, except where a repeat starts (section 3.3). A clef alone leaves the bar as the end of the staff, except at a *virgula*, where the clef ends the line. A new signature always comes last.
 - **[P]** The 2.0 never shrinks, but the distance before a bar does, down to its own minimum of 0.5. On a very tight line, a courtesy clef before a bar can therefore be closer to the note than one without a bar.
 - **[P]** **Line breaking** knows the real width of both cases: the signs within a line, or the courtesy signs and the start of the next line, whose width depends on the clef and signature in force. A change does not make a break better or worse.
 - **Slurs.** A change inside a group does not cut its slur, which passes over the signs (under them with `melisma-slur=above`), and the phrasing slur passes on its own side. **[P]** Both clear the signs like the accidentals of the group. A part that is cut at the end of a line passes the courtesy signs too, and ends beyond them: above them, or below them for a slur under the notes.
@@ -473,6 +538,7 @@ On 2026-12-26, unless the decision has another date.
 | A37 | Mixed systems (2026-12-27) | On the roadmap after version 1.0: Vatican notation above organ staves in modern notation. The aim is a real integration with GregorioTeX for the square notation |
 | A38 | Clef and key changes (2026-12-27) | The signs and places of section 5.2. 2.0 between the last note and a courtesy sign without a bar; the full distance of section 5 before a clef within a line |
 | A39 | Changes at small divisions (2026-12-27) | A new clef follows the *virgula*, including at a line break. Leave 1.5 spaces between a *minima* or *minimis* and the new signature |
+| A40 | Repeat bars (2026-12-27) | One thick stroke in `repeat-both`. At a line break, a `repeat-start` leaves a single bar at the end of the line before it, unless another visible bar, except a *virgula*, ends that line; the courtesy signs go around the bar that ends the line, small divisions included. 2.0 between the clef or signature and a bar that opens the line. Within a line, a new clef and signature both before a `repeat-start` or `repeat-both`, but around a bar of full height before a `repeat-start`; around a `repeat-end`, the order of A38. At least 0.5 between a note and the dots after it. Section 3.3 has the details |
 | S1 | Notes | `{g'4}`: the number is the duration |
 | S2 | Syllables | `\utqueantsyl` is the shorthand, `\utqueantsyllable` the linked element |
 | S3 | Bar type | Mandatory argument: `{minima}` |
@@ -496,7 +562,7 @@ On 2026-12-26, unless the decision has another date.
 | V2 | Vowel inside a ligature: the font's division or an estimate | Compare `fi` with and without the ligature, blind |
 | V3 | Dominican bars keep the line number from four to five lines | Opinion of chant editors |
 | V4 | Neumes shown by slurs and proximity, with proximity only as an option (A28) | Compare both transcriptions side by side |
-| V5 | Minimum distances, distances around bars and costs of a line break (section 5). The preferred distances between notes are decided (A33) | Measure tight lines and bars in the model edition; compare printed proofs in narrow columns |
+| V5 | Minimum distances, distances around bars, repeat bars included, and costs of a line break (section 5). The preferred distances between notes are decided (A33) | Measure tight lines and bars in the model edition; compare printed proofs in narrow columns |
 
 ## 10. Outside 1.0
 
@@ -504,16 +570,17 @@ Tablature, percussion, chord diagrams, part extraction, MIDI, MusicXML and MEI, 
 
 ## 11. What works today
 
-**Engraved:** one free-rhythm voice on one staff, with its clef and key signature and their changes, neumatic groups with their slurs, phrasing slurs over long melismas, all chant divisions, `single`, `double` and `final` bars, marks on bars, several stanzas, vowel centring, hyphens, reciting notes, justification and global line breaking.
+**Engraved:** one free-rhythm voice on one staff, with its clef and key signature and their changes, neumatic groups with their slurs, phrasing slurs over long melismas, all chant divisions, `single`, `double` and `final` bars, repeat bars, marks on bars, several stanzas, vowel centring, hyphens, reciting notes, justification and global line breaking.
 
 **Read and checked, but not engraved:** measured music, several staves, two voices per staff, chords and rests. Trying to engrave them is an error.
 
 **Not there yet:**
 
 - the preprocessor and any GABC input (phase 2a);
-- repeat bars and alternative text (phase 1);
+- alternative text (phase 1);
+- volta brackets, *segno* and *coda*;
 - `bar-text-offset=flexible`, elisions with `~`, melisma extenders and *custos* (phase 2b);
 - slurs between syllables, liquescence, *quilisma* and other special note shapes;
 - the parts of a psalm tone (phase 2b), for which there is an approved [design](proposals/psalmody.md);
 - the font's own division of ligatures: only the estimate is implemented;
-- `affinity`, `span` and `ink-center` are accepted but make no difference yet, because no bar has two variants or repeat dots and only one staff is engraved.
+- `span` is accepted but makes no difference yet, because only one staff is engraved. `affinity` matters only for a `repeat-both` at a line break, and `ink-center` only for repeat bars.

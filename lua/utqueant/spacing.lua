@@ -34,7 +34,8 @@ function M.start(s, first_lane_start)
   return { s = s, last = {}, x = nil, reach = 0, room = 0, ending = 0, starts = first_lane_start }
 end
 
-function M.advance(state, column)
+-- The place of the next column.
+local function locate(state, column)
   local x = column.lead or 0
   if state.x then
     x = math.max(x, state.x + column.body + column.gap * state.s)
@@ -49,6 +50,11 @@ function M.advance(state, column)
     end
     if minimum > x then x = minimum end
   end
+  return x
+end
+
+function M.advance(state, column)
+  local x = locate(state, column)
   for lane, extent in pairs(column.lanes) do
     local record = state.last[lane]
     if not record then
@@ -64,6 +70,17 @@ function M.advance(state, column)
   return x
 end
 
+-- A state that can go on in another way.
+function M.copy(state)
+  local copy = {}
+  for k, v in pairs(state) do copy[k] = v end
+  copy.last = {}
+  for lane, record in pairs(state.last) do
+    copy.last[lane] = { x = record.x, right = record.right, tail = record.tail }
+  end
+  return copy
+end
+
 -- Width taken by the columns placed so far, as if the line ended here.
 function M.width(state)
   local width = math.max(state.reach, state.room + state.ending)
@@ -71,6 +88,18 @@ function M.width(state)
     local edge = record.x + record.right + record.tail
     if edge > width then width = edge end
   end
+  return width
+end
+
+-- The same width if the line ended with one more column, which is not placed.
+function M.width_with(state, column)
+  local x = locate(state, column)
+  local width = math.max(state.reach, x + (column.reach or 0),
+    (column.room and x + column.room or state.room) + (column.ending or 0))
+  for lane, record in pairs(state.last) do
+    if not column.lanes[lane] then width = math.max(width, record.x + record.right + record.tail) end
+  end
+  for _, extent in pairs(column.lanes) do width = math.max(width, x + extent.right + (extent.tail or 0)) end
   return width
 end
 

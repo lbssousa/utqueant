@@ -1,0 +1,51 @@
+% Repeat bars; repeats.lua measures the PDF and has what each line must have, in
+% the same order.
+\documentclass{article}
+\pdfvariable compresslevel=0 \pdfvariable objcompresslevel=0
+\usepackage[a4paper,margin=15mm]{geometry}
+\usepackage{fontspec}\setmainfont{EB Garamond}
+\ifdefined\musicfont\else\def\musicfont{Bravura}\fi
+\usepackage{utqueant}
+\edef\setup{\noexpand\utqueantsetup{music-font=\musicfont}}\setup
+\pagestyle{empty}\parindent0pt
+% #1: width, #2: settings, #3: music
+\newcommand\column[3]{\begin{minipage}{#1}\begin{utqueant}[#2]#3\end{utqueant}\end{minipage}\par}
+\newcommand\s[1]{\syl{a}{#1}}
+\newcommand\five[1]{\s{#1}\s{#1}\s{#1}\s{#1}\s{#1}}
+\utqueantnewbar{short}{base=repeat-both, from=-1, to=1}
+\begin{document}
+% 1. each form within a line, and two bars in a row
+\column{170mm}{}{\s{g'}\scorebar{repeat-start}\s{g'}\scorebar{repeat-both}\s{g'}\scorebar{repeat-end}\s{g'}\scorebar{repeat-end}\scorebar{repeat-start}\s{g'}\scorebar{repeat-end}}
+% 2. the first and the last bar of a score, in a smaller size
+\column{170mm}{staff-size=14pt}{\key{1}\scorebar{repeat-start}\s{g'}\s{g'}\scorebar{repeat-end}}
+% 3. repeat-both at a line break, with the marks of each affinity
+\column{52mm}{justify-last}{\five{g'}\utqueantbar[id=b]{repeat-both}\utqueantmark[bar=b]{†}\utqueantmark[bar=b,affinity=start]{‡}\utqueantmark[bar=b,affinity=both,side=below,align=ink-center]{§}\five{g'}\scorebar{repeat-end}}
+% 4. repeat-start at a line break: a single bar before it, without marks, and each mark once
+\column{52mm}{justify-last}{\five{g'}\utqueantbar[id=b]{repeat-start}\utqueantmark[bar=b]{†}\utqueantmark[bar=b,affinity=both,side=below,align=ink-center]{§}\five{g'}\utqueantbar[id=c]{repeat-end}\utqueantmark[bar=c,affinity=start]{†}\utqueantmark[bar=c,affinity=both,side=below,align=ink-center]{§}}
+% 5. a bar with other heights
+\column{52mm}{justify-last,bar-style=compact}{\five{g'}\scorebar[above=†]{short}\five{g'}\scorebar{repeat-end}}
+% 6. the bars before a start end the line
+\column{52mm}{justify-last}{\five{g'}\scorebar{repeat-end}\scorebar{repeat-start}\five{g'}\scorebar{finalis}\scorebar{repeat-start}\five{g'}\scorebar{repeat-end}}
+% 7 and 8. clef and key changes within a line
+\column{170mm}{}{\s{g'}\clef{bass}\key{1}\scorebar{repeat-start}\s{d}\clef{treble}\key{-1}\scorebar{repeat-both}\s{g'}\clef{bass}\key{0}\scorebar{repeat-end}\s{d}}
+\column{170mm}{}{\s{g'}\key{1}\clef{bass}\scorebar{repeat-end}\scorebar{repeat-start}\s{d}\scorebar{virgula}\clef{treble}\scorebar{repeat-start}\s{g'}\scorebar{repeat-end}}
+% 9 to 11. the same changes at line breaks
+\column{52mm}{justify-last}{\five{g'}\clef{bass}\key{1}\scorebar{repeat-start}\five{d}\scorebar{repeat-end}}
+\column{52mm}{justify-last}{\five{g'}\clef{bass}\key{1}\scorebar{repeat-both}\five{d}\scorebar{repeat-end}}
+\column{52mm}{justify-last}{\five{g'}\clef{bass}\key{1}\scorebar{repeat-end}\scorebar{repeat-start}\five{d}\scorebar{repeat-end}}
+% 12. accidentals and ledger lines beside the dots, on the tightest line
+\column{39mm}{justify-last}{\s{c'}\scorebar{repeat-both}\s{cis'}\s{a''}\scorebar{repeat-end}\s{bes''}}
+% 13. places of marks within a line
+\column{170mm}{}{\s{g'}\scorebar[above=†,below=§,align=ink-center]{repeat-start}\s{g'}\scorebar[above=†,align=stroke(3)]{repeat-both}\s{g'}\scorebar[above=†,below=§,align=ink-center]{repeat-end}}
+% 14. a word and a mark on the lyric line, over a break
+\column{52mm}{justify-last}{\s{g'}\s{g'}\s{g'}\s{g'}\syl{a-}{g'}\utqueantbar[id=b]{repeat-both}\utqueantmark[bar=b,side=lyrics-line(1),affinity=both]{†}\five{g'}\scorebar{repeat-end}}
+% 15. a phrasing slur that goes on after the break
+\newcommand\g[2]{\utqueantnote[neume=#1]{#2}}
+\column{46mm}{justify-last}{\utqueantnote[id=a,neume=p]{g'}\g{p}{a'}\g{p}{g'}\g{q}{a'}\g{q}{g'}\g{q}{a'}\utqueantbar{repeat-both}\g{r}{d''}\g{r}{e''}\g{r}{d''}\g{s}{e''}\g{s}{d''}\utqueantnote[id=z,neume=s]{e''}\utqueantsyllable[note=a,last=z]{a}\scorebar{repeat-end}}
+% 16 to 18. small divisions before a start, at a line break
+\column{54mm}{justify-last}{\five{g'}\scorebar{minima}\scorebar{repeat-start}\five{g'}\scorebar{repeat-end}}
+\column{54mm}{justify-last}{\five{g'}\scorebar{virgula}\clef{bass}\key{1}\scorebar{repeat-start}\five{d}\scorebar{repeat-end}}
+\column{54mm}{justify-last}{\five{g'}\clef{bass}\key{1}\scorebar{minima}\scorebar{repeat-start}\five{d}\scorebar{repeat-end}}
+% 19. the same within a line
+\column{170mm}{}{\s{g'}\clef{bass}\key{1}\scorebar{minima}\scorebar{repeat-start}\s{d}\scorebar{repeat-end}}
+\end{document}

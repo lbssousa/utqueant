@@ -49,6 +49,7 @@ expect stroke "has no stroke 2" "$(env "\\syl{a}{g'4}\\scorebar[above=x,align=st
 expect strokes "needs a number in 'strokes', not 'two'" '\utqueantnewbar{odd}{strokes=two}'
 expect style "unknown style 'dashed'" '\utqueantnewbar{odd}{style=dashed}'
 expect silent "the score has no notes" "$(env '\utqueantstaff[id=a]\utqueantvoice[id=v]')"
+expect repeatstrokes "cannot change the strokes of a repeat bar" '\utqueantnewbar{odd}{base=repeat-both,strokes=1}'
 keyrange="the key must be a whole number from -7 (seven flats) to 7 (seven sharps), not"
 expect keyhigh "$keyrange '8'" "$(env "\\key{8}\\syl{a}{g'}")"
 expect keyword "$keyrange 'd-major'" "$(env "\\utqueantstaff[key=d-major]\\syl{a}{g'}" '[render=false]')"
@@ -91,5 +92,9 @@ warns stafftop "" "$(env "\\syl{a}{g' a'}\\scorebar[above=x,place=staff-top]{min
 warns stafftopslur "at the fixed place staff-top touches a slur" "$(env "\\syl{a}{g'}\\syl{a}{g'}\\scorebar[above=wide mark,place=staff-top]{maior}\\syl{a}{d'' f''}")"
 warns none "" "$(env "\\syl{a}{g'}\\syl{a}{g'}\\scorebar[above=wide mark]{maior}\\syl{a}{bes''}")"
 warns base "" "\\utqueantnewbar{mine}{base=dominican(1)}$(env "\\syl{a}{g'}\\scorebar{mine}")"
-[ "$failures" = 0 ] && echo "errors: 47 errors and 15 warnings, 0 failures"
+warns repeats "" "$(env "\\syl{a}{g'}\\scorebar{repeat-end}\\syl{a}{g'}\\scorebar{repeat-both}\\syl{a}{g'}\\scorebar[above=x,affinity=start]{repeat-end}")"
+warns repeatopen "the repeat that starts at the bar 'b' has no end" "$(env "\\scorebar[id=b]{repeat-start}\\syl{a}{g'}" '[render=false]')"
+warns repeatempty "the bar 'b' ends a repeat without any notes" "$(env "\\scorebar[id=b]{repeat-both}\\syl{a}{g'}\\scorebar{repeat-end}")"
+warns repeatdots "at the fixed place pitch(-0.2) touches a repeat dot" "$(env "\\utqueantnewbar{low}{base=repeat-end,from=-2,to=-1}\\syl{a}{g'}\\scorebar[above=wide mark,place=pitch(-0.2)]{low}")"
+[ "$failures" = 0 ] && echo "errors: 48 errors and 19 warnings, 0 failures"
 exit "$failures"

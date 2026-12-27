@@ -31,7 +31,8 @@
 | `68a58ea` | Phrasing slurs (A34) and this file |
 | `635fa63` | Room after the clef and before the end of a line (A36); cut slurs start 0.8 after the clef |
 | `c020823` | Clef and key changes inside a score (A38), including courtesy signs and corpus piece 12 |
-| This commit | Clef after a *virgula* and 1.5 spaces from a *minima* or *minimis* to a signature (A39) |
+| `5f3210e` | Clef after a *virgula* and 1.5 spaces from a *minima* or *minimis* to a signature (A39) |
+| "Add repeat bars" | Repeat bars (A40), with variants at line breaks, `affinity` and `ink-center`; corpus piece 13 |
 
 ## Review notes
 
@@ -39,13 +40,24 @@ The second and final review of A38 approved the change. All the numbered finding
 
 The maintainer chose 1B and 2B in `build/review/a38-small-divisions.png`. The second review approved A39. Both findings were fixed and verified in the PDF, including invisible bars and custom bars derived from the three divisions. No findings were withdrawn or disputed. The full suite passed in Nix and in the devcontainer. The reviewer reran the unit tests separately after an interrupted run. The new proof is in `build/review/a39.png`.
 
-## Next step
+A40 had two review rounds and a check of the last change of a rule, which the reviewer approved. No findings were withdrawn or disputed. The suite passed with Nix and in the container. Rules that no image showed are still [P] in section 3.3.
 
-Before implementing repeat bars, confirm the names and the variants at line breaks with the maintainer. Section 3.2 specifies mark alignment and affinity.
+## In progress
+
+Nothing is half done at this commit. If `git status` shows changes, they belong to the first item of the queue.
+
+## Planned: move to another computer
+
+The maintainer asked on 2026-12-27 to prepare the move. The maintainer chose the **end of phase 1** for it, with a clean tree and before phase 2a starts:
+
+1. Run the full suite, commit, and move the facts of this file to "Done".
+2. Make a Git bundle of the repository and an archive of the local files listed below, in `../utqueant-transfer/`, with short instructions. Nothing is uploaded.
+3. Clone the bundle into an empty folder and run the suite there, to prove that nothing depends on this computer.
+4. Do not start phase 2a until the maintainer says on which computer the work goes on.
 
 ## Queue
 
-1. **Repeat bars**, with dots, `ink-center` and variants at line breaks. Marks with `affinity` start to matter here.
+1. **Signs from the `greextra` font.** Decided by the maintainer on 2026-12-27: signs such as `†` and `*` preferably use `greextra`, of the Gregorio project (glyphs `Dagger` and `StarSix`, as in Gregorio's `\GreDagger` and `\GreStar`; OFL, in the `gregoriotex` package). See `build/review/a40-gregorio-signs.png`. The details start as [P]: a mark that is only `†`, `*` or `✠` uses the font by itself; without the font, the text font and a message in the log; a setting returns to the text font. **Also decided:** the versicle, response and antiphon signs (`℣`, `℟` and A with a stroke, which has no Unicode code point) preferably use Gregorio's implementation: a letter of the text font with the stroke of `greextra` over it (`\Vbar`, `\Rbar`, `\Abar`, in `gregoriosyms`). Gregorio's places for the stroke were chosen for Libertine, so check them with other text fonts. **Also decided:** they are written `A/.`, `V/.` and `R/.`, with the full stop, which is printed after the sign, as in `℣.`. The coordinator understands that without the full stop the text stays as it is, and has told the maintainer so. `℣` and `℟` remain valid. Still [P]: the conversion happens only at the start of a text, never in the middle of it.
 2. **Alternative text** for each score, for accessibility.
 3. **End of phase 1:** check the criterion in the [plan](PLAN.md), including four-line staves. `layout.lua` has the staff edge fixed at 2 in several places.
 4. **Phase 2a:** GABC reader, `check` and `convert`, *quilisma* as a zigzag sign (A32).

@@ -80,6 +80,13 @@ changes() { # font
   texlua tests/geometry/changes.lua "build/$job.pdf" "$1"
 }
 
+repeats() { # font
+  job="repeats-$1"
+  printf '\\def\\musicfont{%s}\\input{geometry/repeats.tex}\n' "$1" >"build/$job.tex"
+  tests/tex.sh "build/$job.tex"
+  texlua tests/geometry/repeats.lua "build/$job.pdf" "$1"
+}
+
 ends() { # font
   job="ends-$1"
   printf '\\def\\musicfont{%s}\\input{geometry/ends.tex}\n' "$1" >"build/$job.tex"
@@ -123,6 +130,8 @@ if [ $# -gt 0 ]; then "$@"; exit; fi
   echo "phrasing Leland"
   echo "changes Bravura"
   echo "changes Leland"
+  echo "repeats Bravura"
+  echo "repeats Leland"
   echo "ends Bravura"
   echo "ends Leland"
   printf '%s\n' unit widths engraving equivalence determinism places slides report errors

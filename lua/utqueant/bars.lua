@@ -21,6 +21,10 @@ end
 define("single", { strokes = 1, penalty = 0, metrical = true })
 define("double", { strokes = 2, penalty = 0, metrical = true })
 define("final", { strokes = 2, thick_last = true, penalty = 0, metrical = true })
+-- repeats: what the bar ends and starts, and so the sides that have dots
+define("repeat-start", { strokes = 2, repeats = "start", penalty = 0, metrical = true })
+define("repeat-end", { strokes = 2, repeats = "end", penalty = 0, metrical = true })
+define("repeat-both", { strokes = 3, repeats = "both", penalty = 0, metrical = true })
 define("invisible", { strokes = 0, penalty = 0 })
 define("finalis", { strokes = 2, penalty = 0 })
 define("maior", { strokes = 1, penalty = 0 })
@@ -65,6 +69,44 @@ function M.is_visible(name)
   return spec.strokes > 0 or spec.glyph ~= nil
 end
 
+-- Is it a breath mark, like the virgula and the types based on it?
+function M.is_comma(name) return find(name).glyph == "breathMarkComma" end
+
+-- Dominican bars are 1.5 spaces long. Odd ones, 2k-1, rise from line k; even
+-- ones, 2k, hang from line k+1. Lines are counted from the bottom.
+local function dominican_range(n, h, lines)
+  if n < 1 or n > math.min(8, 2 * (lines - 1)) then
+    return nil, ("dominican(%d) does not exist on a staff of %d lines"):format(n, lines)
+  end
+  local k = (n + 1) // 2
+  if n % 2 == 1 then
+    local from = -h + (k - 1)
+    return from, from + 1.5
+  end
+  local to = -h + k
+  return to - 1.5, to
+end
+
+-- Lower and upper end of a bar on a staff with its top line at h.
+local function reach(spec, h, lines, style)
+  if spec.from then return spec.from, spec.to end
+  if spec.dominican then return dominican_range(spec.dominican, h, lines) end
+  if spec.range then return spec.range(h, style or "gregorio") end
+  return -h, h
+end
+
+-- Does the bar go at least from the bottom line to the top one?
+function M.is_full(name, lines)
+  lines = lines or 5
+  local spec, h = find(name), (lines - 1) / 2
+  if spec.strokes == 0 then return false end
+  local from, to = reach(spec, h, lines)
+  return from ~= nil and from <= -h and to >= h
+end
+
+-- What a repeat bar does: "start", "end" or "both"; nil for the other bars.
+function M.repeats(name) return find(name).repeats end
+
 -- Does the bar delimit a measure? Chant divisions do not.
 function M.is_metrical(name)
   return types[name] ~= nil and types[name].metrical == true
@@ -90,6 +132,9 @@ function M.new(name, overrides, base)
     end
   end
   if overrides.strokes then
+    if spec.repeats then
+      return nil, ("the bar type '%s' cannot change the strokes of a repeat bar"):format(name)
+    end
     spec.strokes = math.tointeger(spec.strokes)
     if not spec.strokes or spec.strokes < 0 then
       return nil, ("the bar type '%s' cannot have '%s' strokes"):format(name, overrides.strokes)
@@ -111,21 +156,6 @@ function M.new(name, overrides, base)
   return spec
 end
 
--- Dominican bars are 1.5 spaces long. Odd ones, 2k-1, rise from line k; even
--- ones, 2k, hang from line k+1. Lines are counted from the bottom.
-local function dominican_range(n, h, lines)
-  if n < 1 or n > math.min(8, 2 * (lines - 1)) then
-    return nil, ("dominican(%d) does not exist on a staff of %d lines"):format(n, lines)
-  end
-  local k = (n + 1) // 2
-  if n % 2 == 1 then
-    local from = -h + (k - 1)
-    return from, from + 1.5
-  end
-  local to = -h + k
-  return to - 1.5, to
-end
-
 -- Does the bar exist on a staff with this many lines? No font is needed.
 function M.check(name, lines)
   lines = lines or 5
@@ -138,9 +168,32 @@ function M.check(name, lines)
   return true
 end
 
--- Resolve a bar for a staff. defaults are the font's engravingDefaults.
+-- Heights of the repeat dots: the middle of the two spaces next to the centre
+-- of the staff. With an even number of lines the centre is itself in a space,
+-- which stays empty between the dots.
+local function dot_heights(lines)
+  local y = lines % 2 == 1 and 0.5 or 1
+  return { y, -y }
+end
+
+-- The thick stroke of each form of a repeat bar, and the strokes of
+-- repeat-both that it has. single: what a repeat-start leaves at the end of the
+-- line before it, a plain bar.
+local forms = {
+  ["end"] = { thick = 2, first = 1, last = 2 },
+  start = { thick = 1, first = 2, last = 3 },
+  both = { thick = 2, first = 1, last = 3 },
+  single = { first = 1, last = 1 },
+}
+
+-- Resolve a bar for a staff. defaults are the font's engravingDefaults; dot is
+-- the box of the repeat dot, for a repeat bar. variant: the part
+-- that a line break leaves on one line, "end" or "start" of a repeat-both and
+-- "single" of a repeat-start.
 -- The result has strokes = { {x1, x2, from, to, style} }, with x relative to
--- the centre of the strokes, and left/right, the outer edges of the ink.
+-- the centre of the strokes; left and right, the outer edges of the strokes;
+-- dots = { {x, y} }, the origins of the glyphs; and ink_left and ink_right, the
+-- outer edges with the dots.
 function M.resolve(name, options)
   local lines = options.lines or 5
   local h = (lines - 1) / 2
@@ -148,22 +201,18 @@ function M.resolve(name, options)
   if not known then return nil, message end
   local spec = find(name)
 
-  local from, to = -h, h
-  if spec.from then
-    from, to = spec.from, spec.to
-  elseif spec.dominican then
-    from, to = dominican_range(spec.dominican, h, lines)
-  elseif spec.range then
-    from, to = spec.range(h, options.style or "gregorio")
-  end
+  local from, to = reach(spec, h, lines, options.style)
 
   local defaults = options.defaults
   local thin, thick = defaults.thinBarlineThickness, defaults.thickBarlineThickness
-  local separation = spec.thick_last and defaults.thinThickBarlineSeparation
-    or defaults.barlineSeparation
+  local variant = spec.repeats and (options.variant or spec.repeats)
+  local form = forms[variant]
+  local count = form and form.last - form.first + 1 or spec.strokes
+  local thick_one = form and form.thick or spec.thick_last and count
+  local separation = thick_one and defaults.thinThickBarlineSeparation or defaults.barlineSeparation
   local strokes, x = {}, 0
-  for i = 1, spec.strokes do
-    local width = (spec.thick_last and i == spec.strokes) and thick or thin
+  for i = 1, count do
+    local width = i == thick_one and thick or thin
     strokes[i] = { x1 = x, x2 = x + width, from = from, to = to, style = spec.style or "solid" }
     x = x + width + (separation or defaults.barlineSeparation)
   end
@@ -171,11 +220,30 @@ function M.resolve(name, options)
   for _, stroke in ipairs(strokes) do
     stroke.x1, stroke.x2 = stroke.x1 - total / 2, stroke.x2 - total / 2
   end
-  return {
+  local bar = {
     name = name, strokes = strokes, glyph = spec.glyph, penalty = spec.penalty,
     metrical = spec.metrical or false, small = spec.small,
     from = from, to = to, left = -total / 2, right = total / 2,
+    dots = {}, variant = variant,
+    -- a stroke keeps its number on both parts of a divided bar
+    first_stroke = form and spec.repeats == "both" and form.first or 1,
   }
+  bar.ink_left, bar.ink_right = bar.left, bar.right
+  if form and variant ~= "single" then
+    local dot, gap = options.dot, defaults.repeatBarlineDotSeparation
+    local function add(x) -- x: left edge of the dots
+      for _, y in ipairs(dot_heights(lines)) do bar.dots[#bar.dots + 1] = { x = x - dot.left, y = y } end
+    end
+    if variant ~= "start" then
+      bar.ink_left = bar.left - gap - (dot.right - dot.left)
+      add(bar.ink_left)
+    end
+    if variant ~= "end" then
+      add(bar.right + gap)
+      bar.ink_right = bar.right + gap + (dot.right - dot.left)
+    end
+  end
+  return bar
 end
 
 -- Can a mark be aligned like this with a bar of this type? No font is needed.
@@ -190,14 +258,18 @@ function M.check_align(name, align)
   return nil, ("unknown alignment '%s'"):format(align)
 end
 
--- Horizontal anchor of a mark, relative to the bar's centre.
+-- Horizontal anchor of a mark, relative to the bar's centre. Only ink-center
+-- counts the repeat dots. On a divided bar, a stroke that is on the other line
+-- gives way to the thick one, the nearest that this part has.
 function M.anchor(bar, align)
   local known, message = M.check_align(bar.name, align)
   if not known then return nil, message end
-  if align == "center" or align == "ink-center" then return (bar.left + bar.right) / 2 end
+  if align == "center" then return (bar.left + bar.right) / 2 end
+  if align == "ink-center" then return (bar.ink_left + bar.ink_right) / 2 end
   if align == "left" then return bar.left end
   if align == "right" then return bar.right end
-  local stroke = bar.strokes[tonumber(align:match("%d+"))]
+  local index = tonumber(align:match("%d+")) - bar.first_stroke + 1
+  local stroke = bar.strokes[math.max(1, math.min(index, #bar.strokes))]
   return (stroke.x1 + stroke.x2) / 2
 end
 

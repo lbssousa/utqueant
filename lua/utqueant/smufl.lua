@@ -11,6 +11,7 @@ M.codepoints = {
   noteheadDoubleWhole = 0xE0A0, noteheadBlack = 0xE0A4,
   accidentalFlat = 0xE260, accidentalNatural = 0xE261, accidentalSharp = 0xE262,
   accidentalDoubleSharp = 0xE263, accidentalDoubleFlat = 0xE264,
+  repeatDot = 0xE044,
   breathMarkComma = 0xE4CE,
 }
 
@@ -19,7 +20,7 @@ local fallback = {
   staffLineThickness = 0.13, legerLineThickness = 0.16, legerLineExtension = 0.4,
   thinBarlineThickness = 0.16, thickBarlineThickness = 0.5,
   slurEndpointThickness = 0.1, slurMidpointThickness = 0.22,
-  barlineSeparation = 0.4, thinThickBarlineSeparation = 0.4,
+  barlineSeparation = 0.4, thinThickBarlineSeparation = 0.4, repeatBarlineDotSeparation = 0.16,
 }
 
 local Font = {}

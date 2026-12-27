@@ -3,8 +3,8 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 
 --
--- No TeX calls and no geometry here. Errors are collected with their origin;
--- a score with errors is never engraved.
+-- No TeX calls and no geometry here. Errors and warnings are collected with
+-- their origin; a score with errors is never engraved.
 
 local fraction = require("utqueant.fraction")
 local pitch = require("utqueant.pitch")
@@ -25,7 +25,7 @@ function M.new(options)
   local mode = options.mode or "free"
   local score = setmetatable({
     mode = mode, staves = {}, voices = {}, syllables = {}, marks = {},
-    ids = {}, errors = {}, auto = 0, stanzas = 0,
+    ids = {}, errors = {}, warnings = {}, auto = 0, stanzas = 0,
     neumes = {}, -- neumatic groups: a list, and "=name" for those named by the user
   }, Score)
   if mode ~= "free" and mode ~= "measured" then
@@ -321,6 +321,35 @@ function Score:check_neumes()
   end
 end
 
+-- An end without a start is normal: the repeat goes back to the end before it or
+-- to the beginning. The other unbalanced repeats are engraved, with a warning.
+function Score:check_repeats()
+  local function warn(bar, message)
+    self.warnings[#self.warnings + 1] = { origin = bar.origin, message = message:format(bar.id) }
+  end
+  for _, voice in ipairs(self.voices) do
+    local open -- the bar of the last start, without its end
+    local empty = true -- no notes or rests since the last repeat bar
+    for _, event in ipairs(voice.events) do
+      if event.kind == "note" then
+        empty = false
+      elseif event.kind == "bar" then
+        local repeats = bars.repeats(event.type)
+        if repeats and repeats ~= "start" then
+          if empty then warn(event, "the bar '%s' ends a repeat without any notes") end
+          open = nil
+        end
+        if repeats and repeats ~= "end" then
+          if open then warn(open, "the repeat that starts at the bar '%s' has no end before the next one starts") end
+          open = event
+        end
+        empty = empty or repeats ~= nil
+      end
+    end
+    if open then warn(open, "the repeat that starts at the bar '%s' has no end") end
+  end
+end
+
 -- Final checks, once every element is known.
 function Score:finish()
   local count = 0
@@ -333,6 +362,7 @@ function Score:finish()
     end
   end
   self:check_neumes()
+  self:check_repeats()
   for _, mark in ipairs(self.marks) do
     if mark.stanza and mark.stanza > self.stanzas then
       self:fail(mark.origin, "the mark points to stanza %d, but the score has %d", mark.stanza, self.stanzas)
