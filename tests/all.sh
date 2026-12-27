@@ -49,6 +49,13 @@ keys() { # font
   texlua tests/geometry/keys.lua "build/$job.pdf" "$1"
 }
 
+neumes() { # font
+  job="neumes-$1"
+  printf '\\def\\musicfont{%s}\\input{geometry/neumes.tex}\n' "$1" >"build/$job.tex"
+  tests/tex.sh "build/$job.tex"
+  texlua tests/geometry/neumes.lua "build/$job.pdf" "$1"
+}
+
 places() {
   tests/tex.sh tests/integration/places.tex
   texlua tests/integration/check.lua build/places.pdf 8 6 GloriaPatri
@@ -77,6 +84,8 @@ if [ $# -gt 0 ]; then "$@"; exit; fi
   echo "bars Bravura 18 compact"
   echo "keys Bravura"
   echo "keys Leland"
+  echo "neumes Bravura"
+  echo "neumes Leland"
   printf '%s\n' unit widths engraving equivalence determinism places slides report errors
 } | xargs -P 4 -I{} sh -c '
   name=$(echo "{}" | tr " " -)

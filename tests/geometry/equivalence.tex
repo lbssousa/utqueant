@@ -8,4 +8,14 @@
 % the key of the staff, by both ways
 \begin{utqueant}\utqueantstaff[id=s, clef=bass, key=-3]\utqueantvoice[id=v, staff=s]\syl{a}{ees}\syl{a}{e}\end{utqueant}
 \begin{utqueant}\clef{bass}\key{-3}\syl{a}{ees}\syl{a}{e}\end{utqueant}
+% neumatic groups, by both ways, engraved and only read
+\newcommand\separated{\syl{a-}{g' a' / bes' a' / g'}\syl{a}{g' / a'}}
+\newcommand\named{\utqueantnote[id=a, neume=x]{g'}\utqueantnote[id=b, neume=x]{a'}%
+  \utqueantnote[id=c, neume=y]{bes'}\utqueantnote[id=d, neume=y]{a'}\utqueantnote[id=e, neume=z]{g'}%
+  \utqueantnote[id=f, neume=auto-1]{g'}\utqueantnote[id=g, neume=w]{a'}%
+  \utqueantsyllable[note=a, last=e]{a-}\utqueantsyllable[note=f, last=g]{a}}
+\begin{utqueant}\separated\end{utqueant}
+\begin{utqueant}\named\end{utqueant}
+\begin{utqueant}[render=false]\separated\end{utqueant}
+\begin{utqueant}[render=false]\named\end{utqueant}
 \end{document}

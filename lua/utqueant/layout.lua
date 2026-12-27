@@ -21,11 +21,36 @@ M.defaults = {
   neume_gap = 0.55, syllable_gap = 1.6, word_gap = 2.4,
   neume_pad = 0.15, note_pad = 0.4,
   bar_before = 1.2, bar_after = 1.4, bar_pad = 0.5,
+  -- Scores with neumatic groups; initial values, to be calibrated against
+  -- printed editions. Here the distances go from ink to ink, accidentals
+  -- included. Gaps and pads must both grow from the inside of a group to
+  -- groups, syllables (syllable_gap) and words (word_gap): a distance is
+  -- max(gap * s, pad), so the order then holds for every stretch s.
+  inner_gap = 0.35, inner_pad = 0.15,
+  group_gap = 1.2, group_pad = 1, -- more than two ledger line extensions
+  syllable_pad = 1.3, new_word_pad = 1.8,
   hyphen_pad = 0.12, word_pad = 0.9,
   accidental_gap = 0.2,
   mark_gap = 0.6, stack_gap = 0.35,
   lyric_gap = 0.7, stanza_gap = 0.25,
   break_word = 120, break_syllable = 200, break_neume = 2000,
+  -- With neumatic groups. A loose line is better than a group cut in two; only a
+  -- line with next to nothing in it is worse.
+  break_group = 600, break_inner = 20000,
+}
+
+-- What separates two notes: the preferred distance, the minimum one and the
+-- cost of a line break, in scores without neumatic groups and in scores with them.
+local plain = {
+  neume = { gap = "neume_gap", pad = "neume_pad", penalty = "break_neume" },
+  syllable = { gap = "syllable_gap", pad = "note_pad", penalty = "break_syllable" },
+  word = { gap = "word_gap", pad = "note_pad", penalty = "break_word" },
+}
+local by_groups = {
+  neume = { gap = "inner_gap", pad = "inner_pad", penalty = "break_inner" },
+  group = { gap = "group_gap", pad = "group_pad", penalty = "break_group" },
+  syllable = { gap = "syllable_gap", pad = "syllable_pad", penalty = "break_syllable" },
+  word = { gap = "word_gap", pad = "new_word_pad", penalty = "break_word" },
 }
 
 local accidentals = {
@@ -96,6 +121,11 @@ local function build_columns(voice, options)
     local hyphen = options.hyphens[stanza]
     return hyphen and hyphen.width + 2 * d.hyphen_pad or 0
   end
+  -- With neumatic groups the distances are kept between ink edges, so that an
+  -- accidental does not hide the space before it. Scores without them keep
+  -- the distances between heads.
+  local grouped = false
+  for _, event in ipairs(voice.events) do grouped = grouped or event.neume ~= nil end
   local continues = {} -- per stanza: the previous syllable's word goes on
   local open = {}      -- per stanza: event index where the current syllable ends
   for _, event in ipairs(voice.events) do
@@ -117,8 +147,16 @@ local function build_columns(voice, options)
         same_syllable = false
         if continues[stanza] then starts_word = false end
       end
-      column.same_syllable, column.starts_word = same_syllable, starts_word
-      local pad = same_syllable and d.neume_pad or d.note_pad
+      -- what comes between the previous note and this one
+      local neume, before = event.neume, previous and previous.kind == "note" and previous.event.neume
+      local link = starts_word and "word" or "syllable"
+      if same_syllable then
+        link = previous and previous.kind == "note" and neume ~= before and "group" or "neume"
+      elseif neume and before and not event.syllables then -- groups without lyrics
+        link = neume == before and "neume" or "group"
+      end
+      column.link = (grouped and by_groups or plain)[link]
+      local pad = d[column.link.pad]
       if previous and previous.kind == "bar" then pad = d.bar_pad end
       column.lanes.staff = { left = column.left, right = column.half, pad = pad }
       for stanza, syllable in pairs(event.syllables or {}) do
@@ -134,10 +172,8 @@ local function build_columns(voice, options)
       if previous then
         if previous.kind == "bar" then
           column.gap = d.bar_after
-        elseif same_syllable then
-          column.gap = d.neume_gap
         else
-          column.gap = starts_word and d.word_gap or d.syllable_gap
+          column.gap = d[column.link.gap]
         end
       end
       column.right = column.half
@@ -189,7 +225,11 @@ local function build_columns(voice, options)
       end
     end
     column.gap = column.gap or 0
-    column.body = previous and previous.right + (column.kind == "note" and column.half or column.left) or 0
+    local left = column.kind == "note" and column.half or column.left
+    if grouped and previous and previous.kind == "note" and column.kind == "note" and column.link ~= by_groups.neume then
+      left = column.left -- with its accidental
+    end
+    column.body = previous and previous.right + left or 0
     columns[#columns + 1] = column
   end
 
@@ -198,10 +238,8 @@ local function build_columns(voice, options)
     if next_column and next_column.kind ~= "bar" then
       if column.kind == "bar" then
         column.penalty = column.bar.penalty
-      elseif next_column.same_syllable then
-        column.penalty = d.break_neume
       else
-        column.penalty = next_column.starts_word and d.break_word or d.break_syllable
+        column.penalty = d[next_column.link.penalty]
       end
     end
   end
@@ -314,6 +352,7 @@ local function draw_system(columns, first, last, xs, width, options, stanzas)
         list[#list + 1] = {
           op = "glyph", name = column.glyph, x = x - column.half - column.box.left, y = y,
           role = "note", id = column.event.id, center = x,
+          neume = column.event.neume and column.event.neume.name,
         }
       end
     else

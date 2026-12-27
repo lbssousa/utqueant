@@ -94,7 +94,7 @@
 % ---- keys of the commands -----------------------------------------------
 
 \clist_map_inline:nn
-  { id, clef, key, staff, voice, role, stanza, note, last, type, span, bar, side, align, place, affinity,
+  { id, clef, key, staff, voice, role, stanza, note, last, neume, type, span, bar, side, align, place, affinity,
     from, to, strokes, style, base }
   { \tl_new:c { l__utqueant_key_ #1 _tl } }
 
@@ -116,7 +116,7 @@
 
 \__utqueant_command_keys:nn { staff }    { id, clef, key }
 \__utqueant_command_keys:nn { voice }    { id, staff }
-\__utqueant_command_keys:nn { note }     { id, voice, role }
+\__utqueant_command_keys:nn { note }     { id, voice, role, neume }
 \__utqueant_command_keys:nn { syllable } { stanza, note, last }
 \__utqueant_command_keys:nn { syl }      { voice, role }
 \__utqueant_command_keys:nn { bar }      { id, voice, span }

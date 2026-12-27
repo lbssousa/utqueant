@@ -1,8 +1,9 @@
 # Test corpus
 
-Ten pieces written by hand, used by the tests and, later, by the editing tests of decision A2.
+Eleven pieces written by hand, used by the tests and, later, by the editing tests of decision A2.
 
 - **Melodies are not editorial sources.** Piece 01 was written from memory and has not been compared with an edition. The other melodies are test phrases.
 - **Texts** are traditional Latin texts in the public domain.
 - Piece 02 has two files with the same music, one with linked elements and one with the shorthand. Both must give the same geometry.
+- Piece 11 has melismas of several neumatic groups. Its melody was written for the test and is not a transcription.
 - Pieces 08 to 10 are measured. Phase 0 reads and checks them, but does not engrave them yet.

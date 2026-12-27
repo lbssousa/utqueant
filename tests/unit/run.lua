@@ -24,6 +24,23 @@ T.equal(pitch.position(pitch.parse("c'").pitches[1], "alto"), 0, "c' is the cent
 T.equal(pitch.parse("bes").pitches[1].alter, -1, "bes is flat")
 T.equal(#pitch.parse("<g c' e'>2").pitches, 3, "chord of three notes")
 T.equal(#pitch.parse_list("<g b> a'"), 2, "a chord with spaces is one note")
+local function groups(text)
+  local notes, message = pitch.parse_list(text)
+  if not notes then return message end
+  local out = {}
+  for i, note in ipairs(notes) do out[i] = note.group or "-" end
+  return table.concat(out, " ")
+end
+T.equal(groups("g' a' b'"), "- - -", "notes without a separator have no group")
+T.equal(groups("g' a' / b' / a' g'"), "1 1 2 3 3", "groups of a syllable")
+T.equal(groups("g'/a' b'/<c' e'>"), "1 2 2 3", "separators without spaces")
+T.equal(tostring(pitch.parse_list("g'8 / a'")[2].duration), "1/8", "a duration carries over a separator")
+for text, message in pairs {
+  ["/ g'"] = "needs a note before it", ["g' /"] = "needs a note after it", ["/"] = "needs a note before it",
+  ["g' // a'"] = "two separators", ["g' / / a'"] = "two separators", ["<g' / b'>"] = "inside the chord",
+} do
+  T.check(groups(text):find(message, 1, true), ("'%s' must be rejected: %s"):format(text, groups(text)))
+end
 for _, bad in ipairs { "h'", "g'3", "g'4x", "4", "", "g',", "<>" } do
   T.check(not pitch.parse(bad), "'" .. bad .. "' must be rejected")
 end
@@ -187,6 +204,53 @@ s:add_voice { id = "b" }
 s:add_note { text = "c'2" }
 T.check(not s:finish() and s.errors[1].message:find("cuts the note"), "a bar cannot cut a note of another voice")
 
+-- neumatic groups. notes: "name" or "name:neume"; syllables: "first last stanza";
+-- returns the first error, or the group of each note.
+local function neumes(notes, syllables)
+  local m = score()
+  for item in notes:gmatch("%S+") do
+    local id, name = item:match("^(%w+):?(.*)$")
+    if id == "bar" then m:add_bar { type = "minima" }
+    elseif id == "voice" then m:add_voice { id = name }
+    else m:add_note { id = id, text = "g'", neume = name ~= "" and name or nil } end
+  end
+  for _, item in ipairs(syllables or {}) do
+    local first, last, stanza = item:match("(%w+) (%w+) (%d)")
+    m:add_syllable { note = first, last = last, stanza = stanza, text = T.text(1) }
+  end
+  if not m:finish() then return m.errors[1].message, #m.errors end
+  local out = {}
+  for _, voice in ipairs(m:describe().voices) do
+    for _, event in ipairs(voice.events) do out[#out + 1] = event.neume or "-" end
+  end
+  return table.concat(out, " ")
+end
+T.equal(neumes("a:x b:x c:y d e:z", { "a e 1" }), "x x y - z", "named groups")
+T.equal(neumes("a:x b:x c:y"), "x x y", "groups without lyrics")
+T.equal(neumes("a:x b:x c:y", { "a c 1", "a b 2", "c c 2" }), "x x y", "a syllable of another stanza begins with a group")
+for _, case in ipairs {
+  { "a:x b c:x", {}, "not consecutive" }, { "a:x b:y c:x", {}, "not consecutive" }, { "a:x bar b:x", {}, "not consecutive" },
+  { "voice:v a:x voice:w b:x", {}, "belongs to the voice 'v', not to 'w'" },
+  { "a:x b:x", { "a a 1", "b b 1" }, "another one begins at its note 'b', in stanza 1" },
+  { "a:x b:x c:x", { "a c 1", "a a 2", "b c 2" }, "another one begins at its note 'b', in stanza 2" },
+  { "a:x b:x", { "a a 1" }, "comes after the last note of the syllable in stanza 1" },
+  { "a:x b:x c", { "b c 1" }, "another one begins" },
+} do
+  local message, count = neumes(case[1], case[2])
+  T.check(message:find(case[3], 1, true) and count == 1, ("%s: expected '%s', got '%s'"):format(case[1], case[3], message))
+end
+s = score()
+s:add_shorthand { notes = "g' / a' b'", text = T.text(1) }
+s:add_note { text = "g'", neume = "auto-1" }
+T.check(s:finish(), "groups of the shorthand")
+local names = {}
+for i, event in ipairs(s:describe().voices[1].events) do names[i] = event.neume end
+T.check(names[1] ~= names[2] and names[2] == names[3] and names[1] ~= names[4] and names[2] ~= names[4],
+  "automatic names differ from those of the user: " .. table.concat(names, " "))
+s = score("measured")
+s:add_note { text = "r4", neume = "x" }
+T.check(not s:finish() and s.errors[1].message:find("a rest cannot"), "a rest in a neume")
+
 -- spacing: widening a syllable never reduces a minimum; far rods count
 local function columns(widths)
   local list = {}
@@ -266,6 +330,7 @@ local font = smufl.from_metadata(json.encode {
     gClef = { bBoxSW = { 0, -2.6 }, bBoxNE = { 2.7, 4.4 } },
     accidentalSharp = { bBoxSW = { 0, -1.4 }, bBoxNE = { 1, 1.4 } },
     accidentalFlat = { bBoxSW = { 0, -0.7 }, bBoxNE = { 0.9, 1.75 } },
+    accidentalDoubleFlat = { bBoxSW = { 0, -0.7 }, bBoxNE = { 1.6, 1.75 } },
     accidentalNatural = { bBoxSW = { 0, -1.35 }, bBoxNE = { 0.7, 1.35 } },
     breathMarkComma = { bBoxSW = { 0, 0 }, bBoxNE = { 0.6, 1 } },
   },
@@ -378,6 +443,89 @@ local lines = layout.score(marked(40, "above"),
   { width = 30, font = font, warn = function(_, message) messages[#messages + 1] = message end })
 T.check(lines, "marks wider than the line are engraved")
 T.check(#messages == 3 and messages[1]:find("40.0 staff spaces wide", 1, true), "one warning for each mark wider than the line")
+
+-- Neumatic groups: the white between two notes, up to the accidental if there is
+-- one, grows from the inside of a group to groups, syllables and words, at
+-- every stretch. The syllables are narrow, so the lyrics push nothing apart.
+local pool = { "g'", "a'", "bes'", "c'", "fis'", "b'", "beses'", "a" }
+local stretched, compressed = 0, 0
+for trial = 1, 300 do
+  local m, kinds = score(), {}
+  local starts_word = true
+  for _ = 1, 8 do
+    local list = {}
+    for i = 1, math.random(1, 5) do
+      local notes = {}
+      for j = 1, math.random(1, 4) do
+        notes[j] = pool[math.random(#pool)]
+        kinds[#kinds + 1] = j > 1 and 1 or i > 1 and 2 or starts_word and 4 or 3
+      end
+      list[i] = table.concat(notes, " ")
+    end
+    starts_word = math.random() < 0.5
+    m:add_shorthand { notes = table.concat(list, " / "), text = T.text(0.8, { continues = not starts_word }) }
+  end
+  if not next(m.neumes) then m:add_note { text = "g'", neume = "x" } kinds[#kinds + 1] = 4 end
+  m:finish()
+  local width = 22 + math.random() * 50
+  local lines, why = layout.score(m, { width = width, font = font, hyphens = { T.text(0.5) }, ragged_last = trial % 2 == 0 })
+  if T.check(lines, "groups at width " .. width .. ": " .. tostring(why and why.message)) then
+    local count = 0
+    for i, system in ipairs(lines) do
+      if system.stretch > 1.5 then stretched = stretched + 1 elseif system.stretch < 0.7 then compressed = compressed + 1 end
+      local widest, narrowest = { 0, 0, 0, 0 }, { math.huge, math.huge, math.huge, math.huge }
+      local edge, sign
+      for _, op in ipairs(system.ops) do
+        if op.role == "accidental" then sign = op.x end
+        if op.role == "note" then
+          count = count + 1
+          local kind = kinds[count]
+          if edge then
+            local white = (sign or op.x) - edge
+            widest[kind], narrowest[kind] = math.max(widest[kind], white), math.min(narrowest[kind], white)
+          elseif i > 1 then -- every group fits on a line here
+            T.check(kind > 1, ("a line cuts a group at width %.1f"):format(width))
+          end
+          edge, sign = op.x + 1.18, nil
+        end
+      end
+      local reach = 0
+      for kind = 1, 4 do
+        if widest[kind] > 0 then
+          T.check(narrowest[kind] > reach + 0.1, ("trial %d, line %d, stretch %.2f: distance of kind %d is %.2f after %.2f")
+            :format(trial, i, system.stretch, kind, narrowest[kind], reach))
+          reach = widest[kind]
+        end
+      end
+    end
+    T.equal(count, #kinds, "notes in the groups")
+  end
+end
+T.check(stretched > 20 and compressed > 20, ("loose and tight lines: %d and %d"):format(stretched, compressed))
+-- a break between groups costs more than one between syllables
+do
+  local m = score()
+  m:add_shorthand { notes = "g' a' / g' a'", text = T.text(0.8, { continues = true }) }
+  m:add_shorthand { notes = "g'", text = T.text(0.8) }
+  m:add_shorthand { notes = "g'", text = T.text(0.8) }
+  m:finish()
+  local _, _, list = layout.score(m, { width = 60, font = font, hyphens = { T.text(0.5) } })
+  T.check(list[1].penalty > list[2].penalty and list[2].penalty > list[4].penalty and list[4].penalty > list[5].penalty,
+    "cost of a break inside a group, between groups, syllables and words")
+end
+-- without groups the distances stay between heads, as before
+do
+  local m = score()
+  m:add_shorthand { notes = "g' bes'", text = T.text(0.8) }
+  m:add_shorthand { notes = "bes'", text = T.text(0.8) }
+  m:finish()
+  local xs = {}
+  for _, op in ipairs(layout.score(m, { width = 60, font = font })[1].ops) do
+    if op.role == "note" then xs[#xs + 1] = op.x end
+  end
+  T.near(xs[2] - xs[1], 1.18 + 0.2 + 0.9 + 0.15, 1e-9, "one syllable, with an accidental")
+  T.near(xs[3] - xs[2], 1.18 + 2.4, 1e-9, "two words, with an accidental")
+end
 
 -- the signature is on every line and takes its room from the music
 local function keyed(key, width)

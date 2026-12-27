@@ -26,6 +26,7 @@ function M.new(options)
   local score = setmetatable({
     mode = mode, staves = {}, voices = {}, syllables = {}, marks = {},
     ids = {}, errors = {}, auto = 0, stanzas = 0,
+    neumes = {}, -- neumatic groups: a list, and "=name" for those named by the user
   }, Score)
   if mode ~= "free" and mode ~= "measured" then
     score:fail(nil, "the mode must be 'free' or 'measured', not '%s'", mode)
@@ -124,6 +125,30 @@ function Score:set_key(text, origin)
   return self:set_on_staff("key", key, origin)
 end
 
+-- A neumatic group: { name, voice, last = its last note so far }. Groups made
+-- by the shorthand get their names in finish, when all the others are known.
+function Score:add_neume(name)
+  local neume = { name = name }
+  self.neumes[#self.neumes + 1] = neume
+  if name then self.neumes["=" .. name] = neume end
+  return neume
+end
+
+-- previous: the event before the note in its voice
+function Score:join_neume(note, neume, previous)
+  if note.rest then return self:fail(note.origin, "a rest cannot belong to a neume") end
+  if neume.voice and neume.voice ~= note.voice then
+    return self:fail(note.origin, "the neume '%s' belongs to the voice '%s', not to '%s'",
+      neume.name, neume.voice.id, note.voice.id)
+  end
+  if neume.last and neume.last ~= previous then
+    self:fail(note.origin, "the notes of the neume '%s' are not consecutive: something comes between '%s' and '%s'",
+      neume.name, neume.last.id, note.id)
+  end
+  neume.voice, neume.last, note.neume = note.voice, note, neume
+end
+
+-- t.neume: the name of a group; t.group: a group made by the shorthand
 function Score:append_note(parsed, t)
   local voice = self:voice_for(t.voice, t.origin)
   if not voice then return end
@@ -142,6 +167,8 @@ function Score:append_note(parsed, t)
     duration = parsed.duration, head = parsed.head, dots = parsed.dots, origin = t.origin,
   }, "note", t.id)
   if note then
+    local neume = t.group or t.neume and (self.neumes["=" .. t.neume] or self:add_neume(t.neume))
+    if neume then self:join_neume(note, neume, voice.events[#voice.events]) end
     voice.events[#voice.events + 1] = note
     note.index = #voice.events
   end
@@ -187,8 +214,10 @@ function Score:add_shorthand(t)
   local parsed, message = pitch.parse_list(t.notes)
   if not parsed then return self:fail(t.origin, "%s", message) end
   local first, last
+  local groups = {}
   for _, item in ipairs(parsed) do
-    local note = self:append_note(item, { voice = t.voice, role = t.role, origin = t.origin })
+    if item.group and not groups[item.group] then groups[item.group] = self:add_neume() end
+    local note = self:append_note(item, { voice = t.voice, role = t.role, group = groups[item.group], origin = t.origin })
     if not note then return end
     first, last = first or note, note
   end
@@ -244,8 +273,45 @@ function Score:add_mark(t)
   return mark
 end
 
+-- The notes of a neume are sung on the same syllable, in every stanza.
+function Score:check_neumes()
+  for _, voice in ipairs(self.voices) do
+    local sung = {} -- per stanza: the syllable of the note before
+    local previous
+    for _, event in ipairs(voice.events) do
+      if event.kind == "note" then
+        local inside = event.neume and previous == event.neume and event.neume
+        for stanza = 1, self.stanzas do
+          local before, starts = sung[stanza], event.syllables and event.syllables[stanza]
+          local now = starts or before
+          if now and event.index > now.last.index then now = nil end
+          if inside and now ~= before then
+            self:fail(event.origin, starts
+              and "the neume '%s' crosses a syllable: another one begins at its note '%s', in stanza %d"
+              or "the neume '%s' crosses a syllable: its note '%s' comes after the last note of the syllable in stanza %d; see last=",
+              inside.name, event.id, stanza)
+            inside = nil -- one message for each note
+          end
+          sung[stanza] = now
+        end
+      end
+      previous = event.neume
+    end
+  end
+end
+
 -- Final checks, once every element is known.
 function Score:finish()
+  local count = 0
+  for _, neume in ipairs(self.neumes) do
+    if not neume.name then
+      repeat
+        count = count + 1
+        neume.name = "auto-" .. count
+      until not self.neumes["=" .. neume.name]
+    end
+  end
+  self:check_neumes()
   for _, mark in ipairs(self.marks) do
     if mark.stanza and mark.stanza > self.stanzas then
       self:fail(mark.origin, "the mark points to stanza %d, but the score has %d", mark.stanza, self.stanzas)
@@ -304,6 +370,7 @@ function Score:describe()
       local item = { id = event.id, kind = event.kind, time = event.time and tostring(event.time) }
       if event.kind == "note" then
         item.role, item.rest = event.role, event.rest
+        item.neume = event.neume and event.neume.name
         item.duration = event.duration and tostring(event.duration)
         item.steps, item.alter = {}, {}
         for k, p in ipairs(event.pitches) do item.steps[k], item.alter[k] = p.step, p.alter end

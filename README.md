@@ -37,7 +37,7 @@ These are goals, and most of the work is still ahead:
 
 | Goal | Today | Planned |
 |---|---|---|
-| Neumes | The notes of one syllable form a single group | Several groups in one syllable, in phase 1 |
+| Neumes | Groups shown by distance, several in one syllable | Values compared with printed editions; optional slurs |
 | Psalmody | Reciting notes, and signs such as `†` and `*` aligned with the bars | The parts of the tone, in phase 2b; see the [proposal](docs/proposals/psalmody.md) |
 | Organ | Read and checked, not engraved | Phase 4b, before version 1.0 |
 

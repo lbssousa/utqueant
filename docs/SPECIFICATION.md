@@ -1,6 +1,6 @@
 # UtQueant: specification
 
-> **Status:** draft 10, 2026-12-27. Phase 0 is implemented and phase 1 has begun; [section 11](#11-what-works-today) lists what works.
+> **Status:** draft 11, 2026-12-27. Phase 0 is implemented and phase 1 has begun; [section 11](#11-what-works-today) lists what works.
 > **Purpose:** the rules every part of the project follows. If another document disagrees, this one prevails.
 
 It consolidates three design plans, called alfa, beta and gama.
@@ -94,7 +94,7 @@ utqueant convert kyrie.gabc -o kyrie.utq.tex --report kyrie.json
 |---|---|---|
 | `\utqueantstaff[...]` | `id`, `clef`, `key` | |
 | `\utqueantvoice[...]` | `id`, `staff` | |
-| `\utqueantnote[...]{g'}` | `id`, `voice`, `role` | |
+| `\utqueantnote[...]{g'}` | `id`, `voice`, `role`, `neume` | |
 | `\utqueantsyllable[...]{Glo-}` | `note`, `last`, `stanza` | |
 | `\utqueantbar[...]{minima}` | `id`, `voice`, `span` | |
 | `\utqueantmark[...]{†}` | `id`, `bar`, `side`, `align`, `place`, `affinity` | |
@@ -113,6 +113,7 @@ Rules:
 - **[P] `\key`** follows the same rule and does the same as `key=`. Section 2.3 explains the value.
 - **[P] Syllables arrive already divided.** A final hyphen, as in `Glo-`, says that the word continues; the engine draws the hyphens itself, after justification.
 - **[P] Melismas:** the syllable points to its first note and `last=` gives the final one. `\syl` does this by itself.
+- **[P] Neumatic groups:** in `\syl`, a `/` between notes separates groups, as in GABC; in `\utqueantnote`, `neume=` names the group of the note. Section 2.3 has the details.
 - **[P] Errors:** a repeated identifier, a missing reference or a link to the wrong kind of element stops the score and reports the line.
 - Handwritten lyrics accept the user's macros. Text from music files stays literal.
 
@@ -126,6 +127,24 @@ Rules:
 - Accidentals are suffixes: `fis` (sharp), `bes` (flat), `fisis`, `beses`.
 - Dots follow the number: `g'4.`. Rests are `r4`. Chords are `<c' e'>2`.
 - Inside one `\syl`, a duration carries over to the next notes: `{a'8 b'}`.
+
+**[P]** Neumatic groups. These two forms give the same geometry:
+
+```latex
+\syl{a}{g' a' / b' a' g'}
+
+\utqueantnote[id=n1, neume=x]{g'} \utqueantnote[id=n2, neume=x]{a'}
+\utqueantnote[id=n3, neume=y]{b'} \utqueantnote[id=n4, neume=y]{a'} \utqueantnote[id=n5, neume=y]{g'}
+\utqueantsyllable[note=n1, last=n5]{a}
+```
+
+- Consecutive notes of one voice with the same name form a group. In a syllable, neighbouring notes without a name also count as one group.
+- Without `/` and without `neume=`, the notes of a syllable are a single group, spaced as in a score without groups.
+- Spaces around `/` are optional. A `/` at the start or at the end, doubled, or inside a chord is an error.
+- Names belong to the whole score and are apart from the identifiers. Using a name again after another note or a bar, or in another voice, is an error, and so is a name on a rest.
+- A group stays inside one syllable of every stanza. It is an error if a syllable begins after its first note, or ends (`last=`) before its last one. Notes without any syllable can form groups too.
+- All of this is also checked with `render=false`.
+- The JSON report gives the group of each note as `neume`, both in the model and in the engraved objects. Groups made with `/` get automatic names. Notes without a given group, such as those of a syllable without `/`, have no such field.
 
 **[P]** Key signatures:
 
@@ -232,6 +251,22 @@ Measured music uses `single`, `double` and `final`; `invisible` draws nothing.
 ## 5. Spacing and breaking
 
 - **[3]** Free chant is spaced by function: same neume, different neumes, syllables, words.
+- **[P]** In a score with neumatic groups, these distances go from ink to ink, up to the accidental if there is one. Ledger lines are not counted. The values, in staff spaces, are initial ones, to be calibrated against printed editions (check V5):
+
+  | Between | Preferred | Minimum | Cost of a line break |
+  |---|---|---|---|
+  | Notes of a group | 0.35 | 0.15 | 20000 |
+  | Groups of a syllable | 1.2 | 1.0 | 600 |
+  | Syllables | 1.6 | 1.3 | 200 |
+  | Words | 2.4 | 1.8 | 120 |
+
+  - A line is justified by multiplying the preferred distances by one factor, never below the minimum. Both columns grow downwards, so the order holds on every line, at any width.
+  - Inside a group, the preferred distance goes from head to head, and an accidental only needs the minimum before it. The group stays tight, but the heads around an accidental are further apart than the others.
+  - The minimum between groups keeps their ledger lines apart. Inside a group, ledger lines may join.
+  - **Limit:** a wide text pushes its syllable away from its neighbours, so two syllables can be further apart than two words elsewhere on the line. The text never separates the notes or the groups of a syllable.
+  - A line only breaks inside a group that does not fit on one line, or when keeping it whole would leave a line almost empty. With the present costs, a line may be stretched up to about 15 times before that happens, and the notes of a group are then about 5 spaces apart. This needs a long group in a narrow column. The cost is one of the values to calibrate.
+  - **Known fault:** after a bar, the space is still measured to the head, so an accidental there takes its room from it.
+- **[P]** Scores without neumatic groups keep the earlier distances, from head to head: 0.55 inside a syllable, 1.6 between syllables and 2.4 between words. There an accidental takes its room from the space before it. Giving one group changes the spacing of the whole score.
 - **[3]** Measured music uses a logarithmic scale of durations, with optical correction.
 - **[3]** Consecutive syllables of a stanza keep their minimum distance even with several notes in between.
 - **[3]** Collisions are tested with boxes and `cutOut*` anchors first, and with outlines only when the boxes overlap.
@@ -329,6 +364,7 @@ On 2026-12-26, unless the decision has another date.
 | V2 | Vowel inside a ligature: the font's division or an estimate | Compare `fi` with and without the ligature, blind |
 | V3 | Dominican bars keep the line number from four to five lines | Opinion of chant editors |
 | V4 | Neumes shown by proximity only, slurs optional | Compare both transcriptions side by side |
+| V5 | Distances inside and between neumatic groups, and between groups and syllables, which now differ little (section 5) | Measure printed editions in modern notation |
 
 ## 10. Outside 1.0
 
@@ -336,7 +372,7 @@ Tablature, percussion, chord diagrams, part extraction, MIDI, MusicXML and MEI, 
 
 ## 11. What works today
 
-**Engraved:** one free-rhythm voice on one staff, with its clef and key signature, all chant divisions, `single`, `double` and `final` bars, marks on bars, several stanzas, vowel centring, hyphens, reciting notes, justification and global line breaking.
+**Engraved:** one free-rhythm voice on one staff, with its clef and key signature, neumatic groups, all chant divisions, `single`, `double` and `final` bars, marks on bars, several stanzas, vowel centring, hyphens, reciting notes, justification and global line breaking.
 
 **Read and checked, but not engraved:** measured music, several staves, two voices per staff, chords and rests. Trying to engrave them is an error.
 
@@ -346,7 +382,7 @@ Tablature, percussion, chord diagrams, part extraction, MIDI, MusicXML and MEI, 
 - the validity of accidentals: for now every note that differs from the key signature shows its sign (phase 1);
 - clef and key changes inside a score, repeat bars and alternative text (phase 1);
 - `bar-text-offset=flexible`, elisions with `~`, melisma extenders and *custos* (phase 2b);
-- several neumatic groups in one syllable (phase 1);
+- slurs over neumes, liquescence, *quilisma* and other special note shapes;
 - the parts of a psalm tone (phase 2b), for which there is a [proposal](proposals/psalmody.md);
 - the font's own division of ligatures: only the estimate is implemented;
 - `affinity`, `span` and `ink-center` are accepted but make no difference yet, because no bar has two variants or repeat dots and only one staff is engraved.

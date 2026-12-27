@@ -1,0 +1,39 @@
+% Neumatic groups; neumes.lua measures the PDF and has the expected values, in
+% the same order.
+\documentclass{article}
+\pdfvariable compresslevel=0 \pdfvariable objcompresslevel=0
+\usepackage[a4paper,margin=20mm]{geometry}
+\usepackage{fontspec}\setmainfont{EB Garamond}
+\ifdefined\musicfont\else\def\musicfont{Bravura}\fi
+\usepackage{utqueant}
+\edef\setup{\noexpand\utqueantsetup{music-font=\musicfont}}\setup
+\pagestyle{empty}\parindent0pt
+% groups of one to three notes, some beginning with an accidental, others with
+% ledger lines; the syllables are narrow, so that they push no notes apart
+\newcommand\phrase{%
+  \syl{a-}{g' a' / b' a' g' / bes' a'} \syl{a-}{bes' g'} \syl{a}{g' / a'}
+  \syl{a}{bes' a' / g' fis'} \syl{a}{c' b / c' b}}
+\newcommand\linked{%
+  \utqueantnote[id=a, neume=p]{g'} \utqueantnote[id=b, neume=p]{a'}
+  \utqueantnote[id=c, neume=q]{b'} \utqueantnote[id=d, neume=q]{a'} \utqueantnote[id=e, neume=q]{g'}
+  \utqueantnote[id=f, neume=r]{bes'} \utqueantnote[id=g, neume=r]{a'}
+  \utqueantnote[id=h]{bes'} \utqueantnote[id=i]{g'}
+  \utqueantnote[id=j, neume=s]{g'} \utqueantnote[id=k, neume=t]{a'}
+  \utqueantnote[id=l, neume=u]{bes'} \utqueantnote[id=m, neume=u]{a'} \utqueantnote[id=n, neume=v]{g'} \utqueantnote[id=o, neume=v]{fis'}
+  \utqueantnote[id=p, neume=w]{c'} \utqueantnote[id=q, neume=w]{b} \utqueantnote[id=r, neume=x]{c'} \utqueantnote[id=s, neume=x]{b}
+  \utqueantsyllable[note=a, last=g]{a-} \utqueantsyllable[note=h, last=i]{a-} \utqueantsyllable[note=j, last=k]{a}
+  \utqueantsyllable[note=l, last=o]{a} \utqueantsyllable[note=p, last=s]{a}}
+\newcommand\melisma{%
+  \syl{a}{g' / a' b' c'' d'' / bes' a' / c'' b' a' / bes' / a' g' f' e' / g' a' / fis' g' a' / bes' a' g' / a' / g' f' e' d' / f' g' / a' g'} \syl{a}{g'}}
+% #1: width, #2: music
+\newcommand\column[2]{\begin{minipage}{#1}\begin{utqueant}[justify-last]#2\end{utqueant}\end{minipage}\par}
+\begin{document}
+\begin{utqueant}\phrase\end{utqueant}
+\begin{utqueant}\linked\end{utqueant}
+\column{165mm}{\phrase}
+\column{74mm}{\phrase}
+\column{32mm}{\phrase}
+\column{160mm}{\melisma}
+\column{80mm}{\melisma}
+\column{34mm}{\melisma}
+\end{document}

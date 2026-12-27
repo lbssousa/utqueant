@@ -48,7 +48,7 @@ lua/utqueant/
   spacing.lua breaking.lua  columns and line breaks
   layout.lua render.lua     positioned objects; TeX nodes
 data/                       vowel rules per language
-examples/corpus/            ten test pieces
+examples/corpus/            test pieces
 tests/ benchmarks/          automatic tests and measurements
 flake.nix nix/              Nix environment and font packages
 .devcontainer/              container environment for hosts without Nix
@@ -103,7 +103,7 @@ This is well below the goal of 1 s per page. The earlier synthetic estimate, 0.3
 
 ## 8. Questions for reviewers
 
-- **Chant editors:** checks V1, V3 and V4 of the specification. What do your modern editions show?
+- **Chant editors:** checks V1, V3, V4 and V5 of the specification. What do your modern editions show?
 - **Transcribers:** are the commands clear enough to correct a score by hand?
 - **Engravers and conductors:** check V2 and the printed proofs of A5.
 - **Organists:** are divisions on the vocal staff alone enough to follow the chant?

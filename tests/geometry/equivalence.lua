@@ -17,6 +17,13 @@ local function normalize(score)
           names[v[k]] = "#" .. count
         end
         v[k] = names[v[k]] or v[k]
+      elseif k == "neume" then -- the names of groups are apart from the identifiers
+        local name = "neume " .. v[k]
+        if not names[name] then
+          count = count + 1
+          names[name] = "#" .. count
+        end
+        v[k] = names[name]
       else
         visit(v[k])
       end
@@ -25,10 +32,25 @@ local function normalize(score)
   visit(score)
   return json.encode(score)
 end
-T.equal(#report.scores, 5, "five scores")
+T.equal(#report.scores, 9, "nine scores")
 local a, b, c = normalize(report.scores[1]), normalize(report.scores[2]), normalize(report.scores[3])
 T.check(a == b, "linked elements and shorthand agree")
 T.check(a == c, "a second inclusion agrees with the first")
 T.equal(report.scores[4].model.staves[1].key, -3, "the key in the report")
 T.check(normalize(report.scores[4]) == normalize(report.scores[5]), "key= and \\key agree")
+-- the group of each note, in the model and in the engraved objects
+local wanted = "x x y y z auto-1 w"
+for _, i in ipairs { 7, 9 } do
+  local groups = {}
+  for j, event in ipairs(report.scores[i].model.voices[1].events) do groups[j] = event.neume end
+  T.equal(table.concat(groups, " "), wanted, "groups in the model, score " .. i)
+end
+local groups = {}
+for _, object in ipairs(report.scores[7].systems[1].objects) do
+  if object.role == "note" then groups[#groups + 1] = object.neume end
+end
+T.equal(table.concat(groups, " "), wanted, "groups of the engraved notes")
+T.check(report.scores[1].model.voices[1].events[1].neume == nil, "no groups when none is given")
+T.check(normalize(report.scores[6]) == normalize(report.scores[7]), "separators and neume= agree")
+T.check(normalize(report.scores[8]) == normalize(report.scores[9]), "separators and neume= agree with render=false")
 T.finish("equivalence")

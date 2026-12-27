@@ -68,11 +68,26 @@ function M.parse(text)
   return result
 end
 
--- Several notes for \syl. A duration carries over to the next notes.
+-- Several notes for \syl. A duration carries over to the next notes. A "/"
+-- between two notes separates neumatic groups; then each note has the number
+-- of its group in `group`.
 function M.parse_list(text)
   local notes, last = {}, nil
-  text = text:gsub("<[^<>]*>", function(chord) return (chord:gsub("%s+", "\1")) end)
+  local group, separated = 1, false -- separated: the last token was a "/"
+  for chord in text:gmatch("<[^<>]*>") do
+    if chord:find("/", 1, true) then
+      return nil, ("the separator '/' cannot be inside the chord '%s'"):format(chord)
+    end
+  end
+  text = text:gsub("<[^<>]*>", function(chord) return (chord:gsub("%s+", "\1")) end):gsub("/", " / ")
   for token in text:gmatch("%S+") do
+    if token == "/" then
+      if #notes == 0 then return nil, "the separator '/' needs a note before it" end
+      if separated then return nil, "there are two separators '/' without a note between them" end
+      group, separated = group + 1, true
+      goto continue
+    end
+    separated = false
     local note, message = M.parse((token:gsub("\1", " ")))
     if not note then return nil, message end
     if note.duration then
@@ -80,7 +95,13 @@ function M.parse_list(text)
     elseif last then
       note.duration, note.head, note.dots = last.duration, last.head, last.dots
     end
+    note.group = group
     notes[#notes + 1] = note
+    ::continue::
+  end
+  if separated then return nil, "the separator '/' needs a note after it" end
+  if group == 1 then
+    for _, note in ipairs(notes) do note.group = nil end
   end
   if #notes == 0 then return nil, "a syllable needs at least one note" end
   return notes
