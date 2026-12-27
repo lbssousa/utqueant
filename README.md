@@ -39,7 +39,7 @@ These are goals, and most of the work is still ahead:
 
 | Goal | Today | Planned |
 |---|---|---|
-| Neumes | Groups shown by distance, as in the [model edition](docs/references/nova-organi-harmonia.md), and by a slur, several in one syllable | *Quilisma* and other note shapes |
+| Neumes | Groups shown by distance, as in the [model edition](docs/references/nova-organi-harmonia.md), and by a slur, several in one syllable; a phrasing slur over long melismas | *Quilisma* and other note shapes |
 | Psalmody | Reciting notes, and signs such as `†` and `*` aligned with the bars | The parts of the tone, in phase 2b, as [designed](docs/proposals/psalmody.md) |
 | Organ | Read and checked, not engraved | Phase 4b, before version 1.0 |
 

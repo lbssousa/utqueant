@@ -1,6 +1,6 @@
 # UtQueant: specification
 
-> **Status:** draft 12, 2026-12-27. Phase 0 is implemented and phase 1 has begun; [section 11](#11-what-works-today) lists what works.
+> **Status:** draft 13, 2026-12-27. Phase 0 is implemented and phase 1 has begun; [section 11](#11-what-works-today) lists what works.
 > **Purpose:** the rules every part of the project follows. If another document disagrees, this one prevails.
 
 It consolidates three design plans, called alfa, beta and gama.
@@ -173,6 +173,8 @@ Validity of accidentals:
 | `lyric-centering` | `vowel`, `syllable` | `vowel` |
 | `bar-style` | `gregorio`, `compact` | `gregorio` |
 | `neume-style` | `slur`, `spacing` (no slurs); see section 5.1 | `slur` |
+| `melisma-slur` | place of the phrasing slur of a long melisma: `below`, `above`, `none`; see section 5.1 | `below` |
+| `melisma-groups` | how many groups make a melisma long: a whole number from 2 | `3` |
 | `bar-text-offset` | `strict`; `flexible` comes in phase 2b | `strict` |
 | `system-skip` | space between systems | `10pt plus 4pt minus 2pt` |
 | `justify-last` | `true`, `false` | `false` |
@@ -236,7 +238,7 @@ Measured music uses `single`, `double` and `final`; `invisible` draws nothing.
 
 - `center` is the middle of the outer edges of the strokes, without repeat dots; `ink-center` includes the dots.
 - **[D]** `pitch(3)` is a height in staff spaces from the centre line. If it causes a collision there is a warning, and the mark is not moved silently.
-- **[P]** `staff-top` and `staff-bottom` put the mark 0.6 spaces beyond the staff, or beyond its own bar if the bar goes further, so they never collide with that bar. Unlike `auto`, they look at nothing else. `bar-tip` is 0.6 beyond the end of the bar, even inside the staff.
+- **[D]** `staff-top` and `staff-bottom` put the mark 0.6 spaces beyond the staff, or beyond its own bar if the bar goes further, so they never collide with that bar. Unlike `auto`, they look at nothing else. `bar-tip` is 0.6 beyond the end of the bar, even inside the staff.
 - Only `both` may repeat a mark. With a single bar variant it is printed once.
 - Several marks stack without changing their horizontal position.
 - **[D]** Marks on the same lyric line stack downwards: the first sits on the baseline of the stanza and the others below it; the next stanza moves down.
@@ -254,6 +256,7 @@ Measured music uses `single`, `double` and `final`; `invisible` draws nothing.
 - **[3]** The syllable is typeset whole and the vowel is found in the resulting glyphs, which preserves kerning and ligatures.
 - **[3]** If the vowel is inside a ligature such as `fi`, its place comes from the font's own division; without one, the vowel gets the total width minus that of the prefix. The JSON report says which rule was used.
 - **[3]** Each stanza has a fixed baseline across the system.
+- **[P]** The lyrics stay at least 0.7 spaces below the notes and other signs of the system, and 0.4 below its slurs. If a slur needs more room, all the lyrics of that system move down together, just enough for it, with their hyphens and marks. Other systems do not change.
 - **[D]** `role=recite` marks a reciting note, which carries a whole passage of text. **[P]** The text starts at the left edge of the note, which is drawn as a double whole note.
 - **[3]** Elisions with `~`, automatic hyphens and melisma extenders are supported.
 
@@ -288,12 +291,27 @@ Measured music uses `single`, `double` and `final`; `invisible` draws nothing.
 
 - The groups are those of section 2.3, so a syllable without `/` counts as one. A bar inside a syllable ends the group.
 - A single note has no slur, and neither has a reciting note. **[P]** A reciting note inside a group divides it: only the other notes, two or more together, have a slur.
-- The slur is always above the notes, a filled curve with the thicknesses that the music font declares (`slurEndpointThickness` and `slurMidpointThickness`).
+- The slur is above the notes (below them with `melisma-slur=above`), a filled curve with the thicknesses that the music font declares (`slurEndpointThickness` and `slurMidpointThickness`).
 - **[P]** It goes from the middle of the first head to the middle of the last, one arch with no other bend. Each end is 0.15 to 0.3 spaces above the head, or above the ledger lines under the staff. In a leap, the lower end may be up to 0.4 of the difference higher; when a high note or an accidental is next to an end, both may be up to 0.8 higher. Moving away from a staff line can add a little to both.
 - **[P]** The curve is designed for a white of 0.2 spaces to the heads, accidentals and ledger lines of its group, using the `cutOut*` anchors. The tests require at least 0.1 everywhere.
 - **[P]** The ends and the top keep 0.28 spaces from the staff lines, measured to the middle of the stroke. This is strict for the ends and a preference for the top.
 - **[P]** A group cut by a line break has one part of the slur on each line. The first goes to the end of the staff and the others begin 0.4 spaces after the clef or the signature. A line with a single note of the group has its part too.
 - The height of a system includes its slurs. The JSON report gives each one with its first and last notes and both edges of the curve.
+
+**[D]** In a long melisma of several groups, each group keeps its slur, and a phrasing slur covers the whole melisma. The two kinds curve in opposite directions (A34).
+
+- **[D]** The slurs of the groups stay above the notes. The phrasing slur goes below them, from the first note of the syllable to the last, and below any bar in between.
+- **[D]** `melisma-slur=above` exchanges the sides in the whole score: the slurs of all groups go below the notes, also in short syllables. `melisma-slur=none` removes only the phrasing slurs.
+- **[D]** A melisma is long when its syllable has three groups or more; `melisma-groups` changes the number. Single notes and reciting notes count, and a bar begins a new group. A syllable without `/` or `neume=` is one group, even with bars inside it, and has no phrasing slur.
+- **[D]** With several stanzas, a melisma ends wherever a syllable of any stanza begins. Notes without lyrics have no phrasing slur.
+- **[D]** `neume-style=spacing` removes the phrasing slurs too. Alone, one would look like the slur of a single group, which is what a slur means everywhere else.
+- **[P]** The phrasing slur follows the rules above for its thicknesses, ends, staff lines and clearance, and it clears bars too. It is flatter for its width, and its long middle prefers to stay 0.45 spaces from the staff lines. Like the other slurs, it is a single arch: a wide leap, or a bar beside notes far from the slur's side (high notes when it is below, low notes when it is above), can still make it deep.
+- **[P]** The phrasing slur never moves a note, a bar or a syllable sideways. The lyrics may move down (section 4).
+- **[P]** A melisma cut by a line break has one part of the phrasing slur on each line, with the same limits as the parts of a group.
+- Marks with `place=auto` clear it. A mark with a chosen place that touches it gives a warning (section 3.2).
+- The JSON report gives it the role `phrasing-slur`, while the slur of a group has the role `slur`. It adds `groups`, the number of groups of the melisma. Any slur below the notes has `below`.
+- Measured music has no phrasing slurs.
+- **[P]** When organ accompaniment is engraved, lower voices on the same staff may need another arrangement, because the space below the notes will not be free.
 
 ## 6. GABC
 
@@ -377,6 +395,9 @@ On 2026-12-26, unless the decision has another date.
 | A31 | *Minima* (2026-12-27) | From +1.2 to +2.8 on five lines, as in the model edition |
 | A32 | *Quilisma* (2026-12-27) | A zigzag sign, in phase 2a |
 | A33 | Values of the distances (2026-12-27) | Those of the model edition: white of 0.7 inside a group, 2.7 between groups, 3.0 between syllables and 3.3 between words |
+| A34 | Long melismas of several groups (2026-12-27) | Besides the slur of each group, a phrasing slur covers the whole melisma. Groups above the notes, phrasing slur below, from three groups on; section 5.1 has the other rules |
+| A35 | Marks at `staff-top` and `staff-bottom` (2026-12-27) | Beyond the staff, or beyond the mark's own bar if it goes further |
+| A36 | Room at the ends of a line (2026-12-27) | 2.0 between the clef or signature and the first note; 1.0 between the last note and the end of a line without a bar. To be applied after A34 |
 | S1 | Notes | `{g'4}`: the number is the duration |
 | S2 | Syllables | `\utqueantsyl` is the shorthand, `\utqueantsyllable` the linked element |
 | S3 | Bar type | Mandatory argument: `{minima}` |
@@ -408,7 +429,7 @@ Tablature, percussion, chord diagrams, part extraction, MIDI, MusicXML and MEI, 
 
 ## 11. What works today
 
-**Engraved:** one free-rhythm voice on one staff, with its clef and key signature, neumatic groups with their slurs, all chant divisions, `single`, `double` and `final` bars, marks on bars, several stanzas, vowel centring, hyphens, reciting notes, justification and global line breaking.
+**Engraved:** one free-rhythm voice on one staff, with its clef and key signature, neumatic groups with their slurs, phrasing slurs over long melismas, all chant divisions, `single`, `double` and `final` bars, marks on bars, several stanzas, vowel centring, hyphens, reciting notes, justification and global line breaking.
 
 **Read and checked, but not engraved:** measured music, several staves, two voices per staff, chords and rests. Trying to engrave them is an error.
 

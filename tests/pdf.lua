@@ -3,6 +3,7 @@
 -- The document must set \pdfvariable compresslevel=0 and objcompresslevel=0.
 -- Positions are in TeX points, from the bottom left corner of the page.
 local T = dofile((os.getenv("UTQUEANT_ROOT") or ".") .. "/tests/lib.lua")
+local json = require("utqueant.json") -- before kpse changes the search path
 local P = { root = T.root }
 local bp = 72.27 / 72
 
@@ -250,6 +251,47 @@ end
 -- Edges of the ink of a music glyph: x1, x2, y1, y2.
 function P.ink(g)
   return g.x + g.ink[1] * g.size, g.x + g.ink[3] * g.size, g.y + g.ink[2] * g.size, g.y + g.ink[4] * g.size
+end
+
+-- Heads and accidentals, with their SMuFL names.
+P.signs = {
+  [0xE260] = "accidentalFlat", [0xE261] = "accidentalNatural", [0xE262] = "accidentalSharp",
+  [0xE263] = "accidentalDoubleSharp", [0xE264] = "accidentalDoubleFlat",
+  [0xE0A0] = "noteheadDoubleWhole", [0xE0A4] = "noteheadBlack",
+}
+
+-- For a music font: a function (glyph, space, x, y) that gives the distance
+-- from a point to the ink of one of those signs. The ink is the box from the
+-- font file without the corners that the font's metadata declare empty.
+function P.glyph_distance(name)
+  local anchors
+  kpse.set_program_name("luatex")
+  for _, file in ipairs { name .. ".json", name:lower() .. "_metadata.json" } do
+    local path = kpse.find_file(file, "tex")
+    if path then anchors = json.decode(T.read(path)).glyphsWithAnchors end
+  end
+  return function(g, space, x, y)
+    local x1, x2, y1, y2 = P.ink(g)
+    local cut = anchors[P.signs[g.codes[1]]] or {}
+    local nw, ne, sw, se = cut.cutOutNW, cut.cutOutNE, cut.cutOutSW, cut.cutOutSE
+    local places = { x1, x2 }
+    for _, corner in pairs { nw = nw, ne = ne, sw = sw, se = se } do places[#places + 1] = g.x + corner[1] * space end
+    table.sort(places)
+    local best = math.huge
+    for i = 1, #places - 1 do -- vertical slices of the ink
+      local left, right = places[i], places[i + 1]
+      local middle, top, bottom = ((left + right) / 2 - g.x) / space, y2, y1
+      if nw and middle < nw[1] then top = math.min(top, g.y + nw[2] * space) end
+      if ne and middle > ne[1] then top = math.min(top, g.y + ne[2] * space) end
+      if sw and middle < sw[1] then bottom = math.max(bottom, g.y + sw[2] * space) end
+      if se and middle > se[1] then bottom = math.max(bottom, g.y + se[2] * space) end
+      if right > left then
+        local dx, dy = math.max(left - x, x - right, 0), math.max(bottom - y, y - top, 0)
+        best = math.min(best, math.sqrt(dx * dx + dy * dy))
+      end
+    end
+    return best
+  end
 end
 
 -- Music glyphs with one of the given codes, from left to right.

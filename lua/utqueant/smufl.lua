@@ -33,24 +33,28 @@ function Font:box(name)
   return box
 end
 
--- The upper side of a glyph's ink as steps { x1, x2, top }: its box without the
--- upper corners that the font declares empty (cutOutNW and cutOutNE).
-function Font:tops(name)
-  local steps = self.steps[name]
+-- One side of a glyph's ink as steps { x1, x2, top }: its box without the
+-- corners that the font declares empty (the cutOut* anchors). side: 1 for the
+-- upper side; -1 for the lower one, with the sign of every height changed.
+function Font:outline(name, side)
+  local key = side .. name
+  local steps = self.steps[key]
   if not steps then
     local box, cut = self:box(name), self.cuts[name] or {}
+    local west, east = cut.nw, cut.ne
+    if side < 0 then west, east = cut.sw, cut.se end
     local x1, x2 = box.left, box.right
     steps = {}
-    if cut.nw then
-      steps[1] = { x1 = x1, x2 = cut.nw[1], top = cut.nw[2] }
-      x1 = cut.nw[1]
+    if west then
+      steps[1] = { x1 = x1, x2 = west[1], top = side * west[2] }
+      x1 = west[1]
     end
-    if cut.ne then
-      steps[#steps + 1] = { x1 = cut.ne[1], x2 = x2, top = cut.ne[2] }
-      x2 = cut.ne[1]
+    if east then
+      steps[#steps + 1] = { x1 = east[1], x2 = x2, top = side * east[2] }
+      x2 = east[1]
     end
-    steps[#steps + 1] = { x1 = x1, x2 = x2, top = box.top }
-    self.steps[name] = steps
+    steps[#steps + 1] = { x1 = x1, x2 = x2, top = side > 0 and box.top or -box.bottom }
+    self.steps[key] = steps
   end
   return steps
 end
@@ -65,7 +69,9 @@ function M.from_metadata(text)
         left = box.bBoxSW[1], bottom = box.bBoxSW[2], right = box.bBoxNE[1], top = box.bBoxNE[2],
       }
       local anchors = (data.glyphsWithAnchors or {})[name]
-      if anchors then font.cuts[name] = { nw = anchors.cutOutNW, ne = anchors.cutOutNE } end
+      if anchors then
+        font.cuts[name] = { nw = anchors.cutOutNW, ne = anchors.cutOutNE, sw = anchors.cutOutSW, se = anchors.cutOutSE }
+      end
     end
   end
   for key, value in pairs(fallback) do

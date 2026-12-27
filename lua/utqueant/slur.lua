@@ -4,8 +4,8 @@
 
 --
 -- Pure geometry, in staff spaces: this module knows nothing of notes, neumes
--- or TeX. A slur goes above its obstacles; for one below, change the sign of
--- every y before and after.
+-- or TeX. fit draws a slur above its obstacles; for one below, change the sign
+-- of every y before, and use mirror after.
 --
 -- The middle of the stroke is one cubic Bézier curve. Its inner control points
 -- are straight above the chord between the ends, at a distance `indent` * width
@@ -20,7 +20,8 @@ M.defaults = {
   end_gap = 0.3, -- from what is under an end to the middle of the stroke
   end_gap_tight = 0.15, -- the least, when the other would put the end on a line
   clearance = 0.2, -- white between the ink and the obstacles, above and beside
-  line_gap = 0.28, -- from a staff line to the middle of the stroke, at an end or at the top
+  line_gap = 0.28, -- from a staff line to the middle of the stroke, at an end
+  top_gap = 0.28, -- the same at the top, where it is only a preference
   height_limit = 1.4, height_slope = 0.37, -- preferred height: rises with the width up to a limit
   indent = 0.3, indent_limit = 2.6, -- a fraction of the width, up to so many spaces
 }
@@ -178,8 +179,8 @@ function M.fit(left, right, obstacles, options)
     cost = cost + 0.15 * (math.max(rise0 - 3, 0) + math.max(rise3 - 3, 0))
     -- after a leap, the slur should not fall much to the higher end
     if slope > 1 then cost = cost + 0.2 * math.max((y0 > y3 and rise0 or rise3) - 1, 0) end
-    local line = near_line(top, lines, d.line_gap)
-    if line then cost = cost + 1.2 * (1 - math.abs(top - line) / d.line_gap) end
+    local line = near_line(top, lines, d.top_gap)
+    if line then cost = cost + 1.2 * (1 - math.abs(top - line) / d.top_gap) end
     if not best or cost < best.cost - 1e-9 then
       best = { cost = cost, y0 = y0, y3 = y3, c1 = c1, c2 = c2, reach = reach }
     end
@@ -211,7 +212,7 @@ function M.fit(left, right, obstacles, options)
         local h = math.max(least, preferred / 0.75)
         local top, line = try(y0, y3, indent, lean, h, cost)
         if line then -- the same curve, with its top just above or just below the line
-          for _, target in ipairs { line + d.line_gap, line - d.line_gap } do
+          for _, target in ipairs { line + d.top_gap, line - d.top_gap } do
             local other = h
             for _ = 1, 6 do
               local t = peak(y0, y0 + (y3 - y0) * indent + other * (1 + lean), y3 - (y3 - y0) * indent + other * (1 - lean), y3)
@@ -233,8 +234,26 @@ function M.fit(left, right, obstacles, options)
   }
 end
 
+-- The same curve upside down.
+function M.mirror(curve)
+  local function flip(edge)
+    local out = {}
+    for i, value in ipairs(edge) do out[i] = i % 2 == 0 and -value or value end
+    return out
+  end
+  return {
+    outer = flip(curve.outer), inner = flip(curve.inner), top = -curve.bottom, bottom = -curve.top,
+    x1 = curve.x1, x2 = curve.x2, below = not curve.below or nil,
+  }
+end
+
 -- Highest and lowest ink between x1 and x2, or nil if there is none.
 function M.extent(curve, x1, x2)
+  if curve.below then
+    local top, bottom = M.extent(M.mirror(curve), x1, x2)
+    if not top then return nil end
+    return -bottom, -top
+  end
   if x1 >= curve.x2 or x2 <= curve.x1 then return nil end
   local function ys(edge)
     local values = {}

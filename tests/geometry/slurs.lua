@@ -2,50 +2,15 @@
 -- Usage: texlua slurs.lua file.pdf font
 local P = dofile((os.getenv("UTQUEANT_ROOT") or ".") .. "/tests/pdf.lua")
 local T = dofile(P.root .. "/tests/lib.lua")
-local json = require("utqueant.json")
 local tolerance = 0.05 -- pt
 local mm = 72.27 / 25.4
 local systems = P.systems(arg[1])
 local head = 0xE0A4
-local signs = {
-  [0xE260] = "accidentalFlat", [0xE261] = "accidentalNatural", [0xE262] = "accidentalSharp",
-  [0xE263] = "accidentalDoubleSharp", [0xE264] = "accidentalDoubleFlat", [head] = "noteheadBlack",
-}
 -- SMuFL thicknesses, written out here
 local thin, thick = 0.1, 0.22
 if arg[2] == "Leland" then thin, thick = 0.05, 0.21 end
 
--- The upper corners that the font declares empty. The rest of the ink comes
--- from the font file.
-local anchors
-kpse.set_program_name("luatex")
-for _, name in ipairs { arg[2] .. ".json", arg[2]:lower() .. "_metadata.json" } do
-  local path = kpse.find_file(name, "tex")
-  if path then anchors = json.decode(T.read(path)).glyphsWithAnchors end
-end
-
--- Distance in points from a point to the ink of a glyph; 0 inside its box
--- without the empty corners.
-local function glyph_distance(g, space, x, y)
-  local x1, x2, y1, y2 = P.ink(g)
-  local cut = anchors[signs[g.codes[1]]] or {}
-  local parts = { { x1, x2, y1, y2 } }
-  local function split(corner, left)
-    if not corner then return end
-    local cx, cy = g.x + corner[1] * space, g.y + corner[2] * space
-    local whole = parts[#parts]
-    parts[#parts] = left and { whole[1], cx, y1, cy } or { cx, whole[2], y1, cy }
-    parts[#parts + 1] = left and { cx, whole[2], y1, y2 } or { whole[1], cx, y1, y2 }
-  end
-  split(cut.cutOutNW, true)
-  split(cut.cutOutNE, false)
-  local best = math.huge
-  for _, p in ipairs(parts) do
-    local dx, dy = math.max(p[1] - x, x - p[2], 0), math.max(p[3] - y, y - p[4], 0)
-    best = math.min(best, math.sqrt(dx * dx + dy * dy))
-  end
-  return best
-end
+local signs, glyph_distance = P.signs, P.glyph_distance(arg[2])
 
 local function ends(curve)
   local o, n = curve.outer, curve.inner

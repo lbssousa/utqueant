@@ -81,7 +81,7 @@ This is well below the goal of 1 s per page. The earlier synthetic estimate, 0.3
 
 | Phase | Criterion |
 |---|---|
-| **1. Base and bars** | Ends and centres checked in the PDF, on four and five lines; both fonts correct at three sizes; key signatures correct in every clef; notes of a neumatic group closer together than separate groups, measured in the PDF; slurs clear of the notes, bars and marks |
+| **1. Base and bars** | Ends and centres checked in the PDF, on four and five lines; both fonts correct at three sizes; key signatures correct in every clef; notes of a neumatic group closer together than separate groups, measured in the PDF; slurs and phrasing slurs clear of the notes, bars, marks and each other |
 | **2a. Chant input** | Both ways of using GABC equivalent; no event lost without a warning |
 | **2b. Chant setting** | Chant corpus without manual adjustments; the three widths |
 | **2c. Version 0.x** | Transcribers take a GABC file to a score of several pages; decision on our own notation |

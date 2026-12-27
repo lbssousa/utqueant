@@ -4,6 +4,7 @@ UtQueant is a LuaLaTeX package for engraving modern music. These instructions ap
 
 ## Before changing anything
 
+- Read `docs/STATUS.md` to see where the work stands. Whoever coordinates the roles updates it at the end of every step.
 - Read `CONTRIBUTING.md`, and `docs/SPECIFICATION.md` for the rules. The specification prevails.
 - Every string in the project is in English. Answer the maintainer in the language they use.
 - Commit, push or publish only when the maintainer asks.

@@ -37,6 +37,11 @@ M.defaults = {
   -- place where the music may start. A cut end is this far above the middle
   -- between the note beside it and the highest one of the group on the line.
   slur_start = 0.8, slur_cut = 0.5,
+  -- Phrasing slurs: how high they become, how far their ends reach and how far
+  -- their long flat middle stays from the staff lines; see height_limit,
+  -- height_slope, indent_limit and top_gap in slur.lua.
+  phrase_height = 1.5, phrase_slope = 0.18, phrase_indent = 4, phrase_line_gap = 0.45,
+  slur_lyric_gap = 0.4, -- white between a slur and the lyrics under it
   -- A loose line is better than a group cut in two; only a line with next to
   -- nothing in it is worse.
   break_word = 120, break_syllable = 200, break_group = 600, break_neume = 2000,
@@ -111,9 +116,12 @@ local function syllable_extent(syllable, column, options)
   return center, text.width - center
 end
 
+-- Returns the columns and the melismas: for each stretch of notes without a new
+-- syllable in any stanza, { first, last = columns, groups = how many, named }.
+-- Without separators or names the notes are one group, whatever bars divide them.
 local function build_columns(voice, options)
   local d, font, clef = options.metrics, options.font, voice.staff.clef
-  local columns = {}
+  local columns, melismas, melisma = {}, {}, nil
   local signs = keys.signs(voice.events, voice.staff.key)
   local function hyphen_room(stanza)
     local hyphen = options.hyphens[stanza]
@@ -149,8 +157,20 @@ local function build_columns(voice, options)
         link = neume == before and "neume" or "group"
       end
       column.link = links[link]
+      local index = #columns + 1
+      if not same_syllable then
+        melisma = nil
+        if event.syllables then
+          melisma = { first = index, last = index, groups = 1 }
+          melismas[#melismas + 1] = melisma
+        end
+      elseif melisma then
+        melisma.last = index
+        if link == "group" or previous.kind == "bar" then melisma.groups = melisma.groups + 1 end
+      end
+      if melisma and neume then melisma.named = true end
       -- one slur covers a note and the one before it; a reciting note has none
-      column.slurred = options.neume_style ~= "spacing" and link == "neume"
+      column.slurred = link == "neume"
         and previous ~= nil and previous.kind == "note" and previous.event.role ~= "recite" and event.role ~= "recite"
       local pad = d[column.link.pad]
       if previous and previous.kind == "bar" then pad = d.bar_pad end
@@ -239,7 +259,10 @@ local function build_columns(voice, options)
       end
     end
   end
-  return columns
+  for _, item in ipairs(melismas) do
+    if not item.named then item.groups = 1 end
+  end
+  return columns, melismas
 end
 
 -- Move each bar to the point nearest the middle of the gap between the
@@ -311,17 +334,71 @@ local function draw_bar(list, column, x)
   end
 end
 
--- The slurs of a system: one for each group of two or more notes, or for the
--- part of it on this line. A cut group has a note on another line, so even a
--- single note may have a part of a slur here.
-local function find_slurs(columns, first, last, xs, width, options)
+-- One slur, or the part of one on this line, from the column `from` to the
+-- column `to`. side: 1 above the notes, -1 below them. Everything here is
+-- measured away from the notes, so that both sides follow the same rules.
+local function fit_slur(columns, from, to, xs, width, side, cut_left, cut_right, shape, options)
   local d, font = options.metrics, options.font
-  local found = {}
-  local style = {
-    endpoint = font.defaults.slurEndpointThickness, midpoint = font.defaults.slurMidpointThickness,
-    lines = { -2, -1, 0, 1, 2 },
-  }
   local extension, thickness = font.defaults.legerLineExtension, font.defaults.legerLineThickness / 2
+  local obstacles, highest = {}, -math.huge
+  local first, last -- the columns of the first and last notes
+  local tops = {}
+  for k = from, to do
+    local column, x = columns[k], xs[k]
+    if column.kind == "note" then
+      first, last = first or k, k
+      local position = column.positions[1]
+      local y = side * position
+      local top = y + (side > 0 and column.box.top or -column.box.bottom)
+      local function add(glyph, at) -- at: origin of the glyph
+        for _, step in ipairs(font:outline(glyph, side)) do
+          obstacles[#obstacles + 1] = { x1 = at + step.x1, x2 = at + step.x2, top = y + step.top }
+        end
+      end
+      add(column.glyph, x - column.half - column.box.left)
+      if math.abs(y) >= 3 then -- the outermost ledger line
+        local line = (y > 0 and math.floor(y) or -3) + thickness
+        obstacles[#obstacles + 1] = { x1 = x - column.half - extension, x2 = x + column.half + extension, top = line }
+        top = math.max(top, line)
+      end
+      local sign = column.accidentals[1]
+      if sign then add(sign.name, x + sign.x) end
+      tops[k], highest = top, math.max(highest, top)
+    elseif #column.bar.strokes > 0 or column.bar.glyph then
+      local bar = column.bar
+      obstacles[#obstacles + 1] = { x1 = x + bar.left, x2 = x + bar.right, top = side > 0 and bar.to or -bar.from }
+    end
+  end
+  local left = { x = xs[first], top = tops[first] }
+  local right = { x = xs[last], top = tops[last] }
+  if cut_left then left = { x = options.prefix.start - d.slur_start, top = (tops[first] + highest) / 2 + d.slur_cut, cut = true } end
+  if cut_right then
+    right = { x = width, top = (tops[last] + highest) / 2 + d.slur_cut, cut = true }
+    -- a bar at the end of the line is under the end of the slur
+    if last < to and #obstacles > 0 then right.top = math.max(right.top, obstacles[#obstacles].top) end
+    -- a head at the margin leaves little room
+    if first == last and not cut_left then left.x = xs[first] - columns[first].half + shape.endpoint end
+  end
+  local curve = slur.fit(left, right, obstacles, shape)
+  if side < 0 then curve = slur.mirror(curve) end
+  curve.op = "curve"
+  curve.note, curve.last = columns[first].event.id, columns[last].event.id
+  curve.cut_left, curve.cut_right = cut_left or nil, cut_right or nil
+  return curve
+end
+
+-- The slurs of a system. Each group of two or more notes has one, or the part
+-- of it on this line: a cut group has a note on another line, so even a single
+-- note may have a part of a slur here. A long melisma has a phrasing slur on
+-- the other side of the notes.
+local function find_slurs(columns, first, last, xs, width, options)
+  local d, defaults = options.metrics, options.font.defaults
+  local found = {}
+  if options.neume_style == "spacing" then return found end
+  local shape = {
+    endpoint = defaults.slurEndpointThickness, midpoint = defaults.slurMidpointThickness, lines = { -2, -1, 0, 1, 2 },
+  }
+  local phrasing = options.melisma_slur == "above" and 1 or -1
   local from = first
   while from <= last do
     local to = from
@@ -329,42 +406,26 @@ local function find_slurs(columns, first, last, xs, width, options)
     local cut_left = columns[from].slurred -- only the first column can be
     local cut_right = to == last and columns[to + 1] and columns[to + 1].slurred
     if to > from or cut_left or cut_right then
-      local obstacles, tops, highest = {}, {}, -math.huge
-      for k = from, to do
-        local column, x = columns[k], xs[k]
-        local y = column.positions[1]
-        local top = y + column.box.top
-        local function add(glyph, at) -- at: origin of the glyph
-          for _, step in ipairs(font:tops(glyph)) do
-            obstacles[#obstacles + 1] = { x1 = at + step.x1, x2 = at + step.x2, top = y + step.top }
-          end
-        end
-        add(column.glyph, x - column.half - column.box.left)
-        if math.abs(y) >= 3 then -- the highest ledger line
-          local line = (y > 0 and math.floor(y) or -3) + thickness
-          obstacles[#obstacles + 1] = { x1 = x - column.half - extension, x2 = x + column.half + extension, top = line }
-          top = math.max(top, line)
-        end
-        local sign = column.accidentals[1]
-        if sign then add(sign.name, x + sign.x) end
-        tops[k], highest = top, math.max(highest, top)
-      end
-      local left = { x = xs[from], top = tops[from] }
-      local right = { x = xs[to], top = tops[to] }
-      if cut_left then left = { x = options.prefix.start - d.slur_start, top = (tops[from] + highest) / 2 + d.slur_cut, cut = true } end
-      if cut_right then
-        right = { x = width, top = (tops[to] + highest) / 2 + d.slur_cut, cut = true }
-        -- a head at the margin leaves little room
-        if from == to and not cut_left then left.x = xs[from] - columns[from].half + style.endpoint end
-      end
-      local curve = slur.fit(left, right, obstacles, style)
-      curve.op, curve.role = "curve", "slur"
-      curve.note, curve.last = columns[from].event.id, columns[to].event.id
+      local curve = fit_slur(columns, from, to, xs, width, -phrasing, cut_left, cut_right, shape, options)
+      curve.role = "slur"
       curve.neume = columns[from].event.neume and columns[from].event.neume.name
-      curve.cut_left, curve.cut_right = cut_left or nil, cut_right or nil
       found[#found + 1] = curve
     end
     from = to + 1
+  end
+  if options.melisma_slur == "none" then return found end
+  shape = setmetatable({
+    height_limit = d.phrase_height, height_slope = d.phrase_slope, indent_limit = d.phrase_indent,
+    top_gap = d.phrase_line_gap,
+  }, { __index = shape })
+  for _, melisma in ipairs(options.melismas) do
+    from = math.max(first, melisma.first)
+    local to = math.min(last, melisma.last)
+    if from <= to and melisma.groups >= options.melisma_groups then
+      local curve = fit_slur(columns, from, to, xs, width, phrasing, from > melisma.first, to < melisma.last, shape, options)
+      curve.role, curve.groups = "phrasing-slur", melisma.groups
+      found[#found + 1] = curve
+    end
   end
   return found
 end
@@ -422,10 +483,13 @@ local function draw_system(columns, first, last, xs, width, options, stanzas)
     end
   end
 
+  local slur_bottom = math.huge
   for _, curve in ipairs(find_slurs(columns, first, last, xs, width, options)) do
     list[#list + 1] = curve
-    top, bottom = math.max(top, curve.top), math.min(bottom, curve.bottom)
-    objects[#objects + 1] = { name = "a slur", x1 = curve.x1, x2 = curve.x2, curve = curve }
+    top, slur_bottom = math.max(top, curve.top), math.min(slur_bottom, curve.bottom)
+    objects[#objects + 1] = {
+      name = curve.role == "slur" and "a slur" or "a phrasing slur", x1 = curve.x1, x2 = curve.x2, curve = curve,
+    }
   end
   -- highest and lowest ink of an object from x1 to x2
   local function extent(object, x1, x2)
@@ -499,7 +563,8 @@ local function draw_system(columns, first, last, xs, width, options, stanzas)
   end
 
   -- one baseline per stanza for the whole system
-  local edge = bottom - d.lyric_gap
+  local edge = math.min(bottom - d.lyric_gap, slur_bottom - d.slur_lyric_gap)
+  bottom = math.min(bottom, slur_bottom)
   for stanza = 1, stanzas do
     local extent = options.stanza_extents[stanza] or { height = 0, depth = 0 }
     local y = edge - extent.height
@@ -546,8 +611,9 @@ local function draw_system(columns, first, last, xs, width, options, stanzas)
   return { ops = list, top = top, bottom = bottom, width = width }
 end
 
--- options: width, font (smufl), hyphens, bar_style, neume_style, centering,
--- ragged_last, warn(origin, message). Returns a list of systems, or nil and an error.
+-- options: width, font (smufl), hyphens, bar_style, neume_style, melisma_slur
+-- (below by default), melisma_groups (3), centering, ragged_last,
+-- warn(origin, message). Returns a list of systems, or nil and an error.
 function M.score(score, options)
   if score.mode ~= "free" then
     return nil, { message = "mode=measured is read and checked, but not engraved yet" }
@@ -564,8 +630,10 @@ function M.score(score, options)
   options.metrics = setmetatable(options.metrics or {}, { __index = M.defaults })
   options.warn = options.warn or function() end
   options.hyphens = options.hyphens or {}
-  local columns, problem = build_columns(voice, options)
-  if not columns then return nil, problem end
+  options.melisma_groups = options.melisma_groups or 3
+  local columns, extra = build_columns(voice, options)
+  if not columns then return nil, extra end
+  options.melismas = extra
 
   local extents = {}
   local function measure(stanza, text)

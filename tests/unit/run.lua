@@ -673,6 +673,9 @@ for trial = 1, 300 do
   end
   if real_high > -math.huge then
     T.check(high_part and high_part >= real_high - 1e-6 and low_part <= real_low + 1e-6, label .. ": the ink between two places")
+    local high_below, low_below = slur.extent(slur.mirror(curve), x1, x2)
+    T.check(high_below and high_below >= -real_low - 1e-6 and low_below <= -real_high + 1e-6,
+      label .. ": the ink between two places, upside down")
   end
 end
 T.check(on_line < 6, "slurs with the top on a staff line: " .. on_line)
@@ -750,6 +753,320 @@ do -- a group over several lines
   end, 60)
   T.equal(slurs[1], "a1-a3", "a slur stops at a bar")
 end
+-- phrasing slurs: which melismas have one, their kind and side
+local function phrased(build, options)
+  local m = score()
+  build(m)
+  T.check(m:finish(), "a score with phrasing slurs: " .. tostring(m.errors[1] and m.errors[1].message))
+  local settings = { width = 90, font = font, hyphens = { T.text(0.5), T.text(0.5) } }
+  for k, v in pairs(options or {}) do settings[k] = v end
+  local lines, why = layout.score(m, settings)
+  T.check(lines, tostring(why and why.message))
+  local found = {}
+  for i, system in ipairs(lines) do
+    found[i] = {}
+    for _, op in ipairs(system.ops) do
+      if op.role == "phrasing-slur" then
+        found[i][#found[i] + 1] = ("%s%s-%s%s %s"):format(op.cut_left and "<" or "", op.note, op.last, op.cut_right and ">" or "",
+          op.below and "below" or "above")
+      end
+    end
+    found[i] = table.concat(found[i], ", ")
+  end
+  return found, lines
+end
+local function notes_of(text, first) -- { id = first .. number, neume = letter } for each letter; "|" is a bar
+  return function(m)
+    local count = 0
+    for letter in text:gmatch("%S") do
+      if letter == "|" then
+        m:add_bar { type = "minor" }
+      else
+        count = count + 1
+        m:add_note { id = first .. count, text = count % 2 == 0 and "a'" or "g'", neume = letter ~= "-" and letter or nil }
+      end
+    end
+    m:add_syllable { note = first .. 1, last = first .. count, text = T.text(1) }
+  end
+end
+for _, case in ipairs {
+  { "x x y y", {}, "" }, { "x x y y z", {}, "n1-n5 below" }, { "x y z", {}, "n1-n3 below" }, { "x", {}, "" },
+  { "- - -", {}, "" }, { "- - | - | -", {}, "" }, { "x x | y y | z", {}, "n1-n5 below" }, { "x x | y", {}, "" },
+  { "x x - y", {}, "n1-n4 below" }, { "x x y y", { melisma_groups = 2 }, "n1-n4 below" }, { "x y z", { melisma_groups = 4 }, "" },
+  { "w x y z", { melisma_groups = 4 }, "n1-n4 below" }, { "x x y z", { melisma_slur = "none" }, "" },
+  { "x x y z", { melisma_slur = "above" }, "n1-n4 above" }, { "x x y z", { neume_style = "spacing" }, "" },
+} do
+  local found, lines = phrased(notes_of(case[1], "n"), case[2])
+  T.equal(found[1], case[3], "phrasing slur over " .. case[1])
+  for _, op in ipairs(lines[1].ops) do
+    if op.role == "slur" then
+      T.equal(op.below or false, case[2].melisma_slur == "above", "the slurs of the groups are on the other side: " .. case[1])
+    end
+  end
+end
+-- a syllable of any stanza ends the melisma; notes without lyrics have none
+T.equal(phrased(function(m)
+  for i, name in ipairs { "p", "q", "r", "s", "t", "u" } do m:add_note { id = "n" .. i, text = "g'", neume = name } end
+  m:add_syllable { note = "n1", last = "n6", text = T.text(1) }
+  m:add_syllable { note = "n1", last = "n2", stanza = 2, text = T.text(1) }
+  m:add_syllable { note = "n3", last = "n6", stanza = 2, text = T.text(1) }
+end)[1], "n3-n6 below", "the melismas of two stanzas")
+T.equal(phrased(function(m)
+  for i, name in ipairs { "p", "q", "r", "s" } do m:add_note { id = "n" .. i, text = "g'", neume = name } end
+end)[1], "", "groups without lyrics")
+
+-- random melismas: both kinds of slur against everything near them
+local function pieces(op) -- boxes of an object
+  if op.op == "glyph" then
+    local box = font:box(op.name)
+    return { x1 = op.x + box.left, x2 = op.x + box.right, y1 = op.y + box.bottom, y2 = op.y + box.top }
+  elseif op.op == "text" then
+    return { x1 = op.x, x2 = op.x + op.text.width, y1 = op.y - op.text.depth, y2 = op.y + op.text.height }
+  end
+  return op
+end
+local function sample(curve)
+  local points = {}
+  for _, e in ipairs { curve.outer, curve.inner } do
+    for i = 0, 60 do points[#points + 1] = { edge(e, i / 60) } end
+  end
+  return points
+end
+local deep_cases, shallow_cases = 0, 0
+local phrases, parts, moved_lyrics = 0, 0, 0
+for trial = 1, 150 do
+  local seed = {}
+  local low = trial % 3 == 0 and -8 or trial % 3 == 1 and -4 or -1
+  local y = math.random(low, 5)
+  for i = 1, math.random(4, 22) do
+    y = math.max(low, math.min(9, y + math.random(-3, 3) * (trial % 5 == 0 and 3 or 1)))
+    seed[i] = {
+      step = y + (trial % 4 == 3 and 9 or 0), sign = math.random() < 0.1, recite = math.random() < 0.06,
+      neume = (i == 1 or math.random() < 0.45) and "new" or "same", bar = i > 1 and math.random() < 0.08,
+    }
+  end
+  local function build(m)
+    m:add_shorthand { notes = "g'", text = T.text(2) }
+    local group, count = 0, 0
+    for i, n in ipairs(seed) do
+      if n.neume == "new" or n.bar then group = group + 1 end
+      if n.bar then
+        local bar = m:add_bar { type = ({ "maior", "minima", "finalis", "virgula" })[i % 4 + 1] }
+        m:add_mark { bar = bar.id, side = i % 2 == 0 and "below" or "above", text = T.text(3) }
+      end
+      local letter = ("c d e f g a b"):gsub(" ", ""):sub(n.step % 7 + 1, n.step % 7 + 1)
+      local octave = n.step // 7 + 1 -- 0 is c'
+      m:add_note {
+        id = "n" .. i, role = n.recite and "recite" or nil, neume = "g" .. group,
+        text = letter .. (n.sign and "is" or "") .. (octave > 0 and ("'"):rep(octave) or (","):rep(-octave)),
+      }
+      count = i
+    end
+    m:add_syllable { note = "n1", last = "n" .. count, text = T.text(2, { continues = true }) }
+    m:add_syllable { note = "n1", last = "n" .. count, stanza = 2, text = T.text(1) }
+    m:add_shorthand { notes = "g' a'", text = T.text(2) }
+  end
+  local width = trial % 2 == 0 and 24 or 300
+  local _, plain = phrased(build, { width = width, melisma_slur = "none" })
+  for _, side in ipairs { "below", "above" } do
+    local _, lines = phrased(build, { width = width, melisma_slur = side })
+    local label = ("melisma %d, %s"):format(trial, side)
+    T.equal(#lines, #plain, label .. ": lines")
+    local on_lines, cut_before = 0, nil
+    for i, system in ipairs(lines) do
+      local phrase, others, curves, lyrics = nil, {}, {}, {}
+      for j, op in ipairs(system.ops) do
+        if op.role == "phrasing-slur" then
+          T.check(not phrase, label .. ": two phrasing slurs on one line")
+          phrase = op
+        elseif op.role == "slur" then curves[#curves + 1] = op
+        elseif op.role ~= "staff" then
+          others[#others + 1] = op
+          if op.role == "syllable" or op.role == "hyphen" then
+            lyrics[op.stanza] = lyrics[op.stanza] or op.y
+            T.equal(op.y, lyrics[op.stanza], label .. ": one baseline for each stanza")
+          end
+        end
+      end
+      local place = 0 -- the slurs never move anything sideways
+      for _, op in ipairs(plain[i].ops) do
+        if op.role == "note" or op.role == "syllable" or op.role == "mark" or op.role == "bar" then
+          place = place + (op.x or op.x1)
+        end
+      end
+      for _, op in ipairs(others) do
+        if op.role == "note" or op.role == "syllable" or op.role == "mark" or op.role == "bar" then
+          place = place - (op.x or op.x1)
+        end
+      end
+      T.near(place, 0, 1e-6, label .. ": horizontal places")
+      if phrase then
+        phrases, on_lines = phrases + (phrase.cut_left and 0 or 1), on_lines + 1
+        parts = parts + (phrase.cut_left and 1 or 0)
+        T.equal(phrase.cut_left or false, cut_before or false, label .. ": the parts follow each other")
+        cut_before = phrase.cut_right
+        T.equal(phrase.below or false, side == "below", label .. ": side")
+        T.check(system.top >= phrase.top and system.bottom <= phrase.bottom, label .. ": the system includes its phrasing slur")
+        if phrase.cut_right then T.near((phrase.outer[7] + phrase.inner[7]) / 2, width, 1e-9, label .. ": to the end of the line") end
+        if phrase.cut_left then T.near((phrase.outer[1] + phrase.inner[1]) / 2, 3.6, 1e-9, label .. ": after the clef") end
+        local points = sample(phrase)
+        for _, op in ipairs(others) do
+          local box, least = pieces(op), math.huge
+          for _, p in ipairs(points) do
+            least = math.min(least, math.sqrt(math.max(box.x1 - p[1], p[1] - box.x2, 0) ^ 2 + math.max(box.y1 - p[2], p[2] - box.y2, 0) ^ 2))
+          end
+          T.check(least > 0.1, ("%s: %.3f from %s %s"):format(label, least, op.role, op.name or op.id or ""))
+        end
+        for _, curve in ipairs(curves) do
+          T.check(curve.below ~= phrase.below, label .. ": both kinds on one side")
+          local least = math.huge
+          for _, q in ipairs(sample(curve)) do
+            for _, p in ipairs(points) do least = math.min(least, (p[1] - q[1]) ^ 2 + (p[2] - q[2]) ^ 2) end
+          end
+          T.check(least > 0.3 ^ 2, ("%s: %.3f from the slur of a group"):format(label, math.sqrt(least)))
+        end
+        -- shallow: not much further than its furthest note, bar or ledger line.
+        -- A single arch can be deep after a wide leap or next to a bar, so only
+        -- the share of deep slurs is limited, below.
+        local furthest = 0
+        for _, op in ipairs(others) do
+          if op.role == "note" or op.role == "bar" or op.role == "accidental" then
+            local box = pieces(op)
+            if box.x2 > phrase.x1 and box.x1 < phrase.x2 then
+              furthest = math.max(furthest, side == "below" and -box.y1 or box.y2)
+            end
+          end
+        end
+        -- a high bar next to low notes makes a slur above them higher
+        local belly = (side == "below" and -phrase.bottom or phrase.top) - furthest
+        shallow_cases = shallow_cases + 1
+        if belly > (side == "below" and 2.5 or 4.5) then deep_cases = deep_cases + 1 end
+      end
+      -- the lyrics move down just enough for the slurs
+      local lowest, slurs = -2, math.huge
+      for _, op in ipairs(others) do
+        if op.role == "note" or op.role == "bar" or op.role == "accidental" or op.role == "clef" or op.role == "mark" then
+          lowest = math.min(lowest, pieces(op).y1)
+        end
+      end
+      for _, op in ipairs(curves) do slurs = math.min(slurs, op.bottom) end
+      if phrase then slurs = math.min(slurs, phrase.bottom) end
+      if lyrics[1] then
+        T.near(lyrics[1], math.min(lowest - 0.7, slurs - 0.4) - 1.5, 1e-6, label .. ": the first baseline")
+        if slurs - 0.4 < lowest - 0.7 then moved_lyrics = moved_lyrics + 1 end
+      end
+      if lyrics[2] then T.near(lyrics[2], lyrics[1] - 0.5 - 0.25 - 1.5, 1e-6, label .. ": the second baseline") end
+    end
+    T.check(not cut_before, label .. ": the last part is missing")
+  end
+end
+T.check(deep_cases <= 0.05 * shallow_cases, ("%d of %d phrasing slurs are deep"):format(deep_cases, shallow_cases))
+T.check(phrases > 100 and parts > 100 and moved_lyrics > 20,
+  ("too few cases: %d slurs, %d later parts, %d lines with lower lyrics"):format(phrases, parts, moved_lyrics))
+-- calm: over quiet notes the slur stays shallow, whatever its width
+for _, count in ipairs { 2, 6, 15, 30 } do
+  local _, lines = phrased(function(m)
+    m:add_shorthand { notes = "g'" .. (" a' / g'"):rep(count), text = T.text(1) }
+  end, { width = 400 })
+  for _, op in ipairs(lines[1].ops) do
+    if op.role == "phrasing-slur" then
+      T.check(op.bottom > -1.5 - 2.4 and op.bottom < -1.5 - 1, ("%d groups: the slur goes down to %.2f"):format(count + 1, op.bottom))
+    end
+  end
+end
+-- a mark below clears the phrasing slur; one with a chosen place warns
+do
+  local function marked_phrase(place, slur_side)
+    local warnings, mark, phrase = {}, nil, nil
+    local _, lines = phrased(function(m)
+      for i = 1, 3 do m:add_note { id = "n" .. i, text = "d'", neume = "x" .. i } end
+      m:add_bar { id = "b", type = "maior" }
+      m:add_mark { bar = "b", side = "below", place = place, text = T.text(4) }
+      for i = 4, 6 do m:add_note { id = "n" .. i, text = "d'", neume = "x" .. i } end
+      m:add_syllable { note = "n1", last = "n6", text = T.text(1) }
+    end, { melisma_slur = slur_side, warn = function(_, text) warnings[#warnings + 1] = text end })
+    for _, op in ipairs(lines[1].ops) do
+      if op.role == "mark" then mark = op elseif op.role == "phrasing-slur" then phrase = op end
+    end
+    return mark, phrase, table.concat(warnings, " ")
+  end
+  local mark, phrase, warnings = marked_phrase()
+  local _, low = slur.extent(phrase, mark.x, mark.x + 4)
+  T.near(mark.y + 1.5, low - 0.6, 1e-9, "the mark clears the phrasing slur")
+  T.equal(warnings, "", "no warning for a mark that moves")
+  _, _, warnings = marked_phrase("pitch(-5)")
+  T.check(warnings:find("touches a phrasing slur"), "a mark in the way of a phrasing slur: " .. warnings)
+  _, _, warnings = marked_phrase("pitch(-5)", "above")
+  T.equal(warnings, "", "the phrasing slur is above")
+end
+-- a mark wider than the bend of a deep slur clears its lowest point, which is
+-- measured on the curve itself
+do
+  local _, lines = phrased(function(m)
+    m:add_shorthand { notes = "g'", text = T.text(1) }
+    m:add_note { id = "n1", text = "g'", neume = "x" }
+    m:add_bar { id = "b", type = "maior" }
+    m:add_mark { bar = "b", side = "below", text = T.text(12) }
+    m:add_note { id = "n2", text = "c'", neume = "y" }
+    m:add_note { id = "n3", text = "g'", neume = "z" }
+    m:add_syllable { note = "n1", last = "n3", text = T.text(1) }
+    m:add_shorthand { notes = "g'", text = T.text(1) }
+  end)
+  local mark, phrase
+  for _, op in ipairs(lines[1].ops) do
+    if op.role == "mark" then mark = op elseif op.role == "phrasing-slur" then phrase = op end
+  end
+  local lowest, side_ends = math.huge, -math.huge
+  for i = 0, 1000 do
+    local x, y = edge(phrase.outer, i / 1000)
+    if x > mark.x and x < mark.x + 12 then
+      lowest, side_ends = math.min(lowest, y), math.max(side_ends, y)
+    end
+  end
+  T.check(side_ends - lowest > 1, "the slur bends over the mark")
+  T.near(lowest - (mark.y + 1.5), 0.6, 1e-3, "the mark clears the lowest point of the slur")
+end
+-- the long middle of the slur stays off the staff lines
+for _, side in ipairs { "below", "above" } do
+  local count, close = 0, 0
+  for _ = 1, 200 do
+    local _, lines = phrased(function(m)
+      local step, group, total = math.random(2, 8), 1, math.random(4, 20)
+      for i = 1, total do
+        step = math.max(0, math.min(10, step + math.random(-2, 2)))
+        if math.random() < 0.4 then group = group + 1 end
+        local letter = ("cdefgab"):sub(step % 7 + 1, step % 7 + 1)
+        m:add_note { id = "n" .. i, text = letter .. ("'"):rep(step // 7 + 1), neume = "g" .. group }
+      end
+      m:add_syllable { note = "n1", last = "n" .. total, text = T.text(2) }
+    end, { width = 300, melisma_slur = side })
+    for _, op in ipairs(lines[1].ops) do
+      if op.role == "phrasing-slur" then
+        count = count + 1
+        local middle = side == "below" and op.bottom + 0.11 or op.top - 0.11
+        for _, line in ipairs(staff_lines) do
+          if math.abs(middle - line) < 0.28 then close = close + 1 end
+        end
+      end
+    end
+  end
+  T.check(count > 100 and close <= 0.02 * count, ("%s: %d of %d phrasing slurs run along a staff line"):format(side, close, count))
+end
+-- without lyrics, the height of the system still includes a slur below
+do
+  local _, lines = phrased(function(m)
+    for i, text in ipairs { "c'", "a", "c'" } do m:add_note { id = "n" .. i, text = text, neume = "x" } end
+  end, { melisma_slur = "above" })
+  local lowest = math.huge
+  for _, op in ipairs(lines[1].ops) do
+    if op.role == "slur" then
+      for i = 0, 1000 do lowest = math.min(lowest, (select(2, edge(op.outer, i / 1000)))) end
+    end
+  end
+  T.check(lowest < -4.6, "the slur is the lowest object")
+  T.near(lines[1].bottom, lowest, 1e-3, "the height of a system without lyrics includes the slur below")
+end
+
 -- a mark clears the slurs it would touch, but only the part under it
 do
   local function marked_slur(notes, style)

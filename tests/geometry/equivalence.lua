@@ -57,6 +57,13 @@ for _, object in ipairs(report.scores[7].systems[1].objects) do
   end
 end
 T.equal(table.concat(slurs, ", "), "a-b x 8+8, c-d y 8+8", "slurs in the report")
+local phrases = {}
+for _, object in ipairs(report.scores[7].systems[1].objects) do
+  if object.role == "phrasing-slur" then
+    phrases[#phrases + 1] = ("%s-%s %d %s %d+%d"):format(object.note, object.last, object.groups, tostring(object.below), #object.outer, #object.inner)
+  end
+end
+T.equal(table.concat(phrases, ", "), "a-e 3 true 8+8", "phrasing slurs in the report")
 T.check(report.scores[1].model.voices[1].events[1].neume == nil, "no groups when none is given")
 T.check(normalize(report.scores[6]) == normalize(report.scores[7]), "separators and neume= agree")
 T.check(normalize(report.scores[8]) == normalize(report.scores[9]), "separators and neume= agree with render=false")

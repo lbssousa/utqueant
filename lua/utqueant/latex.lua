@@ -63,6 +63,11 @@ function M.begin(options)
   settings = options
   settings.unit = options.staff_size / 4
   score = model.new { mode = options.mode }
+  local groups = math.tointeger(tonumber(options.melisma_groups))
+  if not groups or groups < 2 then
+    score:fail(origin(), "melisma-groups must be a whole number from 2, not '%s'", options.melisma_groups)
+  end
+  settings.melisma_groups = groups
   systems, hyphens = {}, {}
   lyrics.install()
 end
@@ -168,6 +173,7 @@ function M.finish(width, stray)
       local result, problem = layout.score(score, {
         width = width / settings.unit, font = font, hyphens = hyphens,
         bar_style = settings.bar_style, neume_style = settings.neume_style, centering = settings.centering,
+        melisma_slur = settings.melisma_slur, melisma_groups = settings.melisma_groups,
         ragged_last = settings.ragged_last, warn = warn,
       })
       if result then
