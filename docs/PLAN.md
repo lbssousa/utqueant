@@ -1,0 +1,109 @@
+# UtQueant: development plan
+
+> The rules are in [SPECIFICATION.md](SPECIFICATION.md). This document covers the reasons, the roadmap and the results so far.
+
+## 1. Why
+
+GregorioTeX sets Gregorian chant in square notation with editorial quality, inside a LaTeX document. We found no equivalent for modern notation:
+
+| Current option | Limitation |
+|---|---|
+| MusiXTeX and our fork | Spacing in three passes, its own fonts at fixed sizes, low-level input, collisions solved by hand |
+| lyluatex with LilyPond | Good engraving, but by an external program and included ready-made. The text never goes through TeX |
+| lilyglyphs, musicography | Isolated symbols, not scores |
+
+The goal is to engrave **inside LuaLaTeX**, with the document's own fonts, and to transcribe chant into modern notation.
+
+## 2. What we take from each project
+
+| Source | Take | Avoid |
+|---|---|---|
+| **GregorioTeX** | Bar algorithm (`bar_syllable_spacing`), vowel centring, automatic hyphens, *custos*, GABC | Relying on TeX's paragraph builder and on an external executable |
+| **LilyPond** | Springs and minimum distances, skylines, scoring of slurs and beams, adjustable objects | External process; the whole syntax |
+| **MusiXTeX** | Repertoire of symbols, manual control when needed | Three passes, registers, low-level input |
+| **Our MusiXTeX fork** | Vowel rules, elisions, one baseline per stanza, `\bartext`, tests that measure positions | Working around the limits of `musixtex.tex` |
+
+Ported code keeps its credits.
+
+## 3. Main technical choices
+
+- **Our own layout instead of TeX's paragraphs.** Several staves need synchronised columns, and clefs, *custos* and hyphens depend on where the line breaks.
+- **One factor per line.** Each distance is a fixed part plus a gap multiplied by *s*, and minimum distances apply between any two columns. The width grows with *s*, so a single value justifies the line and no syllables can overlap.
+- **Bars as strokes.** SMuFL's `chantDivisio*` glyphs are meant for four lines: in Bravura, `chantDivisioMaxima` goes from −1.5 to +1.5.
+- **Vowels found in the shaped text.** A temporary callback numbers the characters before the font shaper runs. Afterwards the numbers tell which characters each glyph stands for, ligatures included.
+- **Pure Lua core.** Only `lyrics`, `render` and `latex` call the TeX API. The rest runs in `texlua` and is tested in under a second.
+
+## 4. Repository
+
+```
+tex/utqueant.sty            LaTeX interface (expl3)
+lua/utqueant/
+  latex.lua                 bridge between the interface and the engine
+  model.lua pitch.lua       musical content, identifiers and notes
+  fraction.lua json.lua     exact time; JSON reader and writer
+  smufl.lua                 music font metadata
+  lyrics.lua vowels.lua     text measurement and vowel rules
+  bars.lua                  bar types and geometry
+  spacing.lua breaking.lua  columns and line breaks
+  layout.lua render.lua     positioned objects; TeX nodes
+data/                       vowel rules per language
+examples/corpus/            ten test pieces
+tests/ benchmarks/          automatic tests and measurements
+flake.nix nix/              Nix environment and font packages
+.devcontainer/              container environment for hosts without Nix
+```
+
+Still to come: `gabc.lua`, `convert.lua` and `scripts/utqueant.lua` (phase 2a); `beam.lua`, `slur.lua` and `skyline.lua` (phase 3).
+
+## 5. Phase 0 results
+
+| Criterion | Result |
+|---|---|
+| A system drawn in Lua works on the page, in a `minipage` and in a footnote | Met; also in lists, quotations, `multicols`, `memoir`, `beamer` and next to the `gregoriotex` package |
+| Chant and SATB fit in the model | Met: pieces 08 to 10 are read and checked, with measured time, two voices per staff and chords |
+| *Minima* with a centred `†` | Met: measured in the PDF within 0.05 pt, with Bravura and Leland at 14, 18 and 22 pt |
+| Line breaking measured with real syllables | Met, see below |
+
+**Performance.** `benchmarks/real-syllables.tex` engraves the Magnificat 550 times: 770 systems on 69 pages, with EB Garamond. One run on an i5-10210U:
+
+| Step | Time | Per page |
+|---|---|---|
+| Reading commands, measuring text and PDF output | 7.5 s | 0.11 s |
+| Choosing breaks | 3.2 s | 0.05 s |
+| Rest of the layout and nodes | 0.7 s | 0.01 s |
+| **Total** | **11.4 s** | **0.17 s** |
+
+This is well below the goal of 1 s per page. The earlier synthetic estimate, 0.36 s per page for chant, was dominated by line breaking; with the current method it is no longer the slowest step. The formal protocol, with five runs and memory use, is still to be done.
+
+## 6. Completion criteria
+
+| Phase | Criterion |
+|---|---|
+| **1. Base and bars** | Ends and centres checked in the PDF, on four and five lines; both fonts correct at three sizes |
+| **2a. Chant input** | Both ways of using GABC equivalent; no event lost without a warning |
+| **2b. Chant setting** | Chant corpus without manual adjustments; the three widths |
+| **2c. Version 0.x** | Transcribers take a GABC file to a score of several pages; decision on our own notation |
+| **3. Rhythm** | Measured melodies approved in the visual review |
+| **4a. SATB** | One hymn on two and on four staves, with the same content |
+| **4b. Organ** | One complete accompaniment of a chant |
+| **5. Version 1.0** | Every test passes in a clean installation, and the external review is complete |
+
+## 7. Risks
+
+| Risk | Response |
+|---|---|
+| Scope of 1.0 too large | Publish 0.x in phase 2c; explicit list of what is left out |
+| Collisions and slurs take endless time | Simple scoring first; refine only with cases from the corpus |
+| Strict centring pushes notes too far apart | Compare with `flexible` in print; the default can change without touching the scores |
+| Generated code out of date or edited by hand | Hash in the header, warning in the package, no overwriting without `--force` |
+| Differences between SMuFL fonts | Fallback values when metadata is missing; two fonts tested |
+| Different interpretations of chant | Configurable styles, no rhythmic school imposed |
+| Accessible PDF | Alternative text per score from phase 1; full tagging after 1.0 |
+
+## 8. Questions for reviewers
+
+- **Chant editors:** checks V1, V3 and V4 of the specification. What do your modern editions show?
+- **Transcribers:** are the commands clear enough to correct a score by hand?
+- **Engravers and conductors:** check V2 and the printed proofs of A5.
+- **Organists:** are divisions on the vocal staff alone enough to follow the chant?
+- **Everyone:** which pieces should join the corpus, and are there rights over them?

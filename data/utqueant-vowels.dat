@@ -1,0 +1,138 @@
+# Vowel rules for UtQueant
+#
+# Part of UtQueant, ported from the lbssousa/musixtex fork of MusiXTeX. The format, and the
+# English, Church Slavonic and Hungarian rules below, come from Gregorio's
+# gregorio-vowels.dat; the Latin rules are Gregorio's built-in defaults.
+#
+# Copyright (C) 2015-2026 The Gregorio Project (see its CONTRIBUTORS.md)
+# Copyright (C) 2026 Laercio de Sousa (Latin as a file, Portuguese)
+#
+# This program is free software: you can redistribute it and/or modify it
+# under the terms of the GNU General Public License as published by the Free
+# Software Foundation, either version 3 of the License, or (at your option)
+# any later version.
+#
+# This program is distributed in the hope that it will be useful, but WITHOUT
+# ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+# FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for
+# more details.
+#
+# Keywords (see Gregorio's documentation for the details):
+#   alias [name] to [language];
+#   language [name];
+#   vowel <letters>;                  letters that are vowels
+#   prefix <strings separated by spaces>;
+#       end in a vowel but, followed by more vowels, are not part of the
+#       vowel sound ("i" and "u" in Latin, "qu" in English)
+#   suffix <strings>;   follow the vowels and belong to the vowel sound
+#   secondary <strings>; the centre of a syllable without vowels
+# No case folding is done, so list upper- and lower-case forms.
+
+alias [la] to [latin];
+alias [lat] to [latin];
+alias [Latin] to [latin];
+
+language [latin];
+
+vowel aàáâăąåAÀÁÂĂĄÅeèéêëěęEÈÉÊËĚĘiìíîIÌÍÎ;
+vowel oòóôơőøOÒÓÔƠŐØuùúûưůűUÙÚÛƯŮŰyỳýYỲÝæǽÆǼœŒ;
+prefix i I u U;
+
+alias [pt] to [portuguese];
+alias [por] to [portuguese];
+alias [brazil] to [portuguese];
+alias [brazilian] to [portuguese];
+alias [Portuguese] to [portuguese];
+
+language [portuguese];
+
+vowel aàáâãAÀÁÂÃ;
+vowel eéêEÉÊ;
+vowel iíIÍ;
+vowel oóôõOÓÔÕ;
+vowel uúüUÚÜ;
+vowel yY;
+prefix qu Qu qU QU;
+prefix gu Gu gU GU;
+
+alias [english] to [en];
+alias [English] to [en];
+alias [eng] to [en];
+
+language [en];
+
+vowel aàáâAÀÁÂ;
+vowel eèéêëEÈÉÊË;
+vowel iìíîIÌÍÎ;
+vowel oòóôOÒÓÔ;
+vowel uùúûUÙÚÛ;
+vowel yỳýYỲÝ;
+vowel æǽÆǼ;
+vowel œŒ;
+
+prefix qu Qu qU QU;
+prefix gu Gu gU GU;
+prefix y Y;
+
+suffix w W;
+suffix we We wE WE;
+
+secondary w W;
+
+alias [polish] to [pl];
+alias [Polish] to [pl];
+alias [pol] to [pl];
+alias [pl] to [cu];
+
+alias [czech] to [cs];
+alias [Czech] to [cs];
+alias [ces] to [cs];
+alias [cze] to [cs];
+alias [cs] to [cu];
+
+alias [slovak] to [sk];
+alias [Slovak] to [sk];
+alias [slk] to [sk];
+alias [slo] to [sk];
+alias [sk] to [cu];
+
+alias [Slavic] to [cu];
+alias [slavic] to [cu];
+alias [Church Slavic] to [cu];
+alias [church slavic] to [cu];
+alias [Church Slavonic] to [cu];
+alias [church slavonic] to [cu];
+alias [Old Church Slavonic] to [cu];
+alias [old church slavonic] to [cu];
+alias [Old Slavonic] to [cu];
+alias [old slavonic] to [cu];
+alias [Old Bulgarian] to [cu];
+alias [old bulgarian] to [cu];
+alias [chu] to [cu];
+
+language [cu];
+
+vowel aàáâąAÀÁÂĄ;
+vowel eèéêëěęEÈÉÊËĚĘ;
+vowel iìíîIÌÍÎ;
+vowel oòóôOÒÓÔ;
+vowel uùúûůUÙÚÛŮ;
+vowel yỳýYỲÝ;
+vowel æǽÆǼ;
+vowel œŒ;
+
+secondary l L ĺ Ĺ;
+secondary r R ŕ Ŕ;
+secondary m M;
+
+alias [hungarian] to [hu];
+alias [Hungarian] to [hu];
+alias [hun] to [hu];
+
+language [hu];
+
+vowel aáAÁ;
+vowel éeëÉEË;
+vowel iíIÍ;
+vowel oóöőOÓÖŐ;
+vowel uúüűUÚÜŰ;

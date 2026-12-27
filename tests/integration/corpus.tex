@@ -1,0 +1,13 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=25mm]{geometry}
+\usepackage{fontspec}\setmainfont{EB Garamond}
+\usepackage[geometry]{utqueant}
+\begin{document}
+\newcommand\piece[1]{\subsubsection*{#1}\utqueantscore{corpus/#1.utq.tex}}
+\piece{01-ut-queant-laxis}\piece{02-linked-elements}\piece{03-psalm-tone}\piece{04-four-stanzas}
+\piece{05-melisma}\piece{06-all-bars}\piece{07-vowels-and-ligatures}
+\utqueantsetup{render=false}
+\utqueantscore{corpus/08-measured-melody.utq.tex}
+\utqueantscore{corpus/09-satb.utq.tex}
+\utqueantscore{corpus/10-organ.utq.tex}
+\end{document}

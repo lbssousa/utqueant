@@ -1,0 +1,48 @@
+% Engraves the Magnificat over and over, with real shaped syllables.
+% \copies: verses per score; \scores: number of scores. The log gives the
+% time spent reading and measuring, choosing breaks, and building nodes.
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=25mm]{geometry}
+\usepackage{fontspec}\setmainfont{EB Garamond}
+\usepackage{utqueant}
+\ifdefined\copies\else\def\copies{10}\fi
+\ifdefined\scores\else\def\scores{10}\fi
+\directlua{
+  local layout = require("utqueant.layout")
+  local breaking = require("utqueant.breaking")
+  local latex = require("utqueant.latex")
+  local time = { layout = 0, breaking = 0, nodes = 0, systems = 0 }
+  local function timed(owner, name, key)
+    local f = owner[name]
+    owner[name] = function(...)
+      local start = os.clock()
+      local r = table.pack(f(...))
+      time[key] = time[key] + os.clock() - start
+      return table.unpack(r, 1, r.n)
+    end
+  end
+  timed(breaking, "choose", "breaking")
+  timed(layout, "score", "layout")
+  timed(latex, "fetch", "nodes")
+  local fetch = latex.fetch
+  latex.fetch = function(...) time.systems = time.systems + 1 return fetch(...) end
+  utqueant_time, utqueant_start = time, os.clock()
+}
+\newcommand\magnificat{%
+  \syl{Ma-}{f'} \syl{gní-}{g'} \syl{fi-}{a'} \syl{cat}{a'} \scorebar[above=*]{minima}
+  \syl{á-}{a'} \syl{ni-}{a'} \syl{ma}{bes' a'} \syl{me-}{g' a'} \syl{a}{a'} \syl{Dó-}{a'} \syl{mi-}{g'} \syl{num.}{f'} \scorebar{maior}
+  \syl{Et}{f'} \syl{ex-}{g'} \syl{sul-}{a'} \syl{tá-}{a'} \syl{vit}{a'} \syl{spí-}{a'} \syl{ri-}{bes'} \syl{tus}{a'} \syl{me-}{g'} \syl{us}{a'} \scorebar[above=†]{minor}
+  \syl{in}{a'} \syl{De-}{a' g'} \syl{o}{g'} \syl{sa-}{a'} \syl{lu-}{g' f'} \syl{tá-}{g'} \syl{ri}{g'} \syl{me-}{g' f'} \syl{o.}{f'} \scorebar{finalis}}
+\ExplSyntaxOn
+\newcommand\repeated[2]{\int_step_inline:nn{#1}{#2}}
+\ExplSyntaxOff
+\begin{document}
+\repeated{\scores}{\begin{utqueant}\repeated{\copies}{\magnificat}\end{utqueant}}
+\directlua{
+  local t = utqueant_time
+  local total = os.clock() - utqueant_start
+  texio.write_nl("BENCH " .. string.format(
+    "\csstring\%d systems, total \csstring\%.2f s: breaking \csstring\%.2f, rest of layout \csstring\%.2f, nodes \csstring\%.2f, TeX and measuring \csstring\%.2f",
+    t.systems, total, t.breaking, t.layout - t.breaking, t.nodes, total - t.layout - t.nodes))
+}
+\end{document}

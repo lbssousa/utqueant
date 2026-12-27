@@ -1,0 +1,288 @@
+-- utqueant/model.lua: the musical content of one score, linked by identifiers.
+-- Part of UtQueant. Copyright (C) 2026 Laercio de Sousa.
+-- SPDX-License-Identifier: GPL-3.0-or-later
+
+--
+-- No TeX calls and no geometry here. Errors are collected with their origin;
+-- a score with errors is never engraved.
+
+local fraction = require("utqueant.fraction")
+local pitch = require("utqueant.pitch")
+local bars = require("utqueant.bars")
+
+local M = {}
+local Score = {}
+Score.__index = Score
+
+local sides = { above = true, below = true }
+local spans = { voice = true, staff = true, group = true, mensurstrich = true }
+local affinities = { ["end"] = true, start = true, both = true }
+local roles = { note = true, recite = true }
+
+function M.new(options)
+  options = options or {}
+  local mode = options.mode or "free"
+  local score = setmetatable({
+    mode = mode, staves = {}, voices = {}, syllables = {}, marks = {},
+    ids = {}, errors = {}, auto = 0, stanzas = 0,
+  }, Score)
+  if mode ~= "free" and mode ~= "measured" then
+    score:fail(nil, "the mode must be 'free' or 'measured', not '%s'", mode)
+    score.mode = "free"
+  end
+  return score
+end
+
+function Score:fail(origin, message, ...)
+  self.errors[#self.errors + 1] = { origin = origin, message = message:format(...) }
+end
+
+function Score:register(object, kind, id)
+  if not id or id == "" then
+    repeat
+      self.auto = self.auto + 1
+      id = "auto-" .. self.auto
+    until not self.ids[id]
+  elseif self.ids[id] then
+    local first = self.ids[id].origin
+    self:fail(object.origin, "the identifier '%s' is already used%s", id,
+      first and (" at " .. first) or "")
+    return nil
+  end
+  object.id, object.kind = id, kind
+  self.ids[id] = object
+  return object
+end
+
+-- Look up an identifier and check its kind.
+function Score:find(id, kind, origin)
+  local object = self.ids[id]
+  if not object then
+    self:fail(origin, "there is no %s with the identifier '%s'", kind, id)
+  elseif object.kind ~= kind then
+    self:fail(origin, "'%s' is a %s, not a %s", id, object.kind, kind)
+  else
+    return object
+  end
+end
+
+function Score:add_staff(t)
+  local clef = t.clef or "treble"
+  if not pitch.clefs[clef] then
+    self:fail(t.origin, "unknown clef '%s'", clef)
+    clef = "treble"
+  end
+  local staff = self:register({ clef = clef, origin = t.origin }, "staff", t.id)
+  if staff then
+    self.staves[#self.staves + 1] = staff
+    self.current_staff, self.current_voice = staff, nil
+  end
+  return staff
+end
+
+function Score:add_voice(t)
+  local staff = t.staff and self:find(t.staff, "staff", t.origin)
+  if t.staff and not staff then return end
+  staff = staff or self.current_staff or self:add_staff { origin = t.origin }
+  local voice = self:register({ staff = staff, events = {}, origin = t.origin }, "voice", t.id)
+  if voice then
+    self.voices[#self.voices + 1] = voice
+    self.current_voice = voice
+  end
+  return voice
+end
+
+function Score:voice_for(id, origin)
+  if id then return self:find(id, "voice", origin) end
+  return self.current_voice or self:add_voice { origin = origin }
+end
+
+-- \clef: the clef of the current staff, only before its first event
+function Score:set_clef(clef, origin)
+  if not pitch.clefs[clef] then return self:fail(origin, "unknown clef '%s'", clef) end
+  local staff = self.current_staff
+  if not staff then return self:add_staff { clef = clef, origin = origin } end
+  for _, voice in ipairs(self.voices) do
+    if voice.staff == staff and #voice.events > 0 then
+      return self:fail(origin, "clef changes inside a staff are not supported yet")
+    end
+  end
+  staff.clef = clef
+end
+
+function Score:append_note(parsed, t)
+  local voice = self:voice_for(t.voice, t.origin)
+  if not voice then return end
+  local role = t.role or "note"
+  if not roles[role] then
+    return self:fail(t.origin, "unknown note role '%s'", role)
+  end
+  if self.mode == "free" and parsed.duration then
+    return self:fail(t.origin, "notes have no duration when mode=free; remove the number or use mode=measured")
+  end
+  if self.mode == "measured" and not parsed.duration then
+    return self:fail(t.origin, "notes need a duration when mode=measured, as in g'4")
+  end
+  local note = self:register({
+    voice = voice, role = role, pitches = parsed.pitches, rest = parsed.rest,
+    duration = parsed.duration, head = parsed.head, dots = parsed.dots, origin = t.origin,
+  }, "note", t.id)
+  if note then
+    voice.events[#voice.events + 1] = note
+    note.index = #voice.events
+  end
+  return note
+end
+
+function Score:add_note(t)
+  local parsed, message = pitch.parse(t.text)
+  if not parsed then return self:fail(t.origin, "%s", message) end
+  return self:append_note(parsed, t)
+end
+
+-- text is an opaque reference to a typeset box with
+-- { width, height, depth, center, continues }.
+function Score:add_syllable(t)
+  local first = self:find(t.note, "note", t.origin)
+  local last = t.last and self:find(t.last, "note", t.origin) or first
+  if not first or not last then return end
+  local stanza = tonumber(t.stanza or 1)
+  if not stanza or math.type(stanza) ~= "integer" or stanza < 1 then
+    return self:fail(t.origin, "'%s' is not a stanza number", tostring(t.stanza))
+  end
+  if first.rest then return self:fail(t.origin, "a syllable cannot be sung on the rest '%s'", first.id) end
+  if first.voice ~= last.voice or last.index < first.index then
+    return self:fail(t.origin, "the note '%s' does not follow '%s' in the same voice", last.id, first.id)
+  end
+  first.syllables = first.syllables or {}
+  if first.syllables[stanza] then
+    return self:fail(t.origin, "the note '%s' already has a syllable in stanza %d", first.id, stanza)
+  end
+  local syllable = { note = first, last = last, stanza = stanza, text = t.text, origin = t.origin }
+  first.syllables[stanza] = syllable
+  self.syllables[#self.syllables + 1] = syllable
+  self.stanzas = math.max(self.stanzas, stanza)
+  return syllable
+end
+
+-- \syl: the notes and their first-stanza syllable, with automatic identifiers
+function Score:add_shorthand(t)
+  local parsed, message = pitch.parse_list(t.notes)
+  if not parsed then return self:fail(t.origin, "%s", message) end
+  local first, last
+  for _, item in ipairs(parsed) do
+    local note = self:append_note(item, { voice = t.voice, role = t.role, origin = t.origin })
+    if not note then return end
+    first, last = first or note, note
+  end
+  return self:add_syllable { note = first.id, last = last.id, stanza = 1, text = t.text, origin = t.origin }
+end
+
+function Score:add_bar(t)
+  if not bars.exists(t.type) then
+    return self:fail(t.origin, "unknown bar type '%s'", t.type)
+  end
+  local span = t.span or "voice"
+  if not spans[span] then return self:fail(t.origin, "unknown bar span '%s'", span) end
+  local voice = self:voice_for(t.voice, t.origin)
+  if not voice then return end
+  local bar = self:register({ voice = voice, type = t.type, span = span, marks = {}, origin = t.origin }, "bar", t.id)
+  if bar then
+    voice.events[#voice.events + 1] = bar
+    bar.index = #voice.events
+  end
+  return bar
+end
+
+function Score:add_mark(t)
+  local bar = self:find(t.bar, "bar", t.origin)
+  if not bar then return end
+  local side = t.side or "above"
+  local line = tonumber(side:match("^lyrics%-line%((%d+)%)$"))
+  if not sides[side] and not line then return self:fail(t.origin, "unknown side '%s'", side) end
+  local place = t.place or "auto"
+  local height = tonumber(place:match("^pitch%((%-?[%d.]+)%)$"))
+  if not height and place ~= "auto" and place ~= "bar-tip"
+    and place ~= "staff-top" and place ~= "staff-bottom" then
+    return self:fail(t.origin, "unknown place '%s'", place)
+  end
+  local affinity = t.affinity or "end"
+  if not affinities[affinity] then return self:fail(t.origin, "unknown affinity '%s'", affinity) end
+  local mark = self:register({
+    bar = bar, side = line and "lyrics" or side, stanza = line, place = place, height = height,
+    align = t.align or "center", affinity = affinity, text = t.text, origin = t.origin,
+  }, "mark", t.id)
+  if mark then
+    bar.marks[#bar.marks + 1] = mark
+    self.marks[#self.marks + 1] = mark
+  end
+  return mark
+end
+
+-- Final checks, once every element is known.
+function Score:finish()
+  for _, mark in ipairs(self.marks) do
+    if mark.stanza and mark.stanza > self.stanzas then
+      self:fail(mark.origin, "the mark points to stanza %d, but the score has %d", mark.stanza, self.stanzas)
+    end
+  end
+  if self.mode == "measured" then
+    for _, voice in ipairs(self.voices) do
+      local time = fraction.new(0)
+      for _, event in ipairs(voice.events) do
+        event.time = time
+        if event.kind == "note" then time = time + event.duration end
+      end
+      voice.length = time
+    end
+    self:check_common_bars()
+  end
+  return #self.errors == 0
+end
+
+-- A metrical bar must fall between events in every voice that is still sounding.
+function Score:check_common_bars()
+  for _, owner in ipairs(self.voices) do
+    for _, bar in ipairs(owner.events) do
+      if bar.kind == "bar" and bars.is_metrical(bar.type) then
+        for _, voice in ipairs(self.voices) do
+          for _, event in ipairs(voice.events) do
+            if voice ~= owner and event.kind == "note" and event.time < bar.time
+              and bar.time < event.time + event.duration then
+              self:fail(bar.origin, "the bar '%s' cuts the note '%s' of the voice '%s'",
+                bar.id, event.id, voice.id)
+            end
+          end
+        end
+      end
+    end
+  end
+end
+
+-- A plain description, for tests and diagnostics.
+function Score:describe()
+  local out = { mode = self.mode, staves = {}, voices = {} }
+  for i, staff in ipairs(self.staves) do out.staves[i] = { id = staff.id, clef = staff.clef } end
+  for i, voice in ipairs(self.voices) do
+    local events = {}
+    for j, event in ipairs(voice.events) do
+      local item = { id = event.id, kind = event.kind, time = event.time and tostring(event.time) }
+      if event.kind == "note" then
+        item.role, item.rest = event.role, event.rest
+        item.duration = event.duration and tostring(event.duration)
+        item.steps, item.alter = {}, {}
+        for k, p in ipairs(event.pitches) do item.steps[k], item.alter[k] = p.step, p.alter end
+        for stanza, syllable in pairs(event.syllables or {}) do
+          item["stanza" .. stanza] = { last = syllable.last.id, text = syllable.text.source }
+        end
+      else
+        item.type, item.span = event.type, event.span
+      end
+      events[j] = item
+    end
+    out.voices[i] = { id = voice.id, staff = voice.staff.id, events = events }
+  end
+  return out
+end
+
+return M

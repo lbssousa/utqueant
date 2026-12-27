@@ -1,0 +1,16 @@
+\documentclass{article}
+\pdfvariable compresslevel=0 \pdfvariable objcompresslevel=0
+\usepackage[a4paper,margin=20mm]{geometry}
+\usepackage{fontspec}\setmainfont{EB Garamond}
+\ifdefined\musicfont\else\def\musicfont{Bravura}\fi
+\ifdefined\staffsize\else\def\staffsize{18pt}\fi
+\ifdefined\barstyle\else\def\barstyle{gregorio}\fi
+\usepackage{utqueant}
+\edef\setup{\noexpand\utqueantsetup{geometry, music-font=\musicfont, staff-size=\staffsize, bar-style=\barstyle}}\setup
+\pagestyle{empty}\parindent0pt
+\newcommand\one[1]{\begin{utqueant}
+  \syl{a}{g'} \scorebar[above=†]{#1} \syl{a}{g'}\end{utqueant}}
+\begin{document}
+\one{minimis}\one{minima}\one{minor}\one{maior}\one{finalis}
+\one{dominican(1)}\one{dominican(2)}\one{dominican(7)}\one{dominican(8)}\one{final}
+\end{document}

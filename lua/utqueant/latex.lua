@@ -1,0 +1,202 @@
+-- utqueant/latex.lua: the bridge between utqueant.sty and the engine.
+-- Part of UtQueant. Copyright (C) 2026 Laercio de Sousa.
+-- SPDX-License-Identifier: GPL-3.0-or-later
+
+local model = require("utqueant.model")
+local bars = require("utqueant.bars")
+local smufl = require("utqueant.smufl")
+local layout = require("utqueant.layout")
+local lyrics = require("utqueant.lyrics")
+local render = require("utqueant.render")
+local json = require("utqueant.json")
+
+local M = {}
+
+local score, settings, systems, hyphens, pending
+local count = 0
+local fonts = {}
+local report = { version = 1, scores = {} }
+
+local function origin()
+  return ("%s:%d"):format((status.filename or "?"):gsub("^%./", ""), tex.inputlineno)
+end
+
+local function fail(where, message)
+  tex.error("Package utqueant Error: " .. message .. (where and " (" .. where .. ")" or ""), {
+    "The score was not typeset. Correct the input and run LuaLaTeX again.",
+  })
+end
+
+local function warn(where, message)
+  texio.write_nl("term and log", "Package utqueant Warning: " .. message .. (where and " (" .. where .. ")" or ""))
+  texio.write_nl("term and log", "")
+end
+
+local function blank_to_nil(t)
+  for k, v in pairs(t) do
+    if v == "" then t[k] = nil end
+  end
+  t.origin = origin()
+  return t
+end
+
+-- Path of the font's metadata; the font packages are independent.
+local function metadata(name)
+  if not fonts[name] then
+    for _, file in ipairs(smufl.metadata_names(name)) do
+      local path = kpse.find_file(file, "tex")
+      if path then
+        local handle = assert(io.open(path, "rb"))
+        fonts[name] = smufl.from_metadata(handle:read("*a"))
+        handle:close()
+        break
+      end
+    end
+  end
+  return fonts[name]
+end
+
+function M.begin(options)
+  if score then
+    fail(origin(), "a utqueant environment cannot contain another one")
+    return
+  end
+  settings = options
+  settings.unit = options.staff_size / 4
+  score = model.new { mode = options.mode }
+  systems, hyphens = {}, {}
+  lyrics.install()
+end
+
+function M.staff(t) score:add_staff(blank_to_nil(t)) end
+function M.voice(t) score:add_voice(blank_to_nil(t)) end
+function M.clef(name) score:set_clef(name, origin()) end
+function M.note(t) score:add_note(blank_to_nil(t)) end
+function M.bar(t) return score:add_bar(blank_to_nil(t)) end
+
+function M.text_begin(lyric) lyrics.begin(lyric) end
+function M.text_end(register)
+  pending = lyrics.finish(register, settings.unit, settings.language)
+end
+
+local function take()
+  local text = pending
+  pending = nil
+  return text
+end
+
+function M.syllable(t)
+  t = blank_to_nil(t)
+  t.text = take()
+  score:add_syllable(t)
+end
+
+function M.shorthand(t)
+  t = blank_to_nil(t)
+  t.text = take()
+  score:add_shorthand(t)
+end
+
+function M.mark(t)
+  t = blank_to_nil(t)
+  t.text = take()
+  score:add_mark(t)
+end
+
+-- \scorebar: the bar comes first, then its marks refer to it.
+function M.scorebar(t)
+  local bar = M.bar(t)
+  M.shortcut_bar = bar and bar.id or nil
+end
+
+function M.scorebar_mark(t)
+  if not M.shortcut_bar then
+    pending = nil
+    return
+  end
+  t.bar = M.shortcut_bar
+  M.mark(t)
+end
+
+function M.hyphen() settings.hyphen = take() end
+
+function M.new_bar(name, t, base)
+  blank_to_nil(t)
+  local overrides = { from = tonumber(t.from), to = tonumber(t.to), strokes = tonumber(t.strokes), style = t.style }
+  local ok, message = bars.new(name, overrides, base)
+  if not ok then fail(t.origin, message) end
+end
+
+local function describe(columns)
+  local out = { model = score:describe(), systems = {}, unit_sp = settings.unit, font = settings.font }
+  for i, system in ipairs(systems) do
+    local objects = {}
+    for j, op in ipairs(system.ops) do
+      local item = {}
+      for k, v in pairs(op) do
+        if k == "text" then
+          item.text, item.width = v.source, v.width
+          item.center_rule = v.rule
+        else
+          item[k] = v
+        end
+      end
+      objects[j] = item
+    end
+    out.systems[i] = {
+      top = system.top, bottom = system.bottom, width = system.width,
+      stretch = system.stretch, objects = objects,
+    }
+  end
+  return out
+end
+
+-- Returns, through TeX, the number of systems to place.
+function M.finish(width, stray)
+  count = count + 1
+  if stray > 0 then
+    score:fail(origin(), "there is text outside the UtQueant commands in the environment")
+  end
+  local ok = score:finish()
+  if not ok then
+    for _, e in ipairs(score.errors) do fail(e.origin, e.message) end
+  elseif settings.render then
+    local font = metadata(settings.font)
+    if not font then
+      fail(nil, "no SMuFL metadata was found for the music font '" .. settings.font
+        .. "'; install its font package")
+    else
+      for stanza = 1, score.stanzas do hyphens[stanza] = settings.hyphen end
+      local result, problem = layout.score(score, {
+        width = width / settings.unit, font = font, hyphens = hyphens,
+        bar_style = settings.bar_style, centering = settings.centering,
+        ragged_last = settings.ragged_last, warn = warn,
+      })
+      if result then
+        systems = result
+      else
+        fail(problem.origin, problem.message)
+      end
+    end
+  end
+  if settings.geometry then report.scores[count] = describe() end
+  tex.sprint(-2, tostring(#systems))
+end
+
+function M.fetch(index, register)
+  tex.box[register] = render.system(systems[index], settings.unit, font.id(settings.music_font))
+end
+
+function M.close()
+  if score then lyrics.uninstall() end
+  score, systems, hyphens, pending = nil, nil, nil, nil
+end
+
+function M.write_geometry()
+  if #report.scores == 0 then return end
+  local file = assert(io.open(tex.jobname .. ".utqgeom.json", "w"))
+  file:write(json.encode(report), "\n")
+  file:close()
+end
+
+return M

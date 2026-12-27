@@ -1,0 +1,19 @@
+% Voice and organ on three staves, with chords. The division belongs to the
+% voice only, which is the default.
+\begin{utqueant}[mode=measured]
+  \utqueantstaff[id=vocal, clef=treble]
+  \utqueantstaff[id=right, clef=treble]
+  \utqueantstaff[id=left, clef=bass]
+  \utqueantvoice[id=chant, staff=vocal]
+  \utqueantvoice[id=rh, staff=right]
+  \utqueantvoice[id=lh, staff=left]
+  \utqueantnote[id=c1, voice=chant]{g'8} \utqueantnote[id=c2, voice=chant]{a'8} \utqueantnote[id=c3, voice=chant]{g'4}
+  \utqueantbar[id=d1, voice=chant]{minima}
+  \utqueantnote[id=c4, voice=chant]{f'4} \utqueantnote[id=c5, voice=chant]{g'4}
+  \utqueantbar[id=d2, voice=chant]{finalis}
+  \utqueantnote[id=r1, voice=rh]{<b d' g'>2} \utqueantnote[id=r2, voice=rh]{<a c' f'>4} \utqueantnote[id=r3, voice=rh]{<b d' g'>4}
+  \utqueantnote[id=l1, voice=lh]{g2} \utqueantnote[id=l2, voice=lh]{f4} \utqueantnote[id=l3, voice=lh]{<g, g>4}
+  \utqueantsyllable[stanza=1, note=c1, last=c2]{Ky-}
+  \utqueantsyllable[stanza=1, note=c3]{ri-}
+  \utqueantsyllable[stanza=1, note=c4, last=c5]{e}
+\end{utqueant}

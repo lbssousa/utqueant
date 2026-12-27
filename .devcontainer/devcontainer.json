@@ -1,0 +1,14 @@
+{
+  "name": "UtQueant",
+  "build": { "dockerfile": "Dockerfile" },
+  "remoteUser": "texlive",
+  "containerEnv": {
+    "TEXINPUTS": "${containerWorkspaceFolder}/tex//:${containerWorkspaceFolder}/data//:",
+    "LUAINPUTS": "${containerWorkspaceFolder}/lua//:"
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": ["James-Yu.latex-workshop", "sumneko.lua", "nefrob.vscode-just-syntax"]
+    }
+  }
+}

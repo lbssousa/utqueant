@@ -1,0 +1,19 @@
+\documentclass{memoir}
+\usepackage{fontspec}\setmainfont{EB Garamond}
+\usepackage{microtype,multicol,gregoriotex}
+\usepackage[geometry]{utqueant}
+\newcommand\phrase{\begin{utqueant}
+  \syl{Glo-}{g'} \syl{ri-}{a' b'} \syl{a}{a'} \scorebar[above=†]{minima} \syl{Pa-}{g'} \syl{tri}{a'} \scorebar{finalis}
+\end{utqueant}}
+\begin{document}
+\newcommand\syl{kept}\newcommand\clef{kept}
+On the page.
+\phrase
+In a footnote.\footnote{The same phrase: \phrase}
+\begin{minipage}{.45\textwidth}\phrase\end{minipage}\hfill
+\begin{minipage}{.45\textwidth}\phrase\end{minipage}
+\begin{multicols}{2}\phrase\phrase\end{multicols}
+\begin{itemize}\item A list.\phrase\end{itemize}
+\begin{quote}\phrase\end{quote}
+\ifdefined\syl\def\kept{kept}\ifx\syl\kept\else\errmessage{the short names leaked}\fi\fi
+\end{document}

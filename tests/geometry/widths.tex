@@ -1,0 +1,17 @@
+\documentclass{article}
+\pdfvariable compresslevel=0 \pdfvariable objcompresslevel=0
+\usepackage[a4paper,margin=20mm]{geometry}
+\usepackage{fontspec}\setmainfont{EB Garamond}
+\usepackage[geometry]{utqueant}
+\pagestyle{empty}\parindent0pt
+\newcommand\phrase{\begin{utqueant}
+  \syl{Ma-}{g'} \syl{gní-}{a'} \syl{fi-}{b'} \syl{cat}{a'} \syl{á-}{g'} \syl{ni-}{a'} \syl{ma}{b'} \syl{me-}{c''} \syl{a}{b'}
+  \scorebar[above=†]{minima}
+  \syl{Dó-}{g'} \syl{mi-}{a'} \syl{num,}{g'} \syl{et}{a'} \syl{ex-}{b'} \syl{sul-}{c''} \syl{tá-}{b'} \syl{vit}{a'} \scorebar{finalis}
+\end{utqueant}}
+\begin{document}
+% the three widths: the bar in the middle, at the margin, in the next system
+\begin{minipage}{160mm}\phrase\end{minipage}\par
+\begin{minipage}{62mm}\phrase\end{minipage}\par
+\begin{minipage}{45mm}\phrase\end{minipage}
+\end{document}

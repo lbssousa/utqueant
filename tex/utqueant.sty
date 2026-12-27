@@ -1,0 +1,342 @@
+%% utqueant.sty: modern music engraving inside LuaLaTeX
+%% Part of UtQueant. Copyright (C) 2026 Laercio de Sousa.
+%% SPDX-License-Identifier: GPL-3.0-or-later
+\NeedsTeXFormat{LaTeX2e}[2023-06-01]
+\ProvidesExplPackage{utqueant}{2026-12-26}{0.0.1}{Modern music engraving inside LuaLaTeX}
+
+\msg_new:nnnn { utqueant } { engine }
+  { UtQueant~needs~LuaLaTeX. }
+  { Run~this~document~with~lualatex;~no~other~engine~can~engrave~the~scores. }
+\msg_new:nnn { utqueant } { outside }
+  { The~command~#1~only~works~inside~the~utqueant~environment. }
+\sys_if_engine_luatex:F { \msg_critical:nn { utqueant } { engine } }
+
+\RequirePackage{luaotfload}
+\lua_now:n { utqueant = require("utqueant.latex") }
+
+% ---- settings -----------------------------------------------------------
+
+\tl_new:N \l__utqueant_music_font_tl
+\tl_new:N \l__utqueant_lyric_font_tl
+\tl_new:N \l__utqueant_language_tl
+\tl_new:N \l__utqueant_centering_tl
+\tl_new:N \l__utqueant_bar_style_tl
+\tl_new:N \l__utqueant_mode_tl
+\tl_new:N \l__utqueant_offset_tl
+\dim_new:N \l__utqueant_staff_size_dim
+\skip_new:N \l__utqueant_system_skip
+\bool_new:N \l__utqueant_ragged_last_bool
+\bool_new:N \l__utqueant_render_bool
+\bool_new:N \l__utqueant_geometry_bool
+\bool_new:N \l__utqueant_inside_bool
+\box_new:N \l__utqueant_text_box
+\box_new:N \l__utqueant_body_box
+\box_new:N \l__utqueant_system_box
+\int_new:N \l__utqueant_systems_int
+
+\keys_define:nn { utqueant }
+  {
+    music-font        .tl_set:N   = \l__utqueant_music_font_tl,
+    music-font        .initial:n  = Bravura,
+    lyric-font        .tl_set:N   = \l__utqueant_lyric_font_tl,
+    lyric-font        .initial:n  = \normalfont,
+    staff-size        .dim_set:N  = \l__utqueant_staff_size_dim,
+    staff-size        .initial:n  = 18pt,
+    lyric-language    .tl_set:N   = \l__utqueant_language_tl,
+    lyric-language    .initial:n  = latin,
+    lyric-centering   .choices:nn = { vowel, syllable }
+      { \tl_set_eq:NN \l__utqueant_centering_tl \l_keys_choice_tl },
+    lyric-centering   .initial:n  = vowel,
+    bar-style         .choices:nn = { gregorio, compact }
+      { \tl_set_eq:NN \l__utqueant_bar_style_tl \l_keys_choice_tl },
+    bar-style         .initial:n  = gregorio,
+    bar-text-offset   .choices:nn = { strict }
+      { \tl_set_eq:NN \l__utqueant_offset_tl \l_keys_choice_tl },
+    bar-text-offset   .initial:n  = strict,
+    mode              .choices:nn = { free, measured }
+      { \tl_set_eq:NN \l__utqueant_mode_tl \l_keys_choice_tl },
+    mode              .initial:n  = free,
+    system-skip       .skip_set:N = \l__utqueant_system_skip,
+    system-skip       .initial:n  = 10pt~plus~4pt~minus~2pt,
+    justify-last      .bool_set_inverse:N = \l__utqueant_ragged_last_bool,
+    justify-last      .initial:n  = false,
+    render            .bool_set:N = \l__utqueant_render_bool,
+    render            .initial:n  = true,
+    geometry          .bool_set:N = \l__utqueant_geometry_bool,
+    geometry          .initial:n  = false,
+  }
+
+\NewDocumentCommand \utqueantsetup { m } { \keys_set:nn { utqueant } { #1 } }
+\ProcessKeyOptions [ utqueant ]
+
+% ---- helpers ------------------------------------------------------------
+
+\cs_new:Npn \__utqueant_q:n #1 { " \lua_escape:e { \tl_to_str:n {#1} } " }
+\cs_new:Npn \__utqueant_q:N #1 { " \lua_escape:e { \tl_to_str:N #1 } " }
+\cs_new:Npn \__utqueant_b:N #1 { \bool_if:NTF #1 { true } { false } }
+
+% #1: command, #2: code
+\cs_new_protected:Npn \__utqueant_inside:Nn #1#2
+  {
+    \bool_if:NTF \l__utqueant_inside_bool
+      { #2 \tex_ignorespaces:D }
+      { \msg_error:nnn { utqueant } { outside } { #1 } }
+  }
+
+% Typeset a text once; the Lua side takes the box. #1: is it a lyric?
+\cs_new_protected:Npn \__utqueant_text:nn #1#2
+  {
+    \lua_now:n { utqueant.text_begin(#1) }
+    \hbox_set:Nn \l__utqueant_text_box { \l__utqueant_lyric_font_tl #2 }
+    \lua_now:e { utqueant.text_end( \int_use:N \l__utqueant_text_box ) }
+  }
+
+% ---- keys of the commands -----------------------------------------------
+
+\clist_map_inline:nn
+  { id, clef, staff, voice, role, stanza, note, last, type, span, bar, side, align, place, affinity,
+    from, to, strokes, style, base }
+  { \tl_new:c { l__utqueant_key_ #1 _tl } }
+
+% #1: command name, #2: list of its keys
+\cs_new_protected:Npn \__utqueant_command_keys:nn #1#2
+  {
+    \clist_map_inline:nn {#2}
+      { \keys_define:nn { utqueant / #1 } { ##1 .tl_set:c = l__utqueant_key_ ##1 _tl } }
+    \cs_new_protected:cpn { __utqueant_read_ #1 :n } ##1
+      {
+        \clist_map_inline:nn {#2} { \tl_clear:c { l__utqueant_key_ ####1 _tl } }
+        \keys_set:nn { utqueant / #1 } {##1}
+      }
+    \cs_new:cpn { __utqueant_table_ #1 : }
+      { \clist_map_function:nN {#2} \__utqueant_field:n }
+  }
+\cs_new:Npn \__utqueant_field:n #1
+  { ["#1"] = \exp_args:Nc \__utqueant_q:N { l__utqueant_key_ #1 _tl } , }
+
+\__utqueant_command_keys:nn { staff }    { id, clef }
+\__utqueant_command_keys:nn { voice }    { id, staff }
+\__utqueant_command_keys:nn { note }     { id, voice, role }
+\__utqueant_command_keys:nn { syllable } { stanza, note, last }
+\__utqueant_command_keys:nn { syl }      { voice, role }
+\__utqueant_command_keys:nn { bar }      { id, voice, span }
+\__utqueant_command_keys:nn { mark }     { id, bar, side, align, place, affinity }
+\__utqueant_command_keys:nn { scorebar } { id, voice, span, align, place, affinity }
+\__utqueant_command_keys:nn { newbar }   { from, to, strokes, style, base }
+
+\tl_new:N \l__utqueant_above_tl
+\tl_new:N \l__utqueant_below_tl
+\keys_define:nn { utqueant / scorebar }
+  {
+    above .tl_set:N = \l__utqueant_above_tl,
+    below .tl_set:N = \l__utqueant_below_tl,
+  }
+
+% ---- linked elements ----------------------------------------------------
+
+\NewDocumentCommand \utqueantstaff { O{} }
+  {
+    \__utqueant_inside:Nn \utqueantstaff
+      {
+        \__utqueant_read_staff:n {#1}
+        \lua_now:e { utqueant.staff { \__utqueant_table_staff: } }
+      }
+  }
+
+\NewDocumentCommand \utqueantvoice { O{} }
+  {
+    \__utqueant_inside:Nn \utqueantvoice
+      {
+        \__utqueant_read_voice:n {#1}
+        \lua_now:e { utqueant.voice { \__utqueant_table_voice: } }
+      }
+  }
+
+\NewDocumentCommand \utqueantnote { O{} m }
+  {
+    \__utqueant_inside:Nn \utqueantnote
+      {
+        \__utqueant_read_note:n {#1}
+        \lua_now:e { utqueant.note { \__utqueant_table_note: text = \__utqueant_q:n {#2} } }
+      }
+  }
+
+\NewDocumentCommand \utqueantsyllable { O{} m }
+  {
+    \__utqueant_inside:Nn \utqueantsyllable
+      {
+        \__utqueant_read_syllable:n {#1}
+        \__utqueant_text:nn { true } {#2}
+        \lua_now:e { utqueant.syllable { \__utqueant_table_syllable: } }
+      }
+  }
+
+\NewDocumentCommand \utqueantbar { O{} m }
+  {
+    \__utqueant_inside:Nn \utqueantbar
+      {
+        \__utqueant_read_bar:n {#1}
+        \lua_now:e { utqueant.bar { \__utqueant_table_bar: type = \__utqueant_q:n {#2} } }
+      }
+  }
+
+\NewDocumentCommand \utqueantmark { O{} m }
+  {
+    \__utqueant_inside:Nn \utqueantmark
+      {
+        \__utqueant_read_mark:n {#1}
+        \__utqueant_text:nn { false } {#2}
+        \lua_now:e { utqueant.mark { \__utqueant_table_mark: } }
+      }
+  }
+
+% #1: name, #2: keys. Usable anywhere.
+\NewDocumentCommand \utqueantnewbar { m m }
+  {
+    \__utqueant_read_newbar:n {#2}
+    \tl_if_empty:NT \l__utqueant_key_base_tl { \tl_set:Nn \l__utqueant_key_base_tl { maior } }
+    \lua_now:e
+      {
+        utqueant.new_bar( \__utqueant_q:n {#1} , { \__utqueant_table_newbar: } ,
+          \__utqueant_q:N \l__utqueant_key_base_tl )
+      }
+  }
+
+% ---- shorthands: the same linked elements, with automatic identifiers ----
+
+\NewDocumentCommand \utqueantclef { m }
+  {
+    \__utqueant_inside:Nn \utqueantclef
+      { \lua_now:e { utqueant.clef( \__utqueant_q:n {#1} ) } }
+  }
+
+\NewDocumentCommand \utqueantsyl { O{} m m }
+  {
+    \__utqueant_inside:Nn \utqueantsyl
+      {
+        \__utqueant_read_syl:n {#1}
+        \__utqueant_text:nn { true } {#2}
+        \lua_now:e { utqueant.shorthand { \__utqueant_table_syl: notes = \__utqueant_q:n {#3} } }
+      }
+  }
+
+\cs_new_protected:Npn \__utqueant_scorebar_mark:nN #1#2
+  {
+    \tl_if_empty:NF #2
+      {
+        \exp_args:NnV \__utqueant_text:nn { false } #2
+        \lua_now:e
+          {
+            utqueant.scorebar_mark {
+              side = "#1" ,
+              align = \__utqueant_q:N \l__utqueant_key_align_tl ,
+              place = \__utqueant_q:N \l__utqueant_key_place_tl ,
+              affinity = \__utqueant_q:N \l__utqueant_key_affinity_tl
+            }
+          }
+      }
+  }
+
+\NewDocumentCommand \utqueantscorebar { O{} m }
+  {
+    \__utqueant_inside:Nn \utqueantscorebar
+      {
+        \tl_clear:N \l__utqueant_above_tl
+        \tl_clear:N \l__utqueant_below_tl
+        \__utqueant_read_scorebar:n {#1}
+        \lua_now:e
+          {
+            utqueant.scorebar {
+              id = \__utqueant_q:N \l__utqueant_key_id_tl ,
+              voice = \__utqueant_q:N \l__utqueant_key_voice_tl ,
+              span = \__utqueant_q:N \l__utqueant_key_span_tl ,
+              type = \__utqueant_q:n {#2}
+            }
+          }
+        \__utqueant_scorebar_mark:nN { above } \l__utqueant_above_tl
+        \__utqueant_scorebar_mark:nN { below } \l__utqueant_below_tl
+      }
+  }
+
+% ---- the environment ----------------------------------------------------
+
+\cs_new_protected:Npn \__utqueant_load_music_font:
+  {
+    \tex_font:D \l__utqueant_music_font
+      = "[\l__utqueant_music_font_tl .otf]:mode=base" ~ at ~ \l__utqueant_staff_size_dim
+  }
+
+\NewDocumentEnvironment { utqueant } { O{} }
+  {
+    \par
+    \keys_set:nn { utqueant } {#1}
+    \__utqueant_load_music_font:
+    \lua_now:e
+      {
+        utqueant.begin {
+          mode = \__utqueant_q:N \l__utqueant_mode_tl ,
+          staff_size = \dim_to_decimal_in_sp:n { \l__utqueant_staff_size_dim } ,
+          font = \__utqueant_q:N \l__utqueant_music_font_tl ,
+          music_font = "\cs_to_str:N \l__utqueant_music_font" ,
+          language = \__utqueant_q:N \l__utqueant_language_tl ,
+          centering = \__utqueant_q:N \l__utqueant_centering_tl ,
+          bar_style = \__utqueant_q:N \l__utqueant_bar_style_tl ,
+          ragged_last = \__utqueant_b:N \l__utqueant_ragged_last_bool ,
+          render = \__utqueant_b:N \l__utqueant_render_bool ,
+          geometry = \__utqueant_b:N \l__utqueant_geometry_bool
+        }
+      }
+    \bool_set_true:N \l__utqueant_inside_bool
+    \__utqueant_text:nn { false } { - }
+    \lua_now:n { utqueant.hyphen() }
+    % local names; the previous meanings return when the environment ends
+    \cs_set_eq:NN \clef \utqueantclef
+    \cs_set_eq:NN \syl \utqueantsyl
+    \cs_set_eq:NN \scorebar \utqueantscorebar
+    \hbox_set:Nw \l__utqueant_body_box
+    \tex_ignorespaces:D
+  }
+  {
+    \tex_unskip:D
+    \hbox_set_end:
+    \int_set:Nn \l__utqueant_systems_int
+      {
+        \lua_now:e
+          {
+            utqueant.finish( \dim_to_decimal_in_sp:n { \linewidth } ,
+              \dim_to_decimal_in_sp:n { \box_wd:N \l__utqueant_body_box } )
+          }
+      }
+    \int_compare:nNnT \l__utqueant_systems_int > 0 { \__utqueant_place_systems: }
+    \lua_now:n { utqueant.close() }
+  }
+
+\cs_new_protected:Npn \__utqueant_place_systems:
+  {
+    \skip_vertical:N \l__utqueant_system_skip
+    \int_step_inline:nn \l__utqueant_systems_int
+      {
+        \lua_now:e { utqueant.fetch( ##1 , \int_use:N \l__utqueant_system_box ) }
+        \int_compare:nNnT {##1} > 1
+          {
+            \tex_penalty:D 0 \scan_stop:
+            \skip_vertical:N \l__utqueant_system_skip
+          }
+        \nointerlineskip
+        \tex_moveright:D \@totalleftmargin \box_use_drop:N \l__utqueant_system_box
+      }
+    \skip_vertical:N \l__utqueant_system_skip
+  }
+
+% Include a generated or handwritten score. #1: settings, #2: file
+\NewDocumentCommand \utqueantscore { O{} m }
+  {
+    \par
+    \group_begin:
+      \keys_set:nn { utqueant } {#1}
+      \file_input:n {#2}
+    \group_end:
+  }
+
+\AtEndDocument { \lua_now:n { utqueant.write_geometry() } }
+\endinput

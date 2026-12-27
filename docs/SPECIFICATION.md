@@ -1,0 +1,320 @@
+# UtQueant: specification
+
+> **Status:** draft 8, 2026-12-26. Phase 0 is implemented; [section 11](#11-what-works-today) lists what works.
+> **Purpose:** the rules every part of the project follows. If another document disagrees, this one prevails.
+
+It consolidates three design plans, called alfa, beta and gama.
+
+| Mark | Meaning |
+|---|---|
+| **[D]** | Decided by the project owner |
+| **[3]** | Common to the three plans |
+| **[2]** | Common to two plans |
+| **[P]** | Proposed here, still to be confirmed |
+
+## 1. Foundations
+
+- **[D]** The project is called UtQueant, after *Ut queant laxis*, the hymn from which Guido of Arezzo took the names of the notes. The package is `utqueant`.
+- **[D]** The engraving engine is written in Lua and runs inside LuaLaTeX.
+- **[D]** A command-line preprocessor turns music files into LaTeX code.
+- **[D]** A notation of our own is optional. It will only be considered after the editing tests (section 9.2) and, if it exists, goes through the preprocessor.
+- **[D]** Version 1.0 covers chant, SATB and organ accompaniment, in that order.
+- **[D]** Everything in the project is written in English: names, comments, messages and documentation.
+- **[D]** Two development environments are kept side by side: a Nix flake and a devcontainer.
+- **[3]** LuaLaTeX (LuaHBTeX) in PDF mode is the only engine. Others get a clear error.
+- **[3]** The code is GPL-3.0-or-later; the music fonts are under the OFL.
+- **[3]** Bravura is the default font and Leland the second one tested.
+- **[D]** Each music font is distributed as an independent package, with its metadata and licence. `utqueant` does not include them.
+- **[3]** The package leaves no global callback behind and works next to GregorioTeX in one document.
+
+## 2. Architecture
+
+```
+.gabc ─┐
+       ├─ preprocessor ─> LaTeX code ─> utqueant package ─> Lua engine ─> PDF
+.utq  ─┘  (command line)   (editable)    (measures text)     (engraves)
+                               ▲
+                written by hand ┘
+```
+
+1. **[D]** The preprocessor generates **LaTeX code**.
+2. **[3]** That code describes music, never positions. A new width, font or staff size does not require running the preprocessor again.
+3. **[3]** The LaTeX commands are the basic and complete interface.
+4. **[D]** The preprocessor is a `texlua` script, so there are no binaries.
+5. **[3]** The package can also read a `.gabc` file directly, with the same Lua reader and without shell escape. A `.utq` file, if that notation is ever adopted, always goes through the command line.
+6. **[3]** The model keeps musical content, editorial choices and computed geometry apart. Every event has a stable identifier and records its origin. Identifiers are local to each inclusion, so a file can be used more than once.
+7. **[3]** Measured time uses exact fractions. Free chant keeps order and groups, with no invented durations.
+8. **[3]** TeX typesets each text once. The engine gets measurements and places the finished boxes.
+9. **[3]** Each system is one box. TeX breaks the pages.
+
+### 2.1 Generated files
+
+- **Format:** a readable UTF-8 fragment with the extension `.utq.tex` **[D]**, with no preamble and no Lua code. It compiles without the tool and without the source file.
+- **Content:** events, lyrics, bars, marks, editorial settings and a format version. No font measurements, coordinates or automatic breaks.
+- **Origin:** each event records file, line and column, so errors point to the `.gabc` or `.utq` file.
+- **Text:** always literal. No TeX command from a music file is ever executed.
+- **Reproducibility:** the same input, options and version give the same bytes, with no dates or absolute paths.
+- **Errors:** if a conversion fails, the last valid output is kept.
+- **[P]** The header holds the SHA-256 of the source and of its own body. The package warns when the source has changed, and the preprocessor refuses to overwrite a file edited by hand without `--force`.
+
+**[D]** The preprocessor has two subcommands: `check` validates the input and writes nothing; `convert` writes the file. Both recognise the input type.
+
+```sh
+utqueant check kyrie.gabc
+utqueant convert kyrie.gabc -o kyrie.utq.tex --report kyrie.json
+```
+
+### 2.2 LaTeX commands
+
+**[D]** Elements are linked by identifiers: notes and bars have one, syllables point to notes, and marks point to bars. The `utqueant` environment receives LaTeX commands.
+
+```latex
+\begin{utqueant}
+  \utqueantstaff[id=st, clef=treble]
+  \utqueantvoice[id=v1, staff=st]
+  \utqueantnote[id=n1, voice=v1]{g'}
+  \utqueantbar[id=b1]{minima}
+  \utqueantmark[bar=b1, side=above]{†}
+  \utqueantsyllable[stanza=1, note=n1]{Glo-}
+  \utqueantsyllable[stanza=2, note=n1]{Et}
+\end{utqueant}
+```
+
+**[D]** Commands have long names with a prefix and short names that exist only inside the environment. The preprocessor writes the long ones. The shorthands create the same linked elements, with automatic identifiers:
+
+```latex
+\begin{utqueant}
+  \clef{treble}
+  \syl{Glo-}{g'} \syl{ri-}{a' b'} \syl{a}{a'}
+  \scorebar[above=†]{minima}
+\end{utqueant}
+```
+
+| Command | Keys | Short name |
+|---|---|---|
+| `\utqueantstaff[...]` | `id`, `clef` | |
+| `\utqueantvoice[...]` | `id`, `staff` | |
+| `\utqueantnote[...]{g'}` | `id`, `voice`, `role` | |
+| `\utqueantsyllable[...]{Glo-}` | `note`, `last`, `stanza` | |
+| `\utqueantbar[...]{minima}` | `id`, `voice`, `span` | |
+| `\utqueantmark[...]{†}` | `id`, `bar`, `side`, `align`, `place`, `affinity` | |
+| `\utqueantclef{treble}` | | `\clef` |
+| `\utqueantsyl[...]{Glo-}{g' a'}` | `voice`, `role` | `\syl` |
+| `\utqueantscorebar[...]{minima}` | `id`, `voice`, `span`, `above`, `below`, `align`, `place`, `affinity` | `\scorebar` |
+| `\utqueantnewbar{name}{...}` | `from`, `to`, `strokes`, `style`, `base` | |
+| `\utqueantscore[...]{file}` | the settings below | |
+| `\utqueantsetup{...}` | the settings below | |
+
+Rules:
+
+- **Without `voice=`**, an element belongs to the last voice declared. Without any declaration, a treble staff with one voice is created.
+- **[P] Syllables arrive already divided.** A final hyphen, as in `Glo-`, says that the word continues; the engine draws the hyphens itself, after justification.
+- **[P] Melismas:** the syllable points to its first note and `last=` gives the final one. `\syl` does this by itself.
+- **[P] Errors:** a repeated identifier, a missing reference or a link to the wrong kind of element stops the score and reports the line.
+- Handwritten lyrics accept the user's macros. Text from music files stays literal.
+
+### 2.3 Notes
+
+**[D]** A note is a letter, an octave and a duration: `g'4`. The number is always the duration, never the octave. In free rhythm there is no number, and writing one is an error; in measured rhythm it is required.
+
+**[P]** Details, following LilyPond:
+
+- `c` is the C below middle C, `c'` is middle C and `c,` is an octave below `c`.
+- Accidentals are suffixes: `fis` (sharp), `bes` (flat), `fisis`, `beses`.
+- Dots follow the number: `g'4.`. Rests are `r4`. Chords are `<c' e'>2`.
+- Inside one `\syl`, a duration carries over to the next notes: `{a'8 b'}`.
+
+### 2.4 Settings
+
+| Setting | Values | Default |
+|---|---|---|
+| `mode` | `free`, `measured` | `free` |
+| `music-font` | `Bravura`, `Leland` or another SMuFL font | `Bravura` |
+| `staff-size` | height of the five-line staff | `18pt` |
+| `lyric-font` | font commands | `\normalfont` |
+| `lyric-language` | `latin`, `portuguese`, `english`... | `latin` |
+| `lyric-centering` | `vowel`, `syllable` | `vowel` |
+| `bar-style` | `gregorio`, `compact` | `gregorio` |
+| `bar-text-offset` | `strict`; `flexible` comes in phase 2b | `strict` |
+| `system-skip` | space between systems | `10pt plus 4pt minus 2pt` |
+| `justify-last` | `true`, `false` | `false` |
+| `geometry` | writes `.utqgeom.json` | `false` |
+| `render` | `false` reads and checks without engraving | `true` |
+
+They can be given to the package, to `\utqueantsetup`, to `\utqueantscore` or to one environment. The most local one wins.
+
+## 3. Bars
+
+- **[3]** The unit is the staff space. The centre line is 0; the outer lines are −2 and +2.
+- **[3]** Bars are drawn strokes. Only the *virgula* uses a glyph.
+
+| Bar | GABC | Default on five lines | `bar-style=compact` |
+|---|---|---|---|
+| `virgula` | `` ` `` | Glyph on the top line | Same |
+| `minimis` | `^` | +2.25 to +2.75 | +1.75 to +2.25 |
+| `minima` | `,` | +1.5 to +2.5 | Same |
+| `minor` | `;` | −1.5 to +1.5 | −1 to +1 |
+| `maior` | `:` | −2 to +2 | Same |
+| `maior-dotted` | `:?` | −2 to +2, dotted | Same |
+| `finalis` | `::` | −2 to +2, double | Same |
+
+Measured music uses `single`, `double` and `final`; `invisible` draws nothing.
+
+- **[3]** The defaults follow Gregorio's fonts for five lines, rounded. They still have to be compared with modern editions.
+- **[3]** `dominican(n)` bars are 1.5 spaces long. Odd ones, 2k−1, rise from line *k*; even ones, 2k, hang from line *k*+1. Lines are counted from the bottom. The limit, 2 × (lines − 1), applies to the source staff, and the line number is kept when going from four to five lines.
+- **[3]** `\utqueantnewbar` creates new types, which can inherit from another one with `base=`.
+- **[3]** A chant division does not count measures or cancel accidentals.
+- **[3]** `span` sets the reach: `voice`, `staff`, `group` or `mensurstrich` (only between staves).
+- **[D]** In organ accompaniment, the divisions appear only on the vocal staff by default.
+
+### 3.1 Horizontal position
+
+**[3]** GregorioTeX's priorities, strongest first:
+
+1. respect the maximum offset between the bar and its text;
+2. keep neighbouring syllables from overlapping;
+3. use as little space as possible;
+4. centre the bar between the neighbouring notes;
+5. centre the bar's text between the neighbouring texts.
+
+**[3]** The position is computed before breaking lines and again after justification. With several staves the bar uses the free space common to all of them; if there is none, the minimum width grows and the breaks are chosen again.
+
+**[D]** Text under a bar is **strictly centred** on it (`bar-text-offset=strict`) until the printed evaluation. The limit in priority 1 is zero, so priority 5 has no effect.
+
+- **[P]** At the end of a line, if the text is wider than the bar, both move back together to stay inside the margin.
+- **[3]** `bar-text-offset=flexible` will keep GregorioTeX's limits as an alternative.
+
+### 3.2 Marks on bars
+
+**[3]** For `†`, `*`, fermatas, versicles, rehearsal marks and any other text:
+
+| Key | Values |
+|---|---|
+| `align` | `center` (default), `ink-center`, `left`, `right`, `stroke(i)` |
+| `side` | `above` (default), `below`, `lyrics-line(n)` |
+| `place` | `auto` (default), `pitch(y)`, `bar-tip`, `staff-top`, `staff-bottom` |
+| `affinity` | `end` (default), `start` (rehearsal and tempo marks), `both` |
+
+- `center` is the middle of the outer edges of the strokes, without repeat dots; `ink-center` includes the dots.
+- **[D]** `pitch(3)` is a height in staff spaces from the centre line. If it causes a collision there is a warning, and the mark is not moved silently.
+- Only `both` may repeat a mark. With a single bar variant it is printed once.
+- Several marks stack without changing their horizontal position.
+- `†` and `*` above the bar are always centred on it.
+
+## 4. Lyrics
+
+- **[3]** Syllables are centred on the vowel, with rules per language and `[...]` to mark the centre by hand. The alternative is to centre the whole syllable.
+- **[3]** The syllable is typeset whole and the vowel is found in the resulting glyphs, which preserves kerning and ligatures.
+- **[3]** If the vowel is inside a ligature such as `fi`, its place comes from the font's own division; without one, the vowel gets the total width minus that of the prefix. The JSON report says which rule was used.
+- **[3]** Each stanza has a fixed baseline across the system.
+- **[D]** `role=recite` marks a reciting note, which carries a whole passage of text. **[P]** The text starts at the left edge of the note, which is drawn as a double whole note.
+- **[3]** Elisions with `~`, automatic hyphens and melisma extenders are supported.
+
+## 5. Spacing and breaking
+
+- **[3]** Free chant is spaced by function: same neume, different neumes, syllables, words.
+- **[3]** Measured music uses a logarithmic scale of durations, with optical correction.
+- **[3]** Consecutive syllables of a stanza keep their minimum distance even with several notes in between.
+- **[3]** Collisions are tested with boxes and `cutOut*` anchors first, and with outlines only when the boxes overlap.
+- **[3]** Breaks are chosen by dynamic programming over the whole score.
+- **[3]** In chant the order of preference is *finalis* and *maior*, then *minor*, *minima* and *minimis*, then a syllable boundary. The inside of a melisma is the last resort.
+
+## 6. GABC
+
+- **[3]** One reader, with the same options for conversion and direct inclusion. Both ways must give the same geometry.
+- **[3]** Defaults: `neume-style=spacing` (notes of a neume are only closer) and `breaks=respect`. Alternatives: `slur` and `auto`.
+- **[3]** The *custos* is optional and omitted on the last line.
+- **[3]** TeX commands inside GABC are never executed. All special characters of imported text are neutralised, and a fixed table recognises the common liturgical symbols.
+- **[3]** Whatever is not supported, NABC included, goes to a report with file, line and column. Nothing is lost silently.
+
+## 7. Phases
+
+| Phase | Delivers |
+|---|---|
+| **0. Proofs** | LaTeX commands, model, corpus of ten pieces, prototype with staff, lyrics and *minima* |
+| **1. Base and bars** | Fonts, staff, clefs, notes, accidentals, every bar and its marks |
+| **2a. Chant input** | Preprocessor with the GABC reader, report, direct inclusion |
+| **2b. Chant setting** | Lyrics, stanzas, recitation, alignment, spacing, breaking, *custos* |
+| **2c. Version 0.x** | Examples, transcription guide, known limits, editing tests |
+| **3. Rhythm** | Measures, stems, beams, tuplets, slurs |
+| **4a. SATB** | Simultaneous voices, on two and on four staves |
+| **4b. Organ** | Brace, divisions on the vocal staff only by default, accompaniment of free chant |
+| **5. Version 1.0** | Manual, CTAN packages (`utqueant` and one per font), `texlive-nix` integration |
+
+**[3]** A notation of our own, if the editing tests approve it, comes in phase 3.
+
+## 8. Verification
+
+- **[3]** Geometry is exported as JSON **and** measured in the PDF, with a tolerance of 0.05 pt from the chosen rule.
+- **[3]** Both ends of every bar are checked, on four and five lines.
+- **[3]** Three widths: an annotated bar goes from the middle of a line to the margin and then to the next line.
+- **[3]** Widening a syllable never reduces a minimum distance.
+- **[3]** A canary macro in GABC must not run, also in the generated LaTeX code.
+- **[3]** Everything compiles with `-no-shell-escape`.
+- **[P]** Shorthands and linked elements give the same geometry; wrong identifiers give errors.
+- **[2]** A document compiles with only the Bravura package installed and, choosing that font, with only Leland.
+- **[2]** Conversion and engraving are independent: one generated file, without the tool or the source, compiles at two widths and with another font.
+- **[3]** Bravura and Leland at 14, 18 and 22 pt; `memoir`, `beamer`, `multicols`, `minipage`, footnotes and GregorioTeX.
+- **[3]** Performance is measured with one page and with 50, five times each. The goal is 1 s per page of chant.
+- **[3]** Blind review with three pieces: a psalm with four stanzas, a transcription with every division, and an SATB piece with a slur across a break.
+- **[3]** Alternative text per score from phase 1 on.
+
+## 9. Decisions
+
+### 9.1 Taken on 2026-12-26
+
+| | Subject | Decision |
+|---|---|---|
+| A1 | Organ | In 1.0, after SATB |
+| A2 | Own notation | Optional, after the editing tests |
+| A3 | Engine and preprocessor | Lua engine; preprocessor in `texlua` that generates LaTeX code |
+| A4 | Direct reading of `.gabc` | Kept, by consensus of the three plans |
+| A5 | Text under a bar | Strictly centred, until the printed evaluation |
+| A6 | Music fonts | Independent packages |
+| A7 | Divisions with organ | Only on the vocal staff, by default |
+| A8 | Command names | Short inside the environment, with long synonyms |
+| A9 | Generated files | Extension `.utq.tex` |
+| A10 | Preprocessor subcommands | `check` and `convert` |
+| A11 | Command structure | Elements linked by identifiers; the environment receives LaTeX commands |
+| S1 | Notes | `{g'4}`: the number is the duration |
+| S2 | Syllables | `\utqueantsyl` is the shorthand, `\utqueantsyllable` the linked element |
+| S3 | Bar type | Mandatory argument: `{minima}` |
+| S4 | Staff, voice and rhythm | `\utqueantstaff`, `\utqueantvoice`, `voice=`, `mode=` |
+| S5 | Reciting note | `role=recite` |
+| S6 | File names | `.utqgeom.json`; modules in `lua/utqueant/` |
+| E1 | Language | English for every string in the project |
+| E2 | Environments | Nix flake and devcontainer |
+
+### 9.2 Planned evaluations
+
+**Editing tests (A2)**, by phase 2c. On ten pieces, reviewers correct a pitch, insert a bar with a mark and add a stanza, using each candidate form in alternating order. Our own notation is adopted only if it lowers the median time without raising the number of errors. In a tie, LaTeX commands and GABC remain.
+
+**Printed evaluation (A5)**, in phase 2b. The same phrase in 12 proofs: two bar styles, `strict` and `flexible`, three widths. `strict` stays until a new decision is recorded.
+
+### 9.3 Editorial checks
+
+| | Rule in use | How to validate it |
+|---|---|---|
+| V1 | *Minor* from −1.5 to +1.5 and *minimis* above the staff, with `compact` as an option | Compare both styles with modern editions |
+| V2 | Vowel inside a ligature: the font's division or an estimate | Compare `fi` with and without the ligature, blind |
+| V3 | Dominican bars keep the line number from four to five lines | Opinion of chant editors |
+| V4 | Neumes shown by proximity only, slurs optional | Compare both transcriptions side by side |
+
+## 10. Outside 1.0
+
+Tablature, percussion, chord diagrams, part extraction, MIDI, MusicXML and MEI, cross-staff notes, nested tuplets, and square notation, which stays with GregorioTeX.
+
+## 11. What works today
+
+**Engraved:** one free-rhythm voice on one staff, all chant divisions, `single`, `double` and `final` bars, marks on bars, several stanzas, vowel centring, hyphens, reciting notes, justification and global line breaking.
+
+**Read and checked, but not engraved:** measured music, several staves, two voices per staff, chords and rests.
+
+**Not there yet:**
+
+- the preprocessor and any GABC input (phase 2a);
+- key signatures and the validity of accidentals: for now every altered note shows its sign (phase 1);
+- clef changes, repeat bars and alternative text (phase 1);
+- `bar-text-offset=flexible`, elisions with `~`, melisma extenders, *custos* and grouping several neumes in one syllable (phase 2b);
+- the font's own division of ligatures: only the estimate is implemented;
+- `affinity`, `span` and `ink-center` are accepted but make no difference yet, because no bar has two variants or repeat dots and only one staff is engraved.

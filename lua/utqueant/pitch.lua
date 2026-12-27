@@ -1,0 +1,101 @@
+-- utqueant/pitch.lua: reads notes such as g'4, bes, r2. and <c' e'>4.
+-- Part of UtQueant. Copyright (C) 2026 Laercio de Sousa.
+-- SPDX-License-Identifier: GPL-3.0-or-later
+
+--
+-- Octaves follow LilyPond: c is C3, c' is C4 (middle C), c, is C2.
+-- The number is the duration, never the octave (decision S1).
+
+local fraction = require("utqueant.fraction")
+local M = {}
+
+local letters = { c = 0, d = 1, e = 2, f = 3, g = 4, a = 5, b = 6 }
+local alterations = { [""] = 0, is = 1, isis = 2, es = -1, eses = -2 }
+local durations = { [1] = true, [2] = true, [4] = true, [8] = true, [16] = true, [32] = true, [64] = true }
+
+-- step: diatonic distance from C0; alter: semitones
+local function parse_pitch(text)
+  local letter, alter, octave = text:match("^([a-g])([ies]*)([',]*)$")
+  if not letter or not alterations[alter] then return nil end
+  if octave:find("'") and octave:find(",") then return nil end
+  local shift = octave:sub(1, 1) == "," and -#octave or #octave
+  return { step = letters[letter] + 7 * (3 + shift), alter = alterations[alter] }
+end
+
+local function parse_duration(text)
+  if text == "" then return nil, true end
+  local number, dots = text:match("^(%d+)(%.*)$")
+  number = tonumber(number)
+  if not number or not durations[number] then return nil, false end
+  local base = fraction.new(1, number)
+  local total, part = base, base
+  for _ = 1, #dots do
+    part = part * fraction.new(1, 2)
+    total = total + part
+  end
+  return total, true, number, #dots
+end
+
+-- One note, rest or chord: { pitches = {...} } or { rest = true }, plus
+-- duration (a fraction), head (1, 2, 4...) and dots when a number is given.
+function M.parse(text)
+  local token = text:match("^%s*(.-)%s*$")
+  local result = { pitches = {} }
+  local names, rest = token:match("^<([^<>]+)>(.*)$")
+  if names then
+    for name in names:gmatch("%S+") do
+      local pitch = parse_pitch(name)
+      if not pitch then return nil, ("cannot read the pitch '%s' in '%s'"):format(name, token) end
+      result.pitches[#result.pitches + 1] = pitch
+    end
+    table.sort(result.pitches, function(a, b)
+      return a.step < b.step or (a.step == b.step and a.alter < b.alter)
+    end)
+  else
+    local name
+    name, rest = token:match("^([a-z',]+)(.*)$")
+    if name == "r" then
+      result.rest = true
+    else
+      local pitch = name and parse_pitch(name)
+      if not pitch then return nil, ("cannot read the note '%s'"):format(token) end
+      result.pitches[1] = pitch
+    end
+  end
+  local duration, ok, head, dots = parse_duration(rest)
+  if not ok then return nil, ("cannot read the duration '%s' in '%s'"):format(rest, token) end
+  result.duration, result.head, result.dots = duration, head, dots or 0
+  return result
+end
+
+-- Several notes for \syl. A duration carries over to the next notes.
+function M.parse_list(text)
+  local notes, last = {}, nil
+  text = text:gsub("<[^<>]*>", function(chord) return (chord:gsub("%s+", "\1")) end)
+  for token in text:gmatch("%S+") do
+    local note, message = M.parse((token:gsub("\1", " ")))
+    if not note then return nil, message end
+    if note.duration then
+      last = note
+    elseif last then
+      note.duration, note.head, note.dots = last.duration, last.head, last.dots
+    end
+    notes[#notes + 1] = note
+  end
+  if #notes == 0 then return nil, "a syllable needs at least one note" end
+  return notes
+end
+
+-- Staff position of a clef: the step written on the centre line, plus the
+-- SMuFL glyph and the position of its reference line, in staff spaces.
+M.clefs = {
+  treble = { center = 34, glyph = "gClef", line = -1 },
+  ["treble_8"] = { center = 27, glyph = "gClef8vb", line = -1 },
+  bass = { center = 22, glyph = "fClef", line = 1 },
+  alto = { center = 28, glyph = "cClef", line = 0 },
+  tenor = { center = 26, glyph = "cClef", line = 1 },
+}
+
+function M.position(pitch, clef) return (pitch.step - M.clefs[clef].center) / 2 end
+
+return M
