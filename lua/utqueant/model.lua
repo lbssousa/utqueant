@@ -101,28 +101,46 @@ function Score:voice_for(id, origin)
   return self.current_voice or self:add_voice { origin = origin }
 end
 
--- \clef and \key: a property of the staff of the last voice declared, or of a
--- staff declared after it; only before the staff's first event
-function Score:set_on_staff(name, value, origin)
-  local staff = self.current_voice and self.current_voice.staff or self.current_staff
-  if not staff then return self:add_staff { [name] = value, origin = origin } end
-  for _, voice in ipairs(self.voices) do
-    if voice.staff == staff and #voice.events > 0 then
-      return self:fail(origin, "%s changes inside a staff are not supported yet; give the %s before the first note or bar", name, name)
+-- \clef and \key. name: "clef" or "key"; t.voice: a voice other than the last
+-- one declared. Before the first note they are a property of the staff of that
+-- voice, or of a staff declared after it. Later they are an event of the voice,
+-- { clef = name } or { key = number }.
+function Score:set_on_staff(name, value, t)
+  local voice = self.current_voice
+  if t.voice then
+    voice = self:find(t.voice, "voice", t.origin)
+    if not voice then return end
+  end
+  local later = voice and voice.sounds
+  local change = { voice = voice, [name] = value, origin = t.origin }
+  if (later or t.id) and not self:register(change, name, t.id) then return end
+  if later then
+    voice.events[#voice.events + 1] = change
+    change.index = #voice.events
+    return change
+  end
+  local staff = voice and voice.staff or self.current_staff
+  if not staff then return self:add_staff { [name] = value, origin = t.origin } end
+  for _, other in ipairs(self.voices) do
+    if other.staff == staff and other.sounds then
+      return self:fail(t.origin, "the staff '%s' already has notes in the voice '%s'; give the %s before them, or as a change between the notes of a voice",
+        staff.id, other.id, name)
     end
   end
   staff[name] = value
 end
 
-function Score:set_clef(clef, origin)
-  if not pitch.clefs[clef] then return self:fail(origin, "unknown clef '%s'", clef) end
-  return self:set_on_staff("clef", clef, origin)
+function Score:set_clef(clef, t)
+  t = t or {}
+  if not pitch.clefs[clef] then return self:fail(t.origin, "unknown clef '%s'", clef) end
+  return self:set_on_staff("clef", clef, t)
 end
 
-function Score:set_key(text, origin)
+function Score:set_key(text, t)
+  t = t or {}
   local key, message = keys.parse(text)
-  if not key then return self:fail(origin, "%s", message) end
-  return self:set_on_staff("key", key, origin)
+  if not key then return self:fail(t.origin, "%s", message) end
+  return self:set_on_staff("key", key, t)
 end
 
 -- A neumatic group: { name, voice, last = its last note so far }. Groups made
@@ -134,7 +152,8 @@ function Score:add_neume(name)
   return neume
 end
 
--- previous: the event before the note in its voice
+-- previous: the note or bar before the note in its voice; a change of clef or
+-- key has no sound and divides nothing
 function Score:join_neume(note, neume, previous)
   if note.rest then return self:fail(note.origin, "a rest cannot belong to a neume") end
   if neume.voice and neume.voice ~= note.voice then
@@ -168,9 +187,10 @@ function Score:append_note(parsed, t)
   }, "note", t.id)
   if note then
     local neume = t.group or t.neume and (self.neumes["=" .. t.neume] or self:add_neume(t.neume))
-    if neume then self:join_neume(note, neume, voice.events[#voice.events]) end
+    if neume then self:join_neume(note, neume, voice.latest) end
     voice.events[#voice.events + 1] = note
     note.index = #voice.events
+    voice.latest, voice.sounds = note, true
   end
   return note
 end
@@ -235,6 +255,7 @@ function Score:add_bar(t)
   if bar then
     voice.events[#voice.events + 1] = bar
     bar.index = #voice.events
+    voice.latest = bar
   end
   return bar
 end
@@ -295,7 +316,7 @@ function Score:check_neumes()
           sung[stanza] = now
         end
       end
-      previous = event.neume
+      if event.kind ~= "clef" and event.kind ~= "key" then previous = event.neume end
     end
   end
 end
@@ -377,8 +398,10 @@ function Score:describe()
         for stanza, syllable in pairs(event.syllables or {}) do
           item["stanza" .. stanza] = { last = syllable.last.id, text = syllable.text.source }
         end
-      else
+      elseif event.kind == "bar" then
         item.type, item.span = event.type, event.span
+      else
+        item.clef, item.key = event.clef, event.key
       end
       events[j] = item
     end

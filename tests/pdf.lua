@@ -253,11 +253,12 @@ function P.ink(g)
   return g.x + g.ink[1] * g.size, g.x + g.ink[3] * g.size, g.y + g.ink[2] * g.size, g.y + g.ink[4] * g.size
 end
 
--- Heads and accidentals, with their SMuFL names.
+-- Heads, accidentals and the clefs of the changes, with their SMuFL names.
 P.signs = {
   [0xE260] = "accidentalFlat", [0xE261] = "accidentalNatural", [0xE262] = "accidentalSharp",
   [0xE263] = "accidentalDoubleSharp", [0xE264] = "accidentalDoubleFlat",
   [0xE0A0] = "noteheadDoubleWhole", [0xE0A4] = "noteheadBlack",
+  [0xE07A] = "gClefChange", [0xE07B] = "cClefChange", [0xE07C] = "fClefChange",
 }
 
 -- For a music font: a function (glyph, space, x, y) that gives the distance

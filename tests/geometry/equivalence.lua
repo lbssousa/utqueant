@@ -32,7 +32,7 @@ local function normalize(score)
   visit(score)
   return json.encode(score)
 end
-T.equal(#report.scores, 11, "eleven scores")
+T.equal(#report.scores, 13, "thirteen scores")
 local a, b, c = normalize(report.scores[1]), normalize(report.scores[2]), normalize(report.scores[3])
 T.check(a == b, "linked elements and shorthand agree")
 T.check(a == c, "a second inclusion agrees with the first")
@@ -69,4 +69,16 @@ T.check(normalize(report.scores[6]) == normalize(report.scores[7]), "separators 
 T.check(normalize(report.scores[8]) == normalize(report.scores[9]), "separators and neume= agree with render=false")
 T.check(normalize(report.scores[10]) == normalize(report.scores[11]), "es, as, eses and ases are ees, aes, eeses and aeses")
 T.equal(#report.scores[10].model.voices[1].events, 6, "notes with short names")
+-- changes, in the model and among the engraved objects, apart from the first signs
+local kinds, signs = {}, {}
+for i, event in ipairs(report.scores[13].model.voices[1].events) do kinds[i] = event.clef or event.key or event.kind end
+T.equal(table.concat(kinds, " "), "note bass bar 2 note treble_8 note", "changes in the model")
+for _, object in ipairs(report.scores[13].systems[1].objects) do
+  if object.name and object.role:find("clef") or object.role:find("key") then
+    signs[#signs + 1] = ("%s %s %s"):format(object.role, object.id or "-", object.scale and "scaled" or object.name)
+  end
+end
+T.equal(table.concat(signs, ", "), "clef - gClef, clef-change c fClefChange, key-change k accidentalSharp, key-change k accidentalSharp, clef-change d scaled",
+  "changes among the objects")
+T.check(normalize(report.scores[12]) == normalize(report.scores[13]), "short and long names of the changes agree")
 T.finish("equivalence")

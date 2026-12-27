@@ -21,4 +21,13 @@
 % short and long names of the same notes
 \begin{utqueant}\key{-1}\syl{a}{es' as'/eses' ases' es''}\utqueantnote{as'}\end{utqueant}
 \begin{utqueant}\key{-1}\syl{a}{ees' aes'/eeses' aeses' ees''}\utqueantnote{aes'}\end{utqueant}
+% changes, by both ways
+\begin{utqueant}\syl{a}{g'}\clef{bass}\scorebar{maior}\key{2}\syl{a}{f}\clef{treble_8}\syl{a}{f}\end{utqueant}
+\begin{utqueant}
+  \utqueantvoice[id=v]
+  \utqueantnote[id=n1]{g'} \utqueantclef[id=c, voice=v]{bass}
+  \utqueantbar[id=b]{maior} \utqueantkey[id=k]{2} \utqueantnote[id=n2]{f}
+  \utqueantclef[id=d]{treble_8} \utqueantnote[id=n3]{f}
+  \utqueantsyllable[note=n1]{a} \utqueantsyllable[note=n2]{a} \utqueantsyllable[note=n3]{a}
+\end{utqueant}
 \end{document}

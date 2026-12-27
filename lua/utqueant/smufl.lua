@@ -7,6 +7,7 @@ local M = {}
 
 M.codepoints = {
   gClef = 0xE050, gClef8vb = 0xE052, cClef = 0xE05C, fClef = 0xE062,
+  gClefChange = 0xE07A, cClefChange = 0xE07B, fClefChange = 0xE07C,
   noteheadDoubleWhole = 0xE0A0, noteheadBlack = 0xE0A4,
   accidentalFlat = 0xE260, accidentalNatural = 0xE261, accidentalSharp = 0xE262,
   accidentalDoubleSharp = 0xE263, accidentalDoubleFlat = 0xE264,
@@ -31,6 +32,15 @@ function Font:box(name)
     error(("the music font %s has no metrics for the glyph '%s'"):format(self.name, name), 0)
   end
   return box
+end
+
+-- The small form of a clef: the font's own change glyph, or the normal one with
+-- a scale. The scale is that of the font's G clefs, so that all the clef changes
+-- of a font look equally large; without them it is two thirds.
+function Font:small_clef(name)
+  if self.boxes[name .. "Change"] then return name .. "Change" end
+  local normal, change = self.boxes.gClef, self.boxes.gClefChange
+  return name, change and (change.top - change.bottom) / (normal.top - normal.bottom) or 2 / 3
 end
 
 -- One side of a glyph's ink as steps { x1, x2, top }: its box without the

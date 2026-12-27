@@ -8,6 +8,7 @@ local spacing = require("utqueant.spacing")
 local breaking = require("utqueant.breaking")
 local layout = require("utqueant.layout")
 local slur = require("utqueant.slur")
+local changes = require("utqueant.changes")
 local smufl = require("utqueant.smufl")
 local vowels = require("utqueant.vowels")
 
@@ -197,10 +198,6 @@ T.check(#s.errors == 1 and s.ids.c.key == 3, "a wrong key is an error")
 s:set_key("0")
 T.check(s:finish() == false and #s.errors == 1, "a staff without a voice and without a key is accepted")
 s = score()
-s:add_bar { type = "maior" }
-s:set_key("2")
-T.check(#s.errors == 1 and s.errors[1].message:find("key changes", 1, true), "a key after the first bar")
-s = score()
 s:set_key("2")
 s:add_staff { id = "music" }
 s:add_note { text = "g'" }
@@ -232,6 +229,7 @@ local function neumes(notes, syllables)
     local id, name = item:match("^(%w+):?(.*)$")
     if id == "bar" then m:add_bar { type = "minima" }
     elseif id == "voice" then m:add_voice { id = name }
+    elseif id == "clef" then m:set_clef(name)
     else m:add_note { id = id, text = "g'", neume = name ~= "" and name or nil } end
   end
   for _, item in ipairs(syllables or {}) do
@@ -247,6 +245,7 @@ local function neumes(notes, syllables)
 end
 T.equal(neumes("a:x b:x c:y d e:z", { "a e 1" }), "x x y - z", "named groups")
 T.equal(neumes("a:x b:x c:y"), "x x y", "groups without lyrics")
+T.equal(neumes("a:x clef:bass b:x", { "a b 1" }), "x - x", "a clef inside a group")
 T.equal(neumes("a:x b:x c:y", { "a c 1", "a b 2", "c c 2" }), "x x y", "a syllable of another stanza begins with a group")
 for _, case in ipairs {
   { "a:x b c:x", {}, "not consecutive" }, { "a:x b:y c:x", {}, "not consecutive" }, { "a:x bar b:x", {}, "not consecutive" },
@@ -255,6 +254,7 @@ for _, case in ipairs {
   { "a:x b:x c:x", { "a c 1", "a a 2", "b c 2" }, "another one begins at its note 'b', in stanza 2" },
   { "a:x b:x", { "a a 1" }, "comes after the last note of the syllable in stanza 1" },
   { "a:x b:x c", { "b c 1" }, "another one begins" },
+  { "a:x clef:bass b:x", { "a a 1", "b b 1" }, "another one begins at its note 'b', in stanza 1" }, -- a change hides nothing
 } do
   local message, count = neumes(case[1], case[2])
   T.check(message:find(case[3], 1, true) and count == 1, ("%s: expected '%s', got '%s'"):format(case[1], case[3], message))
@@ -348,6 +348,10 @@ local font = smufl.from_metadata(json.encode {
     noteheadBlack = { bBoxSW = { 0, -0.5 }, bBoxNE = { 1.18, 0.5 } },
     noteheadDoubleWhole = { bBoxSW = { 0, -0.62 }, bBoxNE = { 2.4, 0.62 } },
     gClef = { bBoxSW = { 0, -2.6 }, bBoxNE = { 2.7, 4.4 } },
+    gClef8vb = { bBoxSW = { 0, -3.5 }, bBoxNE = { 2.7, 4.4 } },
+    gClefChange = { bBoxSW = { 0.1, -1.8 }, bBoxNE = { 1.8, 2.8 } },
+    fClef = { bBoxSW = { -0.02, -2.5 }, bBoxNE = { 2.7, 1 } }, fClefChange = { bBoxSW = { -0.06, -1.6 }, bBoxNE = { 1.8, 0.7 } },
+    cClef = { bBoxSW = { 0, -2 }, bBoxNE = { 2.8, 2 } }, cClefChange = { bBoxSW = { 0, -1.3 }, bBoxNE = { 2, 1.3 } },
     accidentalSharp = { bBoxSW = { 0, -1.4 }, bBoxNE = { 1, 1.4 } },
     accidentalFlat = { bBoxSW = { 0, -0.7 }, bBoxNE = { 0.9, 1.75 } },
     accidentalDoubleFlat = { bBoxSW = { 0, -0.7 }, bBoxNE = { 1.6, 1.75 } },
@@ -1250,5 +1254,441 @@ for _, voice in ipairs { false, true } do
 end
 local none, problem = layout.score(phrase(), { width = 6, font = font })
 T.check(not none and problem.message:find("staff spaces"), "music that cannot fit is reported")
+
+-- clef and key changes: which ones are shown, and what carries them
+do
+  -- tokens: "n" a note, "|" a bar, "i" an invisible bar, "alto" a clef, "3" a key
+  local function resolved(text)
+    local events = {}
+    for token in text:gmatch("%S+") do
+      local event = { kind = "note", id = token .. #events + 1 }
+      if token == "|" or token == "i" then event.kind, event.type = "bar", token == "|" and "maior" or "invisible"
+      elseif tonumber(token) then event.kind, event.key = "key", tonumber(token)
+      elseif token ~= "n" then event.kind, event.clef = "clef", token end
+      events[#events + 1] = event
+    end
+    local states, carried, trailing = changes.resolve(events, "treble", 0)
+    local out = {}
+    local function show(change) return ("%s,%s"):format(change.clef or "-", change.key or "-") end
+    for i, event in ipairs(events) do
+      if carried[event] then out[#out + 1] = i .. "=" .. show(carried[event]) end
+    end
+    if trailing then out[#out + 1] = "end=" .. show(trailing) end
+    local last = states[events[#events]]
+    return table.concat(out, " "), last and last.clef .. "," .. last.key
+  end
+  for _, case in ipairs {
+    { "n alto n", "3=alto,-", "alto,0" }, { "n 3 n", "3=-,3", "treble,3" }, { "n 3 alto n", "4=alto,3", "alto,3" },
+    { "n alto | n", "3=alto,-", "alto,0" }, { "n | alto n", "2=alto,-", "alto,0" }, { "n 2 | alto n", "3=alto,2", "alto,2" },
+    { "n alto bass n", "4=bass,-", "bass,0" }, { "n 1 | 2 n", "3=-,2", "treble,2" }, { "n alto | treble n", "", "treble,0" },
+    { "n treble 0 n", "", "treble,0" }, { "n alto n alto n", "3=alto,-", "alto,0" }, { "n 2 n 0 n", "3=-,2 5=-,0", "treble,0" },
+    { "n alto | | n", "4=alto,-", "alto,0" }, { "n alto i n", "4=alto,-", "alto,0" }, { "n | i 1 n", "2=-,1", "treble,1" },
+    { "n alto", "end=alto,-" }, { "n 2 |", "3=-,2", "treble,0" }, { "n i 2", "end=-,2" }, { "n alto treble", "" },
+    { "| n | n 1 n", "6=-,1", "treble,1" },
+  } do
+    local shown, last = resolved(case[1])
+    T.equal(shown, case[2], "changes carried in: " .. case[1])
+    if case[3] then T.equal(last, case[3], "in force at the end of: " .. case[1]) end
+  end
+  local function cancel(old, new)
+    local out = {}
+    for i, sign in ipairs(keys.change(old, new, "alto")) do out[i] = ("%d@%g"):format(sign.alter, sign.y) end
+    return table.concat(out, " ")
+  end
+  T.equal(cancel(2, 0), "0@1.5 0@0", "naturals cancel two sharps, in the new clef")
+  T.equal(cancel(-1, 0), "0@-0.5", "a natural cancels a flat")
+  T.equal(cancel(3, 1), "1@1.5", "no natural when the new signature has signs")
+  T.equal(cancel(2, -1), "-1@-0.5", "no natural from sharps to flats")
+end
+
+-- the small form of a clef: its change glyph, the scale of the G clefs of the
+-- font, or two thirds
+do
+  local function small(name, boxes)
+    local font = smufl.from_metadata(json.encode { fontName = "Test", fontVersion = 1, engravingDefaults = {}, glyphBBoxes = boxes })
+    local glyph, scale = font:small_clef(name)
+    return ("%s %s"):format(glyph, scale and ("%.4f"):format(scale) or "-")
+  end
+  local function box(height) return { bBoxSW = { 0, 0 }, bBoxNE = { 1, height } } end
+  T.equal(small("fClef", { gClef = box(8), gClefChange = box(6), fClef = box(4), fClefChange = box(1) }), "fClefChange -", "a change glyph")
+  T.equal(small("gClef8vb", { gClef = box(8), gClefChange = box(6), gClef8vb = box(9) }), "gClef8vb 0.7500", "the scale of the G clefs")
+  T.equal(small("gClef", { gClef = box(8) }), "gClef 0.6667", "a font without change glyphs")
+end
+
+-- the model of the changes
+s = score()
+s:set_clef("bass")
+s:add_bar { type = "maior" }
+s:set_key("1")
+s:set_clef("alto", { id = "first" })
+s:add_note { id = "n1", text = "c'", neume = "x" }
+s:set_clef("tenor", { id = "c1" })
+s:set_key("-2")
+s:add_note { id = "n2", text = "c'", neume = "x" }
+s:add_syllable { note = "n1", last = "n2", text = T.text(1) }
+T.check(s:finish(), "changes inside a group are accepted: " .. tostring(s.errors[1] and s.errors[1].message))
+do
+  local d = s:describe()
+  T.equal(d.staves[1].clef .. " " .. d.staves[1].key, "alto 1", "before the first note, even after a bar, they belong to the staff")
+  local out = {}
+  for i, event in ipairs(d.voices[1].events) do out[i] = event.kind .. ":" .. tostring(event.clef or event.key or "") end
+  T.equal(table.concat(out, " "), "bar: note: clef:tenor key:-2 note:", "later they are events of the voice")
+  T.equal(d.voices[1].events[3].id, "c1", "the identifier of a change")
+end
+s = score()
+s:add_note { id = "n1", text = "c'" }
+s:set_clef("alto", { id = "n1", origin = "x.tex:4" })
+T.check(#s.errors == 1 and s.errors[1].origin == "x.tex:4", "a change with a repeated identifier")
+s:set_key("9")
+s:set_clef("soprano")
+T.equal(#s.errors, 3, "changes to a wrong key and to an unknown clef")
+s = score()
+s:add_note { id = "n1", text = "c'", neume = "x" }
+s:set_clef("alto")
+s:add_bar { type = "maior" }
+s:add_note { id = "n2", text = "c'", neume = "x" }
+T.check(not s:finish() and s.errors[1].message:find("not consecutive", 1, true), "a bar next to a change still divides the group")
+-- voices: the change goes to the last one or to that of voice=
+s = score()
+s:add_staff { id = "a" }
+s:add_staff { id = "b" }
+s:add_voice { id = "v", staff = "a" }
+s:add_note { text = "c'" }
+s:add_voice { id = "w", staff = "b" }
+s:set_clef("bass")
+s:set_clef("alto", { voice = "v" })
+T.equal(s.ids.b.clef .. " " .. s.ids.a.clef .. " " .. tostring(s.ids.v.events[2].clef), "bass treble alto", "the voice of a change")
+s:add_voice { id = "u", staff = "a" }
+s:set_key("1")
+T.check(#s.errors == 1 and s.errors[1].message:find("already has notes in the voice 'v'", 1, true), "the staff is no longer at its start")
+s:set_key("1", { voice = "ghost" })
+T.equal(#s.errors, 2, "a change in an unknown voice")
+
+-- random scores with changes, against an account kept here: the signs of every
+-- line, in order, with their distances
+do
+  local wide = { -- sizes of the glyphs of the clefs, and of their small forms
+    treble = { "gClef", -1, "gClefChange" }, treble_8 = { "gClef8vb", -1, "gClef8vb", true }, bass = { "fClef", 1, "fClefChange" },
+    alto = { "cClef", 0, "cClefChange" }, tenor = { "cClef", 1, "cClefChange" },
+  }
+  local names = { "treble", "treble_8", "bass", "alto", "tenor" }
+  local bar_types = { "maior", "minima", "virgula", "finalis", "invisible" }
+  local seen = {}
+  local function count(what) seen[what] = (seen[what] or 0) + 1 end
+  local function signature(key, clef, old)
+    local out = {}
+    for i, sign in ipairs(keys.signature(key ~= 0 and key or old, clef)) do
+      out[i] = ("%s@%g"):format(key == 0 and "accidentalNatural" or key > 0 and "accidentalSharp" or "accidentalFlat", sign.y)
+    end
+    return out
+  end
+  for trial = 1, 600 do
+    local m = score()
+    local clef, key = names[math.random(5)], math.random(-7, 7)
+    m:set_clef(clef)
+    m:set_key(key)
+    local gaps, notes = {}, {} -- gaps[i] comes before the note i
+    local groups, total = 0, math.random(3, 16)
+    local first_of_syllable, syllables = 1, {}
+    local old_clef, old_key = clef, key
+    for i = 1, total + 1 do
+      local gap = { bars = {} }
+      if i > 1 then
+        -- a rare case is forced: a visible bar, a signature and an invisible bar
+        local rare = trial % 6 == 0 and i == 3
+        for turn = 1, rare and 3 or math.random(0, 3) do
+          local kind = rare and ({ 3, 2, 3 })[turn] or math.random(4)
+          if kind == 1 then
+            clef = names[math.random(5)]
+            m:set_clef(clef)
+          elseif kind == 2 then
+            key = math.random() < 0.3 and 0 or math.random(-7, 7)
+            m:set_key(key)
+          elseif kind == 3 and (rare or math.random() < 0.6) then
+            local name = rare and (turn == 1 and "maior" or "invisible") or bar_types[math.random(#bar_types)]
+            local bar = m:add_bar { type = name }
+            if math.random() < 0.5 then
+              m:add_mark { bar = bar.id, side = math.random() < 0.5 and "above" or "below", text = T.text(math.random(1, 9)) }
+            end
+            gap.any, gap.hidden = true, name == "invisible" and #gap.bars > 0
+            if name ~= "invisible" then gap.bars[#gap.bars + 1] = bar.id end
+          end
+        end
+      end
+      if clef ~= old_clef then
+        gap.clef = ("%s@%g"):format(wide[clef][3], wide[clef][2])
+        gap.small = wide[clef][4]
+      end
+      if key ~= old_key then gap.signs = signature(key, clef, old_key) end
+      old_clef, old_key = clef, key
+      gaps[i] = gap
+      if i <= total then
+        local y, alter = math.random(-8, 8), math.random(-1, 1)
+        local step = pitch.clefs[clef].center + y
+        local octave = step // 7 - 3
+        local starts = i == 1 or math.random() < 0.5
+        gap.inside = not starts and not gap.any and math.random() < 0.6
+        if not gap.inside then groups = groups + 1 end
+        if starts and i > 1 then syllables[#syllables + 1] = { first_of_syllable, i - 1 } first_of_syllable = i end
+        m:add_note {
+          id = "n" .. i, neume = "g" .. groups,
+          text = ("cdefgab"):sub(step % 7 + 1, step % 7 + 1) .. ({ [-1] = "es", [0] = "", [1] = "is" })[alter]
+            .. (octave > 0 and ("'"):rep(octave) or (","):rep(-octave)),
+        }
+        notes[i] = {
+          y = y / 2, clef = clef, key = key,
+          sign = alter ~= keys.alteration(key, step) and ({ [-1] = "accidentalFlat", [0] = "accidentalNatural", [1] = "accidentalSharp" })[alter],
+        }
+      end
+    end
+    syllables[#syllables + 1] = { first_of_syllable, total }
+    for _, item in ipairs(syllables) do m:add_syllable { note = "n" .. item[1], last = "n" .. item[2], text = T.text(0.8) } end
+    T.check(m:finish(), "random changes: " .. tostring(m.errors[1] and m.errors[1].message))
+    local width = trial % 7 == 0 and 400 or 40 + math.random() * 40
+    local systems, why = layout.score(m, { width = width, font = font, hyphens = { T.text(0.5) }, ragged_last = trial % 2 == 0 })
+    local at = 0
+    for number, system in ipairs(T.check(systems, "changes: " .. tostring(why and why.message)) and systems or {}) do
+      local label = ("changes, trial %d, line %d"):format(trial, number)
+      -- what is there, from left to right
+      local found, bar_items, slurs, marks, baseline = {}, {}, {}, {}, nil
+      for _, op in ipairs(system.ops) do
+        if op.op == "glyph" then
+          local box, size = font:box(op.name), op.scale or 1
+          local item = {
+            text = op.role == "note" and op.id or op.role == "bar" and "bar" or ("%s@%g"):format(op.name, op.y), role = op.role, courtesy = op.courtesy,
+            x1 = op.x + box.left * size, x2 = op.x + box.right * size, y1 = op.y + box.bottom * size, y2 = op.y + box.top * size,
+            y = op.y, scale = op.scale,
+          }
+          if op.role == "bar" then item.y, item.text = 0, "bar " .. op.id end
+          found[#found + 1] = item
+        elseif op.role == "bar" then
+          local item = bar_items[op.id]
+          if not item then
+            item = { text = "bar " .. op.id, role = "bar", x1 = op.x1, x2 = op.x2 }
+            bar_items[op.id], found[#found + 1] = item, item
+          end
+          item.x1, item.x2 = math.min(item.x1, op.x1), math.max(item.x2, op.x2)
+        elseif op.op == "curve" then slurs[#slurs + 1] = op
+        elseif op.role == "mark" then marks[#marks + 1] = op
+        elseif op.role == "syllable" then baseline = op.y end
+      end
+      table.sort(found, function(a, b) return a.x1 < b.x1 end)
+      -- what should be there; before: the white before the item, exact or least
+      local wanted, last = {}, at
+      for _, item in ipairs(found) do if item.role == "note" then last = last + 1 end end
+      local function want(text, role, before, least, more)
+        wanted[#wanted + 1] = { text = text, role = role, before = before, least = least, scaled = more }
+      end
+      local function want_change(gap, before, least, courtesy)
+        local after = before
+        if gap.clef then
+          want(gap.clef, "clef-change", before, least, gap.small)
+          wanted[#wanted].courtesy = courtesy
+          before, least, after = 1, false, 1
+        end
+        if #gap.bars > 0 then
+          want("bar " .. gap.bars[#gap.bars], "bar", gap.clef and 1 or before, least)
+          before, least = 1, false
+        elseif gap.clef then before = 0.5 end
+        for i, sign in ipairs(gap.signs or {}) do
+          want(sign, "key-change", i == 1 and before or 0.1, i == 1 and least)
+          wanted[#wanted].courtesy = courtesy
+        end
+      end
+      local start = notes[at + 1]
+      want(("%s@%g"):format(wide[start.clef][1], wide[start.clef][2]), "clef", nil)
+      if start.key ~= 0 then
+        for i, sign in ipairs(signature(start.key, start.clef)) do want(sign, "key", i == 1 and 0.5 or 0.1) end
+      end
+      for i = at + 1, last + 1 do
+        local gap, ending = gaps[i], i == last + 1
+        local before, least = 2, false
+        if i > at + 1 then
+          for b = 1, #gap.bars - 1 do want("bar " .. gap.bars[b], "bar", 0.35, true) end
+          local changed = gap.clef or gap.signs
+          -- the least white before a sign; 2 before a courtesy sign without a bar
+          if #gap.bars > 0 then before = 0.35 elseif ending then before = 2 else before = gap.inside and 0.35 or gap.any and 1 or 1.5 end
+          if changed or #gap.bars > 0 then want_change(gap, before, true, ending) end
+          if changed then
+            count(ending and "courtesy" or "in the line")
+            if ending and i == total + 1 then count("at the end of the score") end
+            if gap.clef and gap.signs then count("both") end
+            if gap.inside then count("inside a group") end
+            if gap.hidden then count("before an invisible bar") end
+          end
+          if gap.signs then before, least = 2, #gap.bars > 0
+          elseif gap.clef and #gap.bars == 0 then before, least = gap.inside and 0.7 or 1, false
+          else least = true before = #gap.bars > 0 and 0.5 or before end
+        end
+        if not ending then
+          local note = notes[i]
+          if note.sign then
+            want(("%s@%g"):format(note.sign, note.y), "accidental", before, least)
+            before, least = 0.2, false
+          end
+          want("n" .. i, "note", before, least)
+          wanted[#wanted].y = note.y
+        end
+      end
+      local list, expected = {}, {}
+      for i, item in ipairs(found) do list[i] = item.role .. " " .. item.text end
+      for i, item in ipairs(wanted) do expected[i] = item.role .. " " .. item.text end
+      if T.equal(table.concat(list, ", "), table.concat(expected, ", "), label .. ": the signs") then
+        for i, item in ipairs(wanted) do
+          local here, there = found[i], label .. ": " .. item.text
+          if item.y then T.equal(here.y, item.y, there .. ": height in the clef in force") end
+          T.equal(here.courtesy or false, item.courtesy or false, there .. ": courtesy")
+          T.equal(here.scale ~= nil, item.scaled or false, there .. ": scaled")
+          if item.before then
+            local white = here.x1 - found[i - 1].x2
+            if item.least then T.check(white >= item.before - 1e-6, ("%s: %.3f before it, and at least %.2f are needed"):format(there, white, item.before))
+            else T.near(white, item.before, 1e-6, there .. ": white before it") end
+          end
+        end
+        local final = found[#found]
+        local white = system.width - final.x2
+        local reached = false -- a mark may reach the margin
+        for _, mark in ipairs(marks) do if mark.x + mark.text.width > system.width - 1e-6 then reached = true end end
+        if final.role == "clef-change" or final.role == "key-change" then
+          if not reached and not gaps[last + 1].hidden or #gaps[last + 1].bars == 0 then T.near(white, 0.5, 1e-6, label .. ": from the last sign to the end of the staff") end
+        elseif final.role == "bar" then T.check(reached or gaps[last + 1].hidden or math.abs(white) < 1e-6, label .. ": the bar ends the staff")
+        else T.check(white >= 1 - 1e-6, label .. ": room after the last note") end
+        if number < #systems or trial % 2 == 1 then T.near(system.width, width, 1e-6, label .. ": justified") end
+      end
+      -- a slur cut by the line break ends beyond the courtesy signs, on its side
+      for i = #found, 1, -1 do
+        local sign = found[i]
+        if not sign.courtesy then break end
+        for _, curve in ipairs(slurs) do
+          if curve.cut_right then
+            local y = (curve.outer[8] + curve.inner[8]) / 2
+            count("end of a slur")
+            T.check(curve.below and y < sign.y1 - 0.14 or not curve.below and y > sign.y2 + 0.14,
+              ("%s: the cut slur ends at %.2f, and %s goes from %.2f to %.2f"):format(label, y, sign.text, sign.y1, sign.y2))
+          end
+        end
+      end
+      -- slurs, marks and lyrics keep away from the signs
+      for _, item in ipairs(found) do
+        if item.role == "clef-change" or item.role == "key-change" then
+          for _, curve in ipairs(slurs) do
+            if curve.x1 < item.x1 and curve.x2 > item.x2 then count("under a slur") end
+            local least = math.huge
+            for _, p in ipairs(sample(curve)) do
+              least = math.min(least, math.max(item.x1 - p[1], p[1] - item.x2, item.y1 - p[2], p[2] - item.y2))
+            end
+            T.check(least > 0.1, ("%s: a slur is %.3f from %s"):format(label, least, item.text))
+          end
+          for _, mark in ipairs(marks) do
+            if mark.x < item.x2 - 1e-6 and mark.x + mark.text.width > item.x1 + 1e-6 then
+              count("beside a mark")
+              T.check(mark.y - 0.5 >= item.y2 + 0.6 - 1e-6 or mark.y + 1.5 <= item.y1 - 0.6 + 1e-6, label .. ": a mark clears " .. item.text)
+            end
+          end
+          if baseline then T.check(baseline + 1.5 <= item.y1 - 0.7 + 1e-6, label .. ": the lyrics clear " .. item.text) end
+          T.check(system.top >= item.y2 and system.bottom <= item.y1, label .. ": the height of the system includes " .. item.text)
+        end
+      end
+      at = last
+    end
+    T.equal(at, total, ("changes, trial %d: notes"):format(trial))
+  end
+  for _, what in ipairs { "end of a slur", "courtesy", "in the line", "at the end of the score", "both", "inside a group", "under a slur", "beside a mark", "before an invisible bar" } do
+    T.check((seen[what] or 0) > 40, ("too few changes of this kind: %s, %d"):format(what, seen[what] or 0))
+  end
+end
+
+-- a group cut at a change: its slur ends beyond the courtesy signs, on its side,
+-- and does not fall to the note after them
+for _, side in ipairs { "above", "below" } do
+  local cut = 0
+  for width = 18, 45, 0.5 do
+    for _, change in ipairs { "alto", "treble_8", "4", "-6" } do
+      local m = score()
+      for i = 1, 20 do
+        if i == 9 and tonumber(change) then m:set_key(change) elseif i == 9 then m:set_clef(change) end
+        m:add_note { text = (side == "above" and { "g'", "a'" } or { "e''", "d''" })[i % 2 + 1], neume = "x" }
+      end
+      m:finish()
+      local lines = layout.score(m, { width = width, font = font, melisma_slur = side == "below" and "above" or "below" })
+      for _, system in ipairs(lines or {}) do
+        local low, high, curve = math.huge, -math.huge, nil
+        for _, op in ipairs(system.ops) do
+          if op.courtesy then
+            local box, size = font:box(op.name), op.scale or 1
+            low, high = math.min(low, op.y + box.bottom * size), math.max(high, op.y + box.top * size)
+          elseif op.role == "slur" then curve = op end
+        end
+        if high > low then
+          cut = cut + 1
+          local y = (curve.outer[8] + curve.inner[8]) / 2
+          T.check(curve.cut_right and (side == "above" and y > high + 0.14 or side == "below" and y < low - 0.14),
+            ("%s, width %g: the slur %s ends at %.2f, and the courtesy signs go from %.2f to %.2f"):format(change, width, side, y, low, high))
+        end
+      end
+    end
+  end
+  T.check(cut > 10, ("only %d groups are cut at a change, %s"):format(cut, side))
+end
+
+-- the preferred distances around the signs, on a line that is not stretched, and
+-- a bar centred together with its signs when the lyrics push the notes apart
+do
+  local function whites(text_width, continues, fill, group)
+    local m = score()
+    if group then -- both notes in one group
+      m:add_note { id = "a", text = "g'", neume = "x" }
+      fill(m)
+      m:add_note { id = "b", text = "g", neume = "x" }
+      m:add_syllable { note = "a", last = "b", text = T.text(text_width) }
+    else
+      m:add_shorthand { notes = "g'", text = T.text(text_width, { continues = continues }) }
+      fill(m)
+      m:add_shorthand { notes = "g", text = T.text(text_width) }
+    end
+    m:finish()
+    local edges, out = {}, {}
+    for _, op in ipairs(layout.score(m, { width = 90, font = font, hyphens = { T.text(0.5) } })[1].ops) do
+      if op.op == "glyph" and op.role ~= "clef" then
+        local box = font:box(op.name)
+        edges[#edges + 1] = { op.x + box.left, op.x + box.right }
+      elseif op.role == "bar" then edges[#edges + 1] = { op.x1, op.x2 } end
+    end
+    table.sort(edges, function(a, b) return a[1] < b[1] end)
+    for i = 2, #edges do out[i - 1] = ("%.2f"):format(edges[i][1] - edges[i - 1][2]) end
+    return table.concat(out, " ")
+  end
+  local function clef(m) m:set_clef("bass") end
+  local function key(m) m:set_key("1") end
+  local function both(m) clef(m) key(m) end
+  local function barred(m) both(m) m:add_bar { type = "maior" } end
+  T.equal(whites(0.8, true, clef), "3.00 1.00", "a clef between syllables")
+  T.equal(whites(0.8, false, clef), "3.30 1.00", "a clef between words")
+  T.equal(whites(0.8, true, key), "3.00 2.00", "a signature between syllables")
+  T.equal(whites(0.8, true, both), "3.00 0.50 2.00", "both between syllables")
+  T.equal(whites(0.8, true, barred), "2.10 1.00 1.00 2.10", "both around a bar, which is centred")
+  T.equal(whites(0.8, false, clef, true), "0.70 0.70", "a clef inside a group")
+  T.equal(whites(0.8, false, key, true), "0.70 2.00", "a signature inside a group")
+  T.equal(whites(0.8, false, both, true), "0.70 0.50 2.00", "both inside a group")
+  local before, inside, after = whites(20, false, barred):match("^(%S+) (1.00 1.00) (%S+)$")
+  T.check(inside and before == after and tonumber(before) > 4, ("a bar centred together with its signs: %s and %s"):format(before, after))
+end
+
+-- the breaks are the best ones when the beginnings and the ends of the lines
+-- have different widths
+for trial = 1, 30 do
+  local widths = {}
+  for i = 1, 9 do widths[i] = 1 + math.random() * 5 end
+  local cols = columns(widths)
+  for _, c in ipairs(cols) do
+    c.penalty, c.room, c.ending = math.random(0, 200), 1.5, math.random() < 0.4 and math.random() * 7 or nil
+    c.starts = { staff = 2 + math.random() * 7 }
+  end
+  local options = { target = 24, ragged_last = true }
+  local lines, cost = breaking.choose(cols, options), exhaustive(cols, options)
+  if T.check(lines, "breaks with changes, trial " .. trial) then
+    T.near(lines.cost, cost, 1e-6 * cost, "optimal breaks with changes, trial " .. trial)
+  end
+end
 
 T.finish("unit")

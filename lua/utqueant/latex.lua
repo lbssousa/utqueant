@@ -74,8 +74,8 @@ end
 
 function M.staff(t) score:add_staff(blank_to_nil(t)) end
 function M.voice(t) score:add_voice(blank_to_nil(t)) end
-function M.clef(name) score:set_clef(name, origin()) end
-function M.key(value) score:set_key(value, origin()) end
+function M.clef(t, name) score:set_clef(name, blank_to_nil(t)) end
+function M.key(t, value) score:set_key(value, blank_to_nil(t)) end
 function M.note(t) score:add_note(blank_to_nil(t)) end
 function M.bar(t) return score:add_bar(blank_to_nil(t)) end
 
@@ -187,8 +187,22 @@ function M.finish(width, stray)
   tex.sprint(-2, tostring(#systems))
 end
 
+-- The size of the music font for the signs that are scaled down, in sp; nothing
+-- if there are none.
+function M.small_size()
+  for _, system in ipairs(systems) do
+    for _, op in ipairs(system.ops) do
+      if op.scale then
+        settings.has_small = true
+        return tex.sprint(-2, ("%d"):format(math.floor(settings.staff_size * op.scale + 0.5)))
+      end
+    end
+  end
+end
+
 function M.fetch(index, register)
-  tex.box[register] = render.system(systems[index], settings.unit, font.id(settings.music_font))
+  tex.box[register] = render.system(systems[index], settings.unit, font.id(settings.music_font),
+    settings.has_small and font.id(settings.small_font))
 end
 
 function M.close()

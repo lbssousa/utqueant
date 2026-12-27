@@ -26,6 +26,7 @@
 \tl_new:N \l__utqueant_melisma_groups_tl
 \tl_new:N \l__utqueant_mode_tl
 \tl_new:N \l__utqueant_offset_tl
+\tl_new:N \l__utqueant_small_size_tl
 \dim_new:N \l__utqueant_staff_size_dim
 \skip_new:N \l__utqueant_system_skip
 \bool_new:N \l__utqueant_ragged_last_bool
@@ -129,6 +130,8 @@
 \__utqueant_command_keys:nn { voice }    { id, staff }
 \__utqueant_command_keys:nn { note }     { id, voice, role, neume }
 \__utqueant_command_keys:nn { syllable } { stanza, note, last }
+\__utqueant_command_keys:nn { clef }     { id, voice }
+\__utqueant_command_keys:nn { key }      { id, voice }
 \__utqueant_command_keys:nn { syl }      { voice, role }
 \__utqueant_command_keys:nn { bar }      { id, voice, span }
 \__utqueant_command_keys:nn { mark }     { id, bar, side, align, place, affinity }
@@ -215,16 +218,22 @@
 
 % ---- shorthands: the same linked elements, with automatic identifiers ----
 
-\NewDocumentCommand \utqueantclef { m }
+\NewDocumentCommand \utqueantclef { O{} m }
   {
     \__utqueant_inside:Nn \utqueantclef
-      { \lua_now:e { utqueant.clef( \__utqueant_q:n {#1} ) } }
+      {
+        \__utqueant_read_clef:n {#1}
+        \lua_now:e { utqueant.clef( { \__utqueant_table_clef: } , \__utqueant_q:n {#2} ) }
+      }
   }
 
-\NewDocumentCommand \utqueantkey { m }
+\NewDocumentCommand \utqueantkey { O{} m }
   {
     \__utqueant_inside:Nn \utqueantkey
-      { \lua_now:e { utqueant.key( \__utqueant_q:n {#1} ) } }
+      {
+        \__utqueant_read_key:n {#1}
+        \lua_now:e { utqueant.key( { \__utqueant_table_key: } , \__utqueant_q:n {#2} ) }
+      }
   }
 
 \NewDocumentCommand \utqueantsyl { O{} m m }
@@ -282,6 +291,16 @@
     \tex_font:D \l__utqueant_music_font
       = "[\l__utqueant_music_font_tl .otf]:mode=base" ~ at ~ \l__utqueant_staff_size_dim
   }
+% only for scores with signs that the font does not have in a small size
+\cs_new_protected:Npn \__utqueant_load_small_font:
+  {
+    \tl_set:Ne \l__utqueant_small_size_tl { \lua_now:n { utqueant.small_size() } }
+    \tl_if_empty:NF \l__utqueant_small_size_tl
+      {
+        \tex_font:D \l__utqueant_small_font
+          = "[\l__utqueant_music_font_tl .otf]:mode=base" ~ at ~ \l__utqueant_small_size_tl sp \scan_stop:
+      }
+  }
 
 \NewDocumentEnvironment { utqueant } { O{} }
   {
@@ -295,6 +314,7 @@
           staff_size = \dim_to_decimal_in_sp:n { \l__utqueant_staff_size_dim } ,
           font = \__utqueant_q:N \l__utqueant_music_font_tl ,
           music_font = "\cs_to_str:N \l__utqueant_music_font" ,
+          small_font = "\cs_to_str:N \l__utqueant_small_font" ,
           language = \__utqueant_q:N \l__utqueant_language_tl ,
           centering = \__utqueant_q:N \l__utqueant_centering_tl ,
           bar_style = \__utqueant_q:N \l__utqueant_bar_style_tl ,
@@ -334,6 +354,7 @@
 
 \cs_new_protected:Npn \__utqueant_place_systems:
   {
+    \__utqueant_load_small_font:
     \skip_vertical:N \l__utqueant_system_skip
     \int_step_inline:nn \l__utqueant_systems_int
       {

@@ -1,0 +1,19 @@
+% A dialogue between a low and a high voice: a new clef before a bar, before a
+% note and inside a melisma, new signatures with and without a bar, and one that
+% takes the signature away. A change between the notes of a syllable needs the
+% linked commands. The melody was written for this test. It is not a
+% transcription.
+\begin{utqueant}
+  \clef{bass} \key{-1}
+  \syl{Dó-}{f} \syl{mi-}{f} \syl{nus}{f} \syl{vo-}{d} \syl{bís-}{f g} \syl{cum.}{f} \clef{treble} \scorebar[above=℟]{maior}
+  \syl{Et}{f'} \syl{cum}{f'} \syl{spí-}{g' a' / bes' a'} \syl{ri-}{g'} \syl{tu}{f'} \syl{tu-}{g'} \syl{o.}{f'} \scorebar{finalis}
+  \key{2}
+  \syl{Sur-}{d'} \syl{sum}{fis'} \syl{cor-}{a' b' a'} \syl{da.}{a'} \scorebar[above=℟]{maior}
+  \utqueantnote[id=h1, neume=h1]{a'} \utqueantnote[neume=h1]{b'} \utqueantnote[neume=h2]{cis''} \utqueantnote[neume=h2]{b'}
+  \utqueantclef[id=low]{bass}
+  \utqueantnote[neume=h3]{b} \utqueantnote[id=h5, neume=h3]{a}
+  \utqueantsyllable[note=h1, last=h5]{Ha-}
+  \syl{bé-}{g} \syl{mus}{a} \scorebar{minima}
+  \clef{treble} \key{0}
+  \syl{ad}{g'} \syl{Dó-}{a' g'} \syl{mi-}{f'} \syl{num.}{g'} \scorebar{finalis}
+\end{utqueant}

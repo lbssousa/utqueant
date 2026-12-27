@@ -29,25 +29,30 @@
 | `9d2a107` | Slurs over neumes; taller *minima*; measurements of the model edition |
 | `a733ccb` | Distances of the model edition (A33) |
 | `68a58ea` | Phrasing slurs (A34) and this file |
-| "Leave room at both ends of a line" | Room after the clef and before the end of a line (A36); cut slurs start 0.8 after the clef |
+| `635fa63` | Room after the clef and before the end of a line (A36); cut slurs start 0.8 after the clef |
+| This commit | Clef and key changes inside a score (A38), including courtesy signs and corpus piece 12 |
 
-## In progress
+## Next step: repeat bars
 
-Nothing is half done at this commit. If `git status` shows changes, they belong to the first item of the queue.
+The second and final review of A38 approved the change. The original numbered findings were unavailable. The reviewer verified the linked example and equivalence, both spacing checks in the PDF and the documentation. No findings were withdrawn or disputed. `just test` passed in Nix. The devcontainer was not run.
+
+Before implementing repeat bars, confirm the names and the variants at line breaks with the maintainer. Section 3.2 specifies mark alignment and affinity.
 
 ## Waiting for the maintainer
 
-- **[P]** An invisible bar at the end of a line keeps its own distance, so the last note may be more than 1.0 from the end of the staff.
+See `build/review/a38-options.png` for both comparisons. The first row shows the current output.
+
+- Should a new clef at a *virgula* go after the comma instead of before it? The reviewer suggests it, because a breath mark belongs to the note before it.
+- Should the distance from a small division, such as the *minima*, to a signature be 1.5 instead of 1.0? The reviewer suggests it.
 
 ## Queue
 
-1. **Clef and key changes inside a score**, with their signs at the end of the line before a break. Not specified in detail yet: propose the rules as [P].
-2. **Repeat bars**, with dots, `ink-center` and variants at line breaks. Marks with `affinity` start to matter here.
-3. **Alternative text** for each score, for accessibility.
-4. **End of phase 1:** check the criterion in the [plan](PLAN.md), including four-line staves. `layout.lua` has the staff edge fixed at 2 in several places.
-5. **Phase 2a:** GABC reader, `check` and `convert`, *quilisma* as a zigzag sign (A32).
-6. **Phase 2b:** psalmody, as [designed](proposals/psalmody.md); *custos*, elisions, melisma extenders.
-7. Later phases are in the specification, section 7.
+1. **Repeat bars**, with dots, `ink-center` and variants at line breaks. Marks with `affinity` start to matter here.
+2. **Alternative text** for each score, for accessibility.
+3. **End of phase 1:** check the criterion in the [plan](PLAN.md), including four-line staves. `layout.lua` has the staff edge fixed at 2 in several places.
+4. **Phase 2a:** GABC reader, `check` and `convert`, *quilisma* as a zigzag sign (A32).
+5. **Phase 2b:** psalmody, as [designed](proposals/psalmody.md); *custos*, elisions, melisma extenders.
+6. Later phases are in the specification, section 7. The maintainer added phase 6, after version 1.0, on 2026-12-27: the chant in square notation, by a real integration with GregorioTeX, above organ staves in modern notation.
 
 ## Known limits, not scheduled
 

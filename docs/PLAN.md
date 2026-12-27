@@ -41,6 +41,7 @@ lua/utqueant/
   latex.lua                 bridge between the interface and the engine
   model.lua pitch.lua       musical content, identifiers and notes
   keys.lua                  key signatures, and which notes show a sign
+  changes.lua               clef and key changes, and what carries them
   fraction.lua json.lua     exact time; JSON reader and writer
   smufl.lua                 music font metadata
   lyrics.lua vowels.lua     text measurement and vowel rules
@@ -81,7 +82,7 @@ This is well below the goal of 1 s per page. The earlier synthetic estimate, 0.3
 
 | Phase | Criterion |
 |---|---|
-| **1. Base and bars** | Ends and centres checked in the PDF, on four and five lines; both fonts correct at three sizes; key signatures correct in every clef; notes of a neumatic group closer together than separate groups, measured in the PDF; slurs and phrasing slurs clear of the notes, bars, marks and each other |
+| **1. Base and bars** | Ends and centres checked in the PDF, on four and five lines; both fonts correct at three sizes; key signatures correct in every clef; clef and key changes in their places, also at line breaks; notes of a neumatic group closer together than separate groups, measured in the PDF; slurs and phrasing slurs clear of the notes, bars, marks and each other |
 | **2a. Chant input** | Both ways of using GABC equivalent; no event lost without a warning |
 | **2b. Chant setting** | Chant corpus without manual adjustments; the three widths |
 | **2c. Version 0.x** | Transcribers take a GABC file to a score of several pages; decision on our own notation |
@@ -89,6 +90,7 @@ This is well below the goal of 1 s per page. The earlier synthetic estimate, 0.3
 | **4a. SATB** | One hymn on two and on four staves, with the same content |
 | **4b. Organ** | One complete accompaniment of a chant |
 | **5. Version 1.0** | Every test passes in a clean installation, and the external review is complete |
+| **6. Mixed systems** | One accompaniment with the chant in square notation by GregorioTeX, its notes aligned with the organ staves on every line |
 
 ## 7. Risks
 

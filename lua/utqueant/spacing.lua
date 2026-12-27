@@ -13,7 +13,8 @@
 --
 -- column = {
 --   lanes = { [lane] = { left, right, tail, pad } },
---     left, right: extents from the origin; tail: extra room after the last
+--     left, right: extents from the origin; first: the one to the left for the
+--     first occupant of a line, if it is another; tail: extra room after the last
 --     occupant of a line (a hyphen); pad: minimum gap to the previous occupant
 --   body: distance from the previous origin that never stretches
 --   gap: preferred gap at s = 1
@@ -22,13 +23,15 @@
 --     room for them
 --   room: the staff goes at least this far to the right of the origin when no
 --     later column of the line has a room of its own; lyrics may use it
+--   ending: what the staff has after that room when the line ends with this
+--     column, such as a courtesy sign
 -- }
 
 local M = {}
 
 -- A sweep places columns one by one for a fixed s.
 function M.start(s, first_lane_start)
-  return { s = s, last = {}, x = nil, reach = 0, room = 0, starts = first_lane_start }
+  return { s = s, last = {}, x = nil, reach = 0, room = 0, ending = 0, starts = first_lane_start }
 end
 
 function M.advance(state, column)
@@ -42,7 +45,7 @@ function M.advance(state, column)
     if previous then
       minimum = previous.x + previous.right + extent.pad + extent.left
     else
-      minimum = (state.starts[lane] or 0) + extent.left
+      minimum = (state.starts[lane] or 0) + (extent.first or extent.left)
     end
     if minimum > x then x = minimum end
   end
@@ -57,12 +60,13 @@ function M.advance(state, column)
   state.x = x
   state.reach = math.max(state.reach, x + (column.reach or 0))
   if column.room then state.room = x + column.room end
+  state.ending = column.ending or 0
   return x
 end
 
 -- Width taken by the columns placed so far, as if the line ended here.
 function M.width(state)
-  local width = math.max(state.reach, state.room)
+  local width = math.max(state.reach, state.room + state.ending)
   for _, record in pairs(state.last) do
     local edge = record.x + record.right + record.tail
     if edge > width then width = edge end

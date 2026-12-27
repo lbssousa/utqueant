@@ -1,6 +1,6 @@
 # UtQueant: specification
 
-> **Status:** draft 13, 2026-12-27. Phase 0 is implemented and phase 1 has begun; [section 11](#11-what-works-today) lists what works.
+> **Status:** draft 14, 2026-12-27. Phase 0 is implemented and phase 1 has begun; [section 11](#11-what-works-today) lists what works.
 > **Purpose:** the rules every part of the project follows. If another document disagrees, this one prevails.
 
 It consolidates three design plans, called alfa, beta and gama.
@@ -98,8 +98,8 @@ utqueant convert kyrie.gabc -o kyrie.utq.tex --report kyrie.json
 | `\utqueantsyllable[...]{Glo-}` | `note`, `last`, `stanza` | |
 | `\utqueantbar[...]{minima}` | `id`, `voice`, `span` | |
 | `\utqueantmark[...]{†}` | `id`, `bar`, `side`, `align`, `place`, `affinity` | |
-| `\utqueantclef{treble}` | | `\clef` |
-| `\utqueantkey{-1}` | | `\key` |
+| `\utqueantclef[...]{treble}` | `id`, `voice` | `\clef` |
+| `\utqueantkey[...]{-1}` | `id`, `voice` | `\key` |
 | `\utqueantsyl[...]{Glo-}{g' a'}` | `voice`, `role` | `\syl` |
 | `\utqueantscorebar[...]{minima}` | `id`, `voice`, `span`, `above`, `below`, `align`, `place`, `affinity` | `\scorebar` |
 | `\utqueantnewbar{name}{...}` | `from`, `to`, `strokes`, `style`, `base` | |
@@ -111,6 +111,7 @@ Rules:
 - **Without `voice=`**, an element belongs to the last voice declared. Without any declaration, a treble staff with one voice is created.
 - **[D] `\clef`** applies to the staff of the last voice declared, or to a staff declared after that voice.
 - **[P] `\key`** follows the same rule and does the same as `key=`. Section 2.3 explains the value.
+- **[P] Changes:** after the first note of the voice, `\clef` and `\key` change the clef or the signature from that point on. Section 2.3 has the details.
 - **[P] Syllables arrive already divided.** A final hyphen, as in `Glo-`, says that the word continues; the engine draws the hyphens itself, after justification.
 - **[P] Melismas:** the syllable points to its first note and `last=` gives the final one. `\syl` does this by itself.
 - **[P] Neumatic groups:** in `\syl`, a `/` between notes separates groups, as in GABC; in `\utqueantnote`, `neume=` names the group of the note. Section 2.3 has the details.
@@ -150,11 +151,30 @@ Rules:
 **[P]** Key signatures:
 
 - The key is a whole number from −7 to 7: positive for sharps, negative for flats, 0 or absent for none. It names no tonic and no mode, because chant is modal. Any other value is an error, also with `render=false`.
-- It is given before the first note or bar of the staff. Later it is an error, and so is a key on a staff that no voice uses.
-- Every system shows the signature after the clef, in the conventional order and octaves of each clef. In the tenor clef, the sharps start on the second line from the bottom.
+- Before the first note of the staff it is the initial key; later it is a change, as explained below. A key on a staff that no voice uses is an error.
+- Every system shows the signature in force after the clef, in the conventional order and octaves of each clef. In the tenor clef, the sharps start on the second line from the bottom.
 - The distances are 0.5 staff spaces from the clef, 0.1 between signs and 2.0 before the music, measured on the ink. Marks with `place=auto` and the lyrics clear the signature as they clear the clef.
 - Note names stay absolute, as in LilyPond: with `key=2`, F sharp is still written `fis`, and `f` is F natural.
 - A note shows a sign when its alteration differs from the signature, and only then: with `key=2`, `f` shows a natural and `fis` shows nothing.
+
+**[P]** Clef and key changes. These two forms give the same geometry:
+
+```latex
+\syl{a}{g'} \clef{bass} \scorebar{maior} \key{2} \syl{a}{fis}
+
+\utqueantnote[id=n1]{g'} \utqueantclef[id=c1]{bass}
+\utqueantbar[id=b1]{maior} \utqueantkey[id=k1]{2} \utqueantnote[id=n2]{fis}
+\utqueantsyllable[note=n1]{a} \utqueantsyllable[note=n2]{a}
+```
+
+- A change is an element of a voice, like a bar, and stands where it is written. Without `voice=` it belongs to the last voice declared, as in A18, and it is valid for the staff of that voice.
+- Before the first note of the voice there is nothing to change: the commands give the initial clef and key, even after a bar. Then `id=` is only checked for repetition. If another voice of the same staff already has notes, that is an error, because the staff has begun.
+- Between two notes only the outcome counts. Of several changes of the same kind the last one is valid, also when bars come between them. A change to the clef or signature already in force prints nothing and is no error, so that a source may repeat its clef.
+- The order in which a change and a bar are written makes no difference: section 5.2 gives the place of the signs.
+- A change after the last note prints its signs at the end of the staff. This serves a piece that goes on in another score.
+- A change may stand inside a syllable, a melisma or a neumatic group. It has no sound, so it divides none of them, unlike a bar. The notes of one `\syl` are a single argument, so a change between them needs the linked commands.
+- From the change on, the places of the notes follow the new clef, and the notes show the signs that differ from the new signature. Note names stay absolute.
+- The JSON report has the changes as events of the voice, with `kind` `clef` or `key`. Their signs have the roles `clef-change` and `key-change`, while those at the start of a line keep the roles `clef` and `key`. A courtesy sign also has `courtesy`, a scaled one has `scale`, and each has the `id` of its change.
 
 Validity of accidentals:
 
@@ -281,10 +301,11 @@ Measured music uses `single`, `double` and `final`; `invisible` draws nothing.
 - **[D]** Around a bar the distances also go from ink to ink, so an accidental after it adds its own room. **[P]** The preferred ones are 2.0 before the bar and 2.2 after it, up to the next ink; the minimum is 0.5 on each side. The bar is then centred between the neighbouring heads, not counting the accidental, but always keeps the minimum from its ink.
 - **[D]** The ends of a line keep some room, measured on the ink (A36):
   - The white between the clef, or the signature if there is one, and the first ink of the music, accidentals included, is 2.0. **[P]** It is larger when a wide first syllable, or a wide mark on the first bar, would start before the line.
-  - The white between the last note of a line and the end of the staff is at least 1.0, when the line ends without a bar. Its ledger lines may use this room. A line that ends with a bar has no such room: the bar ends the staff, unless a text reaches further.
+  - The white between the last note of a line and the end of the staff is at least 1.0, when the line ends without a bar. Its ledger lines may use this room. A line that ends with a bar has no such room: the bar ends the staff, unless a text or a courtesy signature reaches further.
   - This room is part of line breaking and justification. A justified line ends exactly 1.0 after its last note. A last line that is not justified has its natural distances, and its staff ends 1.0 after the last note.
+  - When courtesy signs end the line, the distances of section 5.2 apply instead: 2.0 between the last note and the signs when there is no bar, and 0.5 after a sign that ends the staff.
   - **[D]** Only the notes need the room at the end. The lyrics, their hyphens and the text of a reciting note may use it up to the margin. If they reach further than that, the text ends with the staff and the last note is further from the end.
-  - **[P]** An invisible bar prints nothing, so a line that ends with one also keeps at least 1.0 after its last note. The place of the bar can make it more.
+  - **[D]** An invisible bar prints nothing, so a line that ends with one also keeps at least 1.0 after its last note. The place of the bar can make it more.
   - **[P]** The room never shrinks, because the notes would then start or end at different places on different lines. A column too narrow for it is an error, as for any music that does not fit. At the default size this happens in columns of about 20 mm or less, in wider ones with a large signature (under seven sharps, one note with its natural already needs 26 mm), and when a single text, such as a long recitation, takes almost the whole line.
   - A justified line with a single note has nothing to stretch, so the note stays at the start.
 - **[3]** Measured music uses a logarithmic scale of durations, with optical correction.
@@ -322,6 +343,41 @@ Measured music uses `single`, `double` and `final`; `invisible` draws nothing.
 - Measured music has no phrasing slurs.
 - **[P]** When organ accompaniment is engraved, lower voices on the same staff may need another arrangement, because the space below the notes will not be free.
 
+### 5.2 Clef and key changes
+
+**[D]** These are the rules of decision A38, except for those marked [P], which are still to be confirmed. The distances are in staff spaces, from ink to ink.
+
+| Case | Signs |
+|---|---|
+| New clef | Small, right before the next note, or before the bar if there is one |
+| New signature | Of normal size, before the next note, or after the bar if there is one |
+| New signature without signs | One natural for each sign of the old one, in the places that the clef in force gives them |
+| Both | Clef, bar, signature; without a bar, clef and signature |
+| Line break at a change | The same signs end the line, as a courtesy; the next line begins with the new clef and signature, of normal size and without naturals |
+
+- **Size.** The small clef is the change glyph of the music font, such as `gClefChange`. No font tested has one for `treble_8`, so its normal glyph is scaled as much as the font reduces its G clef: 0.66 in Bravura and 0.75 in Leland. **[P]** Without any change glyph the scale is two thirds.
+- **Naturals** appear only when the new signature is empty, because then nothing else would announce the change. Between two signatures with signs, the new one is enough.
+- **A new clef does not repeat the signature** in the middle of a line. The next line shows it in the places of the new clef.
+- **Bar.** The signs go with a bar as in the table. **[P]** Every visible bar counts, from the *virgula* to the *finalis*; of several in a row, the last one. An invisible bar does not count: it would leave a clef alone, far from its note.
+
+| Between | Distance |
+|---|---|
+| Note and sign | That of section 5 before the next note or bar, preferred and minimum: 3.0 between syllables, 0.7 inside a group, 2.0 before a bar |
+| Clef and note, or clef and bar | 1.0; inside a group 0.7, like its notes |
+| Clef and signature | 0.5, as at the start of a line |
+| Bar and signature | 1.0 |
+| Signature and music | 2.0, as at the start of a line; after a bar, at least 2.0 and by preference 2.2, as after any bar |
+| Last note and courtesy sign, without a bar | 2.0, the preferred distance before a bar |
+| Last sign and end of the staff | 0.5, as before the first clef |
+
+- The distances after a sign do not stretch, so it stays with its note or bar when the line is loose, and whatever the lyrics add goes before it. Only the 2.2 between the signature of a bar and the next note stretches, as after any bar.
+- **[P]** A bar with signs around it is centred together with them between the neighbouring heads. Its marks stay centred on the bar alone.
+- **End of a line.** When a courtesy sign ends a line without a bar, the 2.0 between the last note and that sign replaces the 1.0 of A36. **[P]** It is larger only when a text reaches further, when the line has nothing to stretch or when an invisible bar ends it: the sign then stays at the end of the staff. With a bar the order is clef, bar, signature. A clef alone leaves the bar as the end of the staff; a signature follows the bar and is the last sign.
+- **[P]** The 2.0 never shrinks, but the distance before a bar does, down to its own minimum of 0.5. On a very tight line, a courtesy clef before a bar can therefore be closer to the note than one without a bar.
+- **[P]** **Line breaking** knows the real width of both cases: the signs within a line, or the courtesy signs and the start of the next line, whose width depends on the clef and signature in force. A change does not make a break better or worse.
+- **Slurs.** A change inside a group does not cut its slur, which passes over the signs (under them with `melisma-slur=above`), and the phrasing slur passes on its own side. **[P]** Both clear the signs like the accidentals of the group. A part that is cut at the end of a line passes the courtesy signs too, and ends beyond them: above them, or below them for a slur under the notes.
+- **[P]** Marks with `place=auto` and the lyrics clear the signs as they clear the first clef. A mark with a chosen place that touches one gives a warning.
+
 ## 6. GABC
 
 - **[3]** One reader, with the same options for conversion and direct inclusion. Both ways must give the same geometry.
@@ -344,8 +400,14 @@ Measured music uses `single`, `double` and `final`; `invisible` draws nothing.
 | **4a. SATB** | Simultaneous voices, on two and on four staves |
 | **4b. Organ** | Brace, divisions on the vocal staff only by default, accompaniment of free chant |
 | **5. Version 1.0** | Manual, CTAN packages (`utqueant` and one per font), `texlive-nix` integration |
+| **6. Mixed systems** | The chant in square notation, set by GregorioTeX, above organ staves in modern notation |
 
 **[3]** A notation of our own, if the editing tests approve it, comes in phase 3.
+
+**[D]** Phase 6 comes after version 1.0. Its aim is a real integration with GregorioTeX, which sets the square notation with its own fonts and rules (A37).
+
+- The main difficulty is that GregorioTeX sets a score as a TeX paragraph, while UtQueant chooses its own line breaks. A mixed system needs one set of columns and one choice of breaks for both.
+- **[P]** The phase starts with a study and a prototype of one system, to choose how the two exchange positions and breaks. If GregorioTeX needs a change for it, it is proposed to the Gregorio project first.
 
 ## 8. Verification
 
@@ -407,6 +469,8 @@ On 2026-12-26, unless the decision has another date.
 | A34 | Long melismas of several groups (2026-12-27) | Besides the slur of each group, a phrasing slur covers the whole melisma. Groups above the notes, phrasing slur below, from three groups on; section 5.1 has the other rules |
 | A35 | Marks at `staff-top` and `staff-bottom` (2026-12-27) | Beyond the staff, or beyond the mark's own bar if it goes further |
 | A36 | Room at the ends of a line (2026-12-27) | 2.0 between the clef or signature and the first note; at least 1.0 between the last note and the end of a line without a bar. Section 5 has the details |
+| A37 | Mixed systems (2026-12-27) | On the roadmap after version 1.0: Vatican notation above organ staves in modern notation. The aim is a real integration with GregorioTeX for the square notation |
+| A38 | Clef and key changes (2026-12-27) | The signs and places of section 5.2. 2.0 between the last note and a courtesy sign without a bar; the full distance of section 5 before a clef within a line |
 | S1 | Notes | `{g'4}`: the number is the duration |
 | S2 | Syllables | `\utqueantsyl` is the shorthand, `\utqueantsyllable` the linked element |
 | S3 | Bar type | Mandatory argument: `{minima}` |
@@ -434,18 +498,18 @@ On 2026-12-26, unless the decision has another date.
 
 ## 10. Outside 1.0
 
-Tablature, percussion, chord diagrams, part extraction, MIDI, MusicXML and MEI, cross-staff notes, nested tuplets, and square notation, which stays with GregorioTeX.
+Tablature, percussion, chord diagrams, part extraction, MIDI, MusicXML and MEI, cross-staff notes, nested tuplets, and drawing square notation, which stays with GregorioTeX, also in the mixed systems of phase 6.
 
 ## 11. What works today
 
-**Engraved:** one free-rhythm voice on one staff, with its clef and key signature, neumatic groups with their slurs, phrasing slurs over long melismas, all chant divisions, `single`, `double` and `final` bars, marks on bars, several stanzas, vowel centring, hyphens, reciting notes, justification and global line breaking.
+**Engraved:** one free-rhythm voice on one staff, with its clef and key signature and their changes, neumatic groups with their slurs, phrasing slurs over long melismas, all chant divisions, `single`, `double` and `final` bars, marks on bars, several stanzas, vowel centring, hyphens, reciting notes, justification and global line breaking.
 
 **Read and checked, but not engraved:** measured music, several staves, two voices per staff, chords and rests. Trying to engrave them is an error.
 
 **Not there yet:**
 
 - the preprocessor and any GABC input (phase 2a);
-- clef and key changes inside a score, repeat bars and alternative text (phase 1);
+- repeat bars and alternative text (phase 1);
 - `bar-text-offset=flexible`, elisions with `~`, melisma extenders and *custos* (phase 2b);
 - slurs between syllables, liquescence, *quilisma* and other special note shapes;
 - the parts of a psalm tone (phase 2b), for which there is an approved [design](proposals/psalmody.md);

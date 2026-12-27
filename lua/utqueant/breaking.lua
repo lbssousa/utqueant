@@ -30,7 +30,8 @@ local function badness(s)
   return math.min(100 * r * r, 1e6)
 end
 
--- options: target (width), starts (per lane, for each system),
+-- options: target (width), starts (per lane; a column with starts of its own
+-- prevails for the lines that begin with it),
 -- ragged_last (default true).
 -- columns[k].penalty is the cost of breaking after column k; nil forbids it,
 -- and columns[k].forced makes it mandatory.
@@ -46,7 +47,7 @@ function M.choose(columns, options)
     local origin = best[start]
     if origin then
       local states = {}
-      for i, s in ipairs(samples) do states[i] = spacing.start(s, starts) end
+      for i, s in ipairs(samples) do states[i] = spacing.start(s, columns[start + 1].starts or starts) end
       for k = start + 1, n do
         for i = 1, 3 do spacing.advance(states[i], columns[k]) end
         local final = k == n
@@ -54,8 +55,10 @@ function M.choose(columns, options)
           local w0 = spacing.width(states[1])
           if w0 > target + 1e-6 then
             too_wide = too_wide or {}
-            too_wide[start] = w0
-            break
+            too_wide[start] = too_wide[start] or w0
+            -- what only ends this line, such as a courtesy sign, is not in a longer one
+            if w0 - (columns[k].ending or 0) > target + 1e-6 or columns[k].forced then break end
+            goto continue
           end
           local w1, w2 = spacing.width(states[2]), spacing.width(states[3])
           local bad
@@ -72,6 +75,7 @@ function M.choose(columns, options)
           end
           if columns[k].forced then break end
         end
+        ::continue::
       end
     end
   end

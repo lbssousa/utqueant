@@ -45,8 +45,9 @@ local function shape(outer, inner, x, y, unit)
   return literal
 end
 
--- unit: staff space in sp; music_font: font id. Returns an hlist node.
-function M.system(system, unit, music_font)
+-- unit: staff space in sp; music_font: font id; small_font: the one for the
+-- glyphs with a scale, which is the same for all. Returns an hlist node.
+function M.system(system, unit, music_font, small_font)
   local function sp(value) return math.floor(value * unit + 0.5) end
   local head, tail
   for _, op in ipairs(system.ops) do
@@ -58,7 +59,7 @@ function M.system(system, unit, music_font)
       x, y = sp(op.x1), sp(op.y1)
     elseif op.op == "glyph" then
       content = node.new("glyph")
-      content.font, content.char = music_font, smufl.codepoints[op.name]
+      content.font, content.char = op.scale and small_font or music_font, smufl.codepoints[op.name]
       content.subtype = 256
       x, y = sp(op.x), sp(op.y)
     elseif op.op == "curve" then

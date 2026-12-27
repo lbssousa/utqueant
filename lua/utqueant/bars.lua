@@ -57,6 +57,12 @@ end
 
 function M.exists(name) return find(name) ~= nil end
 
+-- Does the bar print anything?
+function M.is_visible(name)
+  local spec = find(name)
+  return spec.strokes > 0 or spec.glyph ~= nil
+end
+
 -- Does the bar delimit a measure? Chant divisions do not.
 function M.is_metrical(name)
   return types[name] ~= nil and types[name].metrical == true

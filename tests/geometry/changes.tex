@@ -1,0 +1,47 @@
+% Clef and key changes; changes.lua measures the PDF and has the expected
+% signs, in the same order.
+\documentclass{article}
+\pdfvariable compresslevel=0 \pdfvariable objcompresslevel=0
+\usepackage[a4paper,margin=15mm]{geometry}
+\usepackage{fontspec}\setmainfont{EB Garamond}
+\ifdefined\musicfont\else\def\musicfont{Bravura}\fi
+\usepackage{utqueant}
+\edef\setup{\noexpand\utqueantsetup{music-font=\musicfont}}\setup
+\pagestyle{empty}\parindent0pt
+% #1: width, #2: settings, #3: music
+\newcommand\column[3]{\begin{minipage}{#1}\begin{utqueant}[#2]#3\end{utqueant}\end{minipage}\par}
+\newcommand\s[1]{\syl{a}{#1}}
+\begin{document}
+% 1. every clef as a change, without a bar
+\column{170mm}{}{\s{g'}\s{b'}\clef{bass}\s{c}\s{fis}\clef{treble_8}\s{g}\clef{alto}\s{c'}\clef{tenor}\s{a}\s{bes}\clef{treble}\s{g'}}
+% 2. before a bar, written before or after it
+\column{170mm}{}{\s{g'}\clef{bass}\scorebar{maior}\s{c}\scorebar{minima}\clef{alto}\s{bes}\clef{treble}\scorebar{finalis}\s{g'}\clef{treble_8}\scorebar{virgula}\s{g}}
+% 3 and 4. signatures and the naturals that cancel them, with and without a bar
+\column{170mm}{}{\s{g'}\key{3}\scorebar{maior}\s{cis''}\s{c''}\scorebar{finalis}\key{-2}\s{bes'}\s{b'}\key{0}\scorebar{minor}\s{bes'}\s{g'}}
+\column{170mm}{}{\s{g'}\key{3}\s{cis''}\s{c''}\key{-2}\s{bes'}\s{b'}\key{0}\s{bes'}\s{g'}}
+% 5. both together
+\column{170mm}{}{\key{1}\s{g'}\clef{bass}\key{-3}\scorebar{maior}\s{c}\s{es}\key{2}\clef{treble}\s{fis'}\clef{alto}\key{0}\s{fis'}}
+% 6. an invisible bar, repeated and useless changes
+\column{170mm}{}{\s{g'}\clef{bass}\scorebar{invisible}\s{c}\clef{bass}\s{c}\clef{alto}\clef{treble}\s{g'}\key{4}\key{0}\scorebar{maior}\s{g'}\key{1}\scorebar{maior}\key{2}\s{fis'}}
+% 7 to 10. line breaks: a clef, a signature and both, with and without bars, on
+% lines that are justified
+\newcommand\five[1]{\s{#1}\s{#1}\s{#1}\s{#1}\s{#1}}
+\column{45mm}{justify-last}{\five{g'}\clef{bass}\five{c}\clef{treble_8}\five{g}\clef{tenor}\five{c'}}
+\column{47mm}{justify-last}{\five{g'}\key{3}\five{cis''}\key{-4}\five{g'}\key{0}\five{g'}}
+\column{52mm}{justify-last}{\five{g'}\clef{bass}\key{2}\scorebar{maior}\five{d}\key{0}\clef{treble}\scorebar{minima}\five{g'}}
+\column{52mm}{}{\five{g'}\clef{bass}\key{2}\five{d}\key{0}\clef{alto}\five{c'}}
+% 11. after the last note, with and without a bar
+\column{170mm}{}{\key{-1}\s{g'}\clef{bass}\key{0}}
+\column{170mm}{}{\s{g'}\scorebar{finalis}\clef{bass}\key{-2}}
+% 13. inside a group and inside a melisma
+\column{170mm}{}{\utqueantnote[id=a,neume=p]{g'}\utqueantnote[neume=p]{a'}\clef{bass}\utqueantnote[neume=p]{c}\utqueantnote[neume=q]{d}\utqueantnote[neume=q]{e}%
+  \key{-2}\utqueantnote[neume=r]{d}\utqueantnote[neume=r]{es}\clef{treble}\utqueantnote[neume=s]{g'}\utqueantnote[id=z,neume=s]{a'}\utqueantsyllable[note=a,last=z]{a}\s{g'}}
+\column{40mm}{}{\utqueantnote[id=a,neume=p]{d''}\utqueantnote[neume=p]{c''}\utqueantnote[neume=q]{b'}\clef{bass}\utqueantnote[neume=q]{d}\utqueantnote[neume=r]{c}\utqueantnote[neume=r]{d}%
+  \key{-2}\utqueantnote[neume=r]{d}\utqueantnote[neume=r]{es}\clef{treble}\utqueantnote[neume=s]{g'}\utqueantnote[id=z,neume=s]{a'}\utqueantsyllable[note=a,last=z]{a}\s{g'}}
+% 15 and 16. a group cut at a change
+\newcommand\g[1]{\utqueantnote[neume=p]{#1}}
+\column{42mm}{justify-last}{\g{g'}\g{a'}\g{g'}\g{a'}\g{g'}\g{f'}\g{g'}\g{a'}\key{4}\g{a'}\g{b'}\g{a'}\g{b'}\g{a'}\g{b'}\g{a'}\g{b'}\g{a'}}
+\column{38mm}{justify-last,melisma-slur=above}{\g{e''}\g{d''}\g{e''}\g{d''}\g{e''}\g{d''}\g{e''}\g{d''}\clef{treble_8}\g{e'}\g{d'}\g{e'}\g{d'}\g{e'}\g{d'}\g{e'}\g{d'}\g{e'}}
+% 17. marks and lyrics near the signs
+\column{170mm}{lyric-centering=syllable}{\clef{bass}\s{d}\clef{treble}\scorebar[above=non ora,below=non ora]{maior}\key{5}\s{ais'}\s{b'}\clef{treble_8}\syl{Quemadmodum}{b}\s{ais}}
+\end{document}

@@ -9,6 +9,7 @@
 local bars = require("utqueant.bars")
 local pitch = require("utqueant.pitch")
 local keys = require("utqueant.keys")
+local changes = require("utqueant.changes")
 local spacing = require("utqueant.spacing")
 local breaking = require("utqueant.breaking")
 local slur = require("utqueant.slur")
@@ -22,6 +23,13 @@ M.defaults = {
   -- one; line_right is only for a line that ends without a visible bar.
   clef_left = 0.5, clef_right = 2, line_right = 1,
   key_left = 0.5, key_gap = 0.1,
+  -- Clef and key changes, from ink to ink too: from a small clef to the note or
+  -- bar after it, and the same inside a group; from a bar to a signature; from a
+  -- signature to the music; from the last note to a courtesy sign when no bar
+  -- comes between; and from a sign that ends the line to the end of the staff.
+  -- Elsewhere the distance before a sign is that of the note or bar after it.
+  clef_change_right = 1, clef_change_neume = 0.7, bar_key = 1, key_change_right = 2,
+  courtesy_left = 2, sign_end = 0.5,
   -- Distances between notes, from ink to ink, accidentals included. The gaps
   -- are those of the model edition (decision A33); the pads and the room around
   -- bars are initial values. Gaps and pads must both grow from the inside of a
@@ -83,7 +91,56 @@ local function build_prefix(staff, font, d)
   for i, sign in ipairs(keys.signature(staff.key, staff.clef)) do
     edge = add(accidentals[sign.alter], edge + (i == 1 and d.key_left or d.key_gap), sign.y, "key", "the key signature")
   end
-  return { glyphs = glyphs, edge = edge, start = edge + d.clef_right }
+  return { glyphs = glyphs, edge = edge, starts = { staff = edge + d.clef_right } }
+end
+
+-- The signs of a change, from left to right: a small clef, a signature or both.
+-- x, x1 and x2 count from the left edge of the first one. Returns them and
+-- their width, or nil if there are none.
+local function change_signs(change, clef, key, font, d)
+  local signs, edge = {}, 0
+  local function add(name, scale, y, role, label, id)
+    local box = font:box(name)
+    local size = scale or 1
+    signs[#signs + 1] = {
+      name = name, scale = scale, x = edge - box.left * size, y = y, role = role, label = label, id = id,
+      x1 = edge, x2 = edge + (box.right - box.left) * size, top = y + box.top * size, bottom = y + box.bottom * size,
+    }
+    edge = signs[#signs].x2
+  end
+  if clef then
+    local info = pitch.clefs[clef]
+    local name, scale = font:small_clef(info.glyph)
+    add(name, scale, info.line, "clef-change", "a clef change", change.clef_id)
+  end
+  if key then
+    for i, sign in ipairs(keys.change(change.old_key, key, change.in_clef)) do
+      if edge > 0 then edge = edge + (i == 1 and d.key_left or d.key_gap) end
+      add(accidentals[sign.alter], nil, sign.y, "key-change", "a key change", change.key_id)
+    end
+  end
+  if edge > 0 then return signs, edge end
+end
+
+-- Put signs with their first edge at x, relative to the origin of a column or
+-- to the end of the line.
+local function add_signs(list, signs, x)
+  for _, sign in ipairs(signs) do
+    local placed = setmetatable({ x = sign.x + x, x1 = sign.x1 + x, x2 = sign.x2 + x }, { __index = sign })
+    list[#list + 1] = placed
+  end
+end
+
+-- The change before a note: its signs, when the note does not begin the line,
+-- with their width up to the ink of the note, and the courtesy signs that end the
+-- line before it, with the room they add there. inside: it divides a group.
+local function change_before(change, options, inside)
+  local d = options.metrics
+  local signs, width = change_signs(change, change.clef, change.key, options.font, d)
+  local gap = change.key and d.key_change_right or inside and d.clef_change_neume or d.clef_change_right
+  local courtesy = {}
+  add_signs(courtesy, signs, -d.sign_end - width)
+  return signs, width + gap, courtesy, d.courtesy_left - d.line_right + width + d.sign_end
 end
 
 -- signs: alteration to print before each pitch, from keys.signs
@@ -124,8 +181,15 @@ end
 -- syllable in any stanza, { first, last = columns, groups = how many, named }.
 -- Without separators or names the notes are one group, whatever bars divide them.
 local function build_columns(voice, options)
-  local d, font, clef = options.metrics, options.font, voice.staff.clef
+  local d, font = options.metrics, options.font
   local columns, melismas, melisma = {}, {}, nil
+  local states, carried, trailing = changes.resolve(voice.events, voice.staff.clef, voice.staff.key)
+  local prefixes = {} -- what begins a line, by clef and key
+  local function prefix_for(state)
+    local name = state.clef .. " " .. state.key
+    prefixes[name] = prefixes[name] or build_prefix(state, font, d)
+    return prefixes[name]
+  end
   local signs = keys.signs(voice.events, voice.staff.key)
   local function hyphen_room(stanza)
     local hyphen = options.hyphens[stanza]
@@ -134,6 +198,7 @@ local function build_columns(voice, options)
   local continues = {} -- per stanza: the previous syllable's word goes on
   local open = {}      -- per stanza: event index where the current syllable ends
   for _, event in ipairs(voice.events) do
+    if event.kind == "clef" or event.kind == "key" then goto continue end -- see states and carried
     local previous = columns[#columns]
     local column
     if event.kind == "note" then
@@ -143,7 +208,7 @@ local function build_columns(voice, options)
       if #event.pitches > 1 then
         return nil, { origin = event.origin, message = "chords are not supported yet when mode=free" }
       end
-      column = note_column(event, signs[event], font, clef, d)
+      column = note_column(event, signs[event], font, states[event].clef, d)
       local same_syllable, starts_word = false, true
       for stanza, last in pairs(open) do
         if event.index <= last then same_syllable = true end
@@ -178,7 +243,17 @@ local function build_columns(voice, options)
         and previous ~= nil and previous.kind == "note" and previous.event.role ~= "recite" and event.role ~= "recite"
       local pad = d[column.link.pad]
       if previous and previous.kind == "bar" then pad = d.bar_pad end
-      column.lanes.staff = { left = column.left, right = column.half, pad = pad }
+      local own_left = column.left
+      if carried[event] then
+        local list, room
+        list, room, previous.courtesy, previous.ending = change_before(carried[event], options, link == "neume" and previous.kind == "note")
+        column.signs = {}
+        add_signs(column.signs, list, -own_left - room)
+        column.left = own_left + room
+      elseif previous and previous.keyed then
+        pad = d.key_change_right
+      end
+      column.lanes.staff = { left = column.left, first = own_left, right = column.half, pad = pad }
       for stanza, syllable in pairs(event.syllables or {}) do
         local left, right = syllable_extent(syllable, column, options)
         column.lanes[stanza] = {
@@ -212,6 +287,24 @@ local function build_columns(voice, options)
         column.right = column.left
         bar.left, bar.right = -column.left, column.right
         bar.from, bar.to = 2 + box.bottom, 2 + box.top
+      end
+      if carried[event] then -- the clef before the bar, the signature after it
+        local change = carried[event]
+        column.signs = {}
+        local list, room = change_signs(change, change.clef, nil, font, d)
+        if list then
+          add_signs(column.signs, list, -column.left - d.clef_change_right - room)
+          column.left = column.left + d.clef_change_right + room
+        end
+        list, room = change_signs(change, nil, change.key, font, d)
+        if list then
+          add_signs(column.signs, list, column.right + d.bar_key)
+          column.right = column.right + d.bar_key + room
+          column.ending, column.keyed = d.sign_end, true
+        end
+      end
+      if previous and previous.keyed then -- an invisible bar hides nothing of the signature before it
+        column.ending, column.keyed = previous.ending, true
       end
       column.lanes.staff = { left = column.left, right = column.right, pad = previous and previous.kind == "bar" and d.neume_pad or d.bar_pad }
       column.gap = d.bar_before
@@ -249,11 +342,19 @@ local function build_columns(voice, options)
     end
     column.gap = column.gap or 0
     local left = column.left -- with its accidental, which must not hide the space before it
-    if previous and previous.kind == "note" and column.link == links.neume then
+    if previous and previous.kind == "note" and column.link == links.neume and not column.signs then
       left = column.half -- a group stays tight: only the pad comes before its accidentals
     end
     column.body = previous and previous.right + left or 0
+    column.prefix = prefix_for(states[event])
+    column.starts = column.prefix.starts
     columns[#columns + 1] = column
+    ::continue::
+  end
+  if trailing then -- as at a line break
+    local last = columns[#columns]
+    local _
+    _, _, last.courtesy, last.ending = change_before(trailing, options)
   end
 
   for k, column in ipairs(columns) do
@@ -302,12 +403,14 @@ local function recentre_bars(columns, first, last, xs, width, justified)
       local before, after = columns[k - 1], columns[k + 1]
       if k == last then
         if justified then
-          local edge = column.reach
+          local edge = math.max(column.reach, (column.room or 0) + (column.ending or 0))
           for lane, extent in pairs(column.lanes) do edge = math.max(edge, extent.right) end
           xs[k] = math.max(xs[k], width - edge)
         end
       elseif k > first and before.kind == "note" and after.kind == "note" then
         local middle = (xs[k - 1] + before.half + xs[k + 1] - after.half) / 2
+        -- a bar is centred together with the signs of a change around it
+        if column.signs then middle = middle + (column.left - column.right) / 2 end
         if low <= high then
           xs[k] = math.min(math.max(middle, low), high)
           column.centred = math.abs(xs[k] - middle) < 1e-9
@@ -341,17 +444,47 @@ local function draw_bar(list, column, x)
   end
 end
 
+-- The signs of the changes around the column k of a line, with their places. At
+-- the end of the line they are courtesy signs; those before the first note are
+-- not needed, because the line begins with the new clef and signature.
+local function signs_at(columns, k, first, last, x, width)
+  local found, column = {}, columns[k]
+  if column.signs and (k > first or column.kind == "bar") then add_signs(found, column.signs, x) end
+  if column.kind == "bar" and #found > 0 then
+    local ends = true -- only invisible bars may follow it
+    for after = k + 1, last do ends = ends and columns[after].kind == "bar" end
+    for _, sign in ipairs(found) do sign.courtesy = ends or nil end
+  end
+  if k == last and column.courtesy then
+    local before = #found
+    add_signs(found, column.courtesy, width)
+    for i = before + 1, #found do found[i].courtesy = true end
+  end
+  return found
+end
+
 -- One slur, or the part of one on this line, from the column `from` to the
 -- column `to`. side: 1 above the notes, -1 below them. Everything here is
 -- measured away from the notes, so that both sides follow the same rules.
 local function fit_slur(columns, from, to, xs, width, side, cut_left, cut_right, shape, options)
+  local line = options.line
   local d, font = options.metrics, options.font
   local extension, thickness = font.defaults.legerLineExtension, font.defaults.legerLineThickness / 2
   local obstacles, highest = {}, -math.huge
   local first, last -- the columns of the first and last notes
   local tops = {}
+  local courtesy = -math.huge -- the highest courtesy sign after the last note
   for k = from, to do
     local column, x = columns[k], xs[k]
+    for _, sign in ipairs(signs_at(columns, k, line.first, line.last, x, width)) do
+      local size = sign.scale or 1
+      for _, step in ipairs(font:outline(sign.name, side)) do
+        obstacles[#obstacles + 1] = {
+          x1 = sign.x + step.x1 * size, x2 = sign.x + step.x2 * size, top = side * sign.y + step.top * size,
+        }
+      end
+      if sign.courtesy and sign.x1 > x then courtesy = math.max(courtesy, side > 0 and sign.top or -sign.bottom) end
+    end
     if column.kind == "note" then
       first, last = first or k, k
       local position = column.positions[1]
@@ -364,9 +497,9 @@ local function fit_slur(columns, from, to, xs, width, side, cut_left, cut_right,
       end
       add(column.glyph, x - column.half - column.box.left)
       if math.abs(y) >= 3 then -- the outermost ledger line
-        local line = (y > 0 and math.floor(y) or -3) + thickness
-        obstacles[#obstacles + 1] = { x1 = x - column.half - extension, x2 = x + column.half + extension, top = line }
-        top = math.max(top, line)
+        local ledger = (y > 0 and math.floor(y) or -3) + thickness
+        obstacles[#obstacles + 1] = { x1 = x - column.half - extension, x2 = x + column.half + extension, top = ledger }
+        top = math.max(top, ledger)
       end
       local sign = column.accidentals[1]
       if sign then add(sign.name, x + sign.x) end
@@ -383,6 +516,8 @@ local function fit_slur(columns, from, to, xs, width, side, cut_left, cut_right,
     right = { x = width, top = (tops[last] + highest) / 2 + d.slur_cut, cut = true }
     -- a bar at the end of the line is under the end of the slur
     if last < to and #obstacles > 0 then right.top = math.max(right.top, obstacles[#obstacles].top) end
+    -- it ends beyond the courtesy signs, and does not fall to the note after them
+    right.top = math.max(right.top, courtesy)
   end
   local curve = slur.fit(left, right, obstacles, shape)
   if side < 0 then curve = slur.mirror(curve) end
@@ -451,6 +586,14 @@ local function draw_system(columns, first, last, xs, width, options, stanzas)
   end
   for k = first, last do
     local column, x = columns[k], xs[k]
+    for _, sign in ipairs(signs_at(columns, k, first, last, x, width)) do
+      list[#list + 1] = {
+        op = "glyph", name = sign.name, scale = sign.scale, x = sign.x, y = sign.y,
+        role = sign.role, id = sign.id, courtesy = sign.courtesy,
+      }
+      top, bottom = math.max(top, sign.top), math.min(bottom, sign.bottom)
+      objects[#objects + 1] = { name = sign.label, x1 = sign.x1, x2 = sign.x2, top = sign.top, bottom = sign.bottom }
+    end
     if column.kind == "note" then
       for i, y in ipairs(column.positions) do
         local head_top, head_bottom = y + column.box.top, y + column.box.bottom
@@ -657,11 +800,8 @@ function M.score(score, options)
   end
   options.stanza_extents = extents
 
-  local d = options.metrics
-  options.prefix = build_prefix(voice.staff, options.font, d)
-  local starts = { staff = options.prefix.start }
   local lines, column, needed = breaking.choose(columns, {
-    target = options.width, starts = starts, ragged_last = options.ragged_last,
+    target = options.width, ragged_last = options.ragged_last,
   })
   if not lines then
     return nil, {
@@ -674,7 +814,8 @@ function M.score(score, options)
   local systems = {}
   for i, line in ipairs(lines) do
     local first, last = line[1], line[2]
-    local s = 1
+    local s, starts = 1, columns[first].starts
+    options.prefix, options.line = columns[first].prefix, { first = first, last = last }
     local xs, width = spacing.place(columns, first, last, s, starts)
     local justified = true
     if i == #lines and options.ragged_last ~= false and width <= options.width then

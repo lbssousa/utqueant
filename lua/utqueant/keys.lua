@@ -52,6 +52,15 @@ function M.signature(key, clef)
   return signs
 end
 
+-- The signs that announce a new key: its signature or, when it has none, a
+-- natural for each sign of the old one.
+function M.change(old, new, clef)
+  if new ~= 0 then return M.signature(new, clef) end
+  local signs = M.signature(old, clef)
+  for _, sign in ipairs(signs) do sign.alter = 0 end
+  return signs
+end
+
 -- What the signature does to a note, by its diatonic step: -1, 0 or 1.
 function M.alteration(key, step)
   for i = 1, math.abs(key) do
@@ -60,7 +69,8 @@ function M.alteration(key, step)
   return 0
 end
 
--- Which notes show a sign. events: those of one voice, in order. Returns, per
+-- Which notes show a sign. events: those of one voice, in order; key: the one
+-- in force before them, up to the first event that changes it. Returns, per
 -- note event, { [index of the pitch] = alteration to print }, 0 for a natural.
 -- In chant an accidental applies only to its own note (decision A22), so each
 -- note is compared with the signature alone. The rule of measured music belongs
@@ -68,7 +78,9 @@ end
 function M.signs(events, key)
   local shown = {}
   for _, event in ipairs(events) do
-    if event.kind == "note" then
+    if event.kind == "key" then
+      key = event.key
+    elseif event.kind == "note" then
       local signs = {}
       for i, pitch in ipairs(event.pitches) do
         if pitch.alter ~= M.alteration(key, pitch.step) then signs[i] = pitch.alter end
