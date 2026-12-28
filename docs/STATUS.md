@@ -35,7 +35,8 @@
 | `0469884` | Repeat bars (A40), with variants at line breaks, `affinity` and `ink-center`; corpus piece 13 |
 | `1e15286` | Signs of the Gregorio fonts (A41): `†` and `*` as lyric elements attached to bars, `\utqueantsign`, common height of marks above the staff, bars in the middle of their notes and after recited texts |
 | `4dc793f` | Alternative text for scores (A42, `d79b998`), joined with A41 |
-| The commit after `4dc793f` | No line has only bars (A43) |
+| `dbc5848` | No line has only bars (A43) |
+| The commit after `dbc5848` | Automatic tests on GitHub; criterion of phase 1 without four-line staves (A44) |
 
 ## Review notes
 
@@ -53,14 +54,14 @@ A43 was approved in its first round, with two minor findings that the coordinato
 
 ## In progress: end of phase 1
 
-Next is the check of the criterion in the [plan](PLAN.md). Everything in it has tests except **four-line staves**: `bars.lua` computes the ends of the bars for them, with unit tests, but `layout.lua` engraves only five lines (the number is fixed in several places) and no setting asks for four. The maintainer has to decide between engraving them now and taking them out of the criterion of phase 1.
+The maintainer took four-line staves out of the criterion of phase 1 (A44). Every other point of the criterion in the [plan](PLAN.md) has a test in the suite. What is left is the first run of the automatic tests below, and then the move.
 
-The worktree `../utqueant-alternative-text` and the branch `alternative-text` are in use for the automatic tests below. Tell the maintainer before removing them; `build/review/a42*` there has the trials of the reviews and should be copied to `build/review/` here first.
+The worktree `../utqueant-alternative-text` and the branch `alternative-text` are no longer needed. Tell the maintainer before removing them; `build/review/a42*` there has the trials of the reviews and should be copied to `build/review/` here first.
 
 ## Remote repository
 
 Created on 2026-12-27 at the maintainer's request, before the end of phase 1: <https://github.com/lbssousa/utqueant>, with the branch `main`. The maintainer made it **public** on the same day. The maintainer authorised pushing `main` after each commit that the reviewer approved. Nothing else is published without asking.
-**In progress, in parallel:** automatic tests with GitHub Actions, asked for by the maintainer on the same day. They are developed in the worktree `../utqueant-alternative-text`, uncommitted, from `4dc793f`: one job with Nix and one in the container. Then review, commit, push, and a look at the first run.
+**Automatic tests:** `.github/workflows/tests.yml` runs the suite with Nix and in the container on every push to `main` and every pull request, and an ARM job that may fail. Approved in one review round, with two minor findings corrected. Look at the runs with `gh run list`.
 
 ## Planned: move to another computer
 

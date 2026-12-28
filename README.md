@@ -1,5 +1,7 @@
 # UtQueant
 
+[![Tests](https://github.com/lbssousa/utqueant/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/lbssousa/utqueant/actions/workflows/tests.yml)
+
 **Modern music notation for LuaLaTeX, at home with chant**
 
 Modern music engraving inside LuaLaTeX, with the care GregorioTeX gives to square notation: syllables centred on their vowels, bars of any size, and symbols aligned with them.
@@ -87,6 +89,8 @@ docker run --rm -v "$PWD:/work" -w /work utqueant-dev just test
 ```
 
 With rootless Podman, add `--userns=keep-id:uid=1000,gid=1000 --user 1000` to `podman run`, so that the files in `build/` belong to you. On SELinux systems, write the volume as `"$PWD:/work:Z"`.
+
+GitHub runs the full suite in both environments, with these commands, on every push to `main` and every pull request. [Contributing](CONTRIBUTING.md) has the details.
 
 ## Documentation
 
