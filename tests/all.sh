@@ -111,6 +111,58 @@ report() { # also with an output directory, where the report must go too
   texlua tests/integration/report.lua build/output/report-elsewhere.utqgeom.json
 }
 
+alternative() { # untagged or tagged; two runs, for the limits of the figures
+  metadata=
+  if [ "$1" = tagged ]; then metadata='\DocumentMetadata{tagging=on,lang=en,uncompress}'; fi
+  for settings in alt= artifact; do
+    job="alternative-$1-${settings%=}"
+    printf '%s\\def\\variant{%s}\\input{integration/alternative.tex}\n' "$metadata" "$settings" >"build/$job.tex"
+    tests/tex.sh "build/$job.tex"
+    tests/tex.sh "build/$job.tex"
+  done
+  texlua tests/integration/alternative.lua "build/alternative-$1-alt.pdf" "build/alternative-$1-artifact.pdf" "$1"
+}
+
+alternative_columns() {
+  rm -f build/alternative-columns.aux
+  tests/tex.sh tests/integration/alternative-columns.tex
+  # the limits are not known in the first run, and then there are none
+  if grep -a -q '/BBox' build/alternative-columns.pdf; then echo "limits in the first run"; exit 1; fi
+  tests/tex.sh tests/integration/alternative-columns.tex
+  texlua tests/integration/alternative.lua build/alternative-columns.pdf build/alternative-columns.pdf columns
+}
+
+alternative_traces() { # untagged or tagged
+  job="alternative-traces-$1"
+  definition=
+  if [ "$1" = tagged ]; then definition='\def\tagged{}'; fi
+  printf '%s\\input{integration/alternative-traces.tex}\n' "$definition" >"build/$job.tex"
+  tests/tex.sh "build/$job.tex"
+  if grep -a '^TRACE' "build/$job.log"; then exit 1; fi
+  pdftotext -layout "build/$job.pdf" "build/$job.txt"
+  texlua tests/integration/alternative-traces.lua "build/$job" "$1"
+}
+
+alternative_old() { # a LaTeX that has tagging, but not every command for it
+  job=alternative-old
+  for command in tag_suspend:n tag_struct_gput:ene property_if_recorded_p:e; do
+    printf '\\def\\missing{%s}\\input{integration/alternative-old.tex}\n' "$command" >"build/$job.tex"
+    tests/tex.sh "build/$job.tex"
+    grep -q 'too old to tag the scores' "build/$job.log" || { echo "no warning without $command"; exit 1; }
+  done
+  echo "alternative texts: an old LaTeX gives a warning"
+}
+
+alternative_places() {
+  tests/tex.sh tests/integration/alternative-places.tex
+  if grep -A3 'tagpdf Warning: Parent-Child' build/alternative-places.log; then exit 1; fi
+  # eleven figures; the score where tagging is suspended has none
+  count=$(grep -a -c '/S /Figure' build/alternative-places.pdf)
+  [ "$count" = 11 ] || { echo "$count figures instead of 11"; exit 1; }
+  if grep -a -q '/Span <</Alt' build/alternative-places.pdf; then echo "a mark for untagged documents"; exit 1; fi
+  echo "alternative texts: eleven places in a tagged document"
+}
+
 errors() { tests/integration/errors.sh; }
 
 if [ $# -gt 0 ]; then "$@"; exit; fi
@@ -134,6 +186,11 @@ if [ $# -gt 0 ]; then "$@"; exit; fi
   echo "repeats Leland"
   echo "ends Bravura"
   echo "ends Leland"
+  echo "alternative untagged"
+  echo "alternative tagged"
+  echo "alternative_traces untagged"
+  echo "alternative_traces tagged"
+  printf '%s\n' alternative_columns alternative_places alternative_old
   printf '%s\n' unit widths engraving equivalence determinism places slides report errors
 } | xargs -P 4 -I{} sh -c '
   name=$(echo "{}" | tr " " -)

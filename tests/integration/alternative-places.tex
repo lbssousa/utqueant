@@ -1,0 +1,25 @@
+% A tagged document with a score in every place that LaTeX can tag today.
+\DocumentMetadata{tagging=on,lang=en,uncompress}
+\documentclass{article}
+\usepackage{fontspec}\setmainfont{EB Garamond}
+\usepackage{multicol,xcolor,utqueant}
+\newcommand\phrase{\begin{utqueant}
+  \syl{Glo-}{g'} \syl{\textcolor{red}{ri}-}{a' b'} \syl{a}{a'} \scorebar[above=†]{minima} \syl{Pa-}{g'} \syl{tri}{a'} \scorebar{finalis}
+\end{utqueant}}
+\begin{document}
+On the page.
+\phrase
+In a footnote.\footnote{The same phrase: \phrase}
+\begin{minipage}{.45\textwidth}\phrase\end{minipage}\hfill
+\begin{minipage}{.45\textwidth}\phrase\end{minipage}
+\begin{multicols}{2}\phrase\phrase\end{multicols}
+\begin{itemize}\item A list.\phrase\end{itemize}
+\begin{quote}\phrase\end{quote}
+\begin{figure}\phrase\caption{A float}\end{figure}
+% what a syllable contains is not tagged apart
+\begin{center}\begin{utqueant}\syl{a\begin{picture}(1,1)\put(0,0){b}\end{picture}}{g'}\end{utqueant}\end{center}
+\begin{tabular}{p{6cm}}\phrase\end{tabular}
+
+\SuspendTagging{here}\phrase\ResumeTagging{here}
+After the scores.
+\end{document}

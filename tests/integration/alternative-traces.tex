@@ -1,0 +1,57 @@
+% A score leaves nothing behind: the same text, commands and alternative texts
+% before and after it. \tagged is defined for a tagged document.
+\ifdefined\tagged\DocumentMetadata{tagging=on,lang=en,uncompress}\fi
+\documentclass{article}
+\pdfvariable compresslevel=0 \pdfvariable objcompresslevel=0
+\usepackage{fontspec}\setmainfont{EB Garamond}
+\usepackage{xcolor,utqueant}
+% The names whose meaning changed for the rest of the document. Those that LaTeX's
+% programming layer uses to work, which have __ in them, do not count, except for
+% the ones that say what a command means in plain text.
+\directlua{
+  function snapshot()
+    local meanings = {}
+    for _, name in ipairs(tex.hashtokens()) do
+      local t = token.create(name)
+      if t then meanings[name] = t.cmdname .. " " .. tostring(t.mode) end
+    end
+    return meanings
+  end
+  function compare(label)
+    local now = snapshot()
+    for name, meaning in pairs(now) do
+      local private = name:find("__", 1, true) and not name:find("__text_", 1, true)
+      % regular expressions are slow, and a score without alt does not need them
+      private = private and not (label == "a plain score" and name:find("_regex_", 1, true))
+      if not (before[name] == meaning or private or name == "font@name" or name == "reserved@a") then
+        texio.write_nl("log", "TRACE of " .. label .. ": " .. name)
+      end
+    end
+    before = now
+  end
+}
+\ExplSyntaxOn
+\NewDocumentCommand \probe { m }
+  {
+    \iow_log:e { PROBE~ \text_purify:n { \textdagger \textemdash \dag \S \P \dots \MakeUppercase {a} \textcolor {red} {b} \TeX } }
+    \MakeUppercase { Psalm~ \MakeLowercase {IV}~ a }~ \MakeLowercase { Psalm~ \MakeUppercase {iv}~ A } \par
+    \lua_now:n { compare("#1") }
+  }
+\ExplSyntaxOff
+\newcommand\other{\begin{picture}[alt={A \textdagger{} \textemdash{} \textsection{} b}](1,1)\put(0,0){x}\end{picture}\par}
+\begin{document}
+\directlua{before = snapshot()}
+\probe{the test itself}
+\directlua{before = snapshot()}
+\begin{utqueant}\syl{a}{g'}\end{utqueant}
+\probe{a plain score}
+\begin{utqueant}[alt={\MakeUppercase{a} \textdagger \dag \S \P \textcolor{red}{x}\footnote{no}}]\syl{a}{g'}\end{utqueant}
+\probe{a score with alt}
+\begin{utqueant}[artifact]\syl{a}{g'}\end{utqueant}
+\probe{a score without a text}
+% The alt of LaTeX itself, only in a tagged document, before and after a score. It
+% leaves traces of its own, and a score after it still has the right text.
+\ifdefined\tagged\other\fi
+\begin{utqueant}[alt={After \MakeUppercase{caps} \MakeLowercase{LOW} \P\textparagraph\textdollar\textdagger}]\syl{a}{g'}\end{utqueant}
+\ifdefined\tagged\other\fi
+\end{document}

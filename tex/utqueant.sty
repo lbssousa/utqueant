@@ -38,6 +38,10 @@
 \box_new:N \l__utqueant_system_box
 \int_new:N \l__utqueant_systems_int
 
+\tl_new:N \l__utqueant_alt_tl
+\tl_new:N \l__utqueant_alt_prefix_tl
+\bool_new:N \l__utqueant_artifact_bool
+
 \keys_define:nn { utqueant }
   {
     music-font        .tl_set:N   = \l__utqueant_music_font_tl,
@@ -76,6 +80,11 @@
     render            .initial:n  = true,
     geometry          .bool_set:N = \l__utqueant_geometry_bool,
     geometry          .initial:n  = false,
+    alt               .tl_set:N   = \l__utqueant_alt_tl,
+    alt-prefix        .tl_set:N   = \l__utqueant_alt_prefix_tl,
+    alt-prefix        .initial:n  = Musical~score,
+    artifact          .bool_set:N = \l__utqueant_artifact_bool,
+    artifact          .initial:n  = false,
   }
 
 \NewDocumentCommand \utqueantsetup { m } { \keys_set:nn { utqueant } { #1 } }
@@ -284,6 +293,251 @@
       }
   }
 
+% ---- alternative text ---------------------------------------------------
+
+% In a tagged document, a score is one Figure with the text. Without tagging,
+% marked content has the text. A score with the key artifact has none.
+\bool_new:N \g__utqueant_tagged_bool
+\bool_new:N \g__utqueant_figures_bool
+\bool_new:N \l__utqueant_figure_bool
+\bool_new:N \l__utqueant_limits_bool
+\dim_new:N \l__utqueant_left_dim
+\dim_new:N \l__utqueant_bottom_dim
+\dim_new:N \l__utqueant_right_dim
+\dim_new:N \l__utqueant_top_dim
+\int_new:N \g__utqueant_figure_int
+
+\msg_new:nnn { utqueant } { old-tagging }
+  { This~LaTeX~is~too~old~to~tag~the~scores;~they~have~no~alternative~text. }
+
+% Tagging may also be suspended where the score is, and then nothing is marked.
+% The oldest LaTeX that the package accepts lacks some of the commands.
+\hook_gput_code:nnn { begindocument/end } { utqueant }
+  {
+    \cs_if_exist:NT \tag_if_active:T
+      {
+        \tag_if_active:T
+          {
+            \bool_gset_true:N \g__utqueant_tagged_bool
+            \bool_lazy_all:nTF
+              {
+                { \cs_if_exist_p:N \tag_suspend:n }
+                { \cs_if_exist_p:N \tag_resume:n }
+                { \cs_if_exist_p:N \tag_mc_reset_box:N }
+                { \cs_if_exist_p:N \tag_mc_end_push: }
+                { \cs_if_exist_p:N \tag_mc_begin_pop:n }
+                { \cs_if_exist_p:N \tag_struct_gput:ene }
+                { \cs_if_exist_p:N \property_record:nn }
+                { \cs_if_exist_p:N \property_ref:een }
+                { \cs_if_exist_p:N \property_if_recorded_p:e }
+              }
+              { \bool_gset_true:N \g__utqueant_figures_bool }
+              { \msg_warning:nn { utqueant } { old-tagging } }
+          }
+      }
+  }
+
+% The texts are typeset first and placed later: nothing in them is tagged.
+\cs_new_protected:Npn \__utqueant_tagging_off:
+  {
+    \bool_if:NT \g__utqueant_figures_bool
+      {
+        \tag_if_active:T
+          {
+            \bool_set_true:N \l__utqueant_figure_bool
+            \tag_suspend:n { utqueant }
+          }
+      }
+  }
+\cs_new_protected:Npn \__utqueant_tagging_on:
+  { \bool_if:NT \l__utqueant_figure_bool { \tag_resume:n { utqueant } } }
+
+% Plain characters from what the user gave. LaTeX's own command for the alt of
+% \includegraphics, \pdf_purify:nN, is not used, nor \text_declare_...: they create
+% variables that stay after the group, and then \MakeUppercase and the symbols lose
+% their meaning in the rest of the document. If another package or LaTeX itself did
+% that before, only a command with another name still works here.
+\cs_new_protected:Npn \__utqueant_purify:N #1
+  {
+    \tl_if_empty:NF #1
+      {
+        \group_begin:
+          \clist_map_inline:nn { MakeUppercase , MakeLowercase , textparagraph , textdollar }
+            {
+              \str_if_in:NnT #1 {##1} % the replacement is slow
+                { \regex_replace_all:nnN { \c{##1} } { \c{__utqueant_plain_##1:w} } #1 }
+            }
+          \__utqueant_purify_setup:
+          \str_set:Ne #1 { \exp_args:NV \text_purify:n #1 }
+        \exp_args:NNNV \group_end: \str_set:Nn #1 #1
+      }
+  }
+
+% What the commands mean in plain text. Everything is set with \cs_set..., so that
+% it ends with the group.
+\NewExpandableDocumentCommand \__utqueant_plain_none:w { s o m } { }
+\NewExpandableDocumentCommand \__utqueant_plain_space:w { s m } { ~ }
+\NewExpandableDocumentCommand \__utqueant_plain_color:w { o m m } { #3 }
+\NewExpandableDocumentCommand \__utqueant_plain_MakeUppercase:w { o m } { \use:e { \text_uppercase:n {#2} } }
+\NewExpandableDocumentCommand \__utqueant_plain_MakeLowercase:w { o m } { \use:e { \text_lowercase:n {#2} } }
+\cs_new:Npn \__utqueant_plain_textdollar:w { \$ }
+\cs_new:Npe \__utqueant_plain_textparagraph:w { \codepoint_generate:nn { "B6 } { 12 } }
+% The definitions of all text symbols are made once, because every score uses them.
+\tl_new:N \g__utqueant_symbols_tl
+\cs_new:Npn \__utqueant_plain_symbols:Nn #1#2
+  {
+    \quark_if_recursion_tail_stop:N #1
+    \exp_not:n { \cs_set_nopar:Npn #1 } { \codepoint_generate:nn {#2} { 12 } }
+    \__utqueant_plain_symbols:Nn
+  }
+\cs_new_protected:Npn \__utqueant_purify_setup:
+  {
+    \tl_if_empty:NT \g__utqueant_symbols_tl
+      {
+        \tl_gset:Ne \g__utqueant_symbols_tl { \lua_now:n { utqueant.text_symbols() } }
+        \tl_gset:Ne \g__utqueant_symbols_tl
+          {
+            \exp_last_unbraced:NV \__utqueant_plain_symbols:Nn \g__utqueant_symbols_tl
+              \textasteriskcentered { `* } \P { "B6 } \q_recursion_tail { } \q_recursion_stop
+          }
+      }
+    \g__utqueant_symbols_tl
+    \cs_set:Npn \dag { \textdagger }
+    \cs_set:Npn \ddag { \textdaggerdbl }
+    \cs_set:Npn \S { \textsection }
+    \cs_set:Npn \copyright { \textcopyright }
+    \cs_set:Npn \pounds { \textsterling }
+    \cs_set:Npn \dots { \textellipsis }
+    \cs_set:Npn \ldots { \textellipsis }
+    \cs_set:Npn \TeX { TeX }
+    \cs_set:Npn \LaTeX { LaTeX }
+    \cs_set:Npn \quad { ~ }
+    \cs_set:Npn \qquad { ~ }
+    \cs_set_eq:NN \hspace \__utqueant_plain_space:w
+    \cs_set_eq:NN \footnote \__utqueant_plain_none:w
+    \cs_set_eq:NN \index \__utqueant_plain_none:w
+    \cs_set_eq:NN \color \__utqueant_plain_none:w
+    \cs_set_eq:NN \textcolor \__utqueant_plain_color:w
+    \cs_set_eq:NN \texorpdfstring \use_ii:nn
+    % for the commands of the user that contain them
+    \cs_set_eq:NN \MakeUppercase \__utqueant_plain_MakeUppercase:w
+    \cs_set_eq:NN \MakeLowercase \__utqueant_plain_MakeLowercase:w
+  }
+\cs_new_protected:Npn \__utqueant_alt_begin:
+  {
+    \bool_if:NF \l__utqueant_artifact_bool
+      {
+        \__utqueant_purify:N \l__utqueant_alt_tl
+        \__utqueant_purify:N \l__utqueant_alt_prefix_tl
+        \tl_set:Ne \l__utqueant_alt_tl
+          {
+            \lua_now:e
+              {
+                utqueant.alternative_text( \__utqueant_q:N \l__utqueant_alt_tl ,
+                  \__utqueant_q:N \l__utqueant_alt_prefix_tl )
+              }
+          }
+      }
+    \bool_if:NT \l__utqueant_figure_bool
+      {
+        \tag_mc_end_push:
+        \bool_if:NF \l__utqueant_artifact_bool
+          {
+            \tag_struct_begin:n { tag = Figure , alt = \l__utqueant_alt_tl }
+            \int_gincr:N \g__utqueant_figure_int
+            \bool_set_true:N \l__utqueant_limits_bool
+          }
+      }
+  }
+
+% #1: number of the system in the box. A structure may go on over the pages.
+\cs_new_protected:Npn \__utqueant_alt_system:n #1
+  {
+    \bool_if:NTF \l__utqueant_figure_bool
+      {
+        \bool_if:NTF \l__utqueant_artifact_bool
+          { \tag_mc_begin:n { artifact } }
+          {
+            \tag_mc_begin:n { }
+            \__utqueant_limits:n {#1}
+            \__utqueant_record_place:n {#1}
+          }
+        \tag_mc_reset_box:N \l__utqueant_system_box
+        \tag_mc_end:
+      }
+      {
+        \bool_lazy_or:nnF { \l__utqueant_artifact_bool } { \g__utqueant_tagged_bool }
+          {
+            \lua_now:e
+              {
+                utqueant.mark_content( #1 , \int_use:N \l__utqueant_system_box ,
+                  \__utqueant_q:N \l__utqueant_alt_tl )
+              }
+          }
+      }
+  }
+
+\cs_new_protected:Npn \__utqueant_alt_end:
+  {
+    \bool_if:NT \l__utqueant_figure_bool
+      {
+        \bool_if:NF \l__utqueant_artifact_bool
+          {
+            \bool_if:NT \l__utqueant_limits_bool { \__utqueant_bounding_box: }
+            \tag_struct_end:
+          }
+        \tag_mc_begin_pop:n { }
+      }
+  }
+
+% The place of a system goes to the aux file, from inside its own box, so that
+% the vertical list of the page stays the same.
+\cs_new:Npn \__utqueant_label:n #1 { utqueant . \int_use:N \g__utqueant_figure_int . #1 }
+\cs_if_exist:NT \property_record:nn % since LaTeX 2023-11-01
+  { \cs_generate_variant:Nn \property_record:nn { en } }
+\cs_new_protected:Npn \__utqueant_record_place:n #1
+  {
+    \hbox_set:Nn \l__utqueant_system_box
+      {
+        \tex_savepos:D
+        \property_record:en { \__utqueant_label:n {#1} } { xpos , ypos , abspage }
+        \box_use_drop:N \l__utqueant_system_box
+      }
+  }
+
+% The limits of a Figure, as for \includegraphics: a box around all its systems,
+% also in several columns. There are none when the places are not known yet, in
+% the first run, or when the systems are on different pages.
+\cs_new:Npn \__utqueant_place:nn #1#2 { \property_ref:een { \__utqueant_label:n {#1} } {#2} { 0 } }
+\cs_new_protected:Npn \__utqueant_limits:n #1
+  {
+    \bool_lazy_and:nnF
+      { \property_if_recorded_p:e { \__utqueant_label:n {#1} } }
+      { \str_if_eq_p:ee { \__utqueant_place:nn {#1} { abspage } } { \__utqueant_place:nn { 1 } { abspage } } }
+      { \bool_set_false:N \l__utqueant_limits_bool }
+    \__utqueant_limit:NNnn \l__utqueant_left_dim \dim_min:nn {#1} { \__utqueant_place:nn {#1} { xpos } sp }
+    \__utqueant_limit:NNnn \l__utqueant_bottom_dim \dim_min:nn {#1}
+      { \__utqueant_place:nn {#1} { ypos } sp - \box_dp:N \l__utqueant_system_box }
+    \__utqueant_limit:NNnn \l__utqueant_right_dim \dim_max:nn {#1}
+      { \__utqueant_place:nn {#1} { xpos } sp + \box_wd:N \l__utqueant_system_box }
+    \__utqueant_limit:NNnn \l__utqueant_top_dim \dim_max:nn {#1}
+      { \__utqueant_place:nn {#1} { ypos } sp + \box_ht:N \l__utqueant_system_box }
+  }
+\cs_new_protected:Npn \__utqueant_limit:NNnn #1#2#3#4
+  { \dim_set:Nn #1 { \int_compare:nNnTF {#3} = 1 {#4} { #2 {#1} {#4} } } }
+\cs_new_protected:Npn \__utqueant_bounding_box:
+  {
+    \tag_struct_gput:ene { \tag_get:n { struct_num } } { attribute }
+      {
+        /O /Layout /BBox~ [
+          \dim_to_decimal_in_bp:n { \l__utqueant_left_dim } \c_space_tl
+          \dim_to_decimal_in_bp:n { \l__utqueant_bottom_dim } \c_space_tl
+          \dim_to_decimal_in_bp:n { \l__utqueant_right_dim } \c_space_tl
+          \dim_to_decimal_in_bp:n { \l__utqueant_top_dim }
+        ]
+      }
+  }
+
 % ---- the environment ----------------------------------------------------
 
 \cs_new_protected:Npn \__utqueant_load_music_font:
@@ -306,6 +560,7 @@
   {
     \par
     \keys_set:nn { utqueant } {#1}
+    \__utqueant_tagging_off:
     \__utqueant_load_music_font:
     \lua_now:e
       {
@@ -348,6 +603,7 @@
               \dim_to_decimal_in_sp:n { \box_wd:N \l__utqueant_body_box } )
           }
       }
+    \__utqueant_tagging_on:
     \int_compare:nNnT \l__utqueant_systems_int > 0 { \__utqueant_place_systems: }
     \lua_now:n { utqueant.close() }
   }
@@ -355,10 +611,12 @@
 \cs_new_protected:Npn \__utqueant_place_systems:
   {
     \__utqueant_load_small_font:
+    \__utqueant_alt_begin:
     \skip_vertical:N \l__utqueant_system_skip
     \int_step_inline:nn \l__utqueant_systems_int
       {
         \lua_now:e { utqueant.fetch( ##1 , \int_use:N \l__utqueant_system_box ) }
+        \__utqueant_alt_system:n {##1}
         \int_compare:nNnT {##1} > 1
           {
             \tex_penalty:D 0 \scan_stop:
@@ -367,6 +625,7 @@
         \nointerlineskip
         \tex_moveright:D \@totalleftmargin \box_use_drop:N \l__utqueant_system_box
       }
+    \__utqueant_alt_end:
     \skip_vertical:N \l__utqueant_system_skip
   }
 

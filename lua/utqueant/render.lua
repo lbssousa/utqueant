@@ -85,4 +85,17 @@ function M.system(system, unit, music_font, small_font)
   return box
 end
 
+-- Marks the contents of a box with an alternative text, a PDF string. Only for
+-- documents without tagging: there the marks belong to tagpdf.
+function M.mark_content(box, text)
+  local function literal(data)
+    local n = node.new("whatsit", "pdf_literal")
+    n.mode, n.data = 1, data -- outside the text objects
+    return n
+  end
+  local first, last = literal("/Span <</Alt " .. text .. ">> BDC"), literal("EMC")
+  box.head = node.insert_before(box.head, box.head, first)
+  node.insert_after(box.head, node.tail(box.head), last)
+end
+
 return M

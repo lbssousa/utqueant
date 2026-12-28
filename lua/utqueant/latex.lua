@@ -9,6 +9,7 @@ local layout = require("utqueant.layout")
 local lyrics = require("utqueant.lyrics")
 local render = require("utqueant.render")
 local json = require("utqueant.json")
+local alternative = require("utqueant.alternative")
 
 local M = {}
 
@@ -204,6 +205,36 @@ end
 function M.fetch(index, register)
   tex.box[register] = render.system(systems[index], settings.unit, font.id(settings.music_font),
     settings.has_small and font.id(settings.small_font))
+end
+
+-- The alternative text goes back to TeX, which knows whether the document is
+-- tagged.
+function M.alternative_text(given, prefix)
+  tex.sprint(-2, alternative.text(score, given, prefix))
+end
+
+-- The symbols that LaTeX declares for Unicode fonts, such as \textdagger. Each is
+-- a \chardef with its encoding in the name: \TU\textdagger. TeX gets a list of
+-- \textdagger{code}. l3text knows the letters itself, such as \i, \ae and \ss, and
+-- must see their names to put an accent on them; all have one or two characters.
+function M.text_symbols()
+  local found = {}
+  for _, name in ipairs(tex.hashtokens()) do
+    local symbol = name:match("^TU\\(%a+)$")
+    local code = symbol and token.create(name)
+    if code and code.cmdname == "char_given" and #symbol > 2 then
+      found[#found + 1] = ("\\noexpand\\%s{%d}"):format(symbol, code.index)
+    end
+  end
+  table.sort(found) -- the same order in every run
+  tex.sprint(luatexbase.registernumber("catcodetable@latex"), table.concat(found))
+end
+
+-- The text belongs to the score, and each system is marked apart because pages
+-- may break between them. Only the first one has the text, so that it is read
+-- once; the others have an empty one.
+function M.mark_content(index, register, text)
+  render.mark_content(tex.box[register], alternative.pdf_string(index == 1 and text or ""))
 end
 
 function M.close()

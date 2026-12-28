@@ -49,6 +49,7 @@ lua/utqueant/
   slur.lua                  the curve of a slur
   spacing.lua breaking.lua  columns and line breaks
   layout.lua render.lua     positioned objects; TeX nodes
+  alternative.lua           alternative text for screen readers
 data/                       vowel rules per language
 examples/corpus/            test pieces
 tests/ benchmarks/          automatic tests and measurements

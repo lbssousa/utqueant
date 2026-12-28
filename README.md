@@ -21,7 +21,19 @@ Modern music engraving inside LuaLaTeX, with the care GregorioTeX gives to squar
 \end{document}
 ```
 
-Compile with `lualatex`. No shell escape, external program or second run is needed. More examples are in [`examples/corpus`](examples/corpus).
+Compile with `lualatex`. No shell escape or external program is needed, and no second run, except in a [tagged document](#accessibility). More examples are in [`examples/corpus`](examples/corpus).
+
+### Accessibility
+
+Each score has an alternative text for screen readers. By default it has the lyrics, here `Musical score: Gloria Patri`. You can write a better one:
+
+```latex
+\DocumentMetadata{tagging=on, lang=en}  % before \documentclass
+...
+\begin{utqueant}[alt={Gloria Patri, first half, on a test melody}]
+```
+
+Use a tagged document, as above: without tagging, a reader may ignore the text. A tagged document needs a second run, for the place of each score on the page. `alt-prefix=Partitura` changes the first words of the automatic text, and `artifact` leaves a score without any. The lyrics can still be copied and searched. See [section 2.5](docs/SPECIFICATION.md#25-alternative-text) of the specification.
 
 ## Mission
 

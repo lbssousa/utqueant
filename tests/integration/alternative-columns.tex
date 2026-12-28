@@ -1,0 +1,19 @@
+% A tagged score in two columns of one page, and one inside a paragraph structure.
+\DocumentMetadata{tagging=on,lang=en,uncompress}
+\documentclass[twocolumn]{article}
+\usepackage[paperwidth=150mm,paperheight=90mm,margin=10mm]{geometry}
+\usepackage{fontspec}\setmainfont{EB Garamond}
+\usepackage[geometry]{utqueant}
+\newcommand\phrase{\syl{Ky-}{g' a'} \syl{ri-}{a' b'} \syl{e}{a'} \scorebar{maior}}
+\pagestyle{empty}
+\begin{document}
+\vspace*{30mm}
+\begin{utqueant}[alt=Split]\phrase\phrase\phrase\phrase\phrase\phrase\phrase\end{utqueant}
+\clearpage
+% the marked content that is open before the score goes on after it
+\tagstructbegin{tag=P}\tagmcbegin{tag=P}
+\hbox{before}
+\begin{utqueant}[alt=Inside]\syl{a}{g'}\end{utqueant}
+\hbox{after}
+\tagmcend\tagstructend
+\end{document}

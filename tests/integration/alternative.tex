@@ -1,0 +1,60 @@
+% Alternative texts. The caller defines \variant (settings for every score)
+% and, for a tagged document, gives \DocumentMetadata first.
+\documentclass{article}
+\pdfvariable compresslevel=0 \pdfvariable objcompresslevel=0
+\usepackage[paperwidth=110mm,paperheight=70mm,margin=10mm]{geometry}
+\usepackage{fontspec}\setmainfont{EB Garamond}
+\newfontfamily\harfbuzz{EB Garamond}[Renderer=HarfBuzz]
+\newfontfamily\private{Bravura}
+\usepackage{xcolor}
+\usepackage[geometry,system-skip=10pt]{utqueant}
+\expandafter\utqueantsetup\expandafter{\variant}
+\pagestyle{empty}\raggedbottom
+\begin{document}
+% the automatic text joins the syllables of each word, also under a melisma
+\begin{utqueant}
+  \syl{\textcolor{red}{Gló}-}{g'} \syl{}{a'} \syl{ri-}{a' b'} \syl{a}{a'} \scorebar[above=†]{minima} \syl{P[a]-}{g'} \syl{tri}{a'}
+\end{utqueant}
+% the rule shows the distances after one score and before the next
+\hrule height 1pt
+% with spaces, a ligature, a box and an asterisk inside a syllable
+\begin{utqueant}[alt-prefix=Partitura]
+  \syl{℣. \textit{Di}xit \raisebox{0pt}{Dóminus} fi-}{g'} \syl{at (*)}{g'}
+\end{utqueant}
+\newpage
+% shaped letters in boxes, a private character and a discretionary
+\newcommand\inboxes{\syl{\mbox{offi}ci-}{g'} \syl{um \mbox{\textsc{Dóminus}} x{\private\symbol{"E050}}\mbox{\private\symbol{"E050}} a\discretionary{-}{}{b}c}{g'}}
+\begin{utqueant}\inboxes\end{utqueant}
+\begin{utqueant}[lyric-font=\harfbuzz]\inboxes\end{utqueant}
+% two stanzas
+\begin{utqueant}
+  \utqueantnote[id=a]{g'} \utqueantnote[id=b]{a'}
+  \utqueantsyllable[note=a]{Tu} \utqueantsyllable[note=b]{es}
+  \utqueantsyllable[note=a,stanza=2]{Pe-} \utqueantsyllable[note=b,stanza=2]{trus}
+\end{utqueant}
+% no lyrics
+\begin{utqueant}\utqueantnote{g'}\end{utqueant}
+% the user's own text, with commands and characters that are special in TeX or PDF
+\begin{utqueant}[alt={A \textbf{test}, 100\% (é \'e ℣ 𝄞) \textbackslash\ \& \# \{x\}~\LaTeX\footnote[3]{no}\index{no},
+  \textcolor[rgb]{1,0,0}{red} \color{red}red \MakeUppercase{caps}\hspace{1cm}\dag\ddag\S\P\dots\ \textdagger\ \textemdash\ it\textquoteright s
+  \guillemotleft x\guillemotright\ \textasteriskcentered\ \textbar}]
+  \syl{a}{g'}
+\end{utqueant}
+% letters that are commands, alone and under an accent; case in the user's own command
+\newcommand\up{\MakeUppercase{gloria}}
+\newcommand\low{\MakeLowercase{PATRI}}
+\begin{utqueant}[alt={Mar\'{\i}a \'\i\ \"{\i} \^{\j} \i\j\ae\o\ss\oe\ \'\ae\'{\o}\=\i\v{\j} \up{} \low}]
+  \syl{a}{g'}
+\end{utqueant}
+% this one has no text in any variant, not even its own
+\begin{utqueant}[artifact,alt=none]\syl{nihil}{g'}\end{utqueant}
+\newcommand\phrase{\syl{Ky-}{g' a'} \syl{ri-}{a' b'} \syl{e}{a'} \scorebar{maior}}
+% two systems on a page, the second one shorter
+\newpage
+\begin{utqueant}[alt=Two]\phrase\phrase\phrase\phrase\end{utqueant}
+% several systems on two pages
+\newpage
+\begin{utqueant}[alt=Long]
+  \phrase\phrase\phrase\phrase\phrase\phrase\phrase\phrase\phrase\phrase
+\end{utqueant}
+\end{document}

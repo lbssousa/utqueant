@@ -13,8 +13,61 @@ local vowels = require("utqueant.vowels")
 local M = {}
 
 local glyph_id, glue_id, kern_id = node.id("glyph"), node.id("glue"), node.id("kern")
+local disc_id, hlist_id, vlist_id = node.id("disc"), node.id("hlist"), node.id("vlist")
 local attribute
 local captured
+
+-- UTF-16 in hexadecimal digits, as fonts give it, to UTF-8.
+local function utf16_text(hex)
+  local out, high = {}, nil
+  for unit in hex:gmatch("%x%x%x%x") do
+    unit = tonumber(unit, 16)
+    if unit >= 0xD800 and unit < 0xDC00 then
+      high = unit
+    else
+      if high then unit, high = 0x10000 + ((high - 0xD800) << 10) + unit - 0xDC00, nil end
+      out[#out + 1] = utf8.char(unit)
+    end
+  end
+  return table.concat(out)
+end
+
+-- The characters that a glyph stands for. Those of the text are not shaped yet
+-- when it is read, but those of a box inside it are. Then HarfBuzz leaves the
+-- characters of each cluster with its first glyph, and with the other renderer
+-- the font knows them.
+local function glyph_text(n)
+  local properties = node.getproperty(n)
+  local info = properties and properties.glyph_info
+  if type(info) == "string" then return info end
+  local data = font.getfont(n.font) or font.fonts[n.font]
+  local char = data and data.characters and data.characters[n.char]
+  local unicode = char and char.tounicode
+  if type(unicode) == "string" and #unicode % 4 == 0 and unicode:match("^%x+$") then
+    return utf16_text(unicode)
+  end
+  return n.char < 0x110000 and utf8.char(n.char) or ""
+end
+
+-- The text of a list, for the alternative text of the score. Characters from the
+-- private areas mean nothing there; some fonts say U+FFFD for them.
+local function plain_text(head)
+  local out = {}
+  for n in node.traverse(head) do
+    if n.id == glyph_id then
+      for _, code in utf8.codes(glyph_text(n)) do
+        if code < 0xE000 or code > 0xF8FF and code < 0xF0000 and code ~= 0xFFFD then out[#out + 1] = utf8.char(code) end
+      end
+    elseif n.id == glue_id then
+      if n.width > 0 then out[#out + 1] = " " end
+    elseif n.id == disc_id then
+      if n.replace then out[#out + 1] = plain_text(n.replace) end
+    elseif n.id == hlist_id or n.id == vlist_id then
+      if n.head then out[#out + 1] = plain_text(n.head) end
+    end
+  end
+  return table.concat(out)
+end
 
 -- Number the glyphs; remove [ ] around a manual centre and a final hyphen,
 -- which only says that the word continues.
@@ -51,6 +104,7 @@ local function number_characters(head)
     end
   end
   captured.chars, captured.first, captured.last = list, first, last
+  captured.plain = plain_text(head)
   return head
 end
 
@@ -142,6 +196,7 @@ function M.finish(register, unit, language)
   local source = {}
   for i, c in ipairs(captured.chars) do source[i] = utf8.char(c.char) end
   text.source = table.concat(source)
+  text.plain = captured.plain or ""
   if captured.lyric and #source > 0 then
     local first, last = captured.first, captured.last
     text.rule = "manual"

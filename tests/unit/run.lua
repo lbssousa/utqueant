@@ -2560,4 +2560,46 @@ do
   end
 end
 
+-- alternative texts
+do
+  local alternative = require("utqueant.alternative")
+  local function sung(stanzas)
+    local score = model.new {}
+    for i = 1, 4 do score:add_note { id = "n" .. i, text = "g'" } end
+    for stanza, syllables in ipairs(stanzas) do
+      for i, plain in ipairs(syllables) do
+        local continues = plain:sub(-1) == "-"
+        score:add_syllable { note = "n" .. i, stanza = stanza, text = { plain = plain:gsub("%-$", ""), continues = continues } }
+      end
+    end
+    return function(given, prefix) return alternative.text(score, given or "", prefix or "") end
+  end
+  T.equal(sung { { "Ky-", "", "ri-", "e" } }(), "Musical score: Kyrie", "a word with an empty syllable")
+  T.equal(sung { { " a ", "b  c", "d-" } }("", "Score"), "Score: a b c d", "spaces in an alternative text")
+  T.equal(sung { { "a-", "b", "c" }, {}, { "d", "e" } }(), "Musical score: 1. ab c 3. d e", "stanzas")
+  T.equal(sung { { "1. a" }, { "2. b" } }(), "Musical score: 1. a 2. b", "stanzas with their own numbers")
+  T.equal(sung {}(), "Musical score", "no lyrics")
+  T.equal(sung { { "a" } }("", "Part :"), "Part : a", "a prefix with its own colon")
+  T.equal(sung {}("", "Part :"), "Part", "a prefix with a colon and no lyrics")
+  T.equal(sung {}("", ":"), "Musical score", "a prefix with only a colon")
+  T.equal(sung { { "a" } }("", " :"), "Musical score: a", "a prefix with only a colon, and lyrics")
+  T.equal(sung { { "a" } }("", "Score (organ)"), "Score (organ): a", "a prefix that ends with a bracket")
+  T.equal(sung { { "fi-", "at (*)", "* ij.", "†" } }(), "Musical score: fiat ij.", "daggers and asterisks")
+  T.equal(sung { { "me-", "o,*", "**", "∗a" } }(), "Musical score: meo, a", "asterisks next to other text")
+  T.equal(sung { { "a-", "*", "b", "?" } }(), "Musical score: a b ?", "an asterisk ends a word")
+  -- the text of a bar, once bars have syllables too
+  do
+    local score = model.new {}
+    for i, plain in ipairs { "Do", "† ij.", "mi" } do
+      local event = i == 2 and score:add_bar { type = "minima" } or score:add_note { text = "g'" }
+      event.syllables = { { text = { plain = plain } } }
+    end
+    score.stanzas = 1
+    T.equal(alternative.text(score, "", ""), "Musical score: Do ij. mi", "the text of a bar")
+  end
+  T.equal(sung { { "a" } }("  my\n text "), "my text", "the text of the user")
+  T.equal(alternative.pdf_string("é)\\𝄞"), "<FEFF00E90029005CD834DD1E>", "PDF string")
+  T.equal(alternative.pdf_string(""), "<FEFF>", "empty PDF string")
+end
+
 T.finish("unit")

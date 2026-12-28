@@ -200,8 +200,57 @@ Validity of accidentals:
 | `justify-last` | `true`, `false` | `false` |
 | `geometry` | writes `.utqgeom.json`, next to the other output files, with the scores that ask for it | `false` |
 | `render` | `false` reads and checks without engraving | `true` |
+| `alt` | the alternative text of the score; empty for an automatic one. See section 2.5 | empty |
+| `alt-prefix` | how the automatic text begins | `Musical score` |
+| `artifact` | `true` leaves the score without alternative text | `false` |
 
 They can be given to the package, to `\utqueantsetup`, to `\utqueantscore` or to one environment. The most local one wins.
+
+### 2.5 Alternative text
+
+**[D]** Every engraved score has an alternative text, which a screen reader can read instead of the loose signs of the music font (A42). The rules marked [D] are those of the decision; the others are **[P]**, still to be confirmed.
+
+```latex
+\begin{utqueant}[alt={Gloria Patri, first half, on a test melody}]
+```
+
+**Settings**
+
+- **[P]** `alt` and `artifact` are the names that LaTeX uses in `\includegraphics`. A text with a comma or a bracket goes in braces. It is for one score: given to `\utqueantsetup`, it would be the same for all.
+- **[P]** `artifact` says that the score is decoration, or that the text around it already describes it. It has no text, and a tagged document leaves it out of its structure. It wins over `alt`: a score with both has no text.
+
+**Automatic text**
+
+- **[D]** Without `alt`, a score has an automatic text by default: a prefix and the lyrics, as in `Musical score: Gloria Patri`. **[P]** The syllables of each word are joined. Several stanzas are numbered, unless the lyrics begin with a number: `Musical score: 1. Tu es 2. Petrus`.
+- **[D]** `†` and `*` are left out, as a reader would say "dagger" and "asterisk". **[P]** So is a word that has only punctuation besides them: `* ij.` gives `ij.`, and `fiat (*)` gives `fiat`. The text looks at the characters and not at how they are typeset, so the star of `\mbox{*}` is left out too. The notes and the marks on bars are not in the text either.
+- **[D]** A score without lyrics has only `Musical score`, without a warning.
+- **[D]** `alt-prefix` changes the first words, as in `alt-prefix=Partitura`. They do not follow the language of the document. **[P]** An empty prefix, or one with only punctuation, gives the default one. A colon follows the prefix, unless it ends with punctuation of its own: `alt-prefix={Partition :}`.
+- **[P]** Only the punctuation of ASCII counts in these rules: `alt-prefix=Part…` gives `Part…: a`, and `«*»` leaves `«»`.
+- **[P]** Characters from the private area of a font mean nothing to a reader and are left out.
+
+**[P]** **Commands in `alt` and `alt-prefix`** are reduced to plain characters, in the same way with and without `\DocumentMetadata`:
+
+- Accents, the text symbols of LaTeX (`\textdagger`, `\dag`, `\S`, `\textemdash`, `\guillemotleft`...), `\MakeUppercase` and `\MakeLowercase` give their characters. One case command inside another has no effect: `\MakeUppercase{caps \MakeLowercase{LOW}}` gives `CAPS LOW`.
+- The font commands, `\color` and `\textcolor` leave only their text. Footnotes and `\index` are dropped.
+- Any other command may leave its arguments in the text, vanish or be an error. Type the characters themselves when in doubt.
+- A score leaves the meaning of all these commands as it was, in the text and in other alternative texts. For this reason it does not use the command that LaTeX has for `\includegraphics`, `\pdf_purify:nN`, which changes `\MakeUppercase` for the rest of the document. **Limit:** after an image with `alt` in a tagged document, a `\MakeUppercase` inside a command of the user no longer changes the letters in the `alt` of a score. Written directly in the `alt`, it does.
+
+The text is written in UTF-16, so no character is special in the PDF.
+
+**[P]** **In the PDF**
+
+| Document | What it has |
+|---|---|
+| Tagged, as with `\DocumentMetadata{tagging=on}` | One `Figure` for the score, with `Alt`. All systems belong to it, also on several pages, so the text is there once |
+| Not tagged | Each system is marked content, `/Span` with `/Alt`. The text is on the first system and the others have an empty one, because marked content cannot go from one page to the next |
+
+- A figure has its limits (`BBox`): one box around all its systems, also when they are in several columns, where it includes what is between them. It has none if the systems are on more than one page. The limits need a second run of LaTeX, which asks for it; the first run writes none.
+- The lyrics remain text in the page, so they can be copied and searched as before. This is why the text is `/Alt` and not `/ActualText`, which would replace them.
+- The page itself does not change: the same objects are in the same places with any of these settings.
+- Where tagging is suspended, a tagged document has no mark for the score. What a syllable contains is never tagged apart.
+- With a LaTeX that has tagging but is too old for this, the scores are not marked and there is a warning.
+- **Limit:** without tagging there is no structure, and a reader may ignore the marked content. Only a tagged document can be expected to be accessible.
+- **Limit:** the text has the language of the document, although the lyrics may be in another one.
 
 ## 3. Bars
 
@@ -489,7 +538,7 @@ At a line break:
 - **[3]** Bravura and Leland at 14, 18 and 22 pt; `memoir`, `beamer`, `multicols`, `minipage`, footnotes and GregorioTeX.
 - **[3]** Performance is measured with one page and with 50, five times each. The goal is 1 s per page of chant.
 - **[3]** Blind review with three pieces: a psalm with four stanzas, a transcription with every division, and an SATB piece with a slur across a break.
-- **[3]** Alternative text per score from phase 1 on.
+- **[3]** Alternative text per score from phase 1 on. **[P]** The tests read it in the PDF, with and without tagging, and check that the page is the same without it.
 
 ## 9. Decisions
 
@@ -539,6 +588,7 @@ On 2026-12-26, unless the decision has another date.
 | A38 | Clef and key changes (2026-12-27) | The signs and places of section 5.2. 2.0 between the last note and a courtesy sign without a bar; the full distance of section 5 before a clef within a line |
 | A39 | Changes at small divisions (2026-12-27) | A new clef follows the *virgula*, including at a line break. Leave 1.5 spaces between a *minima* or *minimis* and the new signature |
 | A40 | Repeat bars (2026-12-27) | One thick stroke in `repeat-both`. At a line break, a `repeat-start` leaves a single bar at the end of the line before it, unless another visible bar, except a *virgula*, ends that line; the courtesy signs go around the bar that ends the line, small divisions included. 2.0 between the clef or signature and a bar that opens the line. Within a line, a new clef and signature both before a `repeat-start` or `repeat-both`, but around a bar of full height before a `repeat-start`; around a `repeat-end`, the order of A38. At least 0.5 between a note and the dots after it. Section 3.3 has the details |
+| A42 | Alternative text (2026-12-27) | Every score has an automatic one by default, with the lyrics but without `†` and `*`. `alt-prefix` changes its first words, which do not follow the language of the document. Without lyrics it is only `Musical score`, without a warning. Section 2.5 has the details |
 | S1 | Notes | `{g'4}`: the number is the duration |
 | S2 | Syllables | `\utqueantsyl` is the shorthand, `\utqueantsyllable` the linked element |
 | S3 | Bar type | Mandatory argument: `{minima}` |
@@ -570,14 +620,14 @@ Tablature, percussion, chord diagrams, part extraction, MIDI, MusicXML and MEI, 
 
 ## 11. What works today
 
-**Engraved:** one free-rhythm voice on one staff, with its clef and key signature and their changes, neumatic groups with their slurs, phrasing slurs over long melismas, all chant divisions, `single`, `double` and `final` bars, repeat bars, marks on bars, several stanzas, vowel centring, hyphens, reciting notes, justification and global line breaking.
+**Engraved:** one free-rhythm voice on one staff, with its clef and key signature and their changes, neumatic groups with their slurs, phrasing slurs over long melismas, all chant divisions, `single`, `double` and `final` bars, repeat bars, marks on bars, several stanzas, vowel centring, hyphens, reciting notes, justification and global line breaking. Every score has an alternative text for screen readers (section 2.5).
 
 **Read and checked, but not engraved:** measured music, several staves, two voices per staff, chords and rests. Trying to engrave them is an error.
 
 **Not there yet:**
 
 - the preprocessor and any GABC input (phase 2a);
-- alternative text (phase 1);
+- the structure inside a score, such as its lyrics, in a tagged document (after 1.0);
 - volta brackets, *segno* and *coda*;
 - `bar-text-offset=flexible`, elisions with `~`, melisma extenders and *custos* (phase 2b);
 - slurs between syllables, liquescence, *quilisma* and other special note shapes;

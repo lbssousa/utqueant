@@ -1,0 +1,18 @@
+% Imitates a LaTeX with tagging that lacks one command, \missing.
+\documentclass{article}
+\usepackage{fontspec}\setmainfont{EB Garamond}
+\usepackage{utqueant}
+\ExplSyntaxOn
+\AddToHook { begindocument }
+  {
+    \prg_set_conditional:Npnn \tag_if_active: { p , T , TF , F } { \prg_return_true: }
+    \cs_set_protected:Npn \tag_mc_reset_box:N #1 { }
+    \cs_set_protected:Npn \tag_mc_end_push: { }
+    \cs_set_protected:Npn \tag_mc_begin_pop:n #1 { }
+    \cs_set_protected:Npn \tag_struct_gput:ene #1#2#3 { }
+    \cs_undefine:c { \missing }
+  }
+\ExplSyntaxOff
+\begin{document}
+\begin{utqueant}\syl{a}{g'}\end{utqueant}
+\end{document}
