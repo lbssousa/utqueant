@@ -612,6 +612,8 @@ UtQueant reads the font directly. It does not load `gregoriosyms`, which defines
 - **[3]** The *custos* is optional and omitted on the last line.
 - **[3]** TeX commands inside GABC are never executed. All special characters of imported text are neutralised, and a fixed table recognises the common liturgical symbols.
 - **[3]** Whatever is not supported, NABC included, goes to a report with file, line and column. Nothing is lost silently.
+- **[P]** Lines and columns start from 1. A column counts characters (code points of UTF-8), not bytes.
+- **[P]** Each entry of the report has a stable code and a severity. An `error` means that the source is malformed and its reading is a guess; a `warning`, that the reading is certain but something in it is ignored or suspicious.
 
 ## 7. Phases
 
@@ -740,7 +742,7 @@ Tablature, percussion, chord diagrams, part extraction, MIDI, MusicXML and MEI, 
 
 **Not there yet:**
 
-- the preprocessor and any GABC input (phase 2a);
+- the preprocessor and any GABC input (phase 2a). Only the reader of the syntax exists, as a Lua module that no command uses yet;
 - the structure inside a score, such as its lyrics, in a tagged document (after 1.0);
 - volta brackets, *segno* and *coda*;
 - `bar-text-offset=flexible`, elisions with `~`, melisma extenders and *custos* (phase 2b);

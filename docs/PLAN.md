@@ -47,6 +47,7 @@ lua/utqueant/
   lyrics.lua vowels.lua     text measurement and vowel rules
   bars.lua                  bar types and geometry
   signs.lua                 liturgical signs, and the place of their strokes
+  gabc.lua                  reader of the syntax of GABC
   slur.lua                  the curve of a slur
   spacing.lua breaking.lua  columns and line breaks
   layout.lua render.lua     positioned objects; TeX nodes
@@ -58,7 +59,7 @@ flake.nix nix/              Nix environment and font packages
 .devcontainer/              container environment for hosts without Nix
 ```
 
-Still to come: `gabc.lua`, `convert.lua` and `scripts/utqueant.lua` (phase 2a); `beam.lua` and `skyline.lua` (phase 3).
+Still to come: `convert.lua` and `scripts/utqueant.lua` (phase 2a); `beam.lua` and `skyline.lua` (phase 3).
 
 ## 5. Phase 0 results
 

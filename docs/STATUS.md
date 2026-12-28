@@ -1,6 +1,6 @@
 # Project status and handover
 
-> **Updated:** 2026-12-28, at the end of phase 1. Update this file at the end of every step, and before stopping for any reason.
+> **Updated:** 2026-12-28, at the start of phase 2a. Update this file at the end of every step, and before stopping for any reason.
 > It lets another session, with any AI tool, continue the work. The [specification](SPECIFICATION.md) has the rules and decisions; this file only says where the work stands.
 
 ## How to resume
@@ -13,7 +13,7 @@
 ## Working agreements with the maintainer
 
 - Chat in Brazilian Portuguese; every string in the project in English.
-- One local commit for each part that the reviewer approves. The maintainer has authorised these commits for phase 1. Nothing is pushed or published, and there is no remote.
+- One local commit for each part that the reviewer approves. The maintainer has authorised these commits, and pushing them to `main`, for phases 1 and 2a, with the suite passing. [Remote repository](#remote-repository) says what may be pushed.
 - Design choices belong to the maintainer. New rules start as **[P]** and become **[D]** when confirmed. When a choice is visual, show images.
 - If the usage limit comes near, stop the tasks and update this file.
 
@@ -52,24 +52,45 @@ A42 had two review rounds, a limited check and a review of the merge with A41, w
 
 A43 was approved in its first round, with two minor findings that the coordinator corrected as the reviewer had tried them.
 
+The GABC reader (part 1 of phase 2a) was approved in its second review round. The six findings, one of them important, were accepted and resolved; none was withdrawn or disputed. The suite passed in the container. Not run: the `gregorio` program itself, whose behaviour was read from its source.
+
 ## Phase 1 is complete
 
-Every point of its criterion in the [plan](PLAN.md) has a test in the suite; four-line staves left the criterion (A44). **Phase 2a has not started:** it waits for the maintainer to say on which computer the work goes on.
+Every point of its criterion in the [plan](PLAN.md) has a test in the suite; four-line staves left the criterion (A44).
+
+## In progress: phase 2a
+
+Started on 2026-12-28 on the maintainer's new computer. The parts, each with its own review:
+
+1. `lua/utqueant/gabc.lua`: the syntax of GABC, with the place of every element and a report of what is not supported. **Approved** on 2026-12-28.
+2. From the source to the model: pitches, clefs, bars, groups, lyrics, line breaks (`breaks=respect`). **With the developer.**
+3. `convert.lua` and `scripts/utqueant.lua`: `check` and `convert`.
+4. Direct inclusion with `\utqueantscore`, and the test that both ways give the same geometry.
+5. *Quilisma* as a zigzag sign (A32).
+
+**For part 2:** the reader keeps signs that are not engraved, such as braces, slurs and liquescence, without a diagnostic, so the mapping must report them. An element with `tex = true` still has raw TeX code in its text: drop or neutralise it, never print it.
+
+Decided by the maintainer on 2026-12-28, to be entered in the specification with part 2:
+
+- **Clef and octave:** by default a treble clef, where the C clef of GABC gives `c''` and the F clef gives `f'`.
+- **Signs not engraved yet** (*episema*, *mora*, *ictus*, liquescence, *oriscus*, *stropha*): an ordinary note, and a warning in the report with line and column.
+- **Neumatic groups:** `/`, `//` and a space divide a neume into groups. `!`, `/!` and `/0` do not.
+- **Accidentals:** one written in the melody is valid until the end of the word, the next bar or a natural, whichever comes first. A clef with a flat, such as `cb3`, gives a key signature of one flat.
+- **Repeated notes:** `gss` and `gsss` give two and three separate notes in one group, with its slur.
+- **Errors:** `convert` shows them all, writes nothing and keeps the last valid output. Warnings never stop it.
 
 ## Remote repository
 
 Created on 2026-12-27 at the maintainer's request, before the end of phase 1: <https://github.com/lbssousa/utqueant>, with the branch `main`. The maintainer made it **public** on the same day. The maintainer authorised pushing `main` after each commit that the reviewer approved. Nothing else is published without asking.
 **Automatic tests:** `.github/workflows/tests.yml` runs the suite with Nix and in the container on every push to `main` and every pull request, and an ARM job that may fail. Approved in one review round, with two minor findings corrected. Look at the runs with `gh run list`. The first run passed in all three jobs, ARM included, in less than 3 minutes.
 
-## Ready: move to another computer
+## Computer in use
 
-The repository is cloned from the remote. A fresh clone of `911600b` passed the full suite on the maintainer's computer. The local files listed at the end are in an archive, with instructions in Portuguese, in the folder `utqueant-transfer` next to this repository; it is not uploaded, and the maintainer copies it by hand.
-
-The worktree `../utqueant-alternative-text` and the local branch `alternative-text` are no longer needed: everything in them is in `main`, and the trials were copied to `build/review/`. They can be removed when the maintainer agrees.
+The work moved to another computer on 2026-12-28. The local files listed at the end were copied there. It has no Nix: the suite runs in the container with rootless Podman, as the README explains, and passed in full at `b073f05`.
 
 ## Queue
 
-1. **Phase 2a:** GABC reader, `check` and `convert`, *quilisma* as a zigzag sign (A32).
+1. **Phase 2a**, in progress: GABC reader, `check` and `convert`, *quilisma* as a zigzag sign (A32).
 2. **Phase 2b:** psalmody, as [designed](proposals/psalmody.md); *custos*, elisions, melisma extenders.
 3. Later phases are in the specification, section 7. The maintainer added phase 6, after version 1.0, on 2026-12-27: the chant in square notation, by a real integration with GregorioTeX, above organ staves in modern notation.
 
