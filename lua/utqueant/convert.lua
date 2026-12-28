@@ -90,7 +90,7 @@ end
 
 -- The fields of the elements that are keys, in the order in which they are written, and
 -- the one that is the argument
-local keys = { "id", "clef", "staff", "note", "last", "bar", "neume" }
+local keys = { "id", "clef", "staff", "note", "last", "bar", "shape", "neume" }
 local arguments = { note = "pitch", bar = "type", key = "key" }
 
 local function command(element)

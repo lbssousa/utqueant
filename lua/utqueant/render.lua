@@ -25,24 +25,37 @@ local function place(content, x, y)
   return before, after
 end
 
--- A filled shape between two Bézier curves, relative to the point x, y. No
--- operator here changes the graphics state, colour included.
-local function shape(outer, inner, x, y, unit)
+-- Coordinates x, y, x, y... for the PDF, relative to the point x, y.
+local function coordinates(list, x, y, unit)
   local bp = unit / 65536 * 72 / 72.27
-  local function points(list)
-    local out = {}
-    for i, value in ipairs(list) do
-      value = math.floor((value - (i % 2 == 1 and x or y)) * bp * 1000 + 0.5)
-      out[i] = ("%s%d.%03d"):format(value < 0 and "-" or "", math.abs(value) // 1000, math.abs(value) % 1000)
-    end
-    return table.concat(out, " ")
+  local out = {}
+  for i, value in ipairs(list) do
+    value = math.floor((value - (i % 2 == 1 and x or y)) * bp * 1000 + 0.5)
+    out[i] = ("%s%d.%03d"):format(value < 0 and "-" or "", math.abs(value) // 1000, math.abs(value) % 1000)
   end
-  local literal = node.new("whatsit", "pdf_literal")
-  literal.mode = 0 -- the current point is the origin
-  literal.data = ("%s m %s c %s l %s c h f"):format(
+  return table.concat(out, " ")
+end
+
+-- A filled shape. No operator here may change the graphics state, colour included.
+local function literal(data)
+  local n = node.new("whatsit", "pdf_literal")
+  n.mode, n.data = 0, data -- the current point is the origin
+  return n
+end
+
+-- The shape between two Bézier curves, relative to the point x, y.
+local function shape(outer, inner, x, y, unit)
+  local function points(list) return coordinates(list, x, y, unit) end
+  return literal(("%s m %s c %s l %s c h f"):format(
     points { outer[1], outer[2] }, points { table.unpack(outer, 3) }, points { inner[7], inner[8] },
-    points { inner[5], inner[6], inner[3], inner[4], inner[1], inner[2] })
-  return literal
+    points { inner[5], inner[6], inner[3], inner[4], inner[1], inner[2] }))
+end
+
+-- The shape with these corners.
+local function polygon(corners, x, y, unit)
+  local out = {}
+  for i = 1, #corners, 2 do out[#out + 1] = coordinates({ corners[i], corners[i + 1] }, x, y, unit) end
+  return literal(out[1] .. " m " .. table.concat(out, " l ", 2) .. " l h f")
 end
 
 -- unit: staff space in sp; music_font: font id; small_font: the one for the
@@ -65,6 +78,9 @@ function M.system(system, unit, music_font, small_font)
     elseif op.op == "curve" then
       content = shape(op.outer, op.inner, op.outer[1], op.outer[2], unit)
       x, y = sp(op.outer[1]), sp(op.outer[2])
+    elseif op.op == "polygon" then
+      content = polygon(op.points, op.x, op.y, unit)
+      x, y = sp(op.x), sp(op.y)
     else
       content = node.copy_list(op.text.box)
       x, y = sp(op.x), sp(op.y)

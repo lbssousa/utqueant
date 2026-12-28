@@ -1,6 +1,6 @@
 # UtQueant: specification
 
-> **Status:** draft 20, 2026-12-28. Phases 0 and 1 are implemented and phase 2a has begun; [section 11](#11-what-works-today) lists what works.
+> **Status:** draft 22, 2026-12-28. Phases 0 and 1 are implemented and phase 2a has begun; [section 11](#11-what-works-today) lists what works.
 > **Purpose:** the rules every part of the project follows. If another document disagrees, this one prevails.
 
 It consolidates three design plans, called alfa, beta and gama.
@@ -81,7 +81,7 @@ A `.gabc` file can also go straight to the package, which then makes the same La
 - The body, for its hash, is the whole file without the line of the hash itself, so any change is noticed.
 - Both hashes take every end of a line as LF. A program that changes only them, as Git can do, changes nothing. For a source with LF, the hash is that of the file itself.
 - The headers of the source are comments, one line each, as they are in the source. Those with TeX code that Gregorio gives to TeX are left out.
-- `\utqueantsource` has the format version, the SHA-256 of the source and its name. A package that does not know the format stops the score. The hash of the source is only here, and not also in a comment.
+- `\utqueantsource` has the format version, the SHA-256 of the source and its name. A package that does not know the format stops the score. **[P]** The number changes only when an older package would misread a file without an error. A new key, such as `shape=quilisma`, does not change it: an older package reports the key as an error and, if LaTeX goes on, engraves the note without it. The hash of the source is only here, and not also in a comment.
 - The name of the source is its path from the generated file, or only the file name if both have nothing in common but the root of the file system: an absolute path is never written. In `\utqueantsource`, a `\` comes before every character that could mean something to TeX.
 - The package looks for the source from the place of the generated file, without shell escape. If it is there and has another SHA-256, there is a warning; if it is not there, there is no message.
 - After `\utqueantsource`, the rest of the environment is read with the category codes of plain LaTeX, whatever `babel` or the document has made active. A user who edits the file can use macros there, but not shorthands such as `"a`.
@@ -158,7 +158,7 @@ utqueant convert kyrie.gabc -o kyrie.utq.tex --report kyrie.json
 |---|---|---|
 | `\utqueantstaff[...]` | `id`, `clef`, `key`, `origin` | |
 | `\utqueantvoice[...]` | `id`, `staff`, `origin` | |
-| `\utqueantnote[...]{g'}` | `id`, `voice`, `role`, `neume`, `origin` | |
+| `\utqueantnote[...]{g'}` | `id`, `voice`, `role`, `shape`, `neume`, `origin` | |
 | `\utqueantsyllable[...]{Glo-}` | `note`, `last`, `stanza`, `origin` | |
 | `\utqueantsyllable[...]{†}` | `bar`, `stanza`, `origin` | |
 | `\utqueantbar[...]{minima}` | `id`, `voice`, `span`, `origin` | |
@@ -223,6 +223,19 @@ Rules:
 - A group stays inside one syllable of every stanza. It is an error if a syllable begins after its first note, or ends (`last=`) before its last one. Notes without any syllable can form groups too.
 - All of this is also checked with `render=false`.
 - The JSON report gives the group of each note as `neume`, both in the model and in the engraved objects. Groups made with `/` get automatic names. Notes without a given group, such as those of a syllable without `/`, have no such field.
+
+**Quilisma.** **[D]** It is a zigzag drawn by UtQueant in the place of the head, the same with every music font (A54).
+
+```latex
+\utqueantnote[id=n2, shape=quilisma, neume=x]{a'}
+```
+
+- **[P]** `shape=` says how the note is drawn. `quilisma` is the only value; without the key the note has an ordinary head. Any other value is an error.
+- **[P]** It is an error on a reciting note, a rest or a chord, and in measured music, also with `render=false`. `\syl` has no form for it.
+- **[D]** The zigzag has four strokes: down, up, down and up. It ends with the stroke that goes up. **[P]** It is 1.75 staff spaces wide and 0.84 high, and each stroke measures 0.34 along the staff. Its middle is at the height of the note.
+- In everything else it is a note like any other. Its ink takes the place of that of the head for the distances, the ends of the lines, the ledger lines, the accidental, the centring of the vowel, bars, marks, lyrics and slurs.
+- **[P]** The JSON report has `shape` with the value `quilisma`, in the model and in the engraved object. This object keeps the role `note`, but is a `polygon` with its corners in `points`, and not a `glyph`. Other notes have no such field.
+- The alternative text does not mention it.
 
 **[P]** Key signatures:
 
@@ -590,7 +603,7 @@ UtQueant reads the font directly. It does not load `gregoriosyms`, which defines
 ## 5. Spacing and breaking
 
 - **[3]** Free chant is spaced by function: same neume, different neumes, syllables, words.
-- **[D]** In every free-rhythm score, with or without neumatic groups, these distances go from ink to ink, up to the accidental if there is one. A syllable without `/` counts as one group.
+- **[D]** In every free-rhythm score, with or without neumatic groups, these distances go from ink to ink, up to the accidental if there is one. The zigzag of a *quilisma* is ink like a head. A syllable without `/` counts as one group.
 - **[D]** The preferred distances are those of the [model edition](references/nova-organi-harmonia.md) (A33). **[P]** The minimums and the costs are initial values (check V5). Everything is in staff spaces, and ledger lines are not counted:
 
   | Between | Preferred | Minimum | Cost of a line break |
@@ -634,7 +647,7 @@ UtQueant reads the font directly. It does not load `gregoriosyms`, which defines
 - A single note has no slur, and neither has a reciting note. **[P]** A reciting note inside a group divides it: only the other notes, two or more together, have a slur.
 - The slur is above the notes (below them with `melisma-slur=above`), a filled curve with the thicknesses that the music font declares (`slurEndpointThickness` and `slurMidpointThickness`).
 - **[P]** It goes from the middle of the first head to the middle of the last, one arch with no other bend. Each end is 0.15 to 0.3 spaces above the head, or above the ledger lines under the staff. In a leap, the lower end may be up to 0.4 of the difference higher; when a high note or an accidental is next to an end, both may be up to 0.8 higher. Moving away from a staff line can add a little to both.
-- **[P]** The curve is designed for a white of 0.2 spaces to the heads, accidentals and ledger lines of its group, using the `cutOut*` anchors. The tests require at least 0.1 everywhere.
+- **[P]** The curve is designed for a white of 0.2 spaces to the heads, accidentals and ledger lines of its group, using the `cutOut*` anchors, and to the box around the zigzag of a *quilisma*. The tests require at least 0.1 everywhere.
 - **[P]** The ends and the top keep 0.28 spaces from the staff lines, measured to the middle of the stroke. This is strict for the ends and a preference for the top.
 - **[P]** A group cut by a line break has one part of the slur on each line. The first goes to the end of the staff. A line with a single note of the group has its part too. The slurs are not part of the ink that the room at the ends of a line is measured to.
 - **[D]** After a line break, the next part of a cut slur, of a group or a phrasing slur, begins 0.8 spaces after the clef or the signature.
@@ -730,7 +743,9 @@ One module gives the elements of section 2.2, for conversion and for direct incl
 
 - **[D]** `/`, `//` and a space divide a neume into groups; `!`, `/!` and `/0` do not (A46). **[P]** `/[n]` does if *n* is above 0. A line break, a clef, a bar and a new pair of parentheses also begin a group.
 - **[D]** `gss`, `gsss`, `gvv` and the like give that many separate notes in one group, with its slur (A48).
-- **[D]** Signs that are not engraved yet, such as the *episema*, the *mora*, the *ictus*, liquescence, the *oriscus* and the *stropha*, give an ordinary note and a warning (A49). The *quilisma* does too until its sign exists (A32), but its note is already marked as one.
+- **[D]** Signs that are not engraved yet, such as the *episema*, the *mora*, the *ictus*, liquescence, the *oriscus* and the *stropha*, give an ordinary note and a warning (A49).
+- **[D]** The *quilisma* gives a note with its zigzag (A54). **[P]** So does the *quilisma quadratum* (`W`), with an `info`. Another sign on the same note, such as an *episema*, keeps its warning.
+  - **[P]** A file converted before this sign existed has ordinary notes there and is still valid, and the number of its format is the same. To get the zigzag, convert the source again. The package does not ask for it, because the source has not changed.
 - **[P]** Notes without a text of their own belong to the melisma of the syllable before them, also after a bar, unless `†` or `*` came in between. The latter are notes without lyrics.
 
 **Bars, texts and lyrics**
@@ -870,6 +885,7 @@ On 2026-12-26, unless the decision has another date.
 | A51 | Versicle signs after a line break in a GABC source (2026-12-28) | A `℣.`, `℟.` or `A/.` alone, without notes, after a line break and before the next note goes to the start of the text of that note, on the new line. `†`, `*` and other texts stay on the line before, with a warning |
 | A52 | Line break at an invisible bar with a text (2026-12-28) | It costs the same as between two words, also in handwritten scores. Without a text the cost does not change |
 | A53 | Letters after a bar in a GABC source (2026-12-28) | A bar separates: letters without notes directly after a parenthesis with a bar, and with no later note in the word, are a text without notes and do not join the syllable before the bar |
+| A54 | Drawing of the *quilisma* (2026-12-28) | A zigzag drawn by UtQueant in the place of the note head, the same with every music font. Four strokes: down, up, down and up, so the last one goes up. Section 2.3 has its measures |
 | S1 | Notes | `{g'4}`: the number is the duration |
 | S2 | Syllables | `\utqueantsyl` is the shorthand, `\utqueantsyllable` the linked element |
 | S3 | Bar type | Mandatory argument: `{minima}` |
@@ -901,7 +917,7 @@ Tablature, percussion, chord diagrams, part extraction, MIDI, MusicXML and MEI, 
 
 ## 11. What works today
 
-**Engraved:** one free-rhythm voice on one staff, with its clef and key signature and their changes, neumatic groups with their slurs, phrasing slurs over long melismas, all chant divisions, `single`, `double` and `final` bars, repeat bars, marks on bars, texts of the lyrics under bars, liturgical signs from the Gregorio fonts, several stanzas, vowel centring, hyphens, reciting notes, justification, global line breaking and line breaks chosen by the user. Every score has an alternative text for screen readers (section 2.5).
+**Engraved:** one free-rhythm voice on one staff, with its clef and key signature and their changes, neumatic groups with their slurs, phrasing slurs over long melismas, the *quilisma*, all chant divisions, `single`, `double` and `final` bars, repeat bars, marks on bars, texts of the lyrics under bars, liturgical signs from the Gregorio fonts, several stanzas, vowel centring, hyphens, reciting notes, justification, global line breaking and line breaks chosen by the user. Every score has an alternative text for screen readers (section 2.5).
 
 **GABC files:** converted with `utqueant check` and `utqueant convert` (section 2.1), or included directly with `\utqueantscore` (section 6). The result has the elements of section 6.1.
 
@@ -912,7 +928,7 @@ Tablature, percussion, chord diagrams, part extraction, MIDI, MusicXML and MEI, 
 - the structure inside a score, such as its lyrics, in a tagged document (after 1.0);
 - volta brackets, *segno* and *coda*;
 - `bar-text-offset=flexible`, elisions with `~`, melisma extenders and *custos* (phase 2b);
-- slurs between syllables, liquescence, *quilisma* and other special note shapes;
+- slurs between syllables, liquescence and special note shapes other than the *quilisma*;
 - the parts of a psalm tone (phase 2b), for which there is an approved [design](proposals/psalmody.md);
 - a rare case at the end of a line: a wide mark or text on an earlier bar can decide the width of a line that ends with several bars. The last bar then goes to the margin, further from the signs before it than the 1.0 of section 3.3;
 - the font's own division of ligatures: only the estimate is implemented;

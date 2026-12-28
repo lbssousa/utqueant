@@ -30,6 +30,7 @@ Ported code keeps its credits.
 - **Our own layout instead of TeX's paragraphs.** Several staves need synchronised columns, and clefs, *custos* and hyphens depend on where the line breaks.
 - **One factor per line.** Each distance is a fixed part plus a gap multiplied by *s*, and minimum distances apply between any two columns. The width grows with *s*, so a single value justifies the line and no syllables can overlap.
 - **Bars as strokes.** SMuFL's `chantDivisio*` glyphs are meant for four lines: in Bravura, `chantDivisioMaxima` goes from −1.5 to +1.5.
+- **The *quilisma* as an outline.** The signs of the music fonts for it differ from one another or go beside a note, so UtQueant draws its own zigzag, in the place of the head.
 - **Vowels found in the shaped text.** A temporary callback numbers the characters before the font shaper runs. Afterwards the numbers tell which characters each glyph stands for, ligatures included.
 - **Pure Lua core.** Only `lyrics`, `render` and `latex` call the TeX API. The rest runs in `texlua` and is tested in a few seconds.
 

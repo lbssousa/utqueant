@@ -25,7 +25,7 @@
 --
 --   staff { id, clef, key }     key is a number, 0 without a signature
 --   voice { id, staff }
---   note { id, pitch, neume, quilisma }   pitch as in "bes'"; quilisma is true or nil
+--   note { id, pitch, neume, shape }   pitch as in "bes'"; shape is "quilisma" or nil
 --   bar { id, type }
 --   key { id, key }             a new signature
 --   break { id, justify }       justify is false for a line that is not stretched
@@ -74,7 +74,6 @@ M.codes = {
   ["no-music"] = { "error", "a score without notes, bars and texts, which the engine cannot engrave" },
   ["note-sign-ignored"] = { "warning", "an episema, a mora or another sign on a note or bar" },
   ["parentheses-ignored"] = { "warning", "an accidental in parentheses" },
-  ["quilisma-ignored"] = { "warning", "a quilisma" },
   ["second-clef"] = { "warning", "a second clef in the same place" },
   ["shape-ignored"] = { "warning", "a special note, such as an oriscus or a stropha" },
   ["shape-simplified"] = { "info", "a virga or another shape of an ordinary note" },
@@ -659,9 +658,11 @@ function Reader:read_note(item, text)
   self.notes = self.notes - 1 -- those that follow
   local step = self:step(item)
   local shape = item.shape
-  local quilisma = shape:find("^quilisma") and true or nil
+  local quilisma = shape:find("^quilisma") and "quilisma" or nil
   if quilisma then
-    self:report("quilisma-ignored", item, "the quilisma is engraved as an ordinary note")
+    if shape ~= "quilisma" then
+      self:report("shape-simplified", item, "the %s is engraved as a quilisma", (shape:gsub("%-", " ")))
+    end
   elseif not simple[shape] then
     self:report("shape-ignored", item, "the %s is engraved as %s", shape:gsub("%-", " "),
       repeated[shape] and repeated[shape] .. " ordinary notes" or "an ordinary note")
@@ -669,8 +670,8 @@ function Reader:read_note(item, text)
     self:report("shape-simplified", item, "the %s is engraved as %s", shape:gsub("%-", " "),
       repeated[shape] and repeated[shape] .. " ordinary notes" or "an ordinary note")
   end
-  self:read_form(item, "note")
-  if item.liquescence then self:report("liquescence-ignored", item, "the liquescent note is engraved as an ordinary one") end
+  self:read_form(item, quilisma or "note")
+  if item.liquescence then self:report("liquescence-ignored", item, "the liquescent %s is engraved as an ordinary one", quilisma or "note") end
   self:read_marks(item)
 
   local altered = self.altered[step]
@@ -679,7 +680,7 @@ function Reader:read_note(item, text)
   if text then self.lyric = { text = text.runs, continues = text.continues, origin = text.source, groups = {} } end
   if self.divided then self.group, self.divided = {}, false end
   for _ = 1, repeated[shape] or 1 do
-    local note = self:add_event("note", item, { pitch = pitch_name(step, alter), quilisma = quilisma, group = self.group })
+    local note = self:add_event("note", item, { pitch = pitch_name(step, alter), shape = quilisma, group = self.group })
     local lyric = self.lyric
     note.lyric = lyric
     if lyric then
@@ -830,7 +831,7 @@ function Reader:write_elements()
       local lyric, group = event.lyric, event.group
       -- the notes of a syllable are one group unless they have names
       if not lyric or #lyric.groups > 1 then group.name = group.name or name("g") end
-      add("note", event, { id = event.id, pitch = event.pitch, neume = group.name, quilisma = event.quilisma })
+      add("note", event, { id = event.id, pitch = event.pitch, neume = group.name, shape = event.shape })
       if lyric and event == lyric.last then
         add("syllable", lyric.origin, {
           note = lyric.first.id, last = lyric.last ~= lyric.first and lyric.last.id or nil,
@@ -914,7 +915,7 @@ end
 function M.feed(elements, score, typeset)
   for _, element in ipairs(elements) do
     local kind, t = element.kind, { origin = gabc.where(element) }
-    for _, field in ipairs { "id", "clef", "staff", "neume", "type", "note", "last", "bar", "stanza" } do t[field] = element[field] end
+    for _, field in ipairs { "id", "clef", "staff", "neume", "shape", "type", "note", "last", "bar", "stanza" } do t[field] = element[field] end
     if kind == "staff" then
       t.key = element.key
       score:add_staff(t)

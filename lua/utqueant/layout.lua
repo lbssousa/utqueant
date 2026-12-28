@@ -46,6 +46,9 @@ M.defaults = {
   recite_pad = 1, -- between a bar after a reciting note and the texts on both sides
   hyphen_pad = 0.12, word_pad = 0.9,
   accidental_gap = 0.2,
+  -- The zigzag of a quilisma (decision A54), drawn in the place of the head: the width
+  -- and the height of its ink, and the width of a stroke, measured along the staff.
+  quilisma_width = 1.75, quilisma_height = 0.84, quilisma_stroke = 0.34,
   mark_gap = 0.6, stack_gap = 0.35,
   lyric_gap = 0.7, stanza_gap = 0.25,
   -- Where a line break cuts a slur: the second part begins this far after the
@@ -147,13 +150,30 @@ local function change_before(change, options, inside)
   return signs, width + gap, courtesy, d.courtesy_left - d.line_right + width + d.sign_end
 end
 
+-- The zigzag of a quilisma, as x, y, x, y... around its centre: four strokes, down,
+-- up, down and up, joined in one outline. Returns also the box of its ink.
+local function quilisma(d)
+  local w, h, t = d.quilisma_width / 2, d.quilisma_height / 2, d.quilisma_stroke
+  local step = (2 * w - t) / 4 -- from one end of a stroke to the other
+  local notch = t * h / step -- from an edge to the corner where two strokes meet
+  local function at(k) return k * step - w end
+  return {
+    at(0), h, at(1), -h, at(1) + t, -h, at(2) + t / 2, h - notch, at(3), -h, at(3) + t, -h, w, h, -- below
+    at(4), h, at(3) + t / 2, notch - h, at(2) + t, h, at(2), h, at(1) + t / 2, notch - h, at(0) + t, h, -- and back
+  }, { left = -w, right = w, bottom = -h, top = h }
+end
+
 -- signs: alteration to print before each pitch, from keys.signs
 local function note_column(note, signs, font, clef, d)
-  local head = note.role == "recite" and "noteheadDoubleWhole" or "noteheadBlack"
-  local box = font:box(head)
+  local head, points, box = note.role == "recite" and "noteheadDoubleWhole" or "noteheadBlack", nil, nil
+  if note.shape == "quilisma" then
+    head, points, box = nil, quilisma(d)
+  else
+    box = font:box(head)
+  end
   local half = (box.right - box.left) / 2
   local column = {
-    kind = "note", event = note, glyph = head, half = half, box = box,
+    kind = "note", event = note, glyph = head, points = points, half = half, box = box, -- a glyph or an outline
     positions = {}, accidentals = {}, lanes = {},
   }
   local left = half
@@ -684,7 +704,11 @@ local function fit_slur(columns, from, to, xs, width, side, cut_left, cut_right,
           obstacles[#obstacles + 1] = { x1 = at + step.x1, x2 = at + step.x2, top = y + step.top }
         end
       end
-      add(column.glyph, x - column.half - column.box.left)
+      if column.glyph then
+        add(column.glyph, x - column.half - column.box.left)
+      else
+        obstacles[#obstacles + 1] = { x1 = x - column.half, x2 = x + column.half, top = top }
+      end
       if math.abs(y) >= 3 then -- the outermost ledger line
         local ledger = (y > 0 and math.floor(y) or -3) + thickness
         obstacles[#obstacles + 1] = { x1 = x - column.half - extension, x2 = x + column.half + extension, top = ledger }
@@ -888,11 +912,16 @@ local function draw_system(columns, first, last, xs, width, options, stanzas)
             top = y + box.top, bottom = y + box.bottom,
           }
         end
-        list[#list + 1] = {
+        local note = {
           op = "glyph", name = column.glyph, x = x - column.half - column.box.left, y = y,
-          role = "note", id = column.event.id, center = x,
+          role = "note", id = column.event.id, center = x, shape = column.event.shape,
           neume = column.event.neume and column.event.neume.name,
         }
+        if column.points then
+          note.op, note.x, note.points = "polygon", x - column.half, {}
+          for j, value in ipairs(column.points) do note.points[j] = value + (j % 2 == 1 and x or y) end
+        end
+        list[#list + 1] = note
       end
     else
       draw_bar(list, column, x)

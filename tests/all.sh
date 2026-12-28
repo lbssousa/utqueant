@@ -73,6 +73,13 @@ phrasing() { # font
   texlua tests/geometry/phrasing.lua "build/$job.pdf" "$1"
 }
 
+quilisma() { # font, size
+  job="quilisma-$1-$2"
+  printf '\\def\\musicfont{%s}\\def\\staffsize{%spt}\\input{geometry/quilisma.tex}\n' "$1" "$2" >"build/$job.tex"
+  tests/tex.sh "build/$job.tex"
+  texlua tests/geometry/quilisma.lua "build/$job.pdf" "$1" "$2"
+}
+
 changes() { # font
   job="changes-$1"
   printf '\\def\\musicfont{%s}\\input{geometry/changes.tex}\n' "$1" >"build/$job.tex"
@@ -290,7 +297,7 @@ if [ $# -gt 0 ]; then "$@"; exit; fi
 
 {
   for font in Bravura Leland; do
-    for size in 14 18 22; do echo "bars $font $size gregorio"; done
+    for size in 14 18 22; do echo "bars $font $size gregorio"; echo "quilisma $font $size"; done
   done
   echo "bars Bravura 18 compact"
   echo "keys Bravura"

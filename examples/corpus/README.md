@@ -1,6 +1,6 @@
 # Test corpus
 
-Thirteen pieces written by hand, used by the tests and, later, by the editing tests of decision A2.
+Fourteen pieces written by hand, used by the tests and, later, by the editing tests of decision A2.
 
 - **Melodies are not editorial sources.** Piece 01 was written from memory and has not been compared with an edition. The other melodies are test phrases.
 - **Texts** are traditional Latin texts in the public domain.
@@ -8,4 +8,5 @@ Thirteen pieces written by hand, used by the tests and, later, by the editing te
 - Piece 11 has melismas of several neumatic groups, three of them long enough for a phrasing slur. Its melody was written for the test and is not a transcription.
 - Piece 12 has clef and key changes with and without bars, one of them inside a melisma. Its melody was written for the test too.
 - Piece 13 has the three forms of repeat bars, one of them at a clef and key change. Its melody was written for the test too.
+- Piece 14 has notes with the zigzag of the *quilisma*, in groups with slurs and in a long melisma. Its melody was written for the test too.
 - Pieces 08 to 10 are measured. Phase 0 reads and checks them, but does not engrave them yet.

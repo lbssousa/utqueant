@@ -82,7 +82,9 @@ end
 -- { kind = "glyph", codes, x, y, width, size, font, name,
 -- glyph, colour } and { kind = "curve", outer,
 -- inner }, in drawing order. A curve is a filled shape between two Bézier
--- curves, both given from left to right as eight coordinates. items.leaks has
+-- curves, both given from left to right as eight coordinates. A filled shape with
+-- straight sides is { kind = "polygon", corners = { { x, y }, ... }, x1, x2, y1, y2 }.
+-- items.leaks has
 -- the operators that change the state for the rest of the page: those outside
 -- every q ... Q, except for the moves of the origin.
 local function read_page(stream, fonts, page)
@@ -103,6 +105,15 @@ local function read_page(stream, fonts, page)
       end
     end
     items[#items + 1] = { kind = "curve", page = page, outer = edges[1], inner = edges[2], operators = path.operators }
+  end
+  local function polygon()
+    local item = { kind = "polygon", page = page, corners = {}, x1 = math.huge, x2 = -math.huge, y1 = math.huge, y2 = -math.huge }
+    for i, corner in ipairs(path.corners) do
+      local cx, cy = (x + corner[1]) * bp, (y + corner[2]) * bp
+      item.corners[i] = { cx, cy }
+      item.x1, item.x2, item.y1, item.y2 = math.min(item.x1, cx), math.max(item.x2, cx), math.min(item.y1, cy), math.max(item.y2, cy)
+    end
+    items[#items + 1] = item
   end
   local function rule(x1, x2, y1, y2)
     items[#items + 1] = {
@@ -151,7 +162,7 @@ local function read_page(stream, fonts, page)
       elseif token == "w" then line_width = numbers[n]
       elseif token == "m" then
         from = { numbers[n - 1], numbers[n] }
-        path = { operators = "", segments = {}, last = from }
+        path = { operators = "", segments = {}, corners = { from }, last = from }
       elseif token == "c" and path then
         local segment = { path.last[1], path.last[2], table.unpack(numbers, n - 5, n) }
         path.segments[#path.segments + 1] = segment
@@ -159,9 +170,12 @@ local function read_page(stream, fonts, page)
       elseif token == "f" and path and #path.segments > 0 then
         curve()
         path = nil
+      elseif token == "f" and path and path.operators:find("^m [l ]+h $") then
+        polygon()
+        path = nil
       elseif token == "l" then
         to = { numbers[n - 1], numbers[n] }
-        if path then path.last = to end
+        if path then path.last, path.corners[#path.corners + 1] = to, to end
       elseif token == "S" and from and to then -- LuaTeX strokes thin rules
         local dx = from[1] == to[1] and line_width / 2 or 0
         local dy = from[2] == to[2] and line_width / 2 or 0
@@ -191,7 +205,7 @@ end
 
 -- The systems of a document, in drawing order. A system starts with its five
 -- staff lines; what is drawn up to the next one belongs to it:
--- { page, x1, x2, y (centre line), space, rules, music, text, curves }. The list
+-- { page, x1, x2, y (centre line), space, rules, music, text, curves, polygons }. The list
 -- has the leaks of all pages too, as in read_page.
 function P.systems(name)
   local objects, pages, fonts = {}, {}, {}
@@ -229,13 +243,14 @@ function P.systems(name)
       if ys[5] and first.x2 - first.x1 > ys[5] - ys[1] then
         system = {
           page = page, x1 = first.x1, x2 = first.x2, y = ys[3], height = ys[5] - ys[1], space = (ys[5] - ys[1]) / 4,
-          rules = {}, music = {}, text = {}, curves = {},
+          rules = {}, music = {}, text = {}, curves = {}, polygons = {},
         }
         systems[#systems + 1] = system
         i = i + 5
       else
         if system then
-          local list = first.kind == "rule" and system.rules or first.kind == "curve" and system.curves or first.music and system.music or system.text
+          local list = first.kind == "rule" and system.rules or first.kind == "curve" and system.curves or first.kind == "polygon" and system.polygons
+            or first.music and system.music or system.text
           list[#list + 1] = first
         end
         i = i + 1
@@ -288,6 +303,19 @@ function P.points(curve, count)
     end
   end
   return points
+end
+
+-- The distance from a point to a polygon: 0 inside it.
+function P.polygon_distance(polygon, x, y)
+  local best, inside = math.huge, false
+  for i, a in ipairs(polygon.corners) do
+    local b = polygon.corners[i + 1] or polygon.corners[1]
+    local dx, dy = b[1] - a[1], b[2] - a[2]
+    local t = math.min(math.max(((x - a[1]) * dx + (y - a[2]) * dy) / math.max(dx * dx + dy * dy, 1e-12), 0), 1)
+    best = math.min(best, math.sqrt((a[1] + t * dx - x) ^ 2 + (a[2] + t * dy - y) ^ 2))
+    if (a[2] > y) ~= (b[2] > y) and x < a[1] + (y - a[2]) / dy * dx then inside = not inside end
+  end
+  return inside and 0 or best
 end
 
 -- Edges of the ink of a music glyph: x1, x2, y1, y2.

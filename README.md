@@ -66,7 +66,7 @@ texlua scripts/utqueant.lua convert kyrie.gabc    # writes kyrie.utq.tex
 - `-o` gives another name to the result. `--breaks auto` leaves out the line breaks of the source, and `--language` chooses the language of the lyrics. `--help` lists all options.
 - If you correct the converted file by hand, `convert` does not overwrite it without `--force`. If you change the source, the package reminds you to convert it again.
 - The converted file does not need the source or the command.
-- *Episema*, *mora*, *quilisma*, liquescence and other special signs still give ordinary notes, with a warning.
+- The *quilisma* is a zigzag in the place of the note. *Episema*, *mora*, liquescence and other special signs still give ordinary notes, with a warning.
 
 With Nix or in the devcontainer, `just utqueant check kyrie.gabc` does the same, with file names from the root of this repository. With the container alone, for a file in the present folder:
 
@@ -93,7 +93,7 @@ These are goals, and most of the work is still ahead:
 
 | Goal | Today | Planned |
 |---|---|---|
-| Neumes | Groups shown by distance, as in the [model edition](docs/references/nova-organi-harmonia.md), and by a slur, several in one syllable; a phrasing slur over long melismas | *Quilisma* and other note shapes |
+| Neumes | Groups shown by distance, as in the [model edition](docs/references/nova-organi-harmonia.md), and by a slur, several in one syllable; a phrasing slur over long melismas; the zigzag of the *quilisma* | Other note shapes |
 | Psalmody | Reciting notes, and signs such as `†` and `*` aligned with the bars | The parts of the tone, in phase 2b, as [designed](docs/proposals/psalmody.md) |
 | Organ | Read and checked, not engraved | Phase 4b, before version 1.0 |
 | Mixed systems: square notation by GregorioTeX above modern organ staves | Nothing yet | Phase 6, after version 1.0 |

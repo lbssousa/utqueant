@@ -31,7 +31,7 @@ local function show(elements)
   local out = {}
   for _, e in ipairs(elements) do
     local text
-    if e.kind == "note" then text = e.pitch .. (e.quilisma and "~" or "") .. (e.neume and ":" .. e.neume or "")
+    if e.kind == "note" then text = e.pitch .. (e.shape == "quilisma" and "~" or "") .. (e.neume and ":" .. e.neume or "")
     elseif e.kind == "bar" then text = "|" .. e.type
     elseif e.kind == "key" then text = "key=" .. e.key
     elseif e.kind == "break" then text = e.justify and "break" or "break-ragged"
@@ -308,8 +308,11 @@ end
 -- Notes with signs, and what the reader has reported
 check("(c4) a(gw) b(gW) c(go) d(g=) e(-g) f(gr) g(g~) h(g_) i(g'0.) j(gr1)",
   [[g'~ "a" g'~ "b" g' "c" g' "d" g' "e" g' "f" g' "g" g' "h" g' "i" g' "j"]],
-  "quilisma-ignored 3:8, quilisma-ignored 3:14, shape-ignored 3:20, shape-ignored 3:26, shape-ignored 3:32, shape-ignored 3:38, "
+  "shape-simplified 3:14, shape-ignored 3:20, shape-ignored 3:26, shape-ignored 3:32, shape-ignored 3:38, "
   .. "liquescence-ignored 3:44, note-sign-ignored 3:51, note-sign-ignored 3:57, note-sign-ignored 3:59, note-sign-ignored 3:65")
+-- a quilisma keeps the messages about its other signs
+check("(c4) a(gh~w/hw'iw_0.) b(ixiw) c(gwr) d(-gw)", [[g':g1 a'~:g1 a'~:g2 b'~:g2 "a"<n1-n4 bes'~ "b" g'~ "c" g'~ "d"]],
+  "liquescence-ignored 3:9, note-sign-ignored 3:15, note-sign-ignored 3:18, note-sign-ignored 3:20, shape-ignored 3:33, shape-ignored 3:40")
 check("(c4) a(g[cs:x]h[ob:1{]i[ob:1}]) b([[g]]@[hi]) c({g}[alt:x]<nlba>h</nlba>)",
   [[g' a' b' "a"<n1-n3 g' a' b' "b"<n4-n6 g' a' "c"<n7-n8]],
   "attribute-ignored 3:9, attribute-ignored 3:16, brackets-ignored 3:35, layout-ignored 3:40, layout-ignored 3:49, above-ignored 3:52, layout-ignored 3:59")
@@ -384,7 +387,7 @@ do
   local function signature(elements)
     local out = {}
     for i, e in ipairs(elements) do
-      out[i] = ("%s %s %s %s %s %s %s %s"):format(e.kind, e.id, e.pitch or e.type or e.key or e.justify, tostring(e.neume), tostring(e.quilisma),
+      out[i] = ("%s %s %s %s %s %s %s %s"):format(e.kind, e.id, e.pitch or e.type or e.key or e.justify, tostring(e.neume), tostring(e.shape),
         tostring(e.note or e.bar), tostring(e.last), e.text and show_text(e))
     end
     return table.concat(out, "\n")

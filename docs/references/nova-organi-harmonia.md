@@ -48,7 +48,7 @@ One more *minima* touched another sign and was left out.
 | Notes of the chant | Black heads without stems |
 | Neumes | A slur over each group, besides the proximity |
 | Dotted notes | A dot for the *mora vocis* |
-| *Quilisma* | A small zigzag sign in the place of the note |
+| *Quilisma* | A small zigzag sign in the place of the note. UtQueant draws its own (decision A54); its measures were not taken from the edition |
 | Repeated note between two groups | A tie joins the last note of a group to the first of the next |
 | Lower voices | White heads without stems for held notes, black heads for short ones, with ties and slurs |
 | Divisions | *Minima* and *minor* appear on **both** staves, at the same place; the *maior* crosses the system |

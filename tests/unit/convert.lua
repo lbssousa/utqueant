@@ -57,6 +57,7 @@ do
   T.equal(code, expected:format(convert.version, hash, sha256(source)), "a whole file")
   T.equal(hash, sha256((code:gsub("%% body%-sha256: %x+\n", ""))), "the hash of the body")
   T.equal(write(source), code, "the same bytes")
+  T.check(write("%%\n(c4) a(g/hwi)"):find("\n  \\utqueantnote[id=n2, shape=quilisma, neume=g2, origin=2:10]{a'}\n", 1, true), "a quilisma")
   local with = write(source, { language = "french", breaks = "auto" })
   T.check(with:find("\n% options: breaks=auto, language=french\n", 1, true) and with:find("\n\\begin{utqueant}[lyric-language=french]\n", 1, true)
     and not with:find("utqueantbreak"), "options")

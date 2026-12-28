@@ -1,6 +1,6 @@
 # Project status and handover
 
-> **Updated:** 2026-12-28, at the start of phase 2a. Update this file at the end of every step, and before stopping for any reason.
+> **Updated:** 2026-12-28, at the end of phase 2a. Update this file at the end of every step, and before stopping for any reason.
 > It lets another session, with any AI tool, continue the work. The [specification](SPECIFICATION.md) has the rules and decisions; this file only says where the work stands.
 
 ## How to resume
@@ -13,7 +13,7 @@
 ## Working agreements with the maintainer
 
 - Chat in Brazilian Portuguese; every string in the project in English.
-- One local commit for each part that the reviewer approves. The maintainer has authorised these commits, and pushing them to `main`, for phases 1 and 2a, with the suite passing. [Remote repository](#remote-repository) says what may be pushed.
+- One local commit for each part that the reviewer approves. The maintainer has authorised these commits, and pushing them to `main`, for phases 1 and 2a, with the suite passing. For a later phase, ask first. [Remote repository](#remote-repository) says what may be pushed.
 - Design choices belong to the maintainer. New rules start as **[P]** and become **[D]** when confirmed. When a choice is visual, show images.
 - If the usage limit comes near, stop the tasks and update this file.
 
@@ -41,6 +41,8 @@
 | `6628763` | From GABC to the elements of a score, and forced line breaks (A45 to A50; part 2 of phase 2a) |
 | `42ccb4e` | Versicle signs after a line break, and the cost of a break at an invisible bar with a text (A51, A52) |
 | `5e6eab5` | The commands `check` and `convert` (A53; part 3 of phase 2a) |
+| `beee143` | GABC files read directly by `\utqueantscore` (part 4 of phase 2a) |
+| the commit after it | *Quilisma* as a zigzag sign (A54; part 5 of phase 2a) |
 
 ## Review notes
 
@@ -66,44 +68,34 @@ Part 3 of phase 2a, the preprocessor, was approved in its second review round. T
 
 Part 4 of phase 2a, direct inclusion, was approved in its second review round. Both findings, minor, were accepted and resolved. All 386 usable files of the Gregorio project give the same model and geometry included directly and converted. The suite passed in the container. Not checked: a score of GregorioTeX beside a direct one, because the container has no `gregorio` program; loading the `gregoriotex` package changes nothing.
 
+Part 5 of phase 2a, the *quilisma*, was approved in its second review round. The only finding, a gap in the documentation, was accepted and resolved. The reviewer also checked the drawing with the last stroke going up, which the maintainer asked for after the first round. No slur touches the sign, and scores without one are engraved as before. The suite passed in the container. Not checked: the sign on paper; its measures do not come from the model edition.
+
 ## Phase 1 is complete
 
 Every point of its criterion in the [plan](PLAN.md) has a test in the suite; four-line staves left the criterion (A44).
 
-## In progress: phase 2a
+## Phase 2a is complete
 
-Started on 2026-12-28 on the maintainer's new computer. The parts, each with its own review:
+Its criterion in the [plan](PLAN.md) is met: both ways of using GABC are equivalent, and no event is lost without a warning. The decisions are A45 to A54 in the specification.
 
-1. `lua/utqueant/gabc.lua`: the syntax of GABC, with the place of every element and a report of what is not supported. **Approved** on 2026-12-28.
-2. From the source to the model: pitches, clefs, bars, groups, lyrics, line breaks (`breaks=respect`), in `transcribe.lua`. **Approved** on 2026-12-28.
-   - **Small task, approved** on 2026-12-28: signs such as `℣.` alone after a line break go to the next note (A51), and a line break after an invisible bar with a text costs the same as one between two words (A52).
-3. `convert.lua` and `scripts/utqueant.lua`: `check` and `convert`, with a converted chant in `examples/chant/`. **Approved** on 2026-12-28.
-4. Direct inclusion with `\utqueantscore`, and the test that both ways give the same geometry. **Approved** on 2026-12-28.
-5. *Quilisma* as a zigzag sign (A32). **Waits for the maintainer**, who has three drawings to choose from in `build/review/a54-quilisma-options.png`.
+**Waiting for the maintainer:**
 
-The new [P] rules of sections 2.1, 2.2, 2.3, 2.4, 5, 6 and 6.1 wait for the maintainer's confirmation. Open question, perhaps for phase 2b: whether *Ps.* under a bar, as in `<i>Ps.</i>(::)`, should go to the next note when the line ends at that bar.
-
-Decided by the maintainer on 2026-12-28, now A45 to A50 in the specification:
-
-- **Clef and octave:** by default a treble clef, where the C clef of GABC gives `c''` and the F clef gives `f'`.
-- **Signs not engraved yet** (*episema*, *mora*, *ictus*, liquescence, *oriscus*, *stropha*): an ordinary note, and a warning in the report with line and column.
-- **Neumatic groups:** `/`, `//` and a space divide a neume into groups. `!`, `/!` and `/0` do not.
-- **Accidentals:** one written in the melody is valid until the end of the word, the next bar or a natural, whichever comes first. A clef with a flat, such as `cb3`, gives a key signature of one flat.
-- **Repeated notes:** `gss` and `gsss` give two and three separate notes in one group, with its slur.
-- **Errors:** `convert` shows them all, writes nothing and keeps the last valid output. Warnings never stop it.
+1. **The new [P] rules** of sections 2.1, 2.2, 2.3, 2.4, 5, 6 and 6.1. The plan is to go through them together, grouped by subject, with images for the visual ones.
+2. **The short form of the *quilisma*** in `\syl`; nothing is implemented. Recommended: `\syl{a}{g' a'w b'}`, with the letter that GABC uses. The others were `a'\quilisma`, which is long, and `~a'`, which clashes with the plans for elisions.
+3. ***Ps.* under a bar**, as in `<i>Ps.</i>(::)`: should it go to the next note when the line ends at that bar? Perhaps for phase 2b.
 
 ## Remote repository
 
 Created on 2026-12-27 at the maintainer's request, before the end of phase 1: <https://github.com/lbssousa/utqueant>, with the branch `main`. The maintainer made it **public** on the same day. The maintainer authorised pushing `main` after each commit that the reviewer approved. Nothing else is published without asking.
 **Automatic tests:** `.github/workflows/tests.yml` runs the suite with Nix and in the container on every push to `main` and every pull request, and an ARM job that may fail. Approved in one review round, with two minor findings corrected. Look at the runs with `gh run list`. The first run passed in all three jobs, ARM included, in less than 3 minutes.
 
-## Computer in use
+## Moving to another computer
 
-The work moved to another computer on 2026-12-28. The local files listed at the end were copied there. It has no Nix: the suite runs in the container with rootless Podman, as the README explains, and passed in full at `b073f05`.
+The work moves again after phase 2a. The repository is cloned from the remote. The files that are not in it, listed at the end, are in an archive with instructions in Portuguese, in a folder `utqueant-transfer` that the maintainer copies by hand. On a computer without Nix the suite runs in the container, as the README explains.
 
 ## Queue
 
-1. **Phase 2a**, in progress: GABC reader, `check` and `convert`, *quilisma* as a zigzag sign (A32).
+1. The points that wait for the maintainer, above.
 2. **Phase 2b:** psalmody, as [designed](proposals/psalmody.md); *custos*, elisions, melisma extenders.
 3. Later phases are in the specification, section 7. The maintainer added phase 6, after version 1.0, on 2026-12-27: the chant in square notation, by a real integration with GregorioTeX, above organ staves in modern notation.
 
@@ -126,4 +118,6 @@ The work moved to another computer on 2026-12-28. The local files listed at the 
 They exist only on the maintainer's computer and may be missing:
 
 - `build/review/`: trial scores and images of the reviews (ignored by Git).
+- `build/gabc-trial/files/`: 435 GABC files of the public repositories `gregorio` and `gregorio-test` of the Gregorio project, for trials.
+- `build/trials-2a/`: the scripts and small sources of the trials of phase 2a, without their results.
 - The folder `utqueant-docs-pt`, next to this repository: the first plans in Portuguese and, in `medicoes/noh/`, the scripts that measured the model edition. The scans can be downloaded again from the address in the [reference document](references/nova-organi-harmonia.md).

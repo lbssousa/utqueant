@@ -14,5 +14,8 @@ for i = 1, #scores, 3 do
     T.equal(other.font, fed.font, "the music font")
   end
 end
+local shapes = 0
+for _, event in ipairs(scores[7].model.voices[1].events) do shapes = shapes + (event.shape == "quilisma" and 1 or 0) end
+T.equal(shapes, 3, "the quilismas of the introit")
 T.check(#scores[25].systems > #scores[7].systems, "more systems on shorter lines")
 T.finish("converted scores")

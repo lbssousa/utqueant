@@ -1,0 +1,42 @@
+% Notes with the zigzag of the quilisma; quilisma.lua measures the PDF and has the
+% expected values, in the same order.
+\documentclass{article}
+\pdfvariable compresslevel=0 \pdfvariable objcompresslevel=0
+\usepackage[a4paper,margin=15mm]{geometry}
+\usepackage{fontspec}\setmainfont{EB Garamond}
+\ifdefined\musicfont\else\def\musicfont{Bravura}\fi
+\ifdefined\staffsize\else\def\staffsize{18pt}\fi
+\usepackage{utqueant}
+\edef\setup{\noexpand\utqueantsetup{music-font=\musicfont, staff-size=\staffsize}}\setup
+\pagestyle{empty}\parindent0pt
+\newcommand\N[2][]{\utqueantnote[#1]{#2}}
+\newcommand\Q[2][]{\utqueantnote[shape=quilisma, #1]{#2}}
+\begin{document}
+% 1. alone: on lines and in spaces, inside and outside the staff
+\begin{utqueant}\Q{b'}\Q{c''}\Q{f''}\Q{e'}\Q{d'}\Q{c'}\Q{b}\Q{a}\Q{a''}\Q{c'''}\end{utqueant}
+% 2. the same between ordinary notes
+\begin{utqueant}\N{g'}\Q{b'}\N{g'}\Q{c''}\N{g'}\Q{c'}\N{g'}\end{utqueant}
+% 3. groups: in the middle, as a peak and in a valley, first, last, and three together
+\begin{utqueant}
+  \N[neume=a]{g'}\Q[neume=a]{a'}\N[neume=a]{b'}\N[neume=b]{a'}\Q[neume=b]{e''}\N[neume=b]{a'}
+  \N[neume=c]{c''}\Q[neume=c]{f'}\N[neume=c]{c''}\Q[neume=d]{b'}\N[neume=d]{c''}\N[neume=e]{f'}\Q[neume=e]{g'}
+  \Q[neume=f]{g'}\Q[neume=f]{a'}\Q[neume=f]{b'}\end{utqueant}
+% 4. groups with ledger lines
+\begin{utqueant}\N[neume=a]{b}\Q[neume=a]{c'}\N[neume=a]{d'}\Q[neume=b]{a}\N[neume=b]{b}\N[neume=c]{g''}\Q[neume=c]{a''}\N[neume=c]{b''}\end{utqueant}
+% 5. accidentals: alone, inside a group and at its beginning
+\begin{utqueant}\N{g'}\Q{bes'}\N{g'}\N[neume=a]{a'}\Q[neume=a]{bes'}\N[neume=a]{c''}\Q[neume=b]{fis'}\N[neume=b]{g'}\end{utqueant}
+% 6 and 7. a phrasing slur below the notes, and one above them; the first quilisma has the syllable
+\newcommand\melisma{%
+  \Q[id=n, neume=a]{b'}\N[neume=a]{c''}\Q[neume=b]{f'}\N[neume=b]{g'}\N[neume=c]{a'}\Q[neume=c]{e'}\N[neume=c]{a'}%
+  \N[neume=d]{b'}\Q[id=m, neume=d]{c''}\utqueantsyllable[note=n, last=m]{a}}
+\begin{utqueant}\melisma\end{utqueant}
+\begin{utqueant}[melisma-slur=above]\melisma\end{utqueant}
+% 8. beside bars
+\begin{utqueant}\Q{g'}\utqueantbar{maior}\N{g'}\utqueantbar{maior}\Q{g'}\utqueantbar{maior}\Q{g'}\utqueantbar{finalis}\end{utqueant}
+% 9. a mark over a high one
+\begin{utqueant}\N{g'}\utqueantbar[id=b]{maior}\Q{c'''}\utqueantmark[bar=b]{mmmmmmmmmmmmm}\end{utqueant}
+% 10. a justified line
+\begin{minipage}{120mm}\begin{utqueant}[justify-last]\N{g'}\Q{a'}\N{b'}\Q{a'}\N{g'}\Q{a'}\end{utqueant}\end{minipage}\par
+% 11. lyrics under a low one
+\begin{utqueant}\Q[id=n]{f}\utqueantsyllable[note=n]{l}\end{utqueant}
+\end{document}

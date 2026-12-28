@@ -19,6 +19,7 @@ local sides = { above = true, below = true }
 local spans = { voice = true, staff = true, group = true, mensurstrich = true }
 local affinities = { ["end"] = true, start = true, both = true }
 local roles = { note = true, recite = true }
+local shapes = { quilisma = true } -- a note without a shape has an ordinary head
 
 function M.new(options)
   options = options or {}
@@ -175,6 +176,12 @@ function Score:append_note(parsed, t)
   if not roles[role] then
     return self:fail(t.origin, "unknown note role '%s'", role)
   end
+  if t.shape then
+    if not shapes[t.shape] then return self:fail(t.origin, "unknown note shape '%s'", t.shape) end
+    local where = parsed.rest and "a rest" or #parsed.pitches > 1 and "a chord" or role == "recite" and "a reciting note"
+      or self.mode == "measured" and "a note with mode=measured"
+    if where then return self:fail(t.origin, "%s cannot have shape=%s", where, t.shape) end
+  end
   if self.mode == "free" and parsed.duration then
     return self:fail(t.origin, "notes have no duration when mode=free; remove the number or use mode=measured")
   end
@@ -182,7 +189,7 @@ function Score:append_note(parsed, t)
     return self:fail(t.origin, "notes need a duration when mode=measured, as in g'4")
   end
   local note = self:register({
-    voice = voice, role = role, pitches = parsed.pitches, rest = parsed.rest,
+    voice = voice, role = role, shape = t.shape, pitches = parsed.pitches, rest = parsed.rest,
     duration = parsed.duration, head = parsed.head, dots = parsed.dots, origin = t.origin,
   }, "note", t.id)
   if note then
@@ -546,7 +553,7 @@ function Score:describe()
     for j, event in ipairs(voice.events) do
       local item = { id = event.id, kind = event.kind, time = event.time and tostring(event.time) }
       if event.kind == "note" then
-        item.role, item.rest = event.role, event.rest
+        item.role, item.rest, item.shape = event.role, event.rest, event.shape
         item.neume = event.neume and event.neume.name
         item.duration = event.duration and tostring(event.duration)
         item.steps, item.alter = {}, {}
