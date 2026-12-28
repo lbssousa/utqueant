@@ -37,6 +37,8 @@ expect stanza "points to stanza 3" "$(env "\\utqueantnote[id=n]{g'}\\utqueantsyl
 expect measured "not engraved yet" "$(env "\\syl{a}{g'4}" '[mode=measured]')"
 expect outside "only works inside" "\\utqueantnote{g'}"
 expect wide "needs" "\\begin{minipage}{5mm}$(env "\\syl{a}{g'}")\\end{minipage}"
+# the first line has a note, and not only the bar that begins the score
+expect firstbar "staff spaces, but the line has" "\\begin{minipage}{19mm}$(env "\\scorebar{maior}\\syl{strengths}{g'}\\syl{a}{g'}")\\end{minipage}"
 expect barkey "utqueant/scorebar/lyric' is unknown" "$(env "\\syl{a}{g'}\\scorebar[lyric=x]{maior}")"
 expect stanzazero "'0' is not a stanza number" "$(env "\\syl{a}{g'}\\utqueantbar[id=b]{maior}\\utqueantsyllable[bar=b,stanza=0]{*}")"
 # the forms before the signs were syllables: the message has the new form
@@ -136,5 +138,5 @@ warns repeats "" "$(env "\\syl{a}{g'}\\scorebar{repeat-end}\\syl{a}{g'}\\scoreba
 warns repeatopen "the repeat that starts at the bar 'b' has no end" "$(env "\\scorebar[id=b]{repeat-start}\\syl{a}{g'}" '[render=false]')"
 warns repeatempty "the bar 'b' ends a repeat without any notes" "$(env "\\scorebar[id=b]{repeat-both}\\syl{a}{g'}\\scorebar{repeat-end}")"
 warns repeatdots "at the fixed place pitch(-0.2) touches a repeat dot" "$(env "\\utqueantnewbar{low}{base=repeat-end,from=-2,to=-1}\\syl{a}{g'}\\scorebar[above=wide mark,place=pitch(-0.2)]{low}")"
-[ "$failures" = 0 ] && echo "errors: 77 errors and 22 warnings, 0 failures"
+[ "$failures" = 0 ] && echo "errors: 78 errors and 22 warnings, 0 failures"
 exit "$failures"

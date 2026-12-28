@@ -2097,13 +2097,72 @@ do
   -- a syllable that holds a text behind other notes can bend the width slightly
   T.check(bends < 0.5, "the width of a line is far from convex: " .. bends)
   T.check(rows > 500 and held > 100 and tight > 20, ("bars in the middle: %d, far notes: %d, tight: %d"):format(rows, held, tight))
-  -- The next blocks get the same random scores whatever this one uses. With other seeds
-  -- the repeats below can show two known problems (section 11 of the specification):
-  --   * 8: a score that begins with a bar, in a narrow column, has a first line with
-  --     only that bar;
-  --   * 3 and 5: a wide mark or text on an earlier bar decides the width of a line, and
-  --     the last bar goes to the margin, further from the signs before it than 1.0.
+  -- The next blocks get the same random scores whatever this one uses. The seed is fixed
+  -- because with others, such as 3 and 5, the repeats below can show a known problem
+  -- (section 11 of the specification): a wide mark or text on an earlier bar decides the
+  -- width of a line, and the last bar goes to the margin, further from the signs before
+  -- it than 1.0.
   math.randomseed(9)
+end
+
+-- a score that begins with bars: no line has only bars, at any width, and a score is
+-- refused only if these bars and the first note do not fit on one line
+do
+  local function has_notes(system)
+    for _, op in ipairs(system.ops) do if op.role == "note" then return true end end
+    return false
+  end
+  local openings = {
+    { "virgula" }, { "minima" }, { "maior" }, { "repeat-end" }, { "repeat-start" }, { "repeat-both" }, { "invisible" },
+    { "minor", "maior" }, { "virgula", "repeat-start" }, { "maior", "invisible" }, { "repeat-end", "minima", "virgula" },
+  }
+  local refused, several = 0, 0
+  for _, opening in ipairs(openings) do
+    for _, extra in ipairs { "none", "text", "mark", "clef", "key" } do
+      for _, first_width in ipairs { 0.8, 9 } do
+        local function build(notes, without)
+          local m = score()
+          for i, kind in ipairs(without and {} or opening) do
+            local bar = m:add_bar { type = kind }
+            if i == #opening and extra == "text" then m:add_syllable { bar = bar.id, text = T.text(4) } end
+            if i == 1 and extra == "mark" then m:add_mark { bar = bar.id, side = "above", text = T.text(9) } end
+          end
+          if extra == "clef" then m:set_clef("bass") elseif extra == "key" then m:set_key(2) end
+          for i = 1, notes do m:add_shorthand { notes = "g'", text = T.text(i == 1 and first_width or 1) } end
+          if notes > 1 then -- the bars at the end stay with the last note
+            m:add_bar { type = "minima" }
+            m:add_bar { type = "finalis" }
+          end
+          assert(m:finish())
+          return m
+        end
+        for width = 8, 40, 2 do
+          for _, ragged in ipairs { true, false } do
+            local label = ("%s, %s, first text %.1f, width %d"):format(table.concat(opening, " "), extra, first_width, width)
+            local options = { width = width, font = font, ragged_last = ragged }
+            local lines, why = layout.score(build(6), options)
+            if lines then
+              if #lines > 1 then several = several + 1 end
+              for i, system in ipairs(lines) do T.check(has_notes(system), ("a line with only bars: %s, line %d"):format(label, i)) end
+            else
+              refused = refused + 1
+              T.check(why.message:find("needs %d+%.%d staff spaces, but the line has"), "the message for a full line: " .. label)
+              T.check(not layout.score(build(1), options) or not layout.score(build(6, true), options),
+                "refused, but the first note fits: " .. label)
+            end
+          end
+        end
+      end
+    end
+  end
+  T.check(refused > 100 and several > 500, ("scores that begin with bars: %d refused, %d with several lines"):format(refused, several))
+  -- only bars, without any note
+  for _, opening in ipairs(openings) do
+    local m = model.new { mode = "free" }
+    for _, kind in ipairs(opening) do m:add_bar { type = kind } end
+    local lines = m:finish() and layout.score(m, { width = 30, font = font })
+    T.equal(lines and #lines, 1, "a score with only bars: " .. table.concat(opening, " "))
+  end
 end
 
 -- a bar after a reciting note, in special cases
@@ -2708,8 +2767,11 @@ do
   local function count(what) seen[what] = (seen[what] or 0) + 1 end
   -- one set of breaks, each line as a list of columns of its own
   local function best_cost(cols, target, ragged)
-    local places = {}
-    for k = 1, #cols - 1 do if cols[k].penalty then places[#places + 1] = k end end
+    local places, note = {}, false
+    for k = 1, #cols - 1 do
+      note = note or cols[k].kind == "note" -- no line has only bars
+      if cols[k].penalty and note then places[#places + 1] = k end
+    end
     if #places > 7 then return nil end
     local best = math.huge
     for mask = 0, 2 ^ #places - 1 do

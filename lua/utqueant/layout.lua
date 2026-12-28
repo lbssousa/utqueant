@@ -301,7 +301,8 @@ local function follow_bar(column, previous, d)
   column.body = previous and previous.right + column.left or 0
 end
 
--- The last column is the first note after one or more bars. If a repeat starts
+-- The last column is the first note after one or more bars. If the music begins with
+-- these bars, the line does not break after them. If a repeat starts
 -- there, a line break divides these bars at it: see split in breaking.lua. The
 -- line that ends there may have the signs of a change at another bar, and the
 -- line that begins with the repeat has only the second part of the bar, without
@@ -310,14 +311,14 @@ local function split_row(columns, prefix, options)
   local d, last = options.metrics, #columns
   local first = last - 1
   while first > 1 and columns[first - 1].kind == "bar" do first = first - 1 end
+  if first == 1 then -- nothing comes before these bars, and no line has only bars
+    columns[last - 1].break_at = false
+    return
+  end
   local row = {}
   for k = first, last - 1 do row[#row + 1] = columns[k].event end
   local opener = changes.opener(row)
   if not opener then return end
-  if first == 1 then -- nothing comes before these bars, and a line with nothing else makes no sense
-    columns[last - 1].break_at = false
-    return
-  end
   local index = first + opener - 1
   columns[last - 1].break_at = index
   local column, following = columns[index], columns[index + 1]
