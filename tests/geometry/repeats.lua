@@ -93,7 +93,7 @@ local function check(name, text, options)
   local count = 0
   for _, g in ipairs(system.text) do
     local sign = g.codes[1] and utf8.char(g.codes[1])
-    if sign == "†" or sign == "‡" or sign == "§" then count = count + 1 end
+    if sign == "!" or sign == "‡" or sign == "§" then count = count + 1 end
   end
   T.equal(count, #(options.marks or {}), label .. ": number of marks")
   for _, mark in ipairs(options.marks or {}) do
@@ -129,11 +129,11 @@ local start, stop = "G 2 S >0.5 " .. five, five .. " >0.5 E 0 |"
 local line = { width = 52 }
 check("each form", "G 2 n >0.5 S >0.5 n >0.5 B >0.5 n >0.5 E >0.5 n >0.5 E >0.35 S >0.5 n >0.5 E 0 |")
 check("a small score", "G 0.5 # 2 S >0.5 n >1 n >0.5 E 0 |")
-check("both, end", "G 2 " .. stop, { width = 52, marks = { { "†", "above", "center", 1 }, { "§", "below", "ink", 1 } } })
+check("both, end", "G 2 " .. stop, { width = 52, marks = { { "!", "above", "center", 1 }, { "§", "below", "ink", 1 } } })
 check("both, start", start .. " >0.5 E 0 |", { width = 52, marks = { { "‡", "above", "center", 1 }, { "§", "below", "ink", 1 } } })
 check("start, before it", "G 2 " .. five .. " >0.5 i 0 |", line)
-check("start", start .. " >0.5 E 0 |", { width = 52, marks = { { "†", "above", "center", 1 }, { "§", "below", "ink", 1 }, { "†", "above", "center", 2 }, { "§", "below", "ink", 2 } } })
-check("a short bar, end", "G 2 " .. stop, { width = 52, reach = 1, marks = { { "†", "above", "center", 1 } } })
+check("start", start .. " >0.5 E 0 |", { width = 52, marks = { { "!", "above", "center", 1 }, { "§", "below", "ink", 1 }, { "!", "above", "center", 2 }, { "§", "below", "ink", 2 } } })
+check("a short bar, end", "G 2 " .. stop, { width = 52, reach = 1, marks = { { "!", "above", "center", 1 } } })
 do -- its other part, and a bar of the usual height
   at = at + 1
   local system = systems[at]
@@ -155,14 +155,14 @@ check("changes, end and start, end", "G 2 " .. five .. " >0.5 F' 1 E 1 # 0.5 |",
 check("changes, end and start, start", "F 0.5 # 2 S >0.5 " .. stop, line)
 check("tight", "G 2 n >0.5 B >0.5 # 0.2 n >1 n >0.5 E >0.5 ~ 0.2 n 1 |", { width = 39 })
 check("places of marks", "G 2 n >0.5 S >0.5 n >0.5 B >0.5 n >0.5 E 0 |", { marks = {
-  { "†", "above", "ink", 1 }, { "§", "below", "ink", 1 }, { "†", "above", "third", 2 }, { "†", "above", "ink", 3 }, { "§", "below", "ink", 3 },
+  { "!", "above", "ink", 1 }, { "§", "below", "ink", 1 }, { "!", "above", "third", 2 }, { "!", "above", "ink", 3 }, { "§", "below", "ink", 3 },
 } })
 for part = 1, 2 do
   local system = check("a word, part " .. part, part == 1 and "G 2 " .. five .. " >0.5 E >0 |" or start .. " >0.5 E 0 |", {
-    width = 52, marks = { { "†", "below", "center", 1 } } })
+    width = 52 })
   if system then
     local lines = P.lines(system)
-    T.equal(#lines == 1 and lines[1].text, part == 1 and "aaaaa-†" or "†aaaaa", "a word, part " .. part .. ": lyrics")
+    T.equal(#lines == 1 and lines[1].text, part == 1 and "aaaaa-V" or "aaaaa", "a word, part " .. part .. ": lyrics")
   end
 end
 for part = 1, 2 do

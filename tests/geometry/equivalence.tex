@@ -1,5 +1,5 @@
 \documentclass{article}
-\usepackage{fontspec}\setmainfont{EB Garamond}
+\usepackage{fontspec,xcolor}\setmainfont{EB Garamond}
 \usepackage[geometry]{utqueant}
 \begin{document}
 \utqueantscore{corpus/02-linked-elements.utq.tex}
@@ -30,4 +30,31 @@
   \utqueantclef[id=d]{treble_8} \utqueantnote[id=n3]{f}
   \utqueantsyllable[note=n1]{a} \utqueantsyllable[note=n2]{a} \utqueantsyllable[note=n3]{a}
 \end{utqueant}
+% the signs, by both ways
+\begin{utqueant}\syl{V/. a}{g'}\scorebar[above=✠, below=℟]{minima}\syl{℟. a}{g'}\scorebar[above=A/. a]{maior}\end{utqueant}
+\begin{utqueant}
+  \utqueantnote[id=n1]{g'} \utqueantbar[id=b]{minima} \utqueantmark[bar=b, side=above]{✠} \utqueantmark[bar=b, side=below]{℟}
+  \utqueantnote[id=n2]{g'} \utqueantbar[id=c]{maior} \utqueantmark[bar=c, side=above]{A/. a}
+  \utqueantsyllable[note=n1]{V/. a} \utqueantsyllable[note=n2]{℟. a}
+\end{utqueant}
+% texts under bars
+\begin{utqueant}\syl{a}{g'}\syl{†}{minima}\syl{a}{g'}\syl{* ij.}{maior}\end{utqueant}
+\begin{utqueant}
+  \utqueantnote[id=n1]{g'} \utqueantbar[id=b]{minima} \utqueantsyllable[bar=b]{†}
+  \utqueantnote[id=n2]{g'} \utqueantbar[id=c]{maior} \utqueantsyllable[bar=c, stanza=1]{* ij.}
+  \utqueantsyllable[note=n1]{a} \utqueantsyllable[note=n2]{a}
+\end{utqueant}
+% on the lines of other stanzas, with a name for the bar in the shorthand
+\newcommand\two{\utqueantsyllable[note=n1]{a}\utqueantsyllable[note=n1,stanza=2]{a}}
+\begin{utqueant}\utqueantnote[id=n1]{g'}\syl[id=b]{†}{minima}\utqueantsyllable[bar=b, stanza=2]{*}\two\end{utqueant}
+\begin{utqueant}\utqueantnote[id=n1]{g'}\utqueantbar[id=b]{minima}\utqueantsyllable[bar=b]{†}\utqueantsyllable[bar=b, stanza=2]{*}\two\end{utqueant}
+% a sign written as a character and with \utqueantsign, on small and large staves
+\newcommand\forms[4]{\begin{utqueant}[staff-size=#1]\syl{strengths}{g'}\scorebar[above=#4, below=#4 ij.]{minima}\syl{#4}{g'}\syl{#2}{maior}\syl{strengths}{g'}\syl{#3}{minor}\syl{a}{g'}\syl{#3 ij.}{minor}\syl{#2 a}{minor}\syl{a}{g'}\syl{m #4}{minor}\syl{a}{g'}\scorebar[above={\large\textcolor{red}{#4}}]{maior}\end{utqueant}}
+\forms{30pt}{†}{*}{✠}
+\forms{30pt}{\utqueantsign{dagger}}{\utqueantsign{star}}{\utqueantsign{cross}}
+\forms{14pt}{†}{*}{✠}
+\forms{14pt}{\utqueantsign{dagger}}{\utqueantsign{star}}{\utqueantsign{cross}}
+% spaces around a sign alone
+\begin{utqueant}\syl{a}{g'}\syl{ \utqueantsign{star} }{ minima }\syl{a}{g'}\end{utqueant}
+\begin{utqueant}\syl{a}{g'}\syl{*}{minima}\syl{a}{g'}\end{utqueant}
 \end{document}

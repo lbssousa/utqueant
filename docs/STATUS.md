@@ -32,7 +32,8 @@
 | `635fa63` | Room after the clef and before the end of a line (A36); cut slurs start 0.8 after the clef |
 | `c020823` | Clef and key changes inside a score (A38), including courtesy signs and corpus piece 12 |
 | `5f3210e` | Clef after a *virgula* and 1.5 spaces from a *minima* or *minimis* to a signature (A39) |
-| "Add repeat bars" | Repeat bars (A40), with variants at line breaks, `affinity` and `ink-center`; corpus piece 13 |
+| `0469884` | Repeat bars (A40), with variants at line breaks, `affinity` and `ink-center`; corpus piece 13 |
+| The commit after `0469884` | Signs of the Gregorio fonts (A41): `†` and `*` as lyric elements attached to bars, `\utqueantsign`, common height of marks above the staff, bars in the middle of their notes and after recited texts |
 
 ## Review notes
 
@@ -42,9 +43,16 @@ The maintainer chose 1B and 2B in `build/review/a38-small-divisions.png`. The se
 
 A40 had two review rounds and a check of the last change of a rule, which the reviewer approved. No findings were withdrawn or disputed. The suite passed with Nix and in the container. Rules that no image showed are still [P] in section 3.3.
 
-## In progress
+The design of A41 changed after its first approval, at the maintainer's decision: the signs became lyric elements. The new design had two review rounds and a check of the rule for reciting notes, all approved; the last correction, for several stanzas, was verified by the coordinator with the reviewer's trial (`build/review/a41r5/w.tex`). No findings were withdrawn or disputed. The suite passed with Nix and in the container.
 
-Nothing is half done at this commit. If `git status` shows changes, they belong to the first item of the queue.
+## In progress: alternative text (A42)
+
+Finished on the local branch `alternative-text`, commit `d79b998`, in the Git worktree `../utqueant-alternative-text`, from `0469884`. Two review rounds and one limited check; the coordinator verified the last three corrections with the reviewer's trials. To do:
+
+1. Bring `main` with A41 into the branch and solve the conflicts there.
+2. Replace `above=†` in its two test documents and in the `README.md` example.
+3. Check what the automatic text reads from signs drawn with `greextra` (`℣`, `†`), which nobody has tested. The texts of bars with `†` and `*` must be left out of it.
+4. Full suite in both environments, then bring the branch into `main`. Tell the maintainer before removing the worktree and the branch.
 
 ## Planned: move to another computer
 
@@ -57,8 +65,8 @@ The maintainer asked on 2026-12-27 to prepare the move. The maintainer chose the
 
 ## Queue
 
-1. **Signs from the `greextra` font.** Decided by the maintainer on 2026-12-27: signs such as `†` and `*` preferably use `greextra`, of the Gregorio project (glyphs `Dagger` and `StarSix`, as in Gregorio's `\GreDagger` and `\GreStar`; OFL, in the `gregoriotex` package). See `build/review/a40-gregorio-signs.png`. The details start as [P]: a mark that is only `†`, `*` or `✠` uses the font by itself; without the font, the text font and a message in the log; a setting returns to the text font. **Also decided:** the versicle, response and antiphon signs (`℣`, `℟` and A with a stroke, which has no Unicode code point) preferably use Gregorio's implementation: a letter of the text font with the stroke of `greextra` over it (`\Vbar`, `\Rbar`, `\Abar`, in `gregoriosyms`). Gregorio's places for the stroke were chosen for Libertine, so check them with other text fonts. **Also decided:** they are written `A/.`, `V/.` and `R/.`, with the full stop, which is printed after the sign, as in `℣.`. The coordinator understands that without the full stop the text stays as it is, and has told the maintainer so. `℣` and `℟` remain valid. Still [P]: the conversion happens only at the start of a text, never in the middle of it.
-2. **Alternative text** for each score, for accessibility.
+1. **Alternative text**, as above.
+2. **A score that begins with a bar** can get a first line with only that bar: see the known limits.
 3. **End of phase 1:** check the criterion in the [plan](PLAN.md), including four-line staves. `layout.lua` has the staff edge fixed at 2 in several places.
 4. **Phase 2a:** GABC reader, `check` and `convert`, *quilisma* as a zigzag sign (A32).
 5. **Phase 2b:** psalmody, as [designed](proposals/psalmody.md); *custos*, elisions, melisma extenders.
@@ -70,6 +78,10 @@ The maintainer asked on 2026-12-27 to prepare the move. The maintainer chose the
 - With other random seeds, the unit test of single slurs can draw notes closer than the layout ever sets them, and fail.
 - A long melisma without `/` in a narrow column can leave one very loose line (corpus piece 05 at 50 mm).
 - In narrow columns, a single syllable can be left alone on the last line. To be looked at when the costs of line breaks are calibrated.
+- A score that begins with a bar, such as `repeat-end`, can get a first line with only that bar in a narrow column. `split_row` in `layout.lua` forbids it only when a repeat starts there. The random unit tests use seed 9 to avoid it. In 28 of 76 trials the first note would have fitted beside the bar. To be corrected as a separate change before the end of phase 1.
+- A wide mark or text on an earlier bar of a row that ends a line can leave the last bar further from its signs than 1.0, against section 3.3. Also at `0469884`.
+- A link (`\href`) inside a syllable stops the score with a message about its width. Reported by the developer of the alternative text, also at `0469884`; not examined yet.
+- If a recited text goes on over an ordinary note (`last=`), a bar after that note can stand over the text (score 3 of `build/review/a41r5/w.tex`).
 - Two bars in a row share the minimum distance of the notes of a group.
 - The costs of line breaks, the minimum distances and the room around bars are initial values (check V5).
 - Not checked: ARM processors, and the devcontainer opened in an editor.

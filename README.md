@@ -15,11 +15,13 @@ Modern music engraving inside LuaLaTeX, with the care GregorioTeX gives to squar
 \begin{utqueant}
   \clef{treble}
   \syl{Glo-}{g'} \syl{ri-}{a' b'} \syl{a}{a'}
-  \scorebar[above=†]{minima}
+  \syl{†}{minima}
   \syl{Pa-}{g'} \syl{tri}{a'} \scorebar{finalis}
 \end{utqueant}
 \end{document}
 ```
+
+Signs such as `†`, `*` and `V/.` are drawn with the font of the Gregorio project if the package `gregoriotex` is installed, and with the text font if it is not.
 
 Compile with `lualatex`. No shell escape or external program is needed, and no second run, except in a [tagged document](#accessibility). More examples are in [`examples/corpus`](examples/corpus).
 
@@ -95,4 +97,4 @@ With rootless Podman, add `--userns=keep-id:uid=1000,gid=1000 --user 1000` to `p
 
 ## Licence
 
-GPL-3.0-or-later. The vowel rules come from [Gregorio](https://gregorio-project.github.io/) through the lbssousa/musixtex fork. Bravura and Leland are separate packages under the SIL Open Font License.
+GPL-3.0-or-later. The liturgical signs use the font `greextra` of the [Gregorio project](https://gregorio-project.github.io/), under the SIL Open Font License, if the package `gregoriotex` is installed; UtQueant does not include it. The way of drawing `℣`, `℟` and the antiphon sign, a stroke over a letter, is Gregorio's too. The vowel rules come from [Gregorio](https://gregorio-project.github.io/) through the lbssousa/musixtex fork. Bravura and Leland are separate packages under the SIL Open Font License.

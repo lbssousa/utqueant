@@ -201,18 +201,32 @@ function Score:add_note(t)
   return self:append_note(parsed, t)
 end
 
+-- The number of the stanza of a syllable, 1 by default.
+function Score:stanza_number(t)
+  local stanza = tonumber(t.stanza or 1)
+  if not stanza or math.type(stanza) ~= "integer" or stanza < 1 then
+    return self:fail(t.origin, "'%s' is not a stanza number", tostring(t.stanza))
+  end
+  return stanza
+end
+
 -- text is an opaque reference to a typeset box with
--- { width, height, depth, center, continues }.
+-- { width, height, depth, center, continues, sign, divided }; sign: the first dagger or
+-- star in it; divided: the first one that is inside a word there. A syllable points
+-- to its notes, or to a bar.
 function Score:add_syllable(t)
+  if t.bar then return self:add_bar_syllable(t) end
   if not t.note then
-    return self:fail(t.origin, "the syllable needs note=, with the identifier of its first note")
+    return self:fail(t.origin, "the syllable needs note=, with the identifier of its first note, or bar=, with that of a bar")
   end
   local first = self:find(t.note, "note", t.origin)
   local last = t.last and self:find(t.last, "note", t.origin) or first
   if not first or not last then return end
-  local stanza = tonumber(t.stanza or 1)
-  if not stanza or math.type(stanza) ~= "integer" or stanza < 1 then
-    return self:fail(t.origin, "'%s' is not a stanza number", tostring(t.stanza))
+  local stanza = self:stanza_number(t)
+  if not stanza then return end
+  if t.text and t.text.sign then
+    return self:fail(t.origin, "the sign '%s' cannot be in the syllable of a note: it belongs to a bar; write \\syl{%s}{minima} or \\utqueantsyllable[bar=...]{%s}",
+      t.text.sign, t.text.sign, t.text.sign)
   end
   if first.rest then return self:fail(t.origin, "a syllable cannot be sung on the rest '%s'", first.id) end
   if first.voice ~= last.voice or last.index < first.index then
@@ -229,10 +243,48 @@ function Score:add_syllable(t)
   return syllable
 end
 
--- \syl: the notes and their first-stanza syllable, with automatic identifiers
+-- A text of the lyrics under a bar, such as a dagger or a star. The bar takes its
+-- place from the notes, and the text follows it.
+function Score:add_bar_syllable(t)
+  if t.note then return self:fail(t.origin, "the syllable has both note= and bar=; it can point to only one of them") end
+  if t.last then return self:fail(t.origin, "last= is for a syllable with note=; a text under a bar has no notes") end
+  local bar = self:find(t.bar, "bar", t.origin)
+  local stanza = bar and self:stanza_number(t)
+  if not stanza then return end
+  bar.syllables = bar.syllables or {}
+  if bar.syllables[stanza] then
+    return self:fail(t.origin, "the bar '%s' already has a text in stanza %d; write both as one text", bar.id, stanza)
+  end
+  if t.text and t.text.divided then
+    return self:fail(t.origin, "the sign '%s' is inside a word in the text under the bar '%s'; it can only stand after the end of a word",
+      t.text.divided, bar.id)
+  end
+  local syllable = { bar = bar, stanza = stanza, text = t.text, origin = t.origin }
+  bar.syllables[stanza] = syllable
+  self.syllables[#self.syllables + 1] = syllable
+  return syllable
+end
+
+-- The bar type that the second argument of \syl names, or nil if it has notes.
+function M.bar_type(text)
+  local name = text:match("^%s*(.-)%s*$")
+  return bars.exists(text) and text or bars.exists(name) and name or nil
+end
+
+-- \syl: the notes, or the bar, and their first-stanza syllable, with automatic
+-- identifiers. Only a bar may get one from the user, for the texts of other stanzas.
 function Score:add_shorthand(t)
+  local bar_type = M.bar_type(t.notes)
+  if bar_type then
+    if t.role then return self:fail(t.origin, "role= is for notes, not for the bar '%s'", bar_type) end
+    local bar = self:add_bar { type = bar_type, id = t.id, voice = t.voice, origin = t.origin }
+    return bar and self:add_syllable { bar = bar.id, stanza = 1, text = t.text, origin = t.origin }
+  end
+  if t.id then
+    return self:fail(t.origin, "id= in \\syl names a bar, and '%s' is not a bar type; to name a note, use \\utqueantnote", t.notes)
+  end
   local parsed, message = pitch.parse_list(t.notes)
-  if not parsed then return self:fail(t.origin, "%s", message) end
+  if not parsed then return self:fail(t.origin, "%s, and '%s' is not a bar type", message, t.notes) end
   local first, last
   local groups = {}
   for _, item in ipairs(parsed) do
@@ -267,10 +319,15 @@ function Score:add_mark(t)
   local bar = self:find(t.bar, "bar", t.origin)
   if not bar then return end
   local side = t.side or "above"
-  local line = tonumber(side:match("^lyrics%-line%((%d+)%)$"))
-  if not sides[side] and not line then return self:fail(t.origin, "unknown side '%s'", side) end
-  if line and line < 1 then
-    return self:fail(t.origin, "the mark points to stanza %d, but stanzas are counted from 1", line)
+  if side:match("^lyrics") then
+    return self:fail(t.origin, "a mark is above or below the staff, not at '%s'; a text of the lyrics is written as \\syl{...}{%s} or \\utqueantsyllable[bar=...]{...}",
+      side, bar.type)
+  end
+  if not sides[side] then return self:fail(t.origin, "unknown side '%s'", side) end
+  if t.text and t.text.sign then
+    local text = t.text.source == t.text.sign and t.text.sign or "..."
+    return self:fail(t.origin, "the sign '%s' cannot be in a mark: it belongs to the lyrics, below the staff; write \\syl{%s}{%s} or \\utqueantsyllable[bar=...]{%s}",
+      t.text.sign, text, bar.type, text)
   end
   local align = t.align or "center"
   local aligned, message = bars.check_align(bar.type, align)
@@ -284,7 +341,7 @@ function Score:add_mark(t)
   local affinity = t.affinity or "end"
   if not affinities[affinity] then return self:fail(t.origin, "unknown affinity '%s'", affinity) end
   local mark = self:register({
-    bar = bar, side = line and "lyrics" or side, stanza = line, place = place, height = height,
+    bar = bar, side = side, place = place, height = height,
     align = align, affinity = affinity, text = t.text, origin = t.origin,
   }, "mark", t.id)
   if mark then
@@ -317,6 +374,39 @@ function Score:check_neumes()
         end
       end
       if event.kind ~= "clef" and event.kind ~= "key" then previous = event.neume end
+    end
+  end
+end
+
+-- The stanzas of the texts under bars, and the words before a dagger or a star:
+-- such a sign ends the word before it, in its own stanza.
+function Score:check_bar_syllables()
+  local stanzas = self.stanzas -- those that are sung
+  for _, syllable in ipairs(self.syllables) do
+    if syllable.bar then
+      -- the first line has a place even in a score without lyrics
+      if syllable.stanza == 1 then self.stanzas = math.max(self.stanzas, 1) end
+      if syllable.stanza > math.max(stanzas, 1) then
+        self:fail(syllable.origin, "the text under the bar '%s' points to stanza %d, but the score has %d",
+          syllable.bar.id, syllable.stanza, stanzas)
+      end
+    end
+  end
+  for _, voice in ipairs(self.voices) do
+    local sung = {} -- per stanza: the last syllable with notes
+    for _, event in ipairs(voice.events) do
+      for stanza, syllable in pairs(event.syllables or {}) do
+        local before, sign = sung[stanza], syllable.text and syllable.text.sign
+        if event.kind == "note" then
+          sung[stanza] = syllable
+        elseif sign and before and before.text and before.text.continues then
+          self:fail(syllable.origin, "the sign '%s' ends a word, but the syllable '%s-' before it in stanza %d ends with a hyphen",
+            sign, before.text.source or "", stanza)
+        elseif sign and before and before.last.index > event.index then
+          self:fail(syllable.origin, "the sign '%s' ends a word, but the syllable '%s' before it in stanza %d goes on after the bar, to the note '%s'",
+            sign, before.text and before.text.source or "", stanza, before.last.id)
+        end
+      end
     end
   end
 end
@@ -363,11 +453,7 @@ function Score:finish()
   end
   self:check_neumes()
   self:check_repeats()
-  for _, mark in ipairs(self.marks) do
-    if mark.stanza and mark.stanza > self.stanzas then
-      self:fail(mark.origin, "the mark points to stanza %d, but the score has %d", mark.stanza, self.stanzas)
-    end
-  end
+  self:check_bar_syllables()
   -- such a key would be lost: another staff was declared for the music
   local sung = {}
   for _, voice in ipairs(self.voices) do sung[voice.staff] = true end
@@ -430,6 +516,9 @@ function Score:describe()
         end
       elseif event.kind == "bar" then
         item.type, item.span = event.type, event.span
+        for stanza, syllable in pairs(event.syllables or {}) do
+          item["stanza" .. stanza] = { text = syllable.text.source }
+        end
       else
         item.clef, item.key = event.clef, event.key
       end

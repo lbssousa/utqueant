@@ -1,0 +1,54 @@
+% The liturgical signs in the automatic text, and \utqueantsign in the text around the
+% scores. The caller defines \variant (the settings of every score) and, for a tagged
+% document, gives \DocumentMetadata first.
+\documentclass{article}
+\pdfvariable compresslevel=0 \pdfvariable objcompresslevel=0
+\usepackage{fontspec}\setmainfont{EB Garamond}
+\newfontfamily\harfbuzz{EB Garamond}[Renderer=HarfBuzz]
+\newfontfamily\modern{lmroman10-regular.otf} % without ℣ and ℟
+\usepackage{xcolor,utqueant}
+\expandafter\utqueantsetup\expandafter{\variant}
+\newcommand\signs{%
+  \syl{V/. Dó-}{g'} \syl{mi}{g'} \syl{R/. st[r]a}{g'} \syl{A/. A-}{g'} \syl{ve}{g'} \syl{℣. Et}{g'} \syl{℟ o}{g'} \syl{✠ pax}{g'} \syl{\textcolor{red}{V/.} Et}{g'}}
+\ExplSyntaxOn
+\newcommand\probe[1]{\iow_log:e { PROBE~ \text_purify:n {#1} }}
+\ExplSyntaxOff
+\begin{document}
+% 1. daggers and stars, alone and next to other text
+\begin{utqueant}
+  \syl{Glo-}{g'} \syl{ria}{a'} \syl{†}{minima} \syl{Pa-}{g'} \syl{tri}{g'} \syl{* ij.}{maior} \syl{et}{g'}
+  \syl{\utqueantsign{star}}{minor} \syl{Fi-}{g'} \syl{lio}{g'} \syl{\utqueantsign{dagger} f}{minor}
+\end{utqueant}
+% 2. in any stanza; a word of another stanza goes on over the bar
+\begin{utqueant}
+  \utqueantnote[id=a]{g'} \utqueantnote[id=b]{a'} \utqueantbar[id=x]{minima} \utqueantnote[id=c]{g'} \utqueantbar[id=y]{maior}
+  \utqueantsyllable[note=a]{Tu} \utqueantsyllable[note=b]{es} \utqueantsyllable[bar=x]{†} \utqueantsyllable[note=c]{Pe}
+  \utqueantsyllable[note=a, stanza=2]{Do-} \utqueantsyllable[note=b, stanza=2]{mi-} \utqueantsyllable[note=c, stanza=2]{ne} \utqueantsyllable[bar=y, stanza=2]{*}
+\end{utqueant}
+% 3. before syllables, also with HarfBuzz and in a font without some characters
+\begin{utqueant}\signs\end{utqueant}
+\begin{utqueant}[lyric-font=\harfbuzz]\signs\end{utqueant}
+\begin{utqueant}[lyric-font=\modern]\syl{V/. Dó-}{g'} \syl{mi}{g'} \syl{R/. st[r]a}{g'} \syl{A/. A-}{g'} \syl{ve}{g'} \syl{\utqueantsign{response}. o}{g'}\end{utqueant}
+% 6. \utqueantsign, also in a box, and a sign as the centre
+\begin{utqueant}
+  \syl{\utqueantsign{versicle}. Et}{g'} \syl{\utqueantsign{antiphon}. A}{g'} \syl{\mbox{\utqueantsign{response}. o}}{g'} \syl{\mbox{\utqueantsign{cross}}}{g'}
+  \syl{\mbox{\utqueantsign{star}} e}{g'} \syl{[℣]}{g'} \syl{[℟]. a}{g'}
+\end{utqueant}
+% 7. other texts of the lyrics under bars; the last one is in the middle of a word
+\begin{utqueant}
+  \syl{a}{g'} \syl{℣.}{maior} \syl{b}{g'} \syl{\textit{ij.}}{minor} \syl{c}{g'} \syl{✠}{minor} \syl{Al-}{g'} \syl{\textit{iij.}}{minor} \syl{le-}{g'} \syl{lu}{g'}
+\end{utqueant}
+% 8. without lyrics, and marks, which are not lyrics
+\begin{utqueant}\utqueantnote{g'} \syl{†}{minima} \utqueantnote{g'}\end{utqueant}
+\begin{utqueant}\syl{a}{g'} \scorebar[above=✠, below=V/.]{maior} \syl{b}{g'}\end{utqueant}
+% 10. in the user's own text
+\begin{utqueant}[alt={\utqueantsign{versicle}. Ave \utqueantsign{star} \utqueantsign{antiphon}.}]\syl{a}{g'}\end{utqueant}
+% outside the scores: where a paragraph begins and ends, in titles and notes
+\section{\utqueantsign{versicle}. Title \utqueantsign{star}}
+\utqueantsign{response}. Text \textbf{\utqueantsign{dagger} bold} and\footnote{\utqueantsign{cross} note \utqueantsign{antiphon}} more \utqueantsign{star}
+
+\utqueantsign{cross}
+
+\begin{itemize}\item\utqueantsign{versicle}. item\end{itemize}
+\probe{before \utqueantsign{versicle}. \textbf{and} \utqueantsign{antiphon} after}
+\end{document}

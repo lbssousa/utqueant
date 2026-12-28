@@ -27,7 +27,7 @@ end
 local function flex_of(staff)
   local found = {}
   for _, f in ipairs(flexes) do
-    if f.page == staff.page and f.y > staff.y and f.y - staff.y < 6 * space then found[#found + 1] = f end
+    if f.page == staff.page and f.y < staff.y and staff.y - f.y < 7 * space then found[#found + 1] = f end
   end
   return found
 end
@@ -54,7 +54,7 @@ if kind == "bars" then
         T.near(stroke.y2 - staff.y, e[3] * space, tolerance, e[1] .. ": upper end")
       end
       local found = flex_of(staff)
-      if T.equal(#found, 1, "flex signs over " .. e[1]) then
+      if T.equal(#found, 1, "flex signs under " .. e[1]) then
         T.near(found[1].x, centre(staff), tolerance, e[1] .. ": flex centred on the bar")
       end
     end
@@ -72,7 +72,7 @@ else
     local strokes, heads = staff.strokes, P.symbols(staff, head)
     local edge = 0
     for _, stroke in ipairs(strokes) do edge = math.max(edge, stroke.x2) end
-    for _, g in ipairs(staff.text) do edge = math.max(edge, g.x + g.width) end
+    for _, g in ipairs(staff.text) do edge = math.max(edge, (select(2, P.text_edges(g)))) end
     -- a line without a bar at its end keeps 1 space after the last note
     if #heads > 0 then
       local right = heads[#heads].x + heads[#heads].width
@@ -99,7 +99,7 @@ else
         T.equal(after, 0, name .. ": the annotated bar ends the line")
         for _, g in ipairs(staff.text) do
           if g.codes[1] == 0x2020 then
-            T.near(g.x + g.width, staff.x2, tolerance, name .. ": the flex ends at the margin")
+            T.near((select(2, P.text_edges(g))), staff.x2, tolerance, name .. ": the flex ends at the margin")
           end
         end
       else

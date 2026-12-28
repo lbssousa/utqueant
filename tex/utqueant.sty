@@ -9,6 +9,12 @@
   { Run~this~document~with~lualatex;~no~other~engine~can~engrave~the~scores. }
 \msg_new:nnn { utqueant } { outside }
   { The~command~#1~only~works~inside~the~utqueant~environment. }
+\msg_new:nnn { utqueant } { lyrics-key }
+  {
+    \token_to_str:N \scorebar \ has~no~key~'lyrics';~write~the~text~and~its~bar~as~
+    \token_to_str:N \syl {...}{bar~type},~or~as~\token_to_str:N \utqueantsyllable
+    [bar=...,~stanza=...]{...}~for~another~stanza.
+  }
 \sys_if_engine_luatex:F { \msg_critical:nn { utqueant } { engine } }
 
 \RequirePackage{luaotfload}
@@ -27,6 +33,7 @@
 \tl_new:N \l__utqueant_mode_tl
 \tl_new:N \l__utqueant_offset_tl
 \tl_new:N \l__utqueant_small_size_tl
+\tl_new:N \l__utqueant_sign_font_tl
 \dim_new:N \l__utqueant_staff_size_dim
 \skip_new:N \l__utqueant_system_skip
 \bool_new:N \l__utqueant_ragged_last_bool
@@ -50,6 +57,9 @@
     lyric-font        .initial:n  = \normalfont,
     staff-size        .dim_set:N  = \l__utqueant_staff_size_dim,
     staff-size        .initial:n  = 18pt,
+    sign-font         .choices:nn = { gregorio, text }
+      { \tl_set_eq:NN \l__utqueant_sign_font_tl \l_keys_choice_tl },
+    sign-font         .initial:n  = gregorio,
     lyric-language    .tl_set:N   = \l__utqueant_language_tl,
     lyric-language    .initial:n  = latin,
     lyric-centering   .choices:nn = { vowel, syllable }
@@ -104,13 +114,23 @@
       { \msg_error:nnn { utqueant } { outside } { #1 } }
   }
 
-% Typeset a text once; the Lua side takes the box. #1: is it a lyric?
+% Typeset a text once; the Lua side takes the box. #1: the Lua call that prepares it
 \cs_new_protected:Npn \__utqueant_text:nn #1#2
   {
-    \lua_now:n { utqueant.text_begin(#1) }
+    \lua_now:e { utqueant.#1 }
     \hbox_set:Nn \l__utqueant_text_box { \l__utqueant_lyric_font_tl #2 }
     \lua_now:e { utqueant.text_end( \int_use:N \l__utqueant_text_box ) }
   }
+
+% The text of a mark. The size of the lyrics is taken first, because a cross alone
+% follows the size of the staff.
+\cs_new_protected:Npn \__utqueant_mark_text:n #1
+  {
+    \hbox_set:Nn \l__utqueant_text_box
+      { \l__utqueant_lyric_font_tl { \lua_now:n { utqueant.text_size() } } }
+    \__utqueant_text:nn { mark_begin() } {#1}
+  }
+\cs_generate_variant:Nn \__utqueant_mark_text:n { V }
 
 % ---- keys of the commands -----------------------------------------------
 
@@ -138,10 +158,10 @@
 \__utqueant_command_keys:nn { staff }    { id, clef, key }
 \__utqueant_command_keys:nn { voice }    { id, staff }
 \__utqueant_command_keys:nn { note }     { id, voice, role, neume }
-\__utqueant_command_keys:nn { syllable } { stanza, note, last }
+\__utqueant_command_keys:nn { syllable } { stanza, note, last, bar }
 \__utqueant_command_keys:nn { clef }     { id, voice }
 \__utqueant_command_keys:nn { key }      { id, voice }
-\__utqueant_command_keys:nn { syl }      { voice, role }
+\__utqueant_command_keys:nn { syl }      { id, voice, role }
 \__utqueant_command_keys:nn { bar }      { id, voice, span }
 \__utqueant_command_keys:nn { mark }     { id, bar, side, align, place, affinity }
 \__utqueant_command_keys:nn { scorebar } { id, voice, span, align, place, affinity }
@@ -153,6 +173,13 @@
   {
     above .tl_set:N = \l__utqueant_above_tl,
     below .tl_set:N = \l__utqueant_below_tl,
+    lyrics .code:n = \msg_error:nn { utqueant } { lyrics-key },
+    unknown .code:n = % lyrics-2 and so on
+      {
+        \str_if_eq:eeTF { \str_range:Nnn \l_keys_key_str { 1 } { 7 } } { lyrics- }
+          { \msg_error:nn { utqueant } { lyrics-key } }
+          { \msg_error:nnee { keys } { unknown } { \l_keys_path_str } { \exp_not:n {#1} } }
+      },
   }
 
 % ---- linked elements ----------------------------------------------------
@@ -189,7 +216,7 @@
     \__utqueant_inside:Nn \utqueantsyllable
       {
         \__utqueant_read_syllable:n {#1}
-        \__utqueant_text:nn { true } {#2}
+        \__utqueant_text:nn { text_begin( \tl_if_empty:NTF \l__utqueant_key_bar_tl { true } { false } ) } {#2}
         \lua_now:e { utqueant.syllable { \__utqueant_table_syllable: } }
       }
   }
@@ -208,7 +235,7 @@
     \__utqueant_inside:Nn \utqueantmark
       {
         \__utqueant_read_mark:n {#1}
-        \__utqueant_text:nn { false } {#2}
+        \__utqueant_mark_text:n {#2}
         \lua_now:e { utqueant.mark { \__utqueant_table_mark: } }
       }
   }
@@ -224,6 +251,25 @@
           \__utqueant_q:N \l__utqueant_key_base_tl )
       }
   }
+
+% One sign, anywhere in the document. #1: its name
+\NewDocumentCommand \utqueantsign { m }
+  {
+    \mode_leave_vertical:
+    \lua_now:e { utqueant.sign( \__utqueant_q:n {#1} , \__utqueant_q:N \l__utqueant_sign_font_tl ) }
+    \peek_charcode:NT . { \lua_now:n { utqueant.sign_kern() } }
+  }
+% in capitals, as in a running head, the name stays as it is
+\AddToNoCaseChangeList { \utqueantsign }
+% in a bookmark of the PDF or in an alternative text, the sign is its text
+\cs_new:Npn \__utqueant_sign_text:n #1
+  {
+    \str_case:nn {#1}
+      { { dagger } { † } { star } { * } { cross } { ✠ } { versicle } { ℣ } { response } { ℟ } { antiphon } { A/ } }
+  }
+\text_declare_purify_equivalent:Nn \utqueantsign { \__utqueant_sign_text:n }
+\AddToHook { package/hyperref/after }
+  { \pdfstringdefDisableCommands { \cs_set_eq:NN \utqueantsign \__utqueant_sign_text:n } }
 
 % ---- shorthands: the same linked elements, with automatic identifiers ----
 
@@ -250,7 +296,7 @@
     \__utqueant_inside:Nn \utqueantsyl
       {
         \__utqueant_read_syl:n {#1}
-        \__utqueant_text:nn { true } {#2}
+        \__utqueant_text:nn { shorthand_begin( \__utqueant_q:n {#3} ) } {#2}
         \lua_now:e { utqueant.shorthand { \__utqueant_table_syl: notes = \__utqueant_q:n {#3} } }
       }
   }
@@ -259,7 +305,7 @@
   {
     \tl_if_empty:NF #2
       {
-        \exp_args:NnV \__utqueant_text:nn { false } #2
+        \__utqueant_mark_text:V #2
         \lua_now:e
           {
             utqueant.scorebar_mark {
@@ -570,6 +616,7 @@
           font = \__utqueant_q:N \l__utqueant_music_font_tl ,
           music_font = "\cs_to_str:N \l__utqueant_music_font" ,
           small_font = "\cs_to_str:N \l__utqueant_small_font" ,
+          sign_font = \__utqueant_q:N \l__utqueant_sign_font_tl ,
           language = \__utqueant_q:N \l__utqueant_language_tl ,
           centering = \__utqueant_q:N \l__utqueant_centering_tl ,
           bar_style = \__utqueant_q:N \l__utqueant_bar_style_tl ,
@@ -582,7 +629,7 @@
         }
       }
     \bool_set_true:N \l__utqueant_inside_bool
-    \__utqueant_text:nn { false } { - }
+    \__utqueant_text:nn { text_begin(false) } { - }
     \lua_now:n { utqueant.hyphen() }
     % local names; the previous meanings return when the environment ends
     \cs_set_eq:NN \clef \utqueantclef

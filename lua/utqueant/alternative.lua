@@ -15,7 +15,7 @@ end
 
 -- Leaves out the daggers and asterisks (also U+2217, the one of
 -- \textasteriskcentered). A word that has nothing else but punctuation goes with
--- them: "* ij." gives "ij.", and "fiat (*)" gives "fiat". The second value says
+-- them: "* ij." gives "ij.", and "(*)" gives nothing. The second value says
 -- whether the text begins with one.
 local signs = { "†", "∗", "%*" }
 local function without_signs(text)
@@ -36,19 +36,30 @@ end
 -- The words of one stanza, from the syllables of notes and of any other event. A
 -- syllable that continues joins the next one; one without any text, as under a
 -- melisma, changes nothing. A dagger or an asterisk at the beginning of a text ends
--- the word before it; one inside a text or at its end is only left out.
+-- the word before it; one inside a text or at its end is only left out. The text of
+-- a bar is read at its place; if a word crosses the bar, after that word.
 local function words(score, stanza)
   local out, joined = {}, true
+  local waiting = {} -- texts of bars that a word crosses
+  local function release()
+    table.move(waiting, 1, #waiting, #out + 1, out)
+    waiting = {}
+  end
   for _, voice in ipairs(score.voices) do
     for _, event in ipairs(voice.events) do
       local syllable = event.syllables and event.syllables[stanza]
       local text, sign = without_signs(syllable and syllable.text and syllable.text.plain or "")
       joined = joined and not sign
-      if text ~= "" then
+      if text ~= "" and event.kind == "bar" and joined and #out > 0 then
+        waiting[#waiting + 1] = " " .. text
+      elseif text ~= "" then
+        if not joined then release() end
         out[#out + 1] = (joined and "" or " ") .. text
         joined = syllable.text.continues
       end
+      if not joined then release() end
     end
+    release()
     joined = false -- a word does not go on in another voice
   end
   return tidy(table.concat(out))

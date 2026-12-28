@@ -1,0 +1,77 @@
+% The liturgical signs; signs.lua measures the PDF and has what each score must
+% have, in the same order. With the font greextra hidden, the same document
+% tests the text font.
+\documentclass{article}
+\pdfvariable compresslevel=0 \pdfvariable objcompresslevel=0
+\usepackage[a4paper,margin=20mm]{geometry}
+\usepackage{fontspec,xcolor}\setmainfont{EB Garamond}
+\ifdefined\musicfont\else\def\musicfont{Bravura}\fi
+\ifdefined\staffsize\else\def\staffsize{18pt}\fi
+% short names of Gregorio that belong to the document
+\newcommand\Vbar{kept}\newcommand\GreDagger{kept}
+\usepackage[geometry]{utqueant}
+\edef\setup{\noexpand\utqueantsetup{music-font=\musicfont, staff-size=\staffsize}}\setup
+\pagestyle{empty}\parindent0pt
+\newcommand\s{\syl{a}{g'}}
+\newfontfamily\modern{lmroman10-regular.otf}[ItalicFont=lmroman10-italic.otf, BoldFont=lmroman10-bold.otf]
+\newfontfamily\red{EB Garamond}[Color=FF0000]
+\begin{document}
+% 1. crosses above and below every kind of bar
+\begin{utqueant}
+  \s\scorebar[above=✠]{virgula}\s\scorebar[above=✠, below=✠]{minimis}\s\scorebar[above=✠, below=✠]{minima}
+  \s\scorebar[above=✠, below=✠]{minor}\s\scorebar[above=✠, below=✠]{maior}
+\end{utqueant}
+\begin{utqueant}
+  \s\scorebar[above=✠, below=✠]{finalis}\s\scorebar[above=✠, below=✠]{final}\s\scorebar[above=✠, below=✠]{dominican(2)}
+  \s\scorebar[above=✠, below=✠]{repeat-both}
+\end{utqueant}
+% 3. on the lyric line, with the size of the text
+\begin{utqueant}\s\syl{†}{minima}\s\syl{*}{maior}\s\syl{✠}{minor}\s\end{utqueant}
+% 4. the written forms and the characters, before syllables
+\begin{utqueant}
+  \syl{V/. Dó-}{g'}\syl{mi}{g'}\syl{R/. st[r]a}{g'}\syl{A/. A-}{g'}\syl{ve}{g'}\syl{℣. Et}{g'}\syl{℟ o}{g'}
+\end{utqueant}
+% 5. before a reciting note and a syllable centred as a whole
+\begin{utqueant}\s\syl[role=recite]{V/. Dixit}{a'}\s\end{utqueant}
+\begin{utqueant}[lyric-centering=syllable]\s\syl{R/. trans}{a'}\s\end{utqueant}
+% 7. marks with a sign and a text
+\begin{utqueant}\s\scorebar[above=V/. Ora, below={\utqueantsign{cross} ij.}]{maior}\s\s\scorebar[above=A/.]{minor}\s\end{utqueant}
+% 8. signs next to other text, and texts that do not change
+\begin{utqueant}
+  \s\scorebar[above=A/B, below=a ✠ b]{maior}\s\scorebar[above=V/ x, below=(V/.)]{maior}\s\scorebar[above=TR/. x, below=n✠]{maior}\s\scorebar[above=x \mbox{*}, below=x \mbox{✠}]{maior}
+  \syl{V/}{g'}\syl{oR/}{g'}\syl{a*}{minor}\s\syl{* ij.}{maior}\s\syl{† f}{maior}\s\syl{a † b}{maior}\s\syl{\utqueantsign{star} ij.}{minor}\s\syl{m ✠}{minima}\syl{e✠}{g'}
+\end{utqueant}
+% 9. fonts and colours inside the text
+\begin{utqueant}
+  \s\syl{\textcolor{red}{†}}{maior}\s\syl{\textbf{†}}{maior}\s\scorebar[above={\Large\itshape ✠ }]{maior}
+  \syl{\textcolor{red}{V/.} Et}{g'}\syl{\textit{R/}. Et}{g'}
+\end{utqueant}
+% 10. the size of the lyrics does not change a sign above
+\begin{utqueant}[lyric-font=\modern\footnotesize]
+  \s\scorebar[above=✠]{maior}\syl{V/. Et}{g'}\syl{\textit{A/.} Et}{g'}\syl{\textbf{℟}. Et}{g'}\s
+\end{utqueant}
+% 11. a phrasing slur under the sign, and a place chosen by the user
+\begin{utqueant}[melisma-slur=above]
+  \utqueantnote[id=a, neume=p]{d''}\utqueantnote[neume=p]{e''}\utqueantnote[neume=q]{d''}\utqueantnote[neume=q]{e''}
+  \scorebar[above=✠]{minima}\utqueantnote[neume=r]{d''}\utqueantnote[id=z, neume=r]{e''}\utqueantsyllable[note=a, last=z]{a}
+\end{utqueant}
+\begin{utqueant}\s\scorebar[above=✠, place=pitch(5)]{maior}\s\scorebar[above=✠, place=bar-tip]{minor}\s\end{utqueant}
+% 13. the setting
+\begin{utqueant}[sign-font=text]\s\syl{†}{maior}\s\syl{*}{maior}\syl{V/. Et}{g'}\syl{A/. Et}{g'}\end{utqueant}
+% 14. a sign marked as the centre
+\begin{utqueant}\syl{[℣]}{g'}\syl{[℟]. Et}{g'}\syl{[R]a}{g'}\end{utqueant}
+% 15. a cross that the user moves
+\begin{utqueant}\s\scorebar[above=\hspace{1em}✠]{maior}\s\scorebar[above=\hspace*{1em}✠]{maior}\s\scorebar[above=\kern1em✠]{maior}\s\end{utqueant}
+% 16. a font with a colour of its own
+\begin{utqueant}[lyric-font=\red]\s\scorebar[above=✠]{maior}\s\syl{†}{maior}\syl{V/. Et}{g'}\syl{A/. Et}{g'}\end{utqueant}
+\newcommand\expected{kept}
+\ifx\Vbar\expected\else\errmessage{the package changed the name \string\Vbar}\fi
+\ifx\GreDagger\expected\else\errmessage{the package changed the name \string\GreDagger}\fi
+\ifcsname gregoriotex@symbols@loaded\endcsname\errmessage{gregoriosyms was loaded}\fi
+
+% outside a score
+{\modern Text: \utqueantsign{versicle}. \utqueantsign{response}. \utqueantsign{antiphon}. \utqueantsign{dagger} \utqueantsign{star} \utqueantsign{cross}\par}
+More: \utqueantsign{versicle}. \utqueantsign{response}. \utqueantsign{antiphon}. {\itshape\utqueantsign{versicle}. \utqueantsign{response}. \utqueantsign{antiphon}.}\par
+V. R. A. {\itshape V. R. A.}\par
+Colour: {\red\utqueantsign{versicle}. \utqueantsign{dagger}}
+\end{document}

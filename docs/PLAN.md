@@ -46,6 +46,7 @@ lua/utqueant/
   smufl.lua                 music font metadata
   lyrics.lua vowels.lua     text measurement and vowel rules
   bars.lua                  bar types and geometry
+  signs.lua                 liturgical signs, and the place of their strokes
   slur.lua                  the curve of a slur
   spacing.lua breaking.lua  columns and line breaks
   layout.lua render.lua     positioned objects; TeX nodes
@@ -68,14 +69,16 @@ Still to come: `gabc.lua`, `convert.lua` and `scripts/utqueant.lua` (phase 2a); 
 | *Minima* with a centred `†` | Met: measured in the PDF within 0.05 pt, with Bravura and Leland at 14, 18 and 22 pt |
 | Line breaking measured with real syllables | Met, see below |
 
-**Performance.** `benchmarks/real-syllables.tex` engraves the Magnificat 550 times: 825 systems on 75 pages, with EB Garamond and the distances of decision A33. One run on an i5-10210U:
+**Performance.** `benchmarks/real-syllables.tex`, with `\scores` set to 55, engraves the Magnificat 550 times: 825 systems on 64 pages, with EB Garamond. By default it engraves 100. The best of several runs on an i5-10210U, on 2026-12-27, while other programs were using the machine:
 
 | Step | Time | Per page |
 |---|---|---|
-| Reading commands, measuring text and PDF output | 6.8 s | 0.09 s |
-| Choosing breaks | 3.0 s | 0.04 s |
-| Rest of the layout and nodes | 1.0 s | 0.01 s |
-| **Total** | **10.8 s** | **0.14 s** |
+| Reading commands, measuring text and PDF output | 9.0 s | 0.14 s |
+| Choosing breaks | 5.6 s | 0.09 s |
+| Rest of the layout and nodes | 1.6 s | 0.03 s |
+| **Total** | **16.1 s** | **0.25 s** |
+
+Keeping the bars in the middle of their notes when they have a text (A41) made the choice of breaks about 1.5 times slower: 3.6 s before it, in the same conditions. An earlier run, before these signs were syllables, took 10.8 s in all.
 
 This is well below the goal of 1 s per page. The earlier synthetic estimate, 0.36 s per page for chant, was dominated by line breaking; with the current method it is no longer the slowest step. The formal protocol, with five runs and memory use, is still to be done.
 

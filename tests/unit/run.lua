@@ -11,6 +11,7 @@ local slur = require("utqueant.slur")
 local changes = require("utqueant.changes")
 local smufl = require("utqueant.smufl")
 local vowels = require("utqueant.vowels")
+local signs = require("utqueant.signs")
 
 -- JSON
 T.equal(json.encode(json.decode('{"b":[1,2.5,"\\u00e9\\n"],"a":{"x":true}}')),
@@ -366,13 +367,14 @@ local function phrase(mark)
     m:add_shorthand { notes = "g'", text = T.text(2 + i % 3) }
     if i == 4 then
       m:add_bar { id = "b", type = "minima" }
-      if mark then m:add_mark { bar = "b", side = mark, text = T.text(5) } end
+      if mark == "lyrics" then m:add_syllable { bar = "b", text = T.text(5) }
+      elseif mark then m:add_mark { bar = "b", side = mark, text = T.text(5) } end
     end
   end
   m:finish()
   return m
 end
-for _, side in ipairs { "above", "lyrics-line(1)" } do
+for _, side in ipairs { "above", "lyrics" } do
   for _, width in ipairs { 60, 45, 27.5, 24 } do
     local systems, problem = layout.score(phrase(side), { width = width, font = font })
     if T.check(systems, "layout at width " .. width .. ": " .. tostring(problem and problem.message)) then
@@ -382,9 +384,10 @@ for _, side in ipairs { "above", "lyrics-line(1)" } do
         for _, op in ipairs(system.ops) do
           if op.role == "note" then notes[#notes + 1] = op.center end
           if op.role == "bar" then bar = (op.x1 + op.x2) / 2 end
-          if op.role == "mark" then
+          if op.role == (side == "above" and "mark" or "syllable") and op.bar then
             mark = op.x + op.text.width / 2
             seen = seen + 1
+            T.equal(op.y > 0, side == "above", "the side of the staff")
             T.check(op.x + op.text.width <= width + 1e-6, "the mark stays inside the margin")
           end
         end
@@ -407,12 +410,12 @@ end
 local m = score()
 m:add_note { text = "g'" }
 m:add_bar { id = "b", type = "maior" }
-m:add_mark { bar = "b", side = "lyrics-line(1)", text = T.text(20) }
+m:add_syllable { bar = "b", text = T.text(20) }
 m:add_note { text = "g'" } -- close to the bar, which would be centred too far left
 m:add_shorthand { notes = "g'", text = T.text(2) }
 m:finish()
 for _, op in ipairs(layout.score(m, { width = 60, font = font })[1].ops) do
-  if op.role == "mark" then T.check(op.x >= -1e-9, "a lyric mark begins inside the line") end
+  if op.role == "syllable" and op.bar then T.check(op.x >= -1e-9, "a text under a bar begins inside the line") end
 end
 -- a wide mark on any bar stays before the right margin, on every width
 for width = 24, 60, 1.5 do
@@ -435,6 +438,161 @@ local function marked(mark_width, side)
   end
   m:finish()
   return m
+end
+-- a text under a bar is a syllable of the bar. music: "n" is a note, "n-" one whose
+-- word goes on, "n2-" the same in stanza 2, "|" a bar and "|†", "|2†" the text under
+-- it; returns the messages, or the text under each bar by stanza
+do
+  local function sung(music, change)
+    local m = score()
+    local count = 0
+    for item in music:gmatch("%S+") do
+      if item:sub(1, 1) == "n" then
+        count = count + 1
+        m:add_note { id = "n" .. count, text = "g'" }
+        for stanza = 1, item:find("2") and 2 or 1 do
+          m:add_syllable { note = "n" .. count, stanza = stanza, text = T.text(1, { continues = item:find(stanza == 2 and "2%-" or "^n%-") ~= nil }) }
+        end
+      elseif item:sub(1, 1) == "|" then
+        local bar = m:add_bar { type = "minima" }
+        local stanza, text = item:match("^|(%d?)(.*)$")
+        if text ~= "" then
+          m:add_syllable { bar = bar.id, stanza = stanza ~= "" and stanza or nil, text = T.text(1, { source = text, sign = text:match("†") or text:match("%*") }) }
+        end
+      else
+        m:add_note { id = item, text = "g'" }
+      end
+    end
+    if change then change(m) end
+    local ok = m:finish()
+    local out = {}
+    if not ok then
+      for i, e in ipairs(m.errors) do out[i] = e.message end
+    else
+      for _, event in ipairs(m:describe().voices[1].events) do
+        if event.kind == "bar" then
+          for stanza = 1, 3 do
+            if event["stanza" .. stanza] then out[#out + 1] = stanza .. event["stanza" .. stanza].text end
+          end
+        end
+      end
+    end
+    return table.concat(out, " + "), m
+  end
+  T.equal(sung("n | n"), "", "a bar without a text")
+  T.equal(sung("n |† n"), "1†", "a text under a bar, in the first stanza")
+  T.equal(sung("n2 |2* n2"), "2*", "a text under a bar, in the second stanza")
+  local text, m = sung("a |† b")
+  T.equal(text .. " " .. m.stanzas .. " " .. #m.marks, "1† 1 0", "the first line without lyrics")
+  -- the end of a word
+  T.equal(sung("n- |℣. n"), "1℣.", "another text inside a word")
+  T.equal(sung("n2- |† n2"), "1†", "a word of another stanza across the bar")
+  local function pad_after(music) -- before the syllable that follows the bar
+    local _, m = sung(music)
+    local _, _, cols = layout.score(m, { width = 100, font = font, hyphens = { T.text(3) } })
+    return cols[#cols].lanes[1].pad
+  end
+  T.equal(pad_after("n- |℣. n"), pad_after("n |℣. n"), "the hyphen comes before the text under a bar, and not after it")
+  T.check(pad_after("n- | n") > pad_after("n | n") + 1, "without a text the hyphen needs room")
+  local function fails(wanted, music, change)
+    local message, m = sung(music, change)
+    T.check(message:find(wanted, 1, true) and #m.errors == 1, ("%s: '%s' instead of '%s'"):format(music, message, wanted))
+  end
+  fails("the sign '†' ends a word, but the syllable 'x-' before it in stanza 1 ends with a hyphen", "n- |† n")
+  fails("the sign '*' ends a word, but the syllable 'x-' before it in stanza 1 ends with a hyphen", "n- |*ij. n")
+  fails("the syllable 'x-' before it in stanza 2 ends with a hyphen", "n2- |2† n2")
+  fails("the syllable 'x-' before it in stanza 1 ends with a hyphen", "n- |℣. |† n")
+  fails("the syllable 'x-' before it in stanza 1 ends with a hyphen", "n- a |† n")
+  local function long(stanza)
+    return function(m) m:add_syllable { note = "a", last = "b", stanza = stanza, text = T.text(1) } end
+  end
+  fails("the syllable 'x' before it in stanza 1 goes on after the bar, to the note 'b'", "a |† b n", long(1))
+  T.equal(sung("n2 a |† b n", long(2)), "1†", "a melisma of another stanza across the bar")
+  T.equal(sung("a |℣. b n", long(1)), "1℣.", "another text inside a melisma")
+  -- what cannot be linked
+  local function add(t)
+    return function(m)
+      m:add_bar { id = "bar", type = "maior" }
+      t.text = T.text(1)
+      m:add_syllable(t)
+    end
+  end
+  fails("points to stanza 2, but the score has 1", "n |2† n")
+  -- no such sign under a note, and none inside a word
+  for _, sign in ipairs { "†", "*" } do
+    fails("the sign '" .. sign .. "' cannot be in the syllable of a note: it belongs to a bar; write \\syl{" .. sign .. "}{minima}", "n",
+      function(m) m:add_shorthand { notes = "g'", text = T.text(1, { source = sign .. "Tecum", sign = sign }) } end)
+  end
+  fails("the sign '†' is inside a word in the text under the bar", "n",
+    function(m) m:add_shorthand { notes = "minima", text = T.text(1, { sign = "†", divided = "†" }) } end)
+  fails("points to stanza 2, but the score has 0", "a |2† b")
+  fails("both note= and bar=", "n", add { note = "n1", bar = "bar" })
+  fails("last= is for a syllable with note=", "n", add { last = "n1", bar = "bar" })
+  fails("'0' is not a stanza number", "n", add { bar = "bar", stanza = "0" })
+  fails("'n1' is a note, not a bar", "n", add { bar = "n1" })
+  fails("there is no bar with the identifier 'x'", "n", add { bar = "x" })
+  fails("already has a text in stanza 1", "n", function(m)
+    add { bar = "bar" } (m)
+    m:add_syllable { bar = "bar", stanza = 1, text = T.text(1) }
+  end)
+  -- the shorthand: the second argument is a bar type or notes
+  local function short(t)
+    return function(m)
+      t.text = t.text or T.text(1, { source = "†", sign = "†" })
+      m:add_shorthand(t)
+    end
+  end
+  T.equal(sung("n", short { notes = "minima" }), "1†", "\\syl with a bar")
+  T.equal(sung("n", short { notes = " dominican(2) " }), "1†", "\\syl with a bar between spaces")
+  T.equal(sung("n2", function(m)
+    short { notes = "maior", id = "m" } (m)
+    m:add_syllable { bar = "m", stanza = 2, text = T.text(1, { source = "*", sign = "*" }) }
+  end), "1† + 2*", "\\syl with a bar that has a name")
+  fails("cannot read the note 'minma', and 'minma' is not a bar type", "n", short { notes = "minma" })
+  fails("role= is for notes", "n", short { notes = "minima", role = "recite" })
+  fails("id= in \\syl names a bar", "n", short { notes = "g'", id = "x" })
+  fails("already used", "n", short { notes = "minima", id = "n1" })
+  for _, name in ipairs { "single", "double", "final", "repeat-start", "repeat-end", "repeat-both", "invisible", "finalis",
+    "maior", "maior-dotted", "minor", "minima", "minimis", "virgula", "dominican(1)" } do
+    T.check(model.bar_type(name) == name and not pitch.parse_list(name), name .. " cannot be read as notes")
+  end
+  for _, name in ipairs { "g'", "a b", "fis", "r", "c4", "g/a", "<c e>", " d " } do
+    local new, message = bars.new(name, {}, "maior")
+    T.check(not new and message:find("can be read as notes", 1, true), ("a bar type called '%s'"):format(name))
+  end
+  -- a mark is above or below the staff and has none of the signs of the lyrics
+  local function mark(t)
+    return function(m)
+      m:add_bar { id = "bar", type = "minor" }
+      t.bar = "bar"
+      m:add_mark(t)
+    end
+  end
+  for _, side in ipairs { "above", "below" } do
+    fails("the sign '†' cannot be in a mark: it belongs to the lyrics, below the staff; write \\syl{†}{minor} or \\utqueantsyllable[bar=...]{†}",
+      "n", mark { side = side, text = T.text(1, { source = "†", sign = "†" }) })
+    fails("write \\syl{...}{minor}", "n", mark { side = side, text = T.text(1, { source = "*ij.", sign = "*" }) })
+  end
+  fails("not at 'lyrics-line(2)'; a text of the lyrics is written as \\syl{...}{minor} or \\utqueantsyllable[bar=...]{...}", "n", mark { side = "lyrics-line(2)", text = T.text(1) })
+  fails("unknown side 'left'", "n", mark { side = "left", text = T.text(1) })
+  local _, plain = sung("n", mark { text = T.text(1) })
+  T.equal(#plain.errors .. " " .. plain.marks[1].side, "0 above", "the default side")
+
+  -- one stanza has a sign and in the other a word crosses the bar: only that word
+  -- has its hyphen, also at a line break
+  for _, width in ipairs { 100, 22 } do
+    local _, m = sung("n2 n2 n2 n2- |† n2 n2 n2")
+    local lines = assert(layout.score(m, { width = width, font = font, hyphens = { T.text(0.5), T.text(0.5) } }))
+    local hyphens, signs = {}, 0
+    for _, system in ipairs(lines) do
+      for _, op in ipairs(system.ops) do
+        if op.role == "hyphen" then hyphens[#hyphens + 1] = op.stanza end
+        if op.role == "syllable" and op.bar then signs = signs + 1 end
+      end
+    end
+    T.equal(#lines > 1, width == 22, "lines at width " .. width)
+    T.equal(table.concat(hyphens, " ") .. ", " .. signs, "2, 1", "hyphens beside a sign at width " .. width)
+  end
 end
 local later_lines = 0
 for _, side in ipairs { "above", "below" } do
@@ -463,6 +621,80 @@ for _, side in ipairs { "above", "below" } do
   end
 end
 T.check(later_lines > 0, "some of the wide marks are on later lines")
+-- marks above share a baseline: 0.6 beyond a minima, for the deepest of the score
+do
+  -- entries: { bar type, { width, depth, height, side, place }..., note = }; the
+  -- heights of the marks in the order of the entries, and the number of lines
+  local function heights(entries, options)
+    local m = model.new { mode = "free" }
+    for _, entry in ipairs(entries) do
+      m:add_shorthand { notes = entry.note or "g'", text = T.text(1) }
+      local bar = m:add_bar { type = entry[1] }
+      for i = 2, #entry do
+        local mark = entry[i]
+        m:add_mark {
+          bar = bar.id, side = mark.side or "above", place = mark.place, affinity = mark.affinity,
+          text = T.text(mark[1], { depth = mark[2], height = mark[3] or 1 }),
+        }
+      end
+    end
+    m:finish()
+    local settings = { width = 200, font = font }
+    for k, v in pairs(options or {}) do settings[k] = v end
+    local systems, found = assert(layout.score(m, settings)), {}
+    for _, system in ipairs(systems) do
+      for _, op in ipairs(system.ops) do
+        if op.role == "mark" then found[#found + 1] = ("%.2f"):format(op.y) end
+      end
+    end
+    return table.concat(found, " "), #systems
+  end
+  -- every built-in bar, one by one and in a row
+  local names = { "single", "double", "final", "repeat-start", "repeat-end", "repeat-both", "invisible", "finalis", "maior", "maior-dotted", "minor", "minima", "minimis" }
+  for i = 1, 8 do names[#names + 1] = ("dominican(%d)"):format(i) end
+  for _, style in ipairs { "gregorio", "compact" } do
+    local row, wanted = {}, {}
+    for i, name in ipairs(names) do
+      T.equal(heights({ { name, { 1, 0.5 } } }, { bar_style = style }), "3.90", ("a mark above a %s, %s"):format(name, style))
+      row[i], wanted[i] = { name, { 1, 0.5 } }, "3.90"
+    end
+    T.equal(heights(row, { bar_style = style }), table.concat(wanted, " "), "marks above every bar, " .. style)
+  end
+  -- the comma of this font has its top at 3: its line goes up by 0.2
+  T.equal(heights { { "maior", { 1, 0.5 } }, { "virgula", { 1, 0.5 } }, { "minima", { 1, 0.5 } } }, "4.10 4.10 4.10", "marks above a comma")
+  T.equal(heights { { "maior", { 1, 0.5 } }, { "virgula" }, { "minima", { 1, 0.5 } } }, "3.90 3.90", "a comma without a mark")
+  -- one baseline for texts of any depth, the same on every line of the score
+  T.equal(heights { { "maior", { 1, 0.5 } }, { "maior", { 1, -0.5 } }, { "minima", { 1, 1 } } }, "4.40 4.40 4.40", "marks of several depths")
+  local text, count = heights({ { "maior", { 1, 0.5 } }, { "maior", { 1, -0.5 } }, { "maior", { 1, 1 } }, { "maior", { 1, 0 } } }, { width = 16 })
+  T.check(count > 1 and text == "4.40 4.40 4.40 4.40", "the same height on every line: " .. text)
+  -- a high note under one mark moves those of its line, and no others
+  local high = { { "maior", { 1, 0.5 } }, { "maior", { 6, 0.5 }, note = "c'''" }, { "maior", { 1, 0.5 } } }
+  T.equal(heights(high), "5.60 5.60 5.60", "a high note moves all the marks of the line")
+  high[2][2][1] = 1
+  T.equal(heights(high), "3.90 3.90 3.90", "a high note that no mark touches")
+  text, count = heights({ { "maior", { 1, 0.5 } }, { "maior", { 1, 0.5 } }, { "maior", { 1, 0.5 } }, { "maior", { 6, 0.5 }, note = "c'''" } }, { width = 18 })
+  T.check(count > 1 and text:find("^3.90") and text:find("5.60$"), "a high note on another line: " .. text)
+  -- a second mark on a bar, or one that touches its neighbour, goes above alone
+  T.equal(heights { { "maior", { 1, 0.5 }, { 1, 2 } }, { "minima", { 1, 0.5 } } }, "3.90 7.25 3.90", "a second mark on a bar")
+  T.equal(heights { { "maior", { 1, 0.5, place = "staff-top" }, { 1, 0.5 } }, { "minima", { 1, 0.5 } } }, "3.10 4.95 3.90", "a second mark after a chosen place")
+  T.equal(heights { { "maior", { 9, 0.5 } }, { "maior", { 9, 0.5 } }, { "maior", { 9, 0.5 } } }, "3.90 5.75 3.90", "wide marks side by side")
+  -- places chosen by the user, and marks below
+  T.equal(heights { { "maior", { 1, 0.5, place = "pitch(7)" } }, { "maior", { 1, 0.5, place = "staff-top" } }, { "maior", { 1, 0.5, place = "bar-tip" } }, { "maior", { 1, 0.5 } } },
+    "7.00 3.10 3.10 3.90", "chosen places stay")
+  T.equal(heights { { "maior", { 1, 3, place = "staff-top" } }, { "maior", { 1, 2, place = "pitch(7)" } }, { "maior", { 1, 0.5 } } }, "5.60 7.00 3.90", "a chosen place has no part in the common height")
+  -- the other side of the staff is no place for a mark: the same as auto
+  for _, place in ipairs { "auto", "staff-bottom" } do
+    T.equal(heights { { "maior", { 6, 0.5, place = place }, note = "c'''" }, { "minima", { 1, 0.5 } } }, "5.60 5.60", "above, place=" .. place)
+  end
+  for _, place in ipairs { "auto", "staff-top" } do
+    T.equal(heights { { "maior", { 1, 0.5, side = "below", place = place } } }, "-3.60", "below, place=" .. place)
+  end
+  T.equal(heights { { "maior", { 9, 0.5, place = "staff-top" } }, { "maior", { 3, 0.5 } }, { "minima", { 1, 0.5 } } }, "3.10 4.95 4.95", "a chosen place in the way")
+  T.equal(heights { { "maior", { 1, 0.5, side = "below" } }, { "minima", { 1, 0.5, side = "below" } }, { "dominican(2)", { 1, 0.5, side = "below" } } }, "-3.60 -3.60 -4.10", "marks below")
+  -- a bar of the user that goes higher
+  bars.new("towering", { from = "-2", to = "4" }, "maior")
+  T.equal(heights { { "maior", { 1, 0.5 } }, { "towering", { 1, 0.5 } }, { "minima", { 1, 0.5 } } }, "5.10 5.10 5.10", "a higher bar of the user")
+end
 local messages = {}
 local lines = layout.score(marked(40, "above"),
   { width = 30, font = font, warn = function(_, message) messages[#messages + 1] = message end })
@@ -1697,6 +1929,299 @@ for trial = 1, 30 do
   end
 end
 
+-- a text under a bar moves the notes apart and never the bar: in random music with
+-- three stanzas, melismas, accidentals and changes, for each factor of the spaces
+do
+  local names = { "minima", "maior", "minor", "virgula", "finalis", "repeat-both", "invisible" }
+  local rows, held, tight, bends, commas, recited, recited_rows, marked_rows, recited_twice = 0, 0, 0, 0, 0, 0, 0, 0, 0
+  for trial = 1, 400 do
+    local m = score()
+    local total, stanzas = math.random(4, 9), math.random(3)
+    local changing = trial % 3 == 0
+    local under = {}
+    local starts = {}
+    local reciting = false
+    for i = 1, total do
+      if i > 1 and math.random() < 0.45 then
+        for _ = 1, math.random() < 0.75 and 1 or 2 do
+          local bar = m:add_bar { type = names[math.random(#names)] }
+          under[#under + 1] = bar.id
+          if trial % 4 == 0 and math.random() < 0.4 then m:add_mark { bar = bar.id, side = "above", text = T.text(math.random(30)) } end
+        end
+        if changing and math.random() < 0.5 then m:set_clef(math.random() < 0.5 and "treble" or "bass") end
+        if changing and math.random() < 0.4 then m:set_key(math.random(0, 2)) end
+      end
+      reciting = trial % 2 == 0 and math.random() < (reciting and 0.6 or 0.4)
+      m:add_note { id = "n" .. i, text = math.random() < 0.2 and "ges'" or "g'", role = reciting and "recite" or nil }
+    end
+    for stanza = 1, stanzas do
+      local first = 1
+      while first <= total do
+        local last = math.min(total, first + (math.random() < 0.7 and 0 or math.random(3)))
+        m:add_syllable { note = "n" .. first, last = "n" .. last, stanza = stanza,
+          text = T.text(math.random() < 0.3 and math.random(3, 14) or 0.8, { continues = math.random() < 0.4 }) }
+        first = last + 1
+      end
+      for _, id in ipairs(under) do
+        if math.random() < 0.6 then m:add_syllable { bar = id, stanza = stanza, text = T.text(math.random() < 0.7 and 0.5 or math.random(9)) } end
+      end
+    end
+    T.check(m:finish(), "random texts under bars: " .. tostring(m.errors[1] and m.errors[1].message))
+    local _, why, cols = layout.score(m, { width = 2000, font = font, hyphens = { T.text(0.5), T.text(0.5), T.text(0.5) } })
+    if T.check(cols, "random texts under bars: " .. tostring(why and why.message)) then
+      local before
+      local function wide(s) return select(2, spacing.place(cols, 1, #cols, s, cols[1].starts)) end
+      for s = 0.25, 3, 0.25 do bends = math.max(bends, 2 * wide(s) - wide(s - 0.25) - wide(s + 0.25)) end
+      for _, s in ipairs { 0, 0.5, 1, 2, 7 } do
+        local label = ("texts under bars, trial %d, s = %.1f"):format(trial, s)
+        local xs, width = spacing.place(cols, 1, #cols, s, cols[1].starts)
+        T.check(not before or width >= before - 1e-9, label .. ": a line gets narrower")
+        before = width
+        local lanes = {}
+        for k, column in ipairs(cols) do
+          T.check(xs[k] >= (column.lead or 0) - 1e-6 and xs[k] + (column.reach or 0) <= width + 1e-6, ("%s: a mark of column %d outside the line"):format(label, k))
+        end
+        for last = 2, #cols do -- a line is as wide as what it has in the end
+          if last == #cols or cols[last].kind == "note" and cols[last - 1].kind == "bar" then
+            local xs, width = spacing.place(cols, 1, last, s, cols[1].starts)
+            local wide, room, edges = 0, 0, {}
+            for k = 1, last do
+              local column = cols[k]
+              wide = math.max(wide, xs[k] + (column.reach or 0))
+              if column.room then room = xs[k] + column.room end
+              for lane, extent in pairs(column.lanes) do edges[lane] = xs[k] + extent.right + (extent.tail or 0) end
+            end
+            wide = math.max(wide, room + (cols[last].ending or 0))
+            for _, edge in pairs(edges) do wide = math.max(wide, edge) end
+            T.near(width, wide, 1e-6, label .. ": width up to column " .. last)
+          end
+        end
+        for k, column in ipairs(cols) do -- all keep their distances
+          for lane, extent in pairs(column.lanes) do
+            local other = lanes[lane]
+            if other then
+              local white = xs[k] - extent.left - extent.pad - xs[other] - cols[other].lanes[lane].right
+              T.check(white >= -1e-6, ("%s: column %d is %.3f too near in %s"):format(label, k, -white, lane))
+            end
+            lanes[lane] = k
+          end
+        end
+        for k = 2, #cols - 1 do
+          local a, bar, b = cols[k - 1], cols[k], cols[k + 1]
+          if xs.placed[k] and b.kind == "note" and bar.ends_in_clef then -- a comma and its clef stay beside the note
+            local least = math.huge
+            for lane, extent in pairs(bar.lanes) do
+              local o = b.lanes[lane]
+              if o then least = math.min(least, xs[k + 1] - o.left - o.pad - xs[k] - extent.right) end
+            end
+            T.near(least, 0, 1e-6, label .. ": a comma with a clef is beside the note")
+            commas = commas + 1
+          end
+          -- after a recited text, the row is in the middle between its end and the next note
+          local ends, several = nil, false -- the end of the texts that begin on a reciting note
+          if a.kind == "note" and bar.kind == "bar" and a.event.role == "recite" then
+            for j = k - 1, 1, -1 do
+              local note = cols[j]
+              if note.kind ~= "note" or note.event.role ~= "recite" then break end
+              for _, syllable in pairs(note.event.syllables or {}) do
+                if syllable.last.index >= a.event.index then
+                  ends = math.max(ends or a.half, xs[j] - xs[k - 1] + syllable.text.width - note.half)
+                  several = several or j < k - 1
+                end
+              end
+            end
+          end
+          if ends then
+            local last = k
+            while cols[last + 1].kind == "bar" and last + 1 < #cols do last = last + 1 end
+            local final, after = cols[last], cols[last + 1]
+            if after.kind == "note" and not final.ends_in_clef then
+              local starts = after.left
+              for stanza in pairs(after.event.syllables or {}) do starts = math.max(starts, after.lanes[stanza].left) end
+              local left, right = xs[k] - bar.left - xs[k - 1] - ends, xs[last + 1] - starts - xs[last] - final.right
+              T.check(left > 1 - 1e-6 and right > 1 - 1e-6, ("%s: white of %.3f and %.3f after a recited text"):format(label, left, right))
+              local ink = xs[last + 1] - after.lanes.staff.left - after.lanes.staff.pad - xs[last] - final.right
+              local held_by_mark = false -- a wide mark must not start before the line
+              for j = k, last do held_by_mark = held_by_mark or math.abs(xs[j] - cols[j].lead) < 1e-6 end
+              if held_by_mark then marked_rows = marked_rows + 1 end
+              T.check(math.abs(left - right) < 1e-6 or left < right and math.abs(ink) < 1e-6 or left > right and (held_by_mark or several),
+                ("%s: not in the middle after a recited text: %.3f and %.3f"):format(label, left, right))
+              if several then recited_twice = recited_twice + 1 end
+              if last > k then recited_rows = recited_rows + 1 else recited = recited + 1 end
+            end
+          end
+          if a.kind == "note" and bar.has_text and b.kind == "note" and not bar.ends_in_clef and not bar.lanes.recited then
+            T.check(xs.placed[k], label .. ": the bar has its place")
+            local left = xs[k] - bar.left - xs[k - 1] - a.half
+            local right = xs[k + 1] - b.half - xs[k] - bar.right
+            local least_left, least_right = bar.lanes.staff.pad, b.lanes.staff.pad + b.lanes.staff.left - b.half
+            local centred = math.abs(left - right) < 1e-6 or left < right and math.abs(right - least_right) < 1e-6
+              or left > right and (math.abs(left - least_left) < 1e-6 or math.abs(xs[k] - bar.lead) < 1e-6) -- a wide mark
+            T.check(centred, ("%s: white of %.3f before the bar and %.3f after it"):format(label, left, right))
+            rows = rows + 1
+            if xs[k + 1] - xs[k - 1] > a.half + b.half + 9 then held = held + 1 end
+          end
+          -- the notes move no more than the texts ask for; with several stanzas the room
+          -- can be larger, because it must be enough for every factor
+          if s == 0 and stanzas == 1 and trial % 2 == 1 and a.kind == "note" and bar.has_text and b.kind == "note" and not bar.ends_in_clef then
+            local alone = setmetatable({}, { __index = cols })
+            local plain = {}
+            for name, value in pairs(bar) do plain[name] = value end
+            plain.lanes, plain.has_text = { staff = bar.lanes.staff }, nil
+            alone[k] = plain
+            local others = spacing.place(alone, 1, k + 1, 0, cols[1].starts)
+            if xs[k + 1] - xs[k - 1] > others[k + 1] - others[k - 1] + 1e-6 then
+              local least = math.huge
+              for lane, extent in pairs(bar.lanes) do
+                if lane ~= "staff" then
+                  for j = k - 1, 1, -1 do
+                    local o = cols[j].lanes[lane]
+                    if o then least = math.min(least, xs[k] - extent.left - extent.pad - xs[j] - o.right) break end
+                    if j == 1 then least = math.min(least, xs[k] - extent.left - cols[1].starts[lane]) end
+                  end
+                  local o = b.lanes[lane]
+                  if o then least = math.min(least, xs[k + 1] - o.left - o.pad - xs[k] - extent.right) end
+                end
+              end
+              T.near(least, 0, 1e-6, label .. ": the texts need all the room")
+              tight = tight + 1
+            end
+          end
+        end
+      end
+    end
+  end
+  T.check(marked_rows < 20, "marks that hold a bar at the start of the line: " .. marked_rows)
+  T.check(recited_twice > 40, "texts on several reciting notes: " .. recited_twice)
+  T.check(commas > 40 and recited > 200 and recited_rows > 40, ("commas: %d, after recited texts: %d, rows: %d"):format(commas, recited, recited_rows))
+  -- a syllable that holds a text behind other notes can bend the width slightly
+  T.check(bends < 0.5, "the width of a line is far from convex: " .. bends)
+  T.check(rows > 500 and held > 100 and tight > 20, ("bars in the middle: %d, far notes: %d, tight: %d"):format(rows, held, tight))
+  -- The next blocks get the same random scores whatever this one uses. With other seeds
+  -- the repeats below can show two known problems (section 11 of the specification):
+  --   * 8: a score that begins with a bar, in a narrow column, has a first line with
+  --     only that bar;
+  --   * 3 and 5: a wide mark or text on an earlier bar decides the width of a line, and
+  --     the last bar goes to the margin, further from the signs before it than 1.0.
+  math.randomseed(9)
+end
+
+-- a bar after a reciting note, in special cases
+do
+  local function sung(recited, under, width) -- recited: the widths of the texts; notes: how many reciting notes
+    local m = score()
+    for i = 1, recited.notes or 1 do m:add_note { id = "r" .. i, text = "g'", role = "recite" } end
+    for stanza, wide in ipairs(recited) do
+      m:add_syllable { note = "r1", last = "r" .. (recited.notes or 1), stanza = stanza, text = T.text(wide) }
+    end
+    local bar = m:add_bar { type = "minor" }
+    if under then m:add_syllable { bar = bar.id, text = T.text(under) } end
+    if width then
+      m:add_note { id = "b", text = "g'" }
+      m:add_syllable { note = "b", text = T.text(width) }
+    end
+    assert(m:finish())
+    local _, _, cols = layout.score(m, { width = 300, font = font })
+    return function(s)
+      local xs = spacing.place(cols, 1, #cols, s, cols[1].starts)
+      return xs, cols
+    end
+  end
+  -- a text shorter than its head, at the end of a tight line
+  local xs, cols = sung({ 0.4 })(0)
+  T.near(xs[2] - cols[2].left - xs[1] - cols[1].half, 1, 1e-6, "a bar after a short recited text")
+  xs, cols = sung({ 20, 9 })(1)
+  T.near(xs[2] - cols[2].left - xs[1] + cols[1].half - 20, 1, 1e-6, "a bar after a long recited text, at the end of a line")
+  -- one text on two reciting notes: also after its end, and in the middle when s = 0
+  local place = sung({ 20, notes = 2 }, nil, 5)
+  for _, s in ipairs { 0, 1, 3 } do
+    xs, cols = place(s)
+    local before = xs[3] - cols[3].left - math.max(xs[1] - cols[1].half + 20, xs[2] + cols[2].half)
+    local after = xs[4] - 2.5 - xs[3] - cols[3].right
+    T.check(before > 1 - 1e-6 and after > 1 - 1e-6, ("a text on two reciting notes: %.3f and %.3f"):format(before, after))
+    if s == 0 then T.near(before, after, 1e-6, "a text on two reciting notes, in the middle") end
+  end
+  -- in the other stanza each reciting note has its own text: the longest one counts
+  for _, first in ipairs { 1, 2 } do
+    local m = score()
+    m:add_note { id = "a", text = "g'", role = "recite" }
+    m:add_note { id = "b", text = "g'", role = "recite" }
+    m:add_bar { type = "maior" }
+    m:add_note { id = "c", text = "g'" }
+    m:add_syllable { note = "a", last = "b", stanza = first, text = T.text(20) }
+    m:add_syllable { note = "a", stanza = 3 - first, text = T.text(2) }
+    m:add_syllable { note = "b", stanza = 3 - first, text = T.text(1) }
+    for stanza = 1, 2 do m:add_syllable { note = "c", stanza = stanza, text = T.text(5) } end
+    assert(m:finish())
+    local _, _, cols = layout.score(m, { width = 300, font = font })
+    for _, s in ipairs { 0, 1, 3 } do
+      for last = 3, 4 do -- the bar ends the line, or not
+        local xs = spacing.place(cols, 1, last, s, cols[1].starts)
+        local white = xs[3] - cols[3].left - math.max(xs[1] - cols[1].half + 20, xs[2] + cols[2].half)
+        T.check(white > 1 - 1e-6, ("long text in stanza %d on two reciting notes, up to column %d, s = %d: %.3f"):format(first, last, s, white))
+      end
+    end
+    local xs = spacing.place(cols, 1, 4, 0, cols[1].starts)
+    T.near(xs[3] - cols[3].left - xs[1] + cols[1].half - 20, xs[4] - 2.5 - xs[3] - cols[3].right, 1e-6, "the longest text decides the middle")
+  end
+  -- without a text, the reciting note is as any note
+  xs, cols = sung({}, nil, 9)(1)
+  T.check(not cols[2].lanes.recited and not xs.placed[2], "a reciting note without a text")
+end
+
+-- a sign after a melisma: the note after it stays at the same distance from the
+-- syllable that holds the sign when the notes between them move apart
+do
+  local m = score()
+  m:add_shorthand { notes = "g'", text = T.text(1) }
+  m:add_shorthand { notes = "g' / a'", text = T.text(14) }
+  local bar = m:add_bar { type = "minima" }
+  m:add_syllable { bar = bar.id, text = T.text(0.9) }
+  m:add_shorthand { notes = "a'", text = T.text(1) }
+  assert(m:finish())
+  local _, _, cols = layout.score(m, { width = 300, font = font })
+  local tight = spacing.place(cols, 1, 5, 0, cols[1].starts)
+  local natural = spacing.place(cols, 1, 5, 1, cols[1].starts)
+  T.check(natural[3] - natural[2] > tight[3] - tight[2] + 0.5, "the notes of the melisma move apart")
+  T.near(natural[5] - natural[2], tight[5] - tight[2], 1e-6, "the note after a sign that a melisma holds")
+end
+
+-- the best breaks for signs between syllables of unequal width, on one and two
+-- lines of lyrics, and lines that end exactly at the margin
+do
+  local moved = 0
+  for trial = 1, 40 do
+    local m = score()
+    local after = { [math.random(1, 3)] = true, [math.random(4, 6)] = true }
+    for i = 1, 7 do
+      m:add_note { id = "n" .. i, text = "g'", role = trial > 20 and after[i] and "recite" or nil }
+      for stanza = 1, 1 + trial % 2 do
+        m:add_syllable { note = "n" .. i, stanza = stanza, text = T.text(math.random() < 0.5 and 1 or math.random(4, 12)) }
+      end
+      if after[i] then
+        local bar = m:add_bar { type = "minima" }
+        if trial <= 30 then m:add_syllable { bar = bar.id, stanza = 1 + trial % 2, text = T.text(0.8, { source = "†", sign = "†" }) } end
+      end
+    end
+    T.check(m:finish(), "signs between unequal syllables")
+    local options = { width = 2000, font = font, hyphens = { T.text(0.5), T.text(0.5) } }
+    local _, _, cols = layout.score(m, options)
+    for _, column in ipairs(cols) do column.penalty = column.kind == "note" and math.random(0, 200) or 0 end
+    local choice = { target = 34, starts = cols[1].starts, ragged_last = true }
+    local lines, cost = breaking.choose(cols, choice), exhaustive(cols, choice)
+    if T.check(lines, "signs between unequal syllables: breaks") then
+      T.near(lines.cost, cost, 1e-6 * cost, "optimal breaks with signs, trial " .. trial)
+      for i, line in ipairs(lines) do
+        local xs, _, width = spacing.justify(cols, line[1], line[2], 34, cols[1].starts)
+        if i < #lines and width > 34 + 1e-6 then T.check(false, "a line with signs passes the margin, trial " .. trial) end
+        if i < #lines and line[2] > line[1] then T.near(width, 34, 1e-6, "a justified line with signs, trial " .. trial) end
+        for k in pairs(xs.placed) do moved = moved + 1 T.check(k > line[1] and k < line[2], "a bar at the edge of a line has no middle") end
+      end
+    end
+  end
+  T.check(moved > 20, "bars with signs within a line: " .. moved)
+end
+
 -- repeat bars: the strokes and dots of each form, on five and four lines
 do
   local dot = { left = 0.1, right = 0.5, top = 0.2, bottom = -0.2 }
@@ -1908,9 +2433,9 @@ do
     for _ = 1, 8 do m:add_shorthand { notes = "g'", text = T.text(0.8) } end
     for name in before:gmatch("%S+") do m:add_bar { type = name } end
     local bar = m:add_bar { type = "repeat-start" }
-    for i, affinity in ipairs { "end", "start", "both" } do
-      m:add_mark { bar = bar.id, affinity = affinity, side = ({ "above", "below", "lyrics-line(1)" })[i], text = T.text(1) }
-    end
+    m:add_mark { bar = bar.id, affinity = "end", side = "above", text = T.text(1) }
+    m:add_mark { bar = bar.id, affinity = "start", side = "below", text = T.text(1) }
+    m:add_syllable { bar = bar.id, text = T.text(1) }
     m:add_shorthand { notes = "g'", text = T.text(0.8) }
     m:finish()
     local lines = layout.score(m, { width = 40, font = font })
@@ -1918,7 +2443,7 @@ do
     local variants, marks = {}, { 0, 0 }
     for i, system in ipairs(lines) do
       for _, op in ipairs(system.ops) do
-        if op.role == "mark" then marks[i] = marks[i] + 1 end
+        if op.role == "mark" or op.role == "syllable" and op.bar then marks[i] = marks[i] + 1 end
         if op.role == "bar" and op.id == bar.id then
           variants[#variants + 1] = i .. op.variant
           if op.variant == "single" then
@@ -1929,7 +2454,7 @@ do
       end
     end
     T.equal(table.concat(variants, " "), (single and "1single " or "") .. "2start 2start", "the bars at a line break, after '" .. before .. "'")
-    T.equal(marks[1] .. " " .. marks[2], "0 3", "the marks of a repeat-start stay with it")
+    T.equal(marks[1] .. " " .. marks[2], "0 3", "the marks and the text of a repeat-start stay with it")
   end
   -- the single bar has the ends and the style of its type
   local short = bars.resolve("short-start", { defaults = defaults, variant = "single" })
@@ -2013,14 +2538,14 @@ do
       for i = 1, 4 do m:add_shorthand { notes = "g'", text = T.text(i == 4 and 12 or 1, { continues = i == 4 }) } end
       m:set_key("2")
       m:add_bar { id = "b", type = "minima" }
-      m:add_mark { bar = "b", side = "lyrics-line(1)", text = T.text(6) }
+      m:add_syllable { bar = "b", text = T.text(6) }
       m:add_bar { type = "repeat-start" }
       for _ = 1, 4 do m:add_shorthand { notes = "g'", text = T.text(1) } end
       m:finish()
       for _, system in ipairs(layout.score(m, { width = width, font = font, hyphens = { T.text(hyphen_width) } }) or {}) do
         local hyphen, mark, courtesy, syllable
         for _, op in ipairs(system.ops) do
-          if op.role == "syllable" then syllable = op elseif op.role == "hyphen" then hyphen = op elseif op.role == "mark" then mark = op elseif op.role == "key-change" then courtesy = op.courtesy end
+          if op.role == "syllable" and op.bar then mark = op elseif op.role == "syllable" then syllable = op elseif op.role == "hyphen" then hyphen = op elseif op.role == "key-change" then courtesy = op.courtesy end
         end
         if hyphen and mark and courtesy then
           seen = seen + 1
@@ -2034,25 +2559,25 @@ do
     T.near(least, hyphen_width + 0.24, 1e-6, ("the least white before a text under a minima, with a hyphen of %g"):format(hyphen_width))
   end
 
-  -- marks on the lyric line are measured on each part: the second one of the whole
-  -- bar is the first one on its line, where it needs its height
-  for number, tall in ipairs { "end", "start" } do
+  -- a text under a divided repeat-both stays with its end, and both lines leave it
+  -- the same room
+  do
     local m = score()
     for _ = 1, 8 do m:add_shorthand { notes = "g'", text = T.text(0.8) } end
-    m:add_bar { id = "b", type = "repeat-both" }
-    m:add_mark { bar = "b", side = "lyrics-line(1)", affinity = tall == "end" and "start" or "end", text = T.text(1) }
-    m:add_mark { bar = "b", side = "lyrics-line(1)", affinity = tall, text = T.text(1, { height = 6 }) }
+    m:add_shorthand { notes = "repeat-both", text = T.text(1, { height = 6 }) }
     m:add_shorthand { notes = "g'", text = T.text(0.8) }
     m:finish()
     local lines = layout.score(m, { width = 38, font = font })
-    local found = 0
-    for _, op in ipairs(lines[number].ops) do
-      if op.role == "mark" then
-        found = found + 1
-        T.check(op.y + 6 <= -2.7 + 1e-6, "a tall mark stays under the staff, affinity=" .. tall)
+    local found = {}
+    for number, system in ipairs(lines) do
+      for _, op in ipairs(system.ops) do
+        if op.role == "syllable" then
+          T.check(op.y + 6 <= -2.7 + 1e-6, "a tall text stays under the staff")
+          if op.bar then found[#found + 1] = number .. " " .. op.variant end
+        end
       end
     end
-    T.equal(found, 1, "the tall mark is on its line, affinity=" .. tall)
+    T.equal(#lines .. ": " .. table.concat(found, ", "), "2: 1 end", "the text under a divided repeat-both")
   end
 
   -- a line never has only the end of a repeat, even if the music fits in no other way
@@ -2249,11 +2774,17 @@ do
           bar.shape, bar.expected = kind, {}
           gap.bars[turn] = bar
           for _ = 1, not plan and math.random() < 0.5 and math.random(2) or 0 do
-            local side = ({ "above", "below", "lyrics-line(1)" })[math.random(3)]
-            local mark = m:add_mark {
-              bar = bar.id, side = side, affinity = ({ "end", "start", "both" })[math.random(3)],
-              align = ({ "center", "ink-center", "left", "right" })[math.random(4)], text = T.text(math.random(1, 9)),
-            }
+            local side = ({ "above", "below", "lyrics" })[math.random(3)]
+            local text, mark = T.text(math.random(1, 9)), nil
+            if side == "lyrics" and not bar.syllables then
+              m:add_syllable { bar = bar.id, text = text }
+              mark = { side = side, affinity = "end", align = "center", text = text }
+            else
+              mark = m:add_mark {
+                bar = bar.id, side = side == "lyrics" and "above" or side, affinity = ({ "end", "start", "both" })[math.random(3)],
+                align = ({ "center", "ink-center", "left", "right" })[math.random(4)], text = text,
+              }
+            end
             bar.expected[#bar.expected + 1] = mark
           end
           if plan and i == 2 then key = 2 m:set_key(key) end
@@ -2368,7 +2899,7 @@ do
           else found[#found + 1] = { text = op.role, x1 = item.x1, x2 = item.x2, y1 = item.y1, y2 = item.y2 } end
           found[#found].glyph = op.name
         elseif op.op == "curve" then curves[#curves + 1] = op
-        elseif op.role == "mark" then marks[#marks + 1] = op
+        elseif op.role == "mark" or op.role == "syllable" and op.bar then marks[#marks + 1] = op
         elseif op.role == "hyphen" or op.role == "syllable" then texts[#texts + 1] = op end
       end
       table.sort(found, function(a, b) return a.x1 < b.x1 end)
@@ -2527,7 +3058,7 @@ do
           end
         end
         local mark
-        for _, item in ipairs(wanted_marks) do if item.mark.id == op.id then mark = item.mark end end
+        for _, item in ipairs(wanted_marks) do if item.mark.text == op.text then mark = item.mark end end
         T.check(op.x >= -1e-6 and op.x + op.text.width <= system.width + 1e-6, label .. ": a mark is inside the line")
         if T.check(mark, label .. ": the mark belongs to this part") and x2 > x1 then
           local place = ({ center = (x1 + x2) / 2, ["ink-center"] = (ink1 + ink2) / 2, left = x1, right = x2 })[mark.align]
@@ -2560,18 +3091,90 @@ do
   end
 end
 
+-- the liturgical signs: how they are recognised
+for text, name in pairs { ["†"] = "dagger", ["*"] = "star", ["✠"] = "cross" } do
+  T.equal((signs.whole(utf8.codepoint(text)) or {}).name, name, "a text that is only " .. text)
+end
+for _, text in ipairs { "℣", "+", "V", "‡" } do
+  T.check(not signs.whole(utf8.codepoint(text)), text .. " is not a sign of one character")
+end
+for text, name in pairs {
+  ["V/."] = "versicle", ["R/."] = "response", ["A/."] = "antiphon",
+  ["A/B"] = false, ["V/,"] = false, ["v/."] = false, ["B/."] = false, ["V.."] = false,
+} do
+  local sign = signs.written(utf8.codepoint(text, 1, -1))
+  T.equal(sign and sign.name or false, name, "the written form " .. text)
+end
+T.check(signs.signs.star.lyric and signs.signs.dagger.lyric and not signs.signs.cross.lyric, "the dagger and the star belong to the lyrics")
+T.equal(signs.barred(0x2123).name, "versicle", "the character of the versicle")
+T.equal(signs.barred(0x211F).name, "response", "the character of the response")
+T.check(not signs.barred(0x2A), "the star has no stroke")
+-- Gregorio's own places for Libertine, in ems, from gregoriotex-symbols.tex, with
+-- the ink of the letters and of the strokes as measured in both fonts
+local upright, slanted = { left = 0, right = 0.307 }, { left = -0.077, right = 0.371 }
+for _, case in ipairs {
+  { "versicle", 0.10, -0.001, 0.651, 0 }, { "response", 0.35, 0.011, 0.591, 0 }, { "antiphon", 0.30, 0.001, 0.691, 0 },
+  { "versicle", 0.12, 0.108, 0.727, 0.2126 }, { "response", 0.38, 0.016, 0.574, 0.2126 }, { "antiphon", 0.35, 0.003, 0.667, 0.2126 },
+  { "versicle", 0.14, 0, 0.700, 0 }, { "response", 0.45, 0.021, 0.711, 0 }, { "antiphon", 0.30, 0.001, 0.736, 0 },
+  { "versicle", 0.18, 0.120, 0.797, 0.2126 }, { "response", 0.48, 0.025, 0.685, 0.2126 }, { "antiphon", 0.33, 0.001, 0.712, 0.2126 },
+} do
+  local name, wanted, left, right, slant = table.unpack(case)
+  local place = signs.stroke_place(signs.signs[name], { left = left, right = right, height = 0.647 },
+    slant > 0 and slanted or upright, slant, signs.stroke_size(0.647))
+  T.near(place, wanted, 0.05, ("the stroke of the %s in Libertine, slant %.2f, width %.3f"):format(name, slant, right - left))
+end
+T.near(signs.stroke_size(0.683), 1.0556, 0.001, "the stroke grows with the capitals")
+-- a sign that opens a text stays before the note
+do
+  local function place(options, role)
+    local score = model.new { mode = "free" }
+    score:add_note { id = "a", text = "g'", role = role }
+    score:add_syllable { note = "a", text = T.text(8, { center = options.center, lead = options.lead }) }
+    score:finish()
+    local systems = assert(layout.score(score, {
+      width = 100, font = font, centering = options.centering, bar_style = "gregorio", neume_style = "slur",
+    }))
+    for _, op in ipairs(systems[1].ops) do
+      if op.role == "syllable" then return op.x, op.center end
+    end
+  end
+  local x, note = place({ center = 5, lead = 3 })
+  T.near(x, note - 5, 1e-6, "a sign before a syllable centred on its vowel")
+  x, note = place({ center = 5, lead = 3, centering = "syllable" })
+  T.near(x, note - 5.5, 1e-6, "a sign before a syllable centred as a whole")
+  local plain, recited = place({ center = 5 }, "recite")
+  x, note = place({ center = 5, lead = 3 }, "recite")
+  T.near(note - x, recited - plain + 3, 1e-6, "a sign before the text of a reciting note")
+end
+
 -- alternative texts
 do
   local alternative = require("utqueant.alternative")
+  -- the syllables of each stanza, with a hyphen if the word continues; "|" is before the
+  -- text of a bar. What a drawn sign gives is tested in alternative-signs.tex.
   local function sung(stanzas)
     local score = model.new {}
-    for i = 1, 4 do score:add_note { id = "n" .. i, text = "g'" } end
-    for stanza, syllables in ipairs(stanzas) do
-      for i, plain in ipairs(syllables) do
-        local continues = plain:sub(-1) == "-"
-        score:add_syllable { note = "n" .. i, stanza = stanza, text = { plain = plain:gsub("%-$", ""), continues = continues } }
+    for i, first in ipairs(stanzas[1] or { "a", "b" }) do
+      if first:sub(1, 1) == "|" then
+        score:add_bar { id = "e" .. i, type = "minima" }
+      else
+        score:add_note { id = "e" .. i, text = "g'" }
       end
     end
+    for stanza, syllables in ipairs(stanzas) do
+      for i, plain in ipairs(syllables) do
+        if plain:sub(1, 1) == "|" then
+          plain = plain:sub(2)
+          if plain ~= "" then
+            local sign = plain:match("†") or plain:match("%*")
+            score:add_syllable { bar = "e" .. i, stanza = stanza, text = { plain = plain, sign = sign } }
+          end
+        else
+          score:add_syllable { note = "e" .. i, stanza = stanza, text = { plain = plain:gsub("%-$", ""), continues = plain:sub(-1) == "-" } }
+        end
+      end
+    end
+    T.check(score:finish(), "the score of an alternative text: " .. ((score.errors[1] or {}).message or ""))
     return function(given, prefix) return alternative.text(score, given or "", prefix or "") end
   end
   T.equal(sung { { "Ky-", "", "ri-", "e" } }(), "Musical score: Kyrie", "a word with an empty syllable")
@@ -2584,19 +3187,16 @@ do
   T.equal(sung {}("", ":"), "Musical score", "a prefix with only a colon")
   T.equal(sung { { "a" } }("", " :"), "Musical score: a", "a prefix with only a colon, and lyrics")
   T.equal(sung { { "a" } }("", "Score (organ)"), "Score (organ): a", "a prefix that ends with a bracket")
-  T.equal(sung { { "fi-", "at (*)", "* ij.", "†" } }(), "Musical score: fiat ij.", "daggers and asterisks")
+  -- in the syllable of a note, a star can only be in a box, as in \mbox{*}
   T.equal(sung { { "me-", "o,*", "**", "∗a" } }(), "Musical score: meo, a", "asterisks next to other text")
   T.equal(sung { { "a-", "*", "b", "?" } }(), "Musical score: a b ?", "an asterisk ends a word")
-  -- the text of a bar, once bars have syllables too
-  do
-    local score = model.new {}
-    for i, plain in ipairs { "Do", "† ij.", "mi" } do
-      local event = i == 2 and score:add_bar { type = "minima" } or score:add_note { text = "g'" }
-      event.syllables = { { text = { plain = plain } } }
-    end
-    score.stanzas = 1
-    T.equal(alternative.text(score, "", ""), "Musical score: Do ij. mi", "the text of a bar")
-  end
+  -- the texts of bars
+  T.equal(sung { { "fi-", "at", "|(*)", "Do", "|* ij.", "|†", "mi" } }(), "Musical score: fiat Do ij. mi", "daggers and asterisks under bars")
+  T.equal(sung { { "a", "|℣.", "b", "|ij." } }(), "Musical score: a ℣. b ij.", "other texts under bars")
+  T.equal(sung { { "a-", "|ij.", "|✠", "b-", "|iij.", "c", "d" } }(), "Musical score: abc ij. ✠ iij. d", "texts under bars that a word crosses")
+  T.equal(sung { { "a-", "|ij." } }(), "Musical score: a ij.", "a text under a bar after an open word")
+  T.equal(sung { { "|℣.", "a" } }(), "Musical score: ℣. a", "a text under a bar at the beginning")
+  T.equal(sung { { "Tu", "|†", "es" }, { "Do-", "|", "mi" }, { "a", "|*", "b" } }(), "Musical score: 1. Tu es 2. Domi 3. a b", "a word that crosses the sign of another stanza")
   T.equal(sung { { "a" } }("  my\n text "), "my text", "the text of the user")
   T.equal(alternative.pdf_string("é)\\𝄞"), "<FEFF00E90029005CD834DD1E>", "PDF string")
   T.equal(alternative.pdf_string(""), "<FEFF>", "empty PDF string")

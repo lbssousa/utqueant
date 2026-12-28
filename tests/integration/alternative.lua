@@ -63,14 +63,20 @@ local function read(file)
   return pages, figures, objects
 end
 
--- Marked contents of a page, none inside another: { properties, content }.
+-- Marked contents of a page, none inside another except the text of a sign: { properties, content }.
 local function marks(stream)
-  local list, depth, from = {}, 0, nil
+  local list, depth, from, sign = {}, 0, nil, false
   for start, operator, after in stream:gmatch("()%f[%w](%u%u%u)%f[%W]()") do
-    if operator == "BDC" or operator == "BMC" then
+    local properties = stream:sub(math.max(1, start - 4000), start - 1):match("([^\n]*)$")
+    if properties:find("^/Span <</ActualText") and not sign then
+      sign = true
+    elseif sign then
+      T.equal(operator, "EMC", "the end of a sign")
+      sign = false
+    elseif operator == "BDC" or operator == "BMC" then
       depth = depth + 1
       T.equal(depth, 1, "a marked content inside another")
-      list[#list + 1] = { properties = stream:sub(1, start - 1):match("([^\n]*)$") }
+      list[#list + 1] = { properties = properties }
       from = after
     elseif operator == "EMC" then
       depth = depth - 1
@@ -132,7 +138,7 @@ end
 
 if variant ~= "columns" then
   -- the lyrics can still be copied and searched
-  for i, text in ipairs { "Gló-ri-aPa-tri", "℣.DixitDóminusfi-at(*)" } do
+  for i, text in ipairs { "Gló-ri-a†Pa-tri", "℣.DixitDóminusfi-at(*)" } do
     local found
     for _, line in ipairs(P.lines(systems[i])) do found = found or line.text:gsub(" ", "") == text end
     T.check(found, ("the lyrics of system %d are not in the PDF as text: %s"):format(i, text))
