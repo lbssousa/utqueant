@@ -38,6 +38,7 @@
 | `dbc5848` | No line has only bars (A43) |
 | `911600b` | Automatic tests on GitHub; criterion of phase 1 without four-line staves (A44) |
 | `daa5490` | Reader of the syntax of GABC (part 1 of phase 2a) |
+| `6628763` | From GABC to the elements of a score, and forced line breaks (A45 to A50; part 2 of phase 2a) |
 
 ## Review notes
 
@@ -57,6 +58,8 @@ The GABC reader (part 1 of phase 2a) was approved in its second review round. Th
 
 Part 2 of phase 2a was approved in its second review round. The seven findings, three of them important, were resolved. One remedy that the reviewer had suggested was disputed and withdrawn: a text after a line break cannot reach the new line by going to the next bar (A43). The reviewer read the pitches of 435 files of the Gregorio project with separate code, and all agree; scores without forced breaks are engraved as before. The suite passed in the container. Not checked: the `gregorio` program itself, and a printed modern transcription.
 
+A51 and A52 were approved in their second review round; both findings were accepted and resolved. The suite passed in the container. No file of the Gregorio project has a sign alone after a line break, so the evidence for A51 comes from tests written for it. Open question for the maintainer: a sign directly after a parenthesis with a bar, without a space or a line break, as in `a(g::)<sp>V/</sp>.()`, joins the syllable before the bar without a warning.
+
 ## Phase 1 is complete
 
 Every point of its criterion in the [plan](PLAN.md) has a test in the suite; four-line staves left the criterion (A44).
@@ -67,12 +70,12 @@ Started on 2026-12-28 on the maintainer's new computer. The parts, each with its
 
 1. `lua/utqueant/gabc.lua`: the syntax of GABC, with the place of every element and a report of what is not supported. **Approved** on 2026-12-28.
 2. From the source to the model: pitches, clefs, bars, groups, lyrics, line breaks (`breaks=respect`), in `transcribe.lua`. **Approved** on 2026-12-28.
-   - **Next, a small task:** a versicle, response or antiphon sign (`℣.`, `℟.`, `A/.`) alone after a line break goes to the start of the syllable of the next note, so that it is on the new line. `†`, `*` and other texts stay on the line before, with the warning. Decided by the maintainer on 2026-12-28; to be entered in the specification with the task.
-3. `convert.lua` and `scripts/utqueant.lua`: `check` and `convert`.
+   - **Small task, approved** on 2026-12-28: signs such as `℣.` alone after a line break go to the next note (A51), and a line break after an invisible bar with a text costs the same as one between two words (A52).
+3. `convert.lua` and `scripts/utqueant.lua`: `check` and `convert`. **With the developer.**
 4. Direct inclusion with `\utqueantscore`, and the test that both ways give the same geometry.
 5. *Quilisma* as a zigzag sign (A32).
 
-**For part 3:** texts and headers are literal, and the writer must escape them; section 6.1 of the specification says what. Open questions for the maintainer: whether the `language` header sets `lyric-language`; whether `info` entries are shown by default; whether an invisible bar made for a loose text should be a worse place for a line break. The new [P] rules of sections 2.2, 2.3, 5 and 6.1 wait for confirmation.
+**For part 3:** texts and headers are literal, and the writer must escape them; section 6.1 of the specification says what. Decided by the maintainer on 2026-12-28: the `language` header does not set `lyric-language`, which only an option changes; `check` and `convert` show errors, warnings and the number of `info` entries, while the JSON report and an option of the command give the whole list. The new [P] rules of sections 2.2, 2.3, 5 and 6.1 wait for confirmation.
 
 Decided by the maintainer on 2026-12-28, now A45 to A50 in the specification:
 

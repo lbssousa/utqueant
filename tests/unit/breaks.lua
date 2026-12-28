@@ -110,6 +110,56 @@ do
   T.check(not score:finish() and messages(score.errors):find("the neume 'x' crosses a syllable", 1, true), "a group that crosses a syllable at a break")
 end
 
+-- An invisible bar with a text costs what the end of a word costs, a visible one before
+-- it decides, and without a text nothing changes. Columns: the cost at the last bar.
+do
+  local function cost(bars, forced)
+    local score = model.new()
+    score:add_note { id = "a", text = "g'" }
+    score:add_syllable { note = "a", text = T.text(1) }
+    for i, name in ipairs(bars) do
+      local text = name:match("^(.*)%+$")
+      score:add_bar { id = "b" .. i, type = text or name }
+      if text then score:add_syllable { bar = "b" .. i, text = T.text(1) } end
+    end
+    if forced then score:add_break {} end
+    score:add_note { id = "z", text = "g'" }
+    score:add_syllable { note = "z", text = T.text(1) }
+    T.check(score:finish(), table.concat(bars, " "))
+    local _, _, columns = layout.score(score, { width = 100, font = font, hyphens = { T.text(0.5) } })
+    return columns[#bars + 1].penalty, columns[1].penalty
+  end
+  local word = layout.defaults.break_word
+  for _, case in ipairs {
+    { { "invisible+" }, word }, { { "invisible" }, 0 }, { { "maior+" }, 0 }, { { "minima+" }, 60 },
+    { { "minima", "invisible+" }, 60 }, { { "maior", "invisible+" }, 0 }, { { "invisible+", "minor" }, 20 }, { { "invisible+", "maior" }, 0 },
+    { { "invisible+", "invisible" }, word }, { { "invisible+", "minima", "invisible" }, 60 }, { { "minima", "invisible+", "invisible" }, 60 }, { { "minima+", "invisible" }, 0 }, { { "minima", "invisible" }, 0 },
+  } do
+    T.equal(cost(case[1]), case[2], "the cost of a break after " .. table.concat(case[1], " "))
+  end
+  -- so a line that would end at a finalis there does not end at an invisible bar
+  local function first_line(bar)
+    local score = model.new()
+    for i = 1, 8 do
+      score:add_shorthand { notes = "g'", text = T.text(2) }
+      if i == 3 then score:add_bar { type = "maior" } end
+      if i == 4 then
+        score:add_bar { id = "t", type = bar }
+        score:add_syllable { bar = "t", text = T.text(2) }
+      end
+    end
+    score:finish()
+    local count = 0
+    for _, op in ipairs(layout.score(score, { width = 30, font = font, hyphens = { T.text(0.5) } })[1].ops) do
+      if op.role == "note" then count = count + 1 end
+    end
+    return count
+  end
+  T.equal(first_line("finalis"), 4, "a line ends at a finalis")
+  T.check(first_line("invisible") ~= 4, "a line does not prefer to end at an invisible bar with a text")
+  T.equal(lines("n |invisible z n"), "1 1~", "a forced break at an invisible bar")
+end
+
 -- The choice of lines is the best one that has the breaks: all the others are tried
 do
   local starts = { staff = 4 }

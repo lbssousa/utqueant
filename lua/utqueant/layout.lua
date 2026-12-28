@@ -348,6 +348,23 @@ local function split_row(columns, prefix, options)
   }
 end
 
+-- The cost of a line break after the bar in column k. An invisible bar with a text of
+-- the lyrics is no division, also with another invisible bar after it: the last visible
+-- bar of the row decides, or else it is like the end of a word.
+local function bar_penalty(columns, k, d)
+  local column = columns[k]
+  local function visible(bar) return #bar.strokes > 0 or bar.glyph end
+  if not visible(column.bar) then
+    for i = k, 1, -1 do
+      if columns[i].kind ~= "bar" then break end
+      if columns[i].has_text and not visible(columns[i].bar) then
+        return column.after and column.after.penalty or d.break_word
+      end
+    end
+  end
+  return column.bar.penalty
+end
+
 -- Returns the columns and the melismas: for each stretch of notes without a new
 -- syllable in any stanza, { first, last = columns, groups = how many, named }.
 -- Without separators or names the notes are one group, whatever bars divide them.
@@ -512,7 +529,7 @@ local function build_columns(voice, options)
       local at = k -- the only place between two notes where a line may end
       if column.kind == "bar" then
         if column.break_at ~= nil then at = column.break_at end
-        if at then columns[at].penalty = columns[at].bar.penalty end
+        if at then columns[at].penalty = bar_penalty(columns, at, d) end
       else
         column.penalty = d[next_column.link.penalty]
       end

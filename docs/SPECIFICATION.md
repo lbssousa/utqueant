@@ -1,6 +1,6 @@
 # UtQueant: specification
 
-> **Status:** draft 17, 2026-12-28. Phases 0 and 1 are implemented and phase 2a has begun; [section 11](#11-what-works-today) lists what works.
+> **Status:** draft 18, 2026-12-28. Phases 0 and 1 are implemented and phase 2a has begun; [section 11](#11-what-works-today) lists what works.
 > **Purpose:** the rules every part of the project follows. If another document disagrees, this one prevails.
 
 It consolidates three design plans, called alfa, beta and gama.
@@ -556,6 +556,8 @@ UtQueant reads the font directly. It does not load `gregoriosyms`, which defines
   - If the bars and the first note do not fit on one line together, the score stops with the usual error, which gives the width that the music needs and the width of the line. A bar alone on a line would hide the problem, and this is what happens with any other music that cannot be divided.
   - A score without notes has all its bars on one line.
 - **[3]** In chant the order of preference is *finalis* and *maior*, then *minor*, *minima* and *minimis*, then a syllable boundary. The inside of a melisma is the last resort.
+- **[D]** A line break after an invisible bar that holds a text of the lyrics costs the same as one between two words, 120, because such a bar is no division (A52). An invisible bar without a text keeps its cost, 0. A break of the user costs nothing here too.
+  - **[P]** With a visible bar in the same row, that bar decides: the last bar if it is visible, or else the last visible one before it.
 
 ### 5.1 Slurs over neumes
 
@@ -656,7 +658,7 @@ One module gives the elements of section 2.2, for conversion and for direct incl
 **Bars, texts and lyrics**
 
 - **[3]** Bars follow the table of section 3; `;1` to `;8` and `,1` to `,8` are Dominican bars, within the limit for the lines of the source staff. **[P]** A bar that is higher, or in parentheses, has its ordinary form, with a warning.
-- **[P]** The text of a syllable that has only a bar goes under this bar. A text without notes, such as `*()` or `<i>Ps.</i>()`, goes under the bar directly before it, or else directly after it, if that bar has no text of its own; otherwise it gets an `invisible` bar. Inside a word, letters without notes join the next syllable that has notes, or else the last one.
+- **[P]** The text of a syllable that has only a bar goes under this bar, except for the signs of A51 below. A text without notes, such as `*()` or `<i>Ps.</i>()`, goes under the bar directly before it, or else directly after it, if that bar has no text of its own; otherwise it gets an `invisible` bar. Inside a word, letters without notes join the next syllable that has notes, or else the last one, unless a line break with notes after it comes between: they are then a text without notes, as in `a(gz)b() c(h)`.
 - **[P]** `†` and `*` at the beginning or at the end of the text of a note go to a bar in the same way, because they are never in the syllable of a note (section 3.4). In the middle of it they are printed as plain text, with a warning. Under a bar inside a word they end the word, with a warning.
 - **[P]** A syllable has the final hyphen of section 2.2 when a later one of the same word has a text. A forced hyphen at the end of a word is printed as text.
 - **[P]** The forced centre `{...}` becomes `[...]`. Without a letter in it, or under a bar, it is ignored with a warning. Brackets of the source are printed as text and never centre anything.
@@ -666,7 +668,13 @@ One module gives the elements of section 2.2, for conversion and for direct incl
 **Line breaks**
 
 - **[P]** With `breaks=respect`, `z` is a line break and `Z` one with `justify=false`. Those before the first note or after the last one are left out with an `info`.
-- **[P] Limit:** what comes after a line break and before the next note is printed at the end of the line *before* the break, because bars, with their texts, stay on the line of the note before them (A43). A text there, such as the `℣.` of the next verse in `(::Z) <sp>V/</sp>.() b(h)`, gives a warning, and a bar without text an `info`. To have the sign on the new line, write it in the syllable of the note: `V/. b(h)`.
+- **[P] Limit:** what comes after a line break and before the next note is printed at the end of the line *before* the break, because bars, with their texts, stay on the line of the note before them (A43). A text there, such as `*` or *ij.*, gives a warning, and a bar without text an `info`. To have a text on the new line, write it in the syllable of the note.
+- **[D]** The exception is a versicle, response or antiphon sign that stands alone, without notes, such as the `℣.` of the next verse in `(::Z) <sp>V/</sp>.() b(h)`. It goes to the start of the text of the next note's syllable, as if the source had `V/. b(h)`, and so to the new line (A51). The vowel stays aligned as section 3.4 says.
+  - **[P]** This holds for all forms that section 6.1 recognises, with or without the full stop where the form allows it, also for several signs. With any other text beside it, such as `℣. 1.`, the sign stays where other texts do.
+  - **[P]** Bars between the break and the note do not stop the sign, not even one in its own parentheses, as in `V/.(::)`; they stay on the line before. A sign written before the break, as in `V/.(z)` or `V/.(::z)`, stays there.
+  - **[P]** If the next note has no text of its own, the sign alone is its text, and the melisma before it ends. If its text begins with another sign, both are printed.
+  - **[P]** The sign keeps its style, but not a forced centre, which gives a warning. In the elements it keeps its own line and column.
+  - **[P]** With no note after it, or with `breaks=auto`, there is no line that begins there, so the sign is treated like any other text without notes.
 - **[P]** With `breaks=auto` all are left out, without a message.
 
 **What is not carried over**
@@ -777,6 +785,8 @@ On 2026-12-26, unless the decision has another date.
 | A48 | Repeated notes of a GABC source (2026-12-28) | `gss`, `gsss`, `gvv` and the like give separate notes in one group, with its slur |
 | A49 | Signs of a GABC source that are not engraved yet (2026-12-28) | An ordinary note, and a warning with line and column |
 | A50 | Errors in a GABC source (2026-12-28) | `convert` shows them all, writes nothing and keeps the last valid output. Warnings never stop it |
+| A51 | Versicle signs after a line break in a GABC source (2026-12-28) | A `℣.`, `℟.` or `A/.` alone, without notes, after a line break and before the next note goes to the start of the text of that note, on the new line. `†`, `*` and other texts stay on the line before, with a warning |
+| A52 | Line break at an invisible bar with a text (2026-12-28) | It costs the same as between two words, also in handwritten scores. Without a text the cost does not change |
 | S1 | Notes | `{g'4}`: the number is the duration |
 | S2 | Syllables | `\utqueantsyl` is the shorthand, `\utqueantsyllable` the linked element |
 | S3 | Bar type | Mandatory argument: `{minima}` |

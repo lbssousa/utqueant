@@ -42,6 +42,8 @@
 --     and those that the document may have made active, such as the " of babel;
 --   * prints a run with `boxed` inside an \mbox, because UtQueant would otherwise take
 --     its characters for a manual centre, a hyphen or a sign that ends a word;
+--   * can use the file, line and column that a run has if it comes from another place
+--     than its syllable, as a versicle sign after a line break does;
 --   * puts one pair of brackets around the runs with `centre`, which are consecutive.
 --     They are the forced centre, and all other brackets are boxed;
 --   * writes \utqueantsign{sign} for a run with `sign`;
@@ -114,7 +116,7 @@ local written = { V = "℣", R = "℟" }
 
 local styles = { i = "italic", b = "bold", sc = "smallcaps", tt = "typewriter" }
 local style_names = { ul = "underlined text", c = "text in colour" }
-local run_fields = { "sign", "centre", "boxed", "italic", "bold", "smallcaps", "typewriter" }
+local run_fields = { "from", "sign", "centre", "boxed", "italic", "bold", "smallcaps", "typewriter" }
 
 -- †, * and the like, which can only be under a bar
 local function is_sign(char) return char and not char.boxed and (char.text == "†" or char.text == "*") end
@@ -277,12 +279,18 @@ local function write_antiphon(list)
   end
 end
 
-local function write_signs(list)
-  local letter = list[1] and written[list[1].text]
-  if letter and list[3] and list[2].text == "/" and list[3].text == "." and not (list[1].centre or list[2].centre) then
-    list[1].text = letter
+-- Makes one character of a sign written with letters at the beginning of a text
+local function join_sign(list)
+  local letter = list[1] and list[1].text
+  if (written[letter] or letter == "A") and list[3] and list[2].text == "/" and list[3].text == "." and not (list[1].centre or list[2].centre) then
+    list[1].text = written[letter] or "A/"
     table.remove(list, 2)
   end
+  if list[1] and list[1].text == "A/" then list[1].sign = "antiphon" end
+end
+
+local function write_signs(list)
+  join_sign(list)
   write_antiphon(list)
 end
 
@@ -316,7 +324,33 @@ local function runs_of(list)
       runs[#runs + 1] = last
     end
   end
+  for _, run in ipairs(runs) do
+    local from = run.from
+    if from then run.from, run.file, run.line, run.column = nil, from.file, from.line, from.column end
+  end
   return runs
+end
+
+local function copy(char)
+  local out = {}
+  for k, v in pairs(char) do out[k] = v end
+  return out
+end
+
+-- A copy of the characters of a text that has only versicle, response and antiphon
+-- signs, with their full stops, or nil. An antiphon sign is one character in it.
+local function only_signs(list)
+  local out, count = {}, 0
+  for i, char in ipairs(list) do out[i] = copy(char) end
+  join_sign(out)
+  for i, char in ipairs(out) do
+    if char.sign or char.text == "℣" or char.text == "℟" then
+      count = count + 1
+    elseif not (is_space(char) or char.text == "." and i > 1 and not is_space(out[i - 1]) and out[i - 1].text ~= ".") then
+      return nil
+    end
+  end
+  return count > 0 and out or nil
 end
 
 -- The text of a note. source: its syllable; continues: the word goes on.
@@ -352,8 +386,10 @@ function Reader:sung_text(list, source, continues)
   return runs_of(list)
 end
 
--- The text under a bar. Its field `sign` says whether it has one, which ends a word.
+-- The text under a bar. Its field `sign` says whether it has a dagger or a star, which
+-- ends a word; `signs` has its characters if there are only versicle signs and the like.
 function Reader:bar_text(list)
+  self:drop_centre(list, "the text has no note of its own")
   write_signs(list)
   local i = 1
   while i <= #list do
@@ -368,8 +404,8 @@ function Reader:bar_text(list)
     end
     i = i + 1
   end
-  self:drop_centre(list, "the text is under a bar")
   local runs = runs_of(list)
+  runs.signs = only_signs(list)
   runs.sign = has_sign(list)
   return runs
 end
@@ -391,17 +427,37 @@ function Reader:read_word(syllables)
     word[i], list[i] = entry, trim(self:read_text(syllable.text))
   end
   -- letters without notes join those of the next notes in the word, or of the last ones
+  -- in the word; but after a line break that is respected, they are on another line
+  -- than those last ones, and so they are a text without notes
   local waiting, last = {}, nil
+  local later, place = {}, nil -- what waits after such a break, and the first syllable of it
+  local following = self.notes -- the notes after the word: without any, the break has no effect
+  for _, syllable in ipairs(syllables) do
+    for _, item in ipairs(syllable.notes) do
+      if item.type == "note" then following = following - 1 end
+    end
+  end
+  local broken = false -- is there a line break after the last note?
   local function join(first, second) return trim(table.move(second, 1, #second, #first + 1, first)) end
   for i, entry in ipairs(word) do
     if entry.notes then
-      if #waiting > 0 then list[i], waiting = join(waiting, list[i]), {} end
+      if #waiting + #later > 0 then list[i], waiting, later = join(join(waiting, later), list[i]), {}, {} end
       last = i
     elseif #list[i] > 0 and not entry.bars and not has_sign(list[i]) then
-      waiting, list[i] = join(waiting, list[i]), {}
-      entry.waiting = true
+      if last and broken then
+        if #later == 0 then place = entry end
+        later, list[i] = join(later, list[i]), {}
+      else
+        waiting, list[i] = join(waiting, list[i]), {}
+        entry.waiting = true
+      end
+    end
+    for _, item in ipairs(entry.source.notes) do
+      if item.type == "note" then broken = false
+      elseif item.type == "line-break" then broken = self.breaks == "respect" and following > 0 end
     end
   end
+  if #later > 0 then place.loose = later end
   if #waiting > 0 then
     if last then
       list[last] = join(list[last], waiting)
@@ -443,7 +499,6 @@ function Reader:read_word(syllables)
     if entry.trail and #entry.trail > 0 then entry.trail = self:bar_text(entry.trail) end
   end
   for _, entry in ipairs(word) do
-    if entry.sung and #entry.sung > 0 then entry.sung = self:sung_text(entry.sung, entry.source, entry.continues) end
     for _, name in ipairs { "loose", "lead", "under", "sung", "trail" } do
       if entry[name] and #entry[name] == 0 then entry[name] = nil end
     end
@@ -519,6 +574,32 @@ function Reader:place_text(text, source)
   self.waiting = { text = text, source = source, moved = self.broken }
 end
 
+-- A versicle sign or the like alone after a line break belongs to the new line, so it
+-- waits for the text of the next note. Without a note there is no new line.
+function Reader:keep_signs(text, source)
+  if not (text and text.signs and self.broken and self.notes > 0) then return false end
+  local space = copy(text.signs[#text.signs])
+  space.text, space.sign = " ", nil
+  for _, char in ipairs(text.signs) do self.signs[#self.signs + 1] = char end
+  self.signs[#self.signs + 1] = space
+  for _, char in ipairs(self.signs) do char.from = char.from or source end
+  return true
+end
+
+-- The text of the notes of a syllable, after the signs that wait for it
+function Reader:note_text(entry)
+  local list, source = entry.sung or {}, entry.sung and entry.source
+  local signs = self.signs
+  if signs[1] then
+    source = source or signs[1].from
+    join_sign(list) -- it is no longer at the beginning, where the engine reads the letters
+    list, self.signs = trim(table.move(list, 1, #list, #signs + 1, signs)), {}
+  end
+  local runs = self:sung_text(list, entry.source, entry.continues)
+  if not runs[1] then return nil end
+  return { runs = runs, continues = entry.continues, source = source }
+end
+
 function Reader:end_accidentals()
   for _, entry in pairs(self.altered) do self:check_used(entry) end
   self.altered = {}
@@ -574,6 +655,7 @@ end
 function Reader:read_note(item, text)
   self:release()
   self.broken = false -- is there a line break after the last note?
+  self.notes = self.notes - 1 -- those that follow
   local step = self:step(item)
   local shape = item.shape
   local quilisma = shape:find("^quilisma") and true or nil
@@ -680,10 +762,10 @@ end
 function Reader:read_syllable(entry)
   local source = entry.source
   local items = source.notes
-  self:place_text(entry.loose, source)
+  if not self:keep_signs(entry.loose, source) then self:place_text(entry.loose, source) end
   self:place_text(entry.lead, source)
   self.divided = true
-  local text = entry.sung and { runs = entry.sung, continues = entry.continues, source = source }
+  local text = entry.notes and self:note_text(entry)
   local under, final = entry.under, nil
   for i, item in ipairs(items) do
     if item.type == "note" then final = i end
@@ -694,6 +776,7 @@ function Reader:read_syllable(entry)
       text = nil
       if i == final then self:place_text(entry.trail, source) end
     elseif item.type == "bar" then
+      if self:keep_signs(under, source) then under = nil end
       if under then self:release() end
       local bar = self:add_bar(item.bar, item)
       self:end_accidentals()
@@ -764,7 +847,7 @@ function Reader:write_elements()
       end
       add("bar", event, { id = event.id, type = event.type })
       if event.text then
-        event.text.sign = nil
+        event.text.sign, event.text.signs = nil, nil
         add("syllable", event.text_source, { bar = event.id, stanza = 1, text = event.text })
       end
     elseif event.kind == "key" then
@@ -789,9 +872,14 @@ function M.read(score, options)
   local origin = score.syllables[1] or { file = score.file, line = 1, column = 1 }
   local reader = setmetatable({
     breaks = breaks, diagnostics = table.move(score.diagnostics, 1, #score.diagnostics, 1, {}),
-    events = {}, styles = {}, altered = {}, key = 0,
+    events = {}, styles = {}, altered = {}, key = 0, signs = {}, notes = 0,
     staff = { key = 0, file = origin.file, line = origin.line, column = origin.column },
   }, Reader)
+  for _, syllable in ipairs(score.syllables) do
+    for _, item in ipairs(syllable.notes) do
+      if item.type == "note" then reader.notes = reader.notes + 1 end
+    end
+  end
   local word = {}
   for i, syllable in ipairs(score.syllables) do
     word[#word + 1] = syllable

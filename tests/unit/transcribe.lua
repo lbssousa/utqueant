@@ -192,7 +192,77 @@ check("(c4) a(z)", [[|invisible "a"|]], "clef-unused 3:2, break-ignored 3:8")
 check("(c4) (ixz)", "", "no-music 3:2, accidental-unused 3:7")
 
 -- what comes after a break and before the next note is on the line before the break
-check("(c4) a(g::Z) <sp>V/</sp>.() b(h)", [[g' "a" |finalis "℣."| break-ragged a' "b"]], "text-before-break 3:14")
+-- but a versicle sign or the like alone goes to the next note, and so to the new line
+for source, expected in pairs {
+  ["a(g::Z) <sp>V/</sp>.() b(h)"] = [[g' "a" |finalis break-ragged a' "℣. b"]],
+  ["a(gz) V/.() b(h)"] = [[g' "a" break a' "℣. b"]], ["a(gz) R/.(z) b(h)"] = [[g' "a" break break a' "℟. b"]],
+  ["a(gz) A/.() b(h)"] = [[g' "a" break a' "A/. b"]], ["a(gz) <sp>A/</sp>.() b(h)"] = [[g' "a" break a' "A/. b"]],
+  ["a(gz) <sp>A/</sp>() b(h)"] = [[g' "a" break a' "\antiphon b"]], ["a(gz) <sp>R/</sp>() b(h)"] = [[g' "a" break a' "℟ b"]],
+  -- a next syllable without text, with a centre, a style, a hyphen, or a sign of its own
+  ["a(gz) V/.() (h) (i)"] = [[g' "a" break a':g1 b':g2 "℣."<n2-n3]],
+  ["a(gz) V/.() b{c}d(h)"] = [[g' "a" break a' "℣. b[c]d"]],
+  ["a(gz) <i>V/.</i>() <b>b</b>c(h)"] = [[g' "a" break a' "/℣. !bc"]],
+  ["a(gz) V/.() Ky(h)ri(h)"] = [[g' "a" break a' "℣. Ky-" a' "ri"]], ["a(gz)V/.()b(h)"] = [[g' "a-" break a' "℣.b"]],
+  ["a(gz) V/.() A/. b(h)"] = [[g' "a" break a' "℣. \antiphon. b"]], ["a(gz) V/.() R/. b(h)"] = [[g' "a" break a' "℣. ℟. b"]],
+  ["a(gz) A/.() A/.() b(h)"] = [[g' "a" break a' "A/. \antiphon. b"]],
+  ["a(gz) <sp>V/</sp>. <sp>R/</sp>.() b(h)"] = [[g' "a" break a' "℣. ℟. b"]],
+  -- without a new line, or before the break, it stays under a bar
+  ["a(gz) V/.() (::)"] = [[g' "a" |finalis "℣."|]], ["a(g) V/.() b(h)"] = [[g' "a" |invisible "℣."| a' "b"]],
+  ["a(g) V/.(z) b(h)"] = [[g' "a" break |invisible "℣."| a' "b"]], ["a(g) V/.(::z) b(h)"] = [[g' "a" |finalis "℣."| break a' "b"]],
+} do
+  T.equal(show(read(header .. "(c4) " .. source).elements), expected, source)
+end
+check("(c4) a(gz) V/.() (:) b(h)", [[g' "a" break |maior a' "℣. b"]], "bar-before-break 3:19")
+check("(c4) a(gz) V/.(:) b(h)", [[g' "a" break |maior a' "℣. b"]], "bar-before-break 3:16")
+check("(c4) a(gz) (:) V/.() b(h)", [[g' "a" break |maior a' "℣. b"]], "bar-before-break 3:13")
+check("(c4) a(gz) {V/}.() b(h)", [[g' "a" break a' "℣. b"]], "centre-ignored 3:12")
+check("(c4) a(gz) V/.() * b(h)", [[g' "a" break |invisible "*"| a' "℣. b"]], "text-before-break 3:18")
+check("(c4) a(gz) V/.() ij.() b(h)", [[g' "a" break |invisible "ij."| a' "℣. b"]], "text-before-break 3:18")
+check("(c4) a(gz) <sp>V/</sp>. 1.() b(h)", [[g' "a" break |invisible "℣. 1."| a' "b"]], "text-before-break 3:12")
+check("(c4) a(gz) V/() b(h)", [[g' "a" break |invisible "V/"| a' "b"]], "text-before-break 3:12")
+check("(c4) a(gz) V/.() b(h)", [[g' "a" |invisible "℣."| a' "b"]], "", { breaks = "auto" })
+-- the same without a space after the break, where the sign is in the word before it
+for source, expected in pairs {
+  ["a(g::Z)<sp>V/</sp>.() Ve(h)"] = { [[g' "a" |finalis break-ragged a' "℣. Ve"]] },
+  ["a(gz)(::)V/.() b(h)"] = { [[g' "a" break |finalis a' "℣. b"]], "bar-before-break 3:12" },
+  ["a(gz)V/.()A/.() b(h)"] = { [[g' "a" break |invisible "℣.A/."| a' "b"]], "text-before-break 3:11" }, -- letters, not a sign
+  ["a(gz)<sp>V/</sp>.()<sp>A/</sp>.() b(h)"] = { [[g' "a" break a' "℣.\antiphon. b"]] },
+  ["a(gz)b() c(h)"] = { [[g' "a" break |invisible "b"| a' "c"]], "text-before-break 3:11" },
+  ["a(gz)b()d() c(h)"] = { [[g' "a" break |invisible "bd"| a' "c"]], "text-before-break 3:11" },
+  ["a(g)b()(z)d() c(h)"] = { [[g' "ab" break |invisible "d"| a' "c"]], "text-before-break 3:16" },
+  ["a(g)b(z) c(h)"] = { [[g' "ab" break a' "c"]] }, ["a(g)b()(:z) c(h)"] = { [[g' "ab" |maior break a' "c"]] },
+  ["a(gz)b()c(h) d(h)"] = { [[g' "a-" break a' "bc" a' "d"]] }, ["a(gzh)b() c(h)"] = { [[g':g1 break a':g2 "ab"<n1-n2 a' "c"]] },
+  ["a(gz)b()"] = { [[g' "ab"]], "break-ignored 3:9" }, -- no line begins there
+} do
+  check("(c4) " .. source, expected[1], expected[2])
+end
+check("(c4) a(gz)b() c(h)", [[g' "ab" a' "c"]], "", { breaks = "auto" })
+do -- nothing in a text but its runs
+  for _, e in ipairs(read(header .. "(c4) a(gz) V/.() b(h) V/.(:) c(h) *(:)").elements) do
+    for k in pairs(e.text or {}) do T.check(type(k) == "number", "a text has the field " .. tostring(k)) end
+  end
+end
+do -- the sign has its own place, and the syllable that of its letters
+  local result = read(header .. "(c4) a(gz) V/.() b(h) c(hz)\nV/.() (h)")
+  local e = result.elements[7]
+  local sign = e.text[1]
+  T.equal(("%s %d:%d %s %d:%d %s"):format(sign.text, sign.line, sign.column, e.text[2].text, e.line, e.column, tostring(e.text[2].line)),
+    "℣.  3:12 b 3:18 nil", "the places of a sign and its syllable")
+  e = result.elements[#result.elements]
+  T.equal(show_text(e) .. " " .. e.line .. ":" .. e.column, "℣. 4:1", "a sign for a note without text")
+end
+do -- with the engine: on the second line, and nothing under a bar
+  local good, systems = engrave(read(header .. "(c4) a(g::Z) <sp>V/</sp>.() b(h) c(h)").elements)
+  if T.check(good, "a versicle sign after a line break") then
+    local texts = {}
+    for i, system in ipairs(systems) do
+      for _, op in ipairs(system.ops) do
+        if op.role == "syllable" then texts[#texts + 1] = i .. ":" .. op.text.source .. (op.bar and "|" or "") end
+      end
+    end
+    T.equal(table.concat(texts, " "), "1:a 2:℣. b 2:c", "a versicle sign on the new line")
+  end
+end
 check("(c4) a(gz) *() (::) b(h)", [[g' "a" break |finalis "*"| a' "b"]], "text-before-break 3:12")
 check("(c4) a(gz) *() b(h)", [[g' "a" break |invisible "*"| a' "b"]], "text-before-break 3:12")
 check("(c4) a(gz) * b(h)", [[g' "a" break |invisible "*"| a' "b"]], "text-before-break 3:12")
