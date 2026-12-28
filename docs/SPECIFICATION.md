@@ -1,6 +1,6 @@
 # UtQueant: specification
 
-> **Status:** draft 19, 2026-12-28. Phases 0 and 1 are implemented and phase 2a has begun; [section 11](#11-what-works-today) lists what works.
+> **Status:** draft 20, 2026-12-28. Phases 0 and 1 are implemented and phase 2a has begun; [section 11](#11-what-works-today) lists what works.
 > **Purpose:** the rules every part of the project follows. If another document disagrees, this one prevails.
 
 It consolidates three design plans, called alfa, beta and gama.
@@ -36,6 +36,8 @@ It consolidates three design plans, called alfa, beta and gama.
                                ▲
                 written by hand ┘
 ```
+
+A `.gabc` file can also go straight to the package, which then makes the same LaTeX code in memory (item 5).
 
 1. **[D]** The preprocessor generates **LaTeX code**.
 2. **[3]** That code describes music, never positions. A new width, font or staff size does not require running the preprocessor again.
@@ -169,7 +171,7 @@ utqueant convert kyrie.gabc -o kyrie.utq.tex --report kyrie.json
 | `\utqueantscorebar[...]{minima}` | `id`, `voice`, `span`, `above`, `below`, `align`, `place`, `affinity` | `\scorebar` |
 | `\utqueantnewbar{name}{...}` | `from`, `to`, `strokes`, `style`, `base` | |
 | `\utqueantsource[...]{kyrie.gabc}` | `format`, `sha256` | |
-| `\utqueantscore[...]{file}` | the settings below | |
+| `\utqueantscore[...]{file}` | the settings below; the file is LaTeX code or, with the extension `.gabc`, a GABC source (section 6) | |
 | `\utqueantsetup{...}` | the settings below | |
 | `\utqueantsign{versicle}` | none; one of the signs of section 3.4 | |
 
@@ -288,6 +290,7 @@ Validity of accidentals:
 | `melisma-slur` | place of the phrasing slur of a long melisma: `below`, `above`, `none`; see section 5.1 | `below` |
 | `melisma-groups` | how many groups make a melisma long: a whole number from 2 | `3` |
 | `bar-text-offset` | `strict`; `flexible` comes in phase 2b | `strict` |
+| `breaks` **[P]** | `respect`, `auto`: the line breaks of a GABC source that `\utqueantscore` reads directly; see section 6. It has no effect on other scores | `respect` |
 | `system-skip` | space between systems | `10pt plus 4pt minus 2pt` |
 | `justify-last` | `true`, `false` | `false` |
 | `geometry` | writes `.utqgeom.json`, next to the other output files, with the scores that ask for it | `false` |
@@ -701,6 +704,17 @@ UtQueant reads the font directly. It does not load `gregoriosyms`, which defines
 - **[P]** Each entry of the report has a stable code and a severity. An `error` means that the source is malformed and its reading is a guess; a `warning`, that the reading is certain but something in it is ignored or suspicious; an `info`, that nothing sung is lost, because the source only chooses between forms that modern notation does not tell apart, such as a *virga*, or helps the layout of square notation.
 - **[D]** `convert` shows all errors, writes nothing if there is one, and keeps the last valid output. Warnings never stop it (A50). A source without anything to engrave is an error too **[P]**.
 
+**Direct inclusion.** `\utqueantscore{kyrie.gabc}` engraves the source in one run, without shell escape. The rules here are **[P]**:
+
+- The extension of the file that is found chooses the form, in small or capital letters: `.gabc` is a GABC source and anything else is LaTeX code. LaTeX finds both as it finds any input file, and gives its usual error if there is none. TeX also looks for the name with `.tex` after it: `kyrie.gabc` can find `kyrie.gabc.tex`, which is LaTeX code. If both exist, the exact name wins in the folder given, but on the search path of TeX the one with `.tex` can win.
+- TeX takes consecutive spaces in a name as one, so a file whose name has two spaces together is not found.
+- The package makes the commands of a converted file in memory and gives them to TeX with the category codes of plain LaTeX. It can therefore be used inside the argument of a macro, and both ways give the same score.
+- `breaks` is the option `--breaks` of the command line, and `lyric-language` is `--language`. All other settings work as with a converted file.
+- With an error nothing of that score is engraved, also with `render=false`. All errors go to the terminal and the log as `file:line:column: error: text`, followed by one LaTeX error with the counts.
+- Warnings give one LaTeX warning for each file, with the counts of errors, warnings and `info`. The log then has each message once, with all its places as `line:column`. If the same source is used again with the same `breaks`, the log has only the counts.
+- If there are only `info` entries, their number goes to the log.
+- A message of the engine gives both places: `kyrie.gabc:5:10, in main.tex:12`.
+
 ### 6.1 From GABC to modern notation
 
 One module gives the elements of section 2.2, for conversion and for direct inclusion. Each has the file, line and column of its origin, and an identifier that depends only on the source and the options: `n1`, `b1` and so on.
@@ -785,7 +799,7 @@ The headers are only in comments, where nothing needs an escape. TeX code is dro
 - **[3]** Three widths: an annotated bar goes from the middle of a line to the margin and then to the next line.
 - **[3]** Widening a syllable never reduces a minimum distance.
 - **[3]** A canary macro in GABC must not run, also in the generated LaTeX code. **[P]** The test puts it in every field, and reads the file in a document where the digits and most of the punctuation are active and run the canary too.
-- **[P]** A converted file gives the same model and the same geometry as the elements given to the engine directly.
+- **[P]** A converted file, its source included directly and the elements given to the engine give the same model and the same geometry: with both values of `breaks`, at two widths and with both music fonts.
 - **[3]** Everything compiles with `-no-shell-escape`.
 - **[P]** Shorthands and linked elements give the same geometry; wrong identifiers give errors.
 - **[2]** A document compiles with only the Bravura package installed and, choosing that font, with only Leland.
@@ -889,13 +903,12 @@ Tablature, percussion, chord diagrams, part extraction, MIDI, MusicXML and MEI, 
 
 **Engraved:** one free-rhythm voice on one staff, with its clef and key signature and their changes, neumatic groups with their slurs, phrasing slurs over long melismas, all chant divisions, `single`, `double` and `final` bars, repeat bars, marks on bars, texts of the lyrics under bars, liturgical signs from the Gregorio fonts, several stanzas, vowel centring, hyphens, reciting notes, justification, global line breaking and line breaks chosen by the user. Every score has an alternative text for screen readers (section 2.5).
 
-**Converted:** GABC files, with `utqueant check` and `utqueant convert` (section 2.1). The result has the elements of section 6.1.
+**GABC files:** converted with `utqueant check` and `utqueant convert` (section 2.1), or included directly with `\utqueantscore` (section 6). The result has the elements of section 6.1.
 
 **Read and checked, but not engraved:** measured music, several staves, two voices per staff, chords and rests. Trying to engrave them is an error.
 
 **Not there yet:**
 
-- the direct inclusion of a `.gabc` file with `\utqueantscore` (phase 2a);
 - the structure inside a score, such as its lyrics, in a tagged document (after 1.0);
 - volta brackets, *segno* and *coda*;
 - `bar-text-offset=flexible`, elisions with `~`, melisma extenders and *custos* (phase 2b);

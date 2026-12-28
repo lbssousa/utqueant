@@ -240,26 +240,29 @@ benchmark() { # the document of `just benchmark`, in a short version
 
 errors() { tests/integration/errors.sh; }
 
+direct() { tests/integration/direct.sh; }
+
 command_line() { tests/integration/command.sh; }
 
-converted() { # converted files, and the same elements given to the engine directly
+converted() { # converted files, their sources, and the same elements given to the engine
   mkdir -p build/convert
   cp tests/integration/literal.gabc build/convert/literal.gabc
   cp examples/chant/populus-sion.gabc build/convert/populus.gabc
-  for name in literal populus; do
+  cp tests/integration/verses.gabc build/convert/verses.gabc
+  for name in literal populus verses; do
     texlua scripts/utqueant.lua convert "build/convert/$name.gabc" --force 2>/dev/null
     texlua scripts/utqueant.lua convert "build/convert/$name.gabc" --breaks auto -o "build/convert/$name-auto.utq.tex" --force 2>/dev/null
   done
-  printf '\\def\\sources{literal,populus}\\input{integration/convert.tex}\n' >build/converted.tex
+  printf '\\def\\sources{literal,populus,verses}\\def\\fonts{Bravura,Leland}\\def\\widths{170mm,80mm}\\input{integration/convert.tex}\n' >build/converted.tex
   tests/tex.sh build/converted.tex
-  if grep -a 'utqueant Warning' build/converted.log; then exit 1; fi
-  texlua tests/integration/convert.lua build/converted.utqgeom.json 8
+  if grep -a 'utqueant Warning' build/converted.log | grep -v "Warning: 'convert/[a-z]*.gabc' has 0 errors"; then exit 1; fi
+  texlua tests/integration/convert.lua build/converted.utqgeom.json 72
   # a copy of the package without the preprocessor
   alone=build/alone
   rm -rf "$alone"
   mkdir -p "$alone/tests" "$alone/build" "$alone/scores" build/texmf-var
   cp -R tex data lua "$alone/"
-  rm "$alone/lua/utqueant/gabc.lua" "$alone/lua/utqueant/transcribe.lua" "$alone/lua/utqueant/convert.lua"
+  rm "$alone/lua/utqueant/gabc.lua" "$alone/lua/utqueant/transcribe.lua" "$alone/lua/utqueant/convert.lua" "$alone/lua/utqueant/messages.lua"
   cp tests/tex.sh "$alone/tests/"
   ln -s ../../texmf-var "$alone/build/texmf-var"
   cp tests/integration/convert-alone.tex "$alone/scores/"
@@ -319,7 +322,7 @@ if [ $# -gt 0 ]; then "$@"; exit; fi
   echo lyric_line
   echo "above Bravura"
   echo "above Leland"
-  printf '%s\n' unit widths engraving equivalence determinism places titles slides report benchmark errors command_line converted
+  printf '%s\n' unit widths engraving equivalence determinism places titles slides report benchmark errors command_line converted direct
 } | xargs -P 4 -I{} sh -c '
   name=$(echo "{}" | tr " " -)
   if "$0" {} >"build/results/$name" 2>&1; then cat "build/results/$name"

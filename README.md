@@ -41,7 +41,17 @@ Use a tagged document, as above: without tagging, a reader may ignore the text. 
 
 ### Chant from GABC
 
-The command line `utqueant` converts the [GABC](https://gregorio-project.github.io/gabc/) notation of the Gregorio project to LaTeX code, which you can read and correct. It needs only `texlua`, which comes with LuaTeX:
+`\utqueantscore` engraves a file in the [GABC](https://gregorio-project.github.io/gabc/) notation of the Gregorio project, without shell escape:
+
+```latex
+\utqueantscore{kyrie.gabc}
+\utqueantscore[breaks=auto, lyric-language=portuguese]{kyrie.gabc}
+```
+
+- All settings of a score can be used. `breaks=auto` leaves out the line breaks of the source.
+- If the file has errors, LaTeX lists them all with their lines and columns, and the score is not engraved. For warnings there is one line on the terminal, and the log has their places.
+
+To read or correct the music as LaTeX code, convert the file with the command line `utqueant`. The converted file gives the same score. The command needs only `texlua`, which comes with LuaTeX:
 
 ```sh
 texlua scripts/utqueant.lua check kyrie.gabc      # what is wrong, or not supported yet
@@ -65,7 +75,7 @@ docker run --rm -v "$PWD:/work" -v /path/to/utqueant:/utqueant:ro -w /work utque
   texlua /utqueant/scripts/utqueant.lua convert kyrie.gabc
 ```
 
-The section [Development](#development) says how to build the image and what Podman needs. [`examples/chant`](examples/chant) has a source and its result. Section [2.1](docs/SPECIFICATION.md#21-generated-files) of the specification has the details.
+The section [Development](#development) says how to build the image and what Podman needs. [`examples/chant`](examples/chant) has a source and its result, and shows both ways. Section [2.1](docs/SPECIFICATION.md#21-generated-files) of the specification has the details.
 
 ## Mission
 

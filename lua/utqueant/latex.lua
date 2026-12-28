@@ -16,6 +16,8 @@ local sha256 = require("utqueant.sha256")
 local M = {}
 
 local score, settings, systems, hyphens, pending
+local upcoming -- the source of the next score, if TeX does not read it from a converted file
+local reported = {} -- the sources with warnings that are in the log
 local fonts = {}
 local report = { version = 1, scores = {} }
 
@@ -72,6 +74,7 @@ local function metadata(name)
 end
 
 function M.begin(options)
+  options.source, upcoming = upcoming, nil
   if score then
     fail(origin(), "a utqueant environment cannot contain another one")
     return
@@ -104,6 +107,51 @@ function M.source(t, name)
   if text and sha256(text) ~= t.sha256 then
     warn(t.origin, "the source '" .. name .. "' has changed since this score was written; convert it again")
   end
+end
+
+-- The file that TeX finds for a name, which can have .tex after it
+local function located(name) return lfs.isfile(name) and name or kpse.find_file(name, "tex") or name end
+
+function M.is_gabc(name) tex.sprint(-2, tostring(located(name):lower():find("%.gabc$") ~= nil)) end
+
+-- A source without conversion: \utqueantscore{kyrie.gabc}. name: as LaTeX has found it.
+-- TeX gets the same commands as in a converted file, but not as a file: they have the
+-- category codes of plain LaTeX, whatever those of the document are.
+function M.include(name, breaks)
+  local convert, messages = require("utqueant.convert"), require("utqueant.messages")
+  local gabc, transcribe = require("utqueant.gabc"), require("utqueant.transcribe")
+  local path = located(name)
+  local file, problem = io.open(path, "rb")
+  local text = file and file:read("a")
+  if file then file:close() end
+  local shown = messages.printable((path:gsub("^%./", "")))
+  if not text then return fail(origin(), ("the file '%s' cannot be read: %s"):format(shown, problem or "it is no file")) end
+  local result = transcribe.read(gabc.read(text, shown), { breaks = breaks })
+  local counts = messages.counts(result.diagnostics)
+  local summary = ("'%s' has %s"):format(shown, messages.summary(counts))
+  local once = shown .. " " .. breaks .. " " .. sha256(text)
+  if counts.warning > 0 and not reported[once] then
+    reported[once] = true
+    warn(origin(), summary .. "; the log has the places of the warnings")
+    for _, line in ipairs(messages.grouped(result.diagnostics)) do texio.write_nl("log", line) end
+    texio.write_nl("log", "")
+  elseif counts.warning + counts.info > 0 then
+    texio.write_nl("log", "Package utqueant Info: " .. summary .. " (" .. origin() .. ")")
+    texio.write_nl("log", "")
+  end
+  if counts.error > 0 then
+    -- one error of TeX for all, because TeX stops after some errors, or after the first
+    for _, d in ipairs(result.diagnostics) do
+      if d.severity == "error" then texio.write_nl("term and log", messages.line(d)) end
+    end
+    texio.write_nl("term and log", "")
+    return fail(origin(), summary .. "; the errors are listed above")
+  end
+  upcoming = shown
+  local plain = luatexbase.registernumber("catcodetable@latex")
+  tex.print(plain, "\\begin{utqueant}")
+  tex.print(plain, convert.commands(result.elements))
+  tex.print(plain, "\\end{utqueant}")
 end
 
 function M.staff(t) score:add_staff(blank_to_nil(t)) end

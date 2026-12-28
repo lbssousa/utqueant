@@ -50,6 +50,7 @@ lua/utqueant/
   gabc.lua                  reader of the syntax of GABC
   transcribe.lua            from that syntax to the elements of a score
   convert.lua sha256.lua    writer of LaTeX code; hashes of the source and of the code
+  messages.lua              the messages about a source, in the terminal and in the log
   slur.lua                  the curve of a slur
   spacing.lua breaking.lua  columns and line breaks
   layout.lua render.lua     positioned objects; TeX nodes

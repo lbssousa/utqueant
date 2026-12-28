@@ -34,6 +34,8 @@
 \tl_new:N \l__utqueant_offset_tl
 \tl_new:N \l__utqueant_small_size_tl
 \tl_new:N \l__utqueant_sign_font_tl
+\tl_new:N \l__utqueant_breaks_tl
+\tl_new:N \l__utqueant_file_tl
 \dim_new:N \l__utqueant_staff_size_dim
 \skip_new:N \l__utqueant_system_skip
 \bool_new:N \l__utqueant_ragged_last_bool
@@ -82,6 +84,9 @@
     mode              .choices:nn = { free, measured }
       { \tl_set_eq:NN \l__utqueant_mode_tl \l_keys_choice_tl },
     mode              .initial:n  = free,
+    breaks            .choices:nn = { respect, auto }
+      { \tl_set_eq:NN \l__utqueant_breaks_tl \l_keys_choice_tl },
+    breaks            .initial:n  = respect,
     system-skip       .skip_set:N = \l__utqueant_system_skip,
     system-skip       .initial:n  = 10pt~plus~4pt~minus~2pt,
     justify-last      .bool_set_inverse:N = \l__utqueant_ragged_last_bool,
@@ -708,13 +713,19 @@
     \skip_vertical:N \l__utqueant_system_skip
   }
 
-% Include a generated or handwritten score. #1: settings, #2: file
+% Include a generated or handwritten score, or a GABC file. #1: settings, #2: file
 \NewDocumentCommand \utqueantscore { O{} m }
   {
     \par
     \group_begin:
       \keys_set:nn { utqueant } {#1}
-      \file_input:n {#2}
+      \file_get_full_name:nNTF {#2} \l__utqueant_file_tl
+        {
+          \str_if_eq:eeTF { \lua_now:e { utqueant.is_gabc( \__utqueant_q:N \l__utqueant_file_tl ) } } { true }
+            { \lua_now:e { utqueant.include( \__utqueant_q:N \l__utqueant_file_tl , \__utqueant_q:N \l__utqueant_breaks_tl ) } }
+            { \file_input:n {#2} }
+        }
+        { \file_input:n {#2} } % the usual message about a missing file
     \group_end:
   }
 

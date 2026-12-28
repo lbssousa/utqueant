@@ -1,5 +1,6 @@
-% A converted score is what transcribe.feed gives to the engine, whatever the document
-% has done to the characters. \sources: names in build/convert/, without the extension
+% A source and its converted file are what transcribe.feed gives to the engine, whatever
+% the document has done to the characters. \sources: names in build/convert/, without the
+% extension. \fonts: the music fonts. \widths: those of the lines
 \documentclass{article}
 \usepackage[a4paper,margin=20mm]{geometry}
 \usepackage{fontspec}\setmainfont{EB Garamond}% with the TeX ligatures, as by default
@@ -23,8 +24,11 @@
 \ExplSyntaxOff
 \begin{document}
 \makeatletter
-\@for\name:=\sources\do{%
-  \feed\name{respect}\utqueantscore{convert/\name.utq.tex}%
-  \edef\call{\noexpand\utqueantscore{convert/\name-auto.utq.tex}}%
-  \feed\name{auto}\hostile\call}
+\@for\music:=\fonts\do{\@for\length:=\widths\do{\@for\name:=\sources\do{%
+  \begingroup\linewidth=\length
+  \edef\call{\noexpand\utqueantsetup{music-font=\music}}\call
+  \feed\name{respect}\utqueantscore{convert/\name.utq.tex}\utqueantscore{convert/\name.gabc}%
+  \edef\call{\noexpand\utqueantscore{convert/\name-auto.utq.tex}\noexpand\utqueantscore[breaks=auto]{convert/\name.gabc}}%
+  \feed\name{auto}\hostile\call
+  \endgroup}}}
 \end{document}

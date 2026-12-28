@@ -30,6 +30,7 @@ local gabc = require("utqueant.gabc")
 local transcribe = require("utqueant.transcribe")
 local convert = require("utqueant.convert")
 local json = require("utqueant.json")
+local messages = require("utqueant.messages")
 local sha256 = require("utqueant.sha256")
 
 local help = [[
@@ -63,11 +64,7 @@ written, or would be overwritten without --force.
 
 local SOURCE, USAGE, FILES = 1, 2, 3
 
--- Names and texts from a source must not control the terminal, nor break the JSON
-local function clean(text)
-  if not utf8.len(text) then text = text:gsub("[\x80-\xff]", "\u{FFFD}") end
-  return (text:gsub("%c", "?"):gsub("\xC2[\x80-\x9F]", "?"))
-end
+local clean = messages.printable
 
 local function say(message, ...) io.stderr:write(clean(message:format(...)), "\n") end
 
@@ -258,15 +255,11 @@ local reason = given.report and refusal(given.report, source, given.force, repor
 if reason then stop(FILES, "the report '%s' is not written: %s", given.report, reason) end
 
 local result = transcribe.read(gabc.read(text, clean(source)), { breaks = given.breaks })
-local counts = { error = 0, warning = 0, info = 0 }
+local counts = messages.counts(result.diagnostics)
 for _, d in ipairs(result.diagnostics) do
-  counts[d.severity] = counts[d.severity] + 1
-  if d.severity ~= "info" or given.info then
-    say("%s:%d:%d: %s: %s", d.file, d.line, d.column, d.severity, d.message)
-  end
+  if d.severity ~= "info" or given.info then say("%s", messages.line(d)) end
 end
-say("%s: %d error%s, %d warning%s, %d info%s", source, counts.error, counts.error == 1 and "" or "s",
-  counts.warning, counts.warning == 1 and "" or "s", counts.info, counts.info > 0 and not given.info and " (--info shows them)" or "")
+say("%s: %s%s", source, messages.summary(counts), counts.info > 0 and not given.info and " (--info shows them)" or "")
 
 local hash = sha256(text)
 local status = counts.error > 0 and SOURCE or 0

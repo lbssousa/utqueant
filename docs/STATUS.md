@@ -40,6 +40,7 @@
 | `daa5490` | Reader of the syntax of GABC (part 1 of phase 2a) |
 | `6628763` | From GABC to the elements of a score, and forced line breaks (A45 to A50; part 2 of phase 2a) |
 | `42ccb4e` | Versicle signs after a line break, and the cost of a break at an invisible bar with a text (A51, A52) |
+| `5e6eab5` | The commands `check` and `convert` (A53; part 3 of phase 2a) |
 
 ## Review notes
 
@@ -63,6 +64,8 @@ A51 and A52 were approved in their second review round; both findings were accep
 
 Part 3 of phase 2a, the preprocessor, was approved in its second review round. The eight findings, three of them important, were accepted and resolved; the reviewer accepted that one part, the permissions of a rewritten file, is only documented. Of 435 files of the Gregorio project, 386 convert with the same model and geometry as the direct way, and 49 are refused with errors. No source or file name could run TeX. The suite passed in the container. Not checked: Windows, and file systems that ignore case.
 
+Part 4 of phase 2a, direct inclusion, was approved in its second review round. Both findings, minor, were accepted and resolved. All 386 usable files of the Gregorio project give the same model and geometry included directly and converted. The suite passed in the container. Not checked: a score of GregorioTeX beside a direct one, because the container has no `gregorio` program; loading the `gregoriotex` package changes nothing.
+
 ## Phase 1 is complete
 
 Every point of its criterion in the [plan](PLAN.md) has a test in the suite; four-line staves left the criterion (A44).
@@ -75,10 +78,10 @@ Started on 2026-12-28 on the maintainer's new computer. The parts, each with its
 2. From the source to the model: pitches, clefs, bars, groups, lyrics, line breaks (`breaks=respect`), in `transcribe.lua`. **Approved** on 2026-12-28.
    - **Small task, approved** on 2026-12-28: signs such as `℣.` alone after a line break go to the next note (A51), and a line break after an invisible bar with a text costs the same as one between two words (A52).
 3. `convert.lua` and `scripts/utqueant.lua`: `check` and `convert`, with a converted chant in `examples/chant/`. **Approved** on 2026-12-28.
-4. Direct inclusion with `\utqueantscore`, and the test that both ways give the same geometry. **With the developer.**
-5. *Quilisma* as a zigzag sign (A32).
+4. Direct inclusion with `\utqueantscore`, and the test that both ways give the same geometry. **Approved** on 2026-12-28.
+5. *Quilisma* as a zigzag sign (A32). **Waits for the maintainer**, who has three drawings to choose from in `build/review/a54-quilisma-options.png`.
 
-The new [P] rules of sections 2.1, 2.2, 2.3, 5 and 6.1 wait for the maintainer's confirmation. Open question, perhaps for phase 2b: whether *Ps.* under a bar, as in `<i>Ps.</i>(::)`, should go to the next note when the line ends at that bar.
+The new [P] rules of sections 2.1, 2.2, 2.3, 2.4, 5, 6 and 6.1 wait for the maintainer's confirmation. Open question, perhaps for phase 2b: whether *Ps.* under a bar, as in `<i>Ps.</i>(::)`, should go to the next note when the line ends at that bar.
 
 Decided by the maintainer on 2026-12-28, now A45 to A50 in the specification:
 

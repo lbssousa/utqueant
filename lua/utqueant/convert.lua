@@ -5,7 +5,8 @@
 --
 -- The code has the commands of section 2.2 of the specification, and the form of
 -- section 2.1. The elements come from transcribe.lua. No TeX calls and no files here:
--- scripts/utqueant.lua reads and writes them.
+-- scripts/utqueant.lua reads and writes them. The direct inclusion of a source gives
+-- M.commands to TeX, so that both ways are the same.
 
 local sha256 = require("utqueant.sha256")
 
@@ -106,6 +107,14 @@ local function command(element)
   return ("  \\utqueant%s[%s]%s"):format(element.kind, table.concat(list, ", "), argument and "{" .. argument .. "}" or "")
 end
 
+-- The elements as commands, one in each line. They are for the category codes of plain
+-- LaTeX.
+function M.commands(elements)
+  local lines = {}
+  for i, element in ipairs(elements) do lines[i] = command(element) end
+  return lines
+end
+
 local first_line = "%% UtQueant score, format %d, written by utqueant %s from %s"
 local hash_line = "%% body-sha256: %s"
 
@@ -130,7 +139,7 @@ function M.write(result, options)
   end
   body[#body + 1] = "\\begin{utqueant}" .. (options.language and "[lyric-language=" .. options.language .. "]" or "")
   body[#body + 1] = ("  \\utqueantsource[format=%d, sha256=%s]{%s}"):format(M.format, options.sha256, M.file_name(options.source))
-  for _, element in ipairs(result.elements) do body[#body + 1] = command(element) end
+  table.move(M.commands(result.elements), 1, #result.elements, #body + 1, body)
   body[#body + 1] = "\\end{utqueant}\n"
   local before, after = table.concat(head, "\n") .. "\n", table.concat(body, "\n")
   return before .. hash_line:format(sha256(before .. after)) .. "\n" .. after
