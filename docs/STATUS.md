@@ -1,6 +1,6 @@
 # Project status and handover
 
-> **Updated:** 2026-12-27, during phase 1. Update this file at the end of every step, and before stopping for any reason.
+> **Updated:** 2026-12-28, at the end of phase 1. Update this file at the end of every step, and before stopping for any reason.
 > It lets another session, with any AI tool, continue the work. The [specification](SPECIFICATION.md) has the rules and decisions; this file only says where the work stands.
 
 ## How to resume
@@ -36,7 +36,7 @@
 | `1e15286` | Signs of the Gregorio fonts (A41): `†` and `*` as lyric elements attached to bars, `\utqueantsign`, common height of marks above the staff, bars in the middle of their notes and after recited texts |
 | `4dc793f` | Alternative text for scores (A42, `d79b998`), joined with A41 |
 | `dbc5848` | No line has only bars (A43) |
-| The commit after `dbc5848` | Automatic tests on GitHub; criterion of phase 1 without four-line staves (A44) |
+| `911600b` | Automatic tests on GitHub; criterion of phase 1 without four-line staves (A44) |
 
 ## Review notes
 
@@ -52,32 +52,26 @@ A42 had two review rounds, a limited check and a review of the merge with A41, w
 
 A43 was approved in its first round, with two minor findings that the coordinator corrected as the reviewer had tried them.
 
-## In progress: end of phase 1
+## Phase 1 is complete
 
-The maintainer took four-line staves out of the criterion of phase 1 (A44). Every other point of the criterion in the [plan](PLAN.md) has a test in the suite. What is left is the first run of the automatic tests below, and then the move.
-
-The worktree `../utqueant-alternative-text` and the branch `alternative-text` are no longer needed. Tell the maintainer before removing them; `build/review/a42*` there has the trials of the reviews and should be copied to `build/review/` here first.
+Every point of its criterion in the [plan](PLAN.md) has a test in the suite; four-line staves left the criterion (A44). **Phase 2a has not started:** it waits for the maintainer to say on which computer the work goes on.
 
 ## Remote repository
 
 Created on 2026-12-27 at the maintainer's request, before the end of phase 1: <https://github.com/lbssousa/utqueant>, with the branch `main`. The maintainer made it **public** on the same day. The maintainer authorised pushing `main` after each commit that the reviewer approved. Nothing else is published without asking.
-**Automatic tests:** `.github/workflows/tests.yml` runs the suite with Nix and in the container on every push to `main` and every pull request, and an ARM job that may fail. Approved in one review round, with two minor findings corrected. Look at the runs with `gh run list`.
+**Automatic tests:** `.github/workflows/tests.yml` runs the suite with Nix and in the container on every push to `main` and every pull request, and an ARM job that may fail. Approved in one review round, with two minor findings corrected. Look at the runs with `gh run list`. The first run passed in all three jobs, ARM included, in less than 3 minutes.
 
-## Planned: move to another computer
+## Ready: move to another computer
 
-The maintainer asked on 2026-12-27 to prepare the move. The maintainer chose the **end of phase 1** for it, with a clean tree and before phase 2a starts:
+The repository is cloned from the remote. A fresh clone of `911600b` passed the full suite on the maintainer's computer. The local files listed at the end are in an archive, with instructions in Portuguese, in the folder `utqueant-transfer` next to this repository; it is not uploaded, and the maintainer copies it by hand.
 
-1. Run the full suite, commit, and move the facts of this file to "Done".
-2. The repository itself can be cloned from the remote. Make an archive of the local files listed below, in `../utqueant-transfer/`, with short instructions. The archive is not uploaded.
-3. Clone the remote into an empty folder and run the suite there, to prove that nothing depends on this computer.
-4. Do not start phase 2a until the maintainer says on which computer the work goes on.
+The worktree `../utqueant-alternative-text` and the local branch `alternative-text` are no longer needed: everything in them is in `main`, and the trials were copied to `build/review/`. They can be removed when the maintainer agrees.
 
 ## Queue
 
-1. **End of phase 1**, as above, then the move.
-2. **Phase 2a:** GABC reader, `check` and `convert`, *quilisma* as a zigzag sign (A32).
-3. **Phase 2b:** psalmody, as [designed](proposals/psalmody.md); *custos*, elisions, melisma extenders.
-4. Later phases are in the specification, section 7. The maintainer added phase 6, after version 1.0, on 2026-12-27: the chant in square notation, by a real integration with GregorioTeX, above organ staves in modern notation.
+1. **Phase 2a:** GABC reader, `check` and `convert`, *quilisma* as a zigzag sign (A32).
+2. **Phase 2b:** psalmody, as [designed](proposals/psalmody.md); *custos*, elisions, melisma extenders.
+3. Later phases are in the specification, section 7. The maintainer added phase 6, after version 1.0, on 2026-12-27: the chant in square notation, by a real integration with GregorioTeX, above organ staves in modern notation.
 
 ## Known limits, not scheduled
 
@@ -90,7 +84,7 @@ The maintainer asked on 2026-12-27 to prepare the move. The maintainer chose the
 - If a recited text goes on over an ordinary note (`last=`), a bar after that note can stand over the text (score 3 of `build/review/a41r5/w.tex`).
 - Two bars in a row share the minimum distance of the notes of a group.
 - The costs of line breaks, the minimum distances and the room around bars are initial values (check V5).
-- Not checked: ARM processors, and the devcontainer opened in an editor.
+- Not checked: the devcontainer opened in an editor. ARM is checked only by the automatic tests on GitHub.
 - The melody of corpus piece 01 was written from memory and has to be compared with an edition.
 
 ## Local files outside the repository
