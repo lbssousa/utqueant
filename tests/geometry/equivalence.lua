@@ -32,7 +32,7 @@ local function normalize(score)
   visit(score)
   return json.encode(score)
 end
-T.equal(#report.scores, 13, "thirteen scores")
+T.equal(#report.scores, 25, "twenty-five scores")
 local a, b, c = normalize(report.scores[1]), normalize(report.scores[2]), normalize(report.scores[3])
 T.check(a == b, "linked elements and shorthand agree")
 T.check(a == c, "a second inclusion agrees with the first")
@@ -81,4 +81,18 @@ end
 T.equal(table.concat(signs, ", "), "clef - gClef, clef-change c fClefChange, key-change k accidentalSharp, key-change k accidentalSharp, clef-change d scaled",
   "changes among the objects")
 T.check(normalize(report.scores[12]) == normalize(report.scores[13]), "short and long names of the changes agree")
+T.check(normalize(report.scores[14]) == normalize(report.scores[15]), "short and long names of the signs agree")
+T.check(normalize(report.scores[16]) == normalize(report.scores[17]), "\\syl with a bar type and a syllable with bar= agree")
+T.check(normalize(report.scores[18]) == normalize(report.scores[19]), "id= in \\syl names the bar")
+for _, i in ipairs { 20, 22, 24 } do
+  T.check(normalize(report.scores[i]) == normalize(report.scores[i + 1]), "\\utqueantsign is the same as the character, score " .. i)
+end
+-- the text is a syllable that points to the bar, in the model and in the engraving
+local event = report.scores[17].model.voices[1].events[2]
+T.equal(event.kind .. " " .. event.stanza1.text, "bar †", "a text under a bar in the model")
+local under = {}
+for _, object in ipairs(report.scores[17].systems[1].objects) do
+  if object.bar then under[#under + 1] = ("%s %s %s %s"):format(object.role, object.text, tostring(object.note), object.stanza) end
+end
+T.equal(table.concat(under, ", "), "syllable † nil 1, syllable *ij. nil 1", "texts under bars among the objects")
 T.finish("equivalence")

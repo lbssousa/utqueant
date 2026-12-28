@@ -44,7 +44,7 @@ Short form, in which `\psalmpart` applies to the notes that follow, in the curre
   \psalmpart{tenor}      \syl[role=recite]{Dóminus}{a'}
   \psalmpart{mediant}    \syl[function=accent]{Dó-}{bes'} \syl[function=additional]{mi-}{a'} \syl{no}{a'}
                          \syl[function=accent]{me-}{g'} \syl{o:}{a'}
-  \scorebar[above=*]{minor}
+  \syl{*}{minor}
 \end{utqueant}
 ```
 
@@ -58,7 +58,7 @@ The melody is only an illustration, of a cadence with two accents. `mi-` is the 
 4. Lines break preferably after the mediant, then after the flex, and never between the notes of a cadence unless nothing else fits.
 5. An `additional` note is drawn in parentheses in a formula, and as a normal note when every stanza sings a syllable on it. If only some stanzas do, it is in parentheses (P7).
 6. Optional signs: names of the parts above the staff, and an accent sign over `accent` notes. Both are off by default.
-7. `†` and `*` remain marks linked to bars. The engine does not add them, but warns if a `flex` or a `mediant` is not followed by a bar.
+7. `†` and `*` are syllables linked to bars (A41), not marks. The engine does not add them, but warns if a `flex` or a `mediant` is not followed by a bar.
 
 ## 5. Several verses
 

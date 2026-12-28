@@ -7,7 +7,10 @@ local systems = P.systems(arg[1])
 local head, double_whole, clef = 0xE0A4, 0xE0A0, 0xE050
 local flat, sharp, double_sharp, double_flat = 0xE260, 0xE262, 0xE263, 0xE264
 
-local function middle(g) return g.x + g.width / 2 end
+local function middle(g)
+  local left, right = P.text_edges(g)
+  return (left + right) / 2
+end
 local function heads(system) return P.symbols(system, head, double_whole) end
 
 -- positions in staff spaces from the centre line; signs[i] = accidental of note i
@@ -57,7 +60,7 @@ end
 -- characters before and after it are discounted.
 local function edges(line, index)
   local char = line.chars[index]
-  local left, right = char.glyph.x, char.glyph.x + char.glyph.width
+  local left, right = P.text_edges(char.glyph)
   local function width(code)
     for _, c in ipairs(line.chars) do
       if c.count == 1 and c.glyph.codes[1] == code then return c.glyph.width end
@@ -177,16 +180,15 @@ T.near(s.x2 - s.x1, 45 * 72.27 / 25.4, tolerance, "last bar: the line is justifi
 T.near(strokes[#strokes].x2, s.x2, tolerance, "last bar: it ends at the margin")
 
 s = systems[7]
-n = check_notes("lyric marks", s, { -1, -0.5, -1 })
+n = check_notes("texts under bars", s, { -1, -0.5, -1 })
 local b = bar_centres(s)
 stanzas = lines(s)
-T.equal(#stanzas, 3, "lyric marks: two stanzas and one line for the stacked mark")
-check_line("lyric marks", stanzas[1], {
-  { "Glo", middle(n[1]), 3 }, "-", { "*", b[1] }, { "ry", middle(n[2]), 2 }, { "AAA", b[2] }, { "me", middle(n[3]), 2 },
+T.equal(#stanzas, 2, "texts under bars: two stanzas")
+check_line("texts under bars", stanzas[1], {
+  { "Glo", middle(n[1]), 3 }, "-", { "AAA", b[1] }, { "ry", middle(n[2]), 2 }, { "VVV", b[2] }, { "me", middle(n[3]), 2 },
 })
-check_line("stacked lyric mark", stanzas[2], { { "VVV", b[2] } })
-check_line("stanza after a stacked mark", stanzas[3], {
-  { "Pa", middle(n[1]), 2 }, { "ne", middle(n[2]), 2 }, { "te", middle(n[3]), 2 },
+check_line("texts under bars, second stanza", stanzas[2], {
+  { "Pa", middle(n[1]), 2 }, { "*", b[1] }, { "ne", middle(n[2]), 2 }, { "te", middle(n[3]), 2 },
 })
 
 s = systems[8]

@@ -7,6 +7,7 @@ local bars = require("utqueant.bars")
 local smufl = require("utqueant.smufl")
 local layout = require("utqueant.layout")
 local lyrics = require("utqueant.lyrics")
+local signs = require("utqueant.signs")
 local render = require("utqueant.render")
 local json = require("utqueant.json")
 
@@ -79,7 +80,20 @@ function M.key(t, value) score:set_key(value, blank_to_nil(t)) end
 function M.note(t) score:add_note(blank_to_nil(t)) end
 function M.bar(t) return score:add_bar(blank_to_nil(t)) end
 
-function M.text_begin(lyric) lyrics.begin(lyric) end
+-- The size of the lyrics, taken before a mark.
+function M.text_size() settings.text_size = lyrics.current_size() end
+
+-- In a mark, a cross alone follows the size of the staff; everywhere else, a sign has
+-- that of the text.
+function M.mark_begin()
+  lyrics.begin(false, settings.sign_font, signs.staff_em * settings.unit, settings.text_size)
+end
+
+-- lyric: a syllable under notes, and not another text
+function M.text_begin(lyric) lyrics.begin(lyric, settings.sign_font) end
+
+-- The text of \syl. notes: its second argument, which may be a bar type.
+function M.shorthand_begin(notes) M.text_begin(not model.bar_type(notes)) end
 function M.text_end(register)
   pending = lyrics.finish(register, settings.unit, settings.language)
 end
@@ -125,6 +139,24 @@ end
 
 function M.hyphen() settings.hyphen = take() end
 
+-- One sign, anywhere in the document.
+function M.sign(name, sign_font)
+  local sign = lyrics.sign(name, sign_font)
+  if not sign then
+    fail(nil, "there is no sign called '" .. name .. "'")
+  elseif type(sign) == "string" then
+    tex.sprint(-2, sign)
+  else
+    node.write(sign)
+  end
+end
+
+-- After M.sign, if a full stop follows.
+function M.sign_kern()
+  local kern = lyrics.kern()
+  if kern then node.write(kern) end
+end
+
 function M.new_bar(name, t, base)
   blank_to_nil(t)
   local ok, message = bars.new(name, t, base)
@@ -140,7 +172,7 @@ local function describe(columns)
       for k, v in pairs(op) do
         if k == "text" then
           item.text, item.width = v.source, v.width
-          item.center_rule = v.rule
+          item.center_rule, item.sign_font = v.rule, v.sign_font
         else
           item[k] = v
         end

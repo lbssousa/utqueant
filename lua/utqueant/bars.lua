@@ -8,6 +8,8 @@
 -- Gregorio's fonts for five lines, rounded, except for the minima, which
 -- follows the model edition (see docs/SPECIFICATION.md).
 
+local pitch = require("utqueant.pitch")
+
 local M = {}
 
 local types = {}
@@ -118,6 +120,9 @@ local stroke_styles = { solid = true, dotted = true }
 -- the text the user wrote
 function M.new(name, overrides, base)
   if M.exists(name) then return nil, ("the bar type '%s' already exists"):format(name) end
+  if pitch.parse_list(name) then -- \syl{text}{name} would be ambiguous
+    return nil, ("a bar type cannot be called '%s', because that can be read as notes"):format(name)
+  end
   local known, message = M.check(base)
   if not known then return nil, ("the bar type '%s' has no valid base: %s"):format(name, message) end
   local spec = {}

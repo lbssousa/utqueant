@@ -94,14 +94,58 @@ ends() { # font
   texlua tests/geometry/ends.lua "build/$job.pdf" "$1"
 }
 
+signs() { # music font, staff size
+  job="signs-$1-$2"
+  printf '\\def\\musicfont{%s}\\def\\staffsize{%spt}\\input{geometry/signs.tex}\n' "$1" "$2" >"build/$job.tex"
+  tests/tex.sh "build/$job.tex"
+  texlua tests/geometry/signs.lua "build/$job.pdf" "build/$job.log" "build/$job.utqgeom.json" greextra
+  copied "build/$job.pdf"
+}
+
+hidden_signs() { # the same document without the TrueType fonts, greextra among them
+  TTFONTS="$root/build/none" tests/tex.sh tests/geometry/signs.tex signs-hidden
+  texlua tests/geometry/signs.lua build/signs-hidden.pdf build/signs-hidden.log build/signs-hidden.utqgeom.json hidden
+  copied build/signs-hidden.pdf
+}
+
+above() { # music font
+  job="above-$1"
+  printf '\\def\\musicfont{%s}\\input{geometry/above.tex}\n' "$1" >"build/$job.tex"
+  tests/tex.sh "build/$job.tex"
+  texlua tests/geometry/above.lua "build/$job.pdf" "$1"
+}
+
+lyric_line() { # daggers, stars and other texts of the lyrics under bars
+  tests/tex.sh tests/geometry/lyric-line.tex
+  texlua tests/geometry/lyric-line.lua build/lyric-line.pdf greextra
+  TTFONTS="$root/build/none" tests/tex.sh tests/geometry/lyric-line.tex lyric-line-hidden
+  texlua tests/geometry/lyric-line.lua build/lyric-line-hidden.pdf hidden
+}
+
+copied() { # what another program reads in the signs of a PDF
+  text=$(pdftotext -layout "$1" -)
+  for wanted in '℣. Dó' '℟. stra' 'A/. A' 'Text: ℣. ℟. A/. † *'; do
+    echo "$text" | grep -qF "$wanted" || { echo "  FAIL: pdftotext does not give '$wanted'"; exit 1; }
+  done
+}
+
+titles() { # the running head of the second page, and the bookmark
+  tests/tex.sh tests/integration/titles.tex
+  pdftotext -f 2 -l 2 build/titles.pdf - | grep -qF '℣. AND A/ IN A TITLE' \
+    || { echo "  FAIL: the running head has no sign"; exit 1; }
+  grep -qF '{\376\377\041\043\000.\000\040\000a\000n\000d\000\040\000A\000/' build/titles.out \
+    || { echo "  FAIL: the bookmark has no sign"; exit 1; }
+  echo "titles: signs in the running head and in the bookmark"
+}
+
 places() {
   tests/tex.sh tests/integration/places.tex
-  texlua tests/integration/check.lua build/places.pdf 8 6 GloriaPatri
+  texlua tests/integration/check.lua build/places.pdf 8 6 'Gloria†Patri'
 }
 
 slides() {
   tests/tex.sh tests/integration/slides.tex
-  texlua tests/integration/check.lua build/slides.pdf 1 4 Gloria
+  texlua tests/integration/check.lua build/slides.pdf 1 4 'Gloria*'
 }
 
 report() { # also with an output directory, where the report must go too
@@ -109,6 +153,13 @@ report() { # also with an output directory, where the report must go too
   texlua tests/integration/report.lua build/report.utqgeom.json
   OUTPUT_DIRECTORY=output tests/tex.sh tests/integration/report.tex report-elsewhere
   texlua tests/integration/report.lua build/output/report-elsewhere.utqgeom.json
+}
+
+benchmark() { # the document of `just benchmark`, in a short version
+  printf '\\def\\copies{1}\\def\\scores{1}\\input{%s}\n' "$root/benchmarks/real-syllables.tex" >build/benchmark-short.tex
+  tests/tex.sh build/benchmark-short.tex
+  grep -q '^BENCH [1-9][0-9]* systems' build/benchmark-short.log || { echo "  FAIL: the benchmark gives no result"; exit 1; }
+  echo "benchmark: compiles, with one verse"
 }
 
 errors() { tests/integration/errors.sh; }
@@ -134,7 +185,14 @@ if [ $# -gt 0 ]; then "$@"; exit; fi
   echo "repeats Leland"
   echo "ends Bravura"
   echo "ends Leland"
-  printf '%s\n' unit widths engraving equivalence determinism places slides report errors
+  echo "signs Bravura 18"
+  echo "signs Leland 14"
+  echo "signs Bravura 22"
+  echo hidden_signs
+  echo lyric_line
+  echo "above Bravura"
+  echo "above Leland"
+  printf '%s\n' unit widths engraving equivalence determinism places titles slides report benchmark errors
 } | xargs -P 4 -I{} sh -c '
   name=$(echo "{}" | tr " " -)
   if "$0" {} >"build/results/$name" 2>&1; then cat "build/results/$name"

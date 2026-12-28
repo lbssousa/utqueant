@@ -1,15 +1,15 @@
-% Every chant division, with marks above, below and on the lyric line.
+% Every chant division, with texts of the lyrics under bars and marks above and below.
 \begin{utqueant}
   \clef{treble}
-  \syl{a}{g'} \scorebar[above=†]{virgula}
-  \syl{a}{g'} \scorebar[above=†]{minimis}
-  \syl{a}{g'} \scorebar[above=†]{minima}
-  \syl{a}{g'} \scorebar[above=†]{minor}
-  \syl{a}{g'} \scorebar[above=*]{maior}
-  \syl{a}{g'} \scorebar[above=*]{maior-dotted}
+  \syl{a}{g'} \syl{†}{virgula}
+  \syl{a}{g'} \syl{†}{minimis}
+  \syl{a}{g'} \syl{†}{minima}
+  \syl{a}{g'} \syl{*}{minor}
+  \syl{a}{g'} \syl{*}{maior}
+  \syl{a}{g'} \syl{* ij.}{maior-dotted}
   \syl{a}{g'} \utqueantbar[id=response]{maior}
-  \utqueantmark[bar=response, side=lyrics-line(1)]{℟.}
-  \syl{a}{g'} \scorebar{dominican(1)} \syl{a}{g'} \scorebar{dominican(2)}
+  \utqueantsyllable[bar=response]{℟.}
+  \syl{a}{g'} \scorebar[above=V/.]{dominican(1)} \syl{a}{g'} \scorebar[above=R/.]{dominican(2)}
   \syl{a}{g'} \scorebar{dominican(7)} \syl{a}{g'} \scorebar{dominican(8)}
-  \syl{a}{g'} \scorebar[above=†, below=*, place=auto]{finalis}
+  \syl{a}{g'} \scorebar[above=✠, below=Fine, place=auto]{finalis}
 \end{utqueant}

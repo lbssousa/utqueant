@@ -24,25 +24,29 @@ end
 -- The PDF gives no characters for the symbols of a music font, only glyph
 -- numbers, so their names come from the font file. ink: { left, bottom, right,
 -- top } in ems, also from the font file and not from its metadata.
+-- names: those of the glyphs in the font.
 local function music_characters(name)
   kpse.set_program_name("luatex")
-  local file = assert(fontloader.open(assert(kpse.find_file(name .. ".otf", "opentype fonts"))))
-  local chars, ink = {}, {}
+  local path = name == "greextra" and kpse.find_file("greextra.ttf", "truetype fonts")
+    or kpse.find_file(name .. ".otf", "opentype fonts")
+  local file = assert(fontloader.open(assert(path)))
+  local chars, ink, names = {}, {}, {}
   for unicode, glyph in pairs(file.map.map) do
     if unicode >= 0xE000 and unicode < 0xF400 then
+      names[glyph] = file.glyphs[glyph].name
       chars[glyph], ink[glyph] = { unicode }, {}
       for i, value in ipairs(file.glyphs[glyph].boundingbox) do ink[glyph][i] = value / file.units_per_em end
     end
   end
   fontloader.close(file)
-  return chars, ink
+  return chars, ink, names
 end
 
 -- Codes and advance widths (in thousandths) of a font with two-byte codes.
 local function read_font(objects, number)
-  local font = { chars = {}, widths = {} }
   local body = objects[number]
   local name = body:match("/BaseFont /[^+%s]*%+?(%S+)")
+  local font = { name = name, chars = {}, widths = {} }
   local map = body:match("/ToUnicode (%d+) 0 R")
   local descendant = body:match("/DescendantFonts %[ *(%d+) 0 R")
   if not map or not descendant then return font end
@@ -52,6 +56,10 @@ local function read_font(objects, number)
   if name == "Bravura" or name == "Leland" then
     font.chars, font.ink = music_characters(name)
     font.music = true
+  elseif name == "greextra" then -- the signs, whose codes are private too
+    local _
+    _, font.ink, font.names = music_characters(name)
+    font.chars = {}
   end
   local widths = objects[objects[descendant]:match("/W (%d+) 0 R")]
   for first, list in widths:match("%[(.*)%]"):gmatch("(%d+) %[([^%]]*)%]") do
@@ -71,7 +79,8 @@ for operator in ("w J j M d ri i gs CS cs SC SCN sc scn G g RG rg K k W W* Tc Tw
 end
 
 -- One page: a list of { kind = "rule", x1, x2, y1, y2 } and
--- { kind = "glyph", codes, x, y, width, size } and { kind = "curve", outer,
+-- { kind = "glyph", codes, x, y, width, size, font, name,
+-- glyph, colour } and { kind = "curve", outer,
 -- inner }, in drawing order. A curve is a filled shape between two Bézier
 -- curves, both given from left to right as eight coordinates. items.leaks has
 -- the operators that change the state for the rest of the page: those outside
@@ -82,6 +91,8 @@ local function read_page(stream, fonts, page)
   local line_width, from, to, font, size, pen_x, pen_y = 1
   local position = 1
   local path -- since the last "m": { operators, segments }
+  local actual -- a text for the glyphs that follow: { text, first }
+  local colour -- the last one set for filling, as its numbers
   local function curve()
     local edges = {}
     for i, s in ipairs(path.segments) do
@@ -117,6 +128,7 @@ local function read_page(stream, fonts, page)
               items[#items + 1] = {
                 kind = "glyph", page = page, music = font.music, codes = font.chars[code] or {}, size = size * bp,
                 x = (x + pen_x) * bp, y = (y + pen_y) * bp, width = width * bp, ink = font.ink and font.ink[code],
+                font = font.name, name = font.names and font.names[code], glyph = code, colour = colour,
               }
               pen_x = pen_x + width
             end
@@ -134,6 +146,8 @@ local function read_page(stream, fonts, page)
       if token == "q" then stack[#stack + 1] = { x, y }
       elseif token == "Q" then x, y = table.unpack(table.remove(stack))
       elseif token == "cm" then x, y = x + numbers[n - 1], y + numbers[n]
+      elseif token == "rg" then colour = table.concat(numbers, " ", n - 2, n)
+      elseif token == "g" then colour = tostring(numbers[n])
       elseif token == "w" then line_width = numbers[n]
       elseif token == "m" then
         from = { numbers[n - 1], numbers[n] }
@@ -156,6 +170,12 @@ local function read_page(stream, fonts, page)
       elseif token == "re" then
         local rx, ry, w, h = numbers[n - 3], numbers[n - 2], numbers[n - 1], numbers[n]
         rule(rx, rx + w, math.min(ry, ry + h), math.max(ry, ry + h))
+      elseif token:match("^<%x+>>>$") and stream:match("^%s*BDC", position) then
+        actual = { text = utf16(token:match("%x+"):sub(5)), first = #items + 1 }
+      elseif token == "EMC" and actual then -- the last glyph gets the text, and the others nothing
+        for i = actual.first, #items do items[i].codes, items[i].sign = {}, true end
+        items[#items].codes = actual.text
+        actual = nil
       elseif token:match("^/F%d+$") then font = fonts[token]
       elseif token == "Tf" then size = numbers[n]
       elseif token == "Tm" then pen_x, pen_y = numbers[n - 1], numbers[n]
@@ -235,6 +255,27 @@ function P.strokes(system)
   return found
 end
 
+-- Strokes less than a space apart are one bar; so is a virgula, and dots do not
+-- count: { x1, x2, y1, y2 }
+function P.bars(system)
+  local bars = {}
+  local pieces = P.strokes(system)
+  for _, g in ipairs(P.symbols(system, 0xE4CE)) do
+    local x1, x2, y1, y2 = P.ink(g)
+    pieces[#pieces + 1] = { x1 = x1, x2 = x2, y1 = y1, y2 = y2 }
+  end
+  table.sort(pieces, function(a, b) return a.x1 < b.x1 end)
+  for _, r in ipairs(pieces) do
+    local last = bars[#bars]
+    if last and r.x1 - last.x2 < system.space then
+      last.x2 = r.x2
+    else
+      bars[#bars + 1] = { x1 = r.x1, x2 = r.x2, y1 = r.y1, y2 = r.y2 }
+    end
+  end
+  return bars
+end
+
 -- Points along both edges of a curve: { x, y, t }, the outer edge first.
 function P.points(curve, count)
   local points = {}
@@ -251,6 +292,30 @@ end
 -- Edges of the ink of a music glyph: x1, x2, y1, y2.
 function P.ink(g)
   return g.x + g.ink[1] * g.size, g.x + g.ink[3] * g.size, g.y + g.ink[2] * g.size, g.y + g.ink[4] * g.size
+end
+
+-- Edges of a glyph of a text: its ink if it is a sign of the font greextra, which
+-- is placed by it, or else its advance width.
+function P.text_edges(g)
+  if g.sign and g.ink then return P.ink(g) end
+  return g.x, g.x + g.width
+end
+
+-- What the font file of a glyph of a text says, in ems: its ink { left, bottom,
+-- right, top }, the height of the capital V, and the slant of the font.
+local text_fonts = {}
+function P.text_font(g)
+  local font = text_fonts[g.font]
+  if not font then
+    kpse.set_program_name("luatex")
+    local path = kpse.find_file(g.font .. ".otf", "opentype fonts") or kpse.find_file(g.font:lower() .. ".otf", "opentype fonts")
+    font = assert(fontloader.open(assert(path, g.font)))
+    text_fonts[g.font] = font
+  end
+  local ink = {}
+  for i, value in ipairs(font.glyphs[g.glyph].boundingbox) do ink[i] = value / font.units_per_em end
+  local capital = font.glyphs[font.map.map[0x56]].boundingbox[4] / font.units_per_em
+  return ink, capital, -math.tan(math.rad(font.italicangle or 0))
 end
 
 -- Heads, accidentals and the clefs of the changes, with their SMuFL names.

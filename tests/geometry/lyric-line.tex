@@ -1,0 +1,96 @@
+% Daggers, stars and other texts of the lyrics under bars; lyric-line.lua has
+% what each score must have, in the same order.
+\documentclass{article}
+\pdfvariable compresslevel=0 \pdfvariable objcompresslevel=0
+\usepackage[a4paper,margin=20mm]{geometry}
+\usepackage{fontspec,xcolor}\setmainfont{EB Garamond}
+\usepackage{utqueant}
+\pagestyle{empty}\parindent0pt
+\newcommand\s{\syl{a}{g'}}
+\newcommand\n[1]{\utqueantnote{#1}}
+\newcommand\under[3][]{\begin{utqueant}[#1]\s\utqueantbar[id=m]{#2}\utqueantsyllable[bar=m]{#3}\s\end{utqueant}}
+\newcommand\column[1]{\par\begin{minipage}{#1}}
+\begin{document}
+% 1. the short form, with every kind of bar
+\begin{utqueant}
+  \s\syl{†}{virgula}\s\syl{*}{minimis}\s\syl{†}{minima}\s\syl{*}{minor}%
+  \s\syl{†}{maior}\s\syl{*}{repeat-both}\s\syl{†}{finalis}
+\end{utqueant}
+% 2 to 7. the linked form
+\under{minima}{†}
+\under{maior}{*}
+\under{maior}{ \utqueantsign{star} }
+\under{maior}{\textcolor{red}{†}}
+\under[staff-size=24pt]{maior}{†}
+\under[sign-font=text]{maior}{†}
+% 8 to 14. other texts, all below; what is in a box has the text font, also in a mark
+\under{maior}{† ij.}
+\under{maior}{Ora}
+\under{maior}{℟}
+\under{maior}{\utqueantsign{versicle}}
+\under{maior}{[a]-}
+\under{maior}{\mbox{†}}
+\begin{utqueant}\s\scorebar[above=\mbox{†}, below=\mbox{*} ij.]{maior}\s\end{utqueant}
+% 15. no lyrics, and low notes beside the sign
+\begin{utqueant}\n{g'}\n{a'}\syl{†}{minima}\n{a}\n{c'}\syl{*}{maior}\n{g'}\end{utqueant}
+% 16. two stanzas
+\begin{utqueant}
+  \utqueantnote[id=a]{g'}\syl{†}{minima}\utqueantnote[id=b]{g'}
+  \utqueantsyllable[note=a]{la}\utqueantsyllable[note=b]{la}\utqueantsyllable[stanza=2, note=a]{pa}\utqueantsyllable[stanza=2, note=b]{pa}
+\end{utqueant}
+% 17. another text inside a word
+\begin{utqueant}\syl{Dó-}{g'}\syl{V/.}{minima}\syl{mi-}{a'}\syl{ne}{g'}\end{utqueant}
+% 18. between long syllables
+\begin{utqueant}\s\syl{strengths}{g'}\syl{†}{minima}\syl{strengths}{a'}\s\end{utqueant}
+% 19. a slur below the staff
+\begin{utqueant}[melisma-slur=above]\syl{a}{c' b}\syl{†}{minima}\syl{a}{c' a b}\end{utqueant}
+% 20. in one stanza a sign, and in the other a word across the bar
+\begin{utqueant}
+  \utqueantnote[id=a]{g'}\syl{†}{minima}\utqueantnote[id=b]{g'}
+  \utqueantsyllable[note=a]{no}\utqueantsyllable[note=b]{la}\utqueantsyllable[stanza=2, note=a]{Pa-}\utqueantsyllable[stanza=2, note=b]{tri}
+\end{utqueant}
+% 21 and 22. a divided repeat-both, and signs at the right margin
+\column{52mm}\begin{utqueant}[justify-last]\s\s\s\s\syl{†}{repeat-both}\s\s\s\s\syl{†}{virgula}\end{utqueant}\end{minipage}
+% 23 and 24. a system without lyrics after one with lyrics
+\column{45mm}\begin{utqueant}\s\s\s\s\s\syl{*}{maior}\n{g'}\n{c'}\n{g'}\syl{†}{minima}\n{g'}\end{utqueant}\end{minipage}
+% 25 to 28. signs on the lines of other stanzas
+\newcommand\stanzas[7]{\begin{utqueant}
+  \utqueantnote[id=a]{g'}\utqueantnote[id=b]{g'}#1\utqueantnote[id=c]{g'}\utqueantnote[id=d]{g'}
+  \utqueantsyllable[note=a]{a}\utqueantsyllable[note=b]{#2}\utqueantsyllable[note=c]{#3}\utqueantsyllable[note=d]{a}
+  \utqueantsyllable[stanza=2, note=a]{a}\utqueantsyllable[stanza=2, note=b]{#4}\utqueantsyllable[stanza=2, note=c]{#5}\utqueantsyllable[stanza=2, note=d]{a}
+  \utqueantsyllable[stanza=3, note=a, last=#6]{#7}\end{utqueant}}
+\stanzas{\syl[id=m]{†}{minima}\utqueantsyllable[bar=m, stanza=2]{*}}{i}{amplissimam}{amplissimam}{i}{a}{a}
+\stanzas{\utqueantbar[id=m]{minima}\utqueantsyllable[bar=m, stanza=2]{*}}{la}{la}{Glo}{ri}{a}{a}
+\stanzas{\scorebar[id=m]{minima}\utqueantsyllable[bar=m, stanza=3]{†}\utqueantsyllable[bar=m]{*}\utqueantsyllable[bar=m, stanza=2]{†}}{la}{strengths}{la}{la}{a}{a}
+\begin{utqueant}
+  \utqueantnote[id=a]{g'}\utqueantbar[id=m]{maior}\utqueantsyllable[bar=m, stanza=2]{*}\utqueantsyllable[bar=m]{†}\utqueantnote[id=b]{g'}
+  \utqueantsyllable[note=a]{strengths}\utqueantsyllable[stanza=2, note=b]{la}
+\end{utqueant}
+% 29. a cross that opens the text of a reciting note, and a boxed star under a note
+\begin{utqueant}\s\syl[role=recite]{✠ Tecum}{a'}\syl{\mbox{*}}{g'}\end{utqueant}
+% 30 and 31. a line break after a sign and inside the word of the other stanza
+\newcommand\both[3]{\utqueantnote[id=#1]{g'}\utqueantsyllable[note=#1]{#2}\utqueantsyllable[stanza=2, note=#1]{#3}}
+\column{47mm}\begin{utqueant}\both{a}{a}{a}\both{b}{a}{a}\both{c}{a}{a}\both{d}{a}{a}\both{e}{a}{a-}\syl{†}{maior}\both{f}{a}{a}\both{g}{a}{a}\end{utqueant}\end{minipage}
+% 32 to 38. texts between syllables of unequal width
+\newcommand\between[4]{\begin{utqueant}\s\syl{#1}{g'}\syl{#2}{#3}\syl{#4}{g'}\s\end{utqueant}}
+\between{strengths}{†}{minima}{a}
+\between{a}{*}{maior}{splendor}
+\between{plebs}{V/.}{minima}{a}
+\between{a}{Ora pro nobis}{finalis}{strengths}
+\between{Christum}{†}{virgula}{et}
+\between{a}{†}{repeat-end}{splendor}
+\begin{utqueant}\s\syl{a}{g'}\syl{†}{minima}\syl{strengths}{ges'}\s\end{utqueant}
+% 39 to 44. a bar after a reciting note: after the text, midway to what follows
+\newcommand\recited[3]{\syl[role=recite]{#1}{a'}#2#3}
+\begin{utqueant}\recited{Dóminus ex Sion:}{\scorebar{minor}}{\syl[role=recite]{dominare}{a'}}\end{utqueant}
+\begin{utqueant}\recited{Dóminus ex Sion:}{\syl{*}{minor}}{\syl[role=recite]{dominare}{a'}}\end{utqueant}
+\begin{utqueant}\recited{I}{\scorebar{maior}}{\syl{strengths}{a'}}\end{utqueant}
+\begin{utqueant}\recited{Dixit Dominus}{\scorebar{minima}}{\syl{I}{ges'}}\end{utqueant}
+\begin{utqueant}
+  \utqueantnote[id=a, role=recite]{a'}\utqueantbar[id=m]{maior}\utqueantsyllable[bar=m, stanza=2]{†}\utqueantnote[id=b]{g'}
+  \utqueantsyllable[note=a]{Dixit}\utqueantsyllable[note=b]{splendoribus}\utqueantsyllable[stanza=2, note=a]{Dóminus ex Sion}\utqueantsyllable[stanza=2, note=b]{a}
+\end{utqueant}
+\column{60mm}\begin{utqueant}[justify-last]\s\recited{Dixit Dominus Dómino}{\syl{*}{maior}}{}\end{utqueant}\end{minipage}
+% 45. at the end of a line that is not justified
+\begin{utqueant}\s\recited{Dixit Dominus}{\scorebar{minor}}{}\end{utqueant}
+\end{document}

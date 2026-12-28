@@ -1,0 +1,21 @@
+% Marks above the staff, all at one height; above.lua measures them.
+\documentclass{article}
+\pdfvariable compresslevel=0 \pdfvariable objcompresslevel=0
+\usepackage[a4paper,margin=20mm]{geometry}
+\usepackage{fontspec}\setmainfont{EB Garamond}
+\ifdefined\musicfont\else\def\musicfont{Bravura}\fi
+\usepackage{utqueant}
+\edef\setup{\noexpand\utqueantsetup{music-font=\musicfont}}\setup
+\pagestyle{empty}\parindent0pt
+\newcommand\s{\syl{a}{g'}}
+\begin{document}
+% 1. every kind of bar but the comma
+\begin{utqueant}
+  \s\scorebar[above=℣]{minimis}\s\scorebar[above=✠]{minima}\s\scorebar[above=Ora]{minor}\s\scorebar[above=R/. ij.]{maior}%
+  \s\scorebar[above=℣]{maior-dotted}\s\scorebar[above=✠]{finalis}\s\scorebar[above=ij.]{final}\s\scorebar[above=℟]{repeat-both}\s\scorebar[above=a]{dominican(8)}
+\end{utqueant}
+% 2. with a comma
+\begin{utqueant}\s\scorebar[above=ij.]{maior}\s\scorebar[above=℣ ij.]{virgula}\s\scorebar[above=✠]{minima}\end{utqueant}
+% 3. a high note under one of them
+\begin{utqueant}\s\scorebar[above=℣]{maior}\syl{a}{c'''}\scorebar[above=℣ ij. ij.]{maior}\s\scorebar[above=✠]{minima}\end{utqueant}
+\end{document}
