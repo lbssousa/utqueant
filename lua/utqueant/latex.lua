@@ -11,6 +11,7 @@ local signs = require("utqueant.signs")
 local render = require("utqueant.render")
 local json = require("utqueant.json")
 local alternative = require("utqueant.alternative")
+local sha256 = require("utqueant.sha256")
 
 local M = {}
 
@@ -33,11 +34,24 @@ local function warn(where, message)
   texio.write_nl("term and log", "")
 end
 
+-- The place of an element. given: the key origin= of a converted score, with the line
+-- and the column in its source.
+local function place(given)
+  local here = origin()
+  if not given then return here end
+  local line, column = given:match("^(%d+):(%d+)$")
+  if not line then
+    score:fail(here, "origin= must be the line and the column in the source, as in 5:10, not '%s'", given)
+    return here
+  end
+  return settings.source and ("%s:%s:%s, in %s"):format(settings.source, line, column, here) or here
+end
+
 local function blank_to_nil(t)
   for k, v in pairs(t) do
     if v == "" then t[k] = nil end
   end
-  t.origin = origin()
+  t.origin = place(t.origin)
   return t
 end
 
@@ -72,6 +86,24 @@ function M.begin(options)
   settings.melisma_groups = groups
   systems, hyphens = {}, {}
   lyrics.install()
+end
+
+-- What a converted score comes from. Without the source, which nobody needs to engrave
+-- the score, there is nothing to say. name: relative to the file that TeX is reading.
+function M.source(t, name)
+  t = blank_to_nil(t)
+  if (t.format or "1") ~= "1" then
+    score:fail(t.origin, "this score has the format %s, and this version of UtQueant reads only format 1", t.format)
+  end
+  name = name:gsub("\\(.)", "%1")
+  settings.source = name
+  local folder = (status.filename or ""):match("^.*/") or ""
+  local file = t.sha256 and io.open(folder .. name, "rb")
+  local text = file and file:read("a") -- nil for a folder
+  if file then file:close() end
+  if text and sha256(text) ~= t.sha256 then
+    warn(t.origin, "the source '" .. name .. "' has changed since this score was written; convert it again")
+  end
 end
 
 function M.staff(t) score:add_staff(blank_to_nil(t)) end

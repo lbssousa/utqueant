@@ -1,0 +1,11 @@
+name: \canary ^^5ccanary % "x" 'y' `z` $a$ {b};
+canary: \canary;
+book: \textbf{\canary}
+\canary;;
+annotation: \canary;
+% \canary
+%%
+(c4) $\canary(g) $\canary$ a(h) ^^5ccanary(g) <i>$^$^5c</i>canary(h) |canary(g) /canary(h) é†é(g) (,z)
+a--b(g) a---b(h) "a"b"(g) ''a'(h) ``a`(g) !`a(h) ?`a(g) a,,b(h) $<$<a$>$>(g) a-<i>-b</i>(h) <i>{<b>of</b>}</i>f(g) {a-}-b(g) (;)
+$#1(g) $%a(h) &a(g) a_b(h) $~a(g) a$$b(h) $${a}(g) $[a$](h) a$-(g) a;b:c!d?(h) $(a=b$)+c/d@e(g) (:)
+<v>\canary</v>a<alt>\canary</alt>[\canary](g[cs:\canary][nv:\canary]) <sp>\canary</sp>(h) <sp>~</sp><sp>\</sp>(g) \canary(::) V/. a(h) <sp>A/</sp>. b(g) c <sp>A/</sp>.(h) (z) <sp>V/</sp>.() Al(g)le(gh)lú(ixi)ia(h) *(::)

@@ -145,5 +145,14 @@ warns repeats "" "$(env "\\syl{a}{g'}\\scorebar{repeat-end}\\syl{a}{g'}\\scoreba
 warns repeatopen "the repeat that starts at the bar 'b' has no end" "$(env "\\scorebar[id=b]{repeat-start}\\syl{a}{g'}" '[render=false]')"
 warns repeatempty "the bar 'b' ends a repeat without any notes" "$(env "\\scorebar[id=b]{repeat-both}\\syl{a}{g'}\\scorebar{repeat-end}")"
 warns repeatdots "at the fixed place pitch(-0.2) touches a repeat dot" "$(env "\\utqueantnewbar{low}{base=repeat-end,from=-2,to=-1}\\syl{a}{g'}\\scorebar[above=wide mark,place=pitch(-0.2)]{low}")"
-[ "$failures" = 0 ] && echo "errors: 82 errors and 25 warnings, 0 failures"
+# what converted files have
+expect origin "origin= must be the line and the column in the source, as in 5:10, not '5'" "$(env "\\utqueantnote[id=n,origin=5]{g'}")"
+expect originplace "'x' is a note, not a bar (a b.gabc:5:10, in " "$(env "\\utqueantsource{a b.gabc}\\utqueantnote[id=x]{g'}\\utqueantsyllable[bar=x,origin=5:10]{a}")"
+expect originwide "but the line has 0.0 (a.gabc:5:10, in " "\\begin{minipage}{1sp}$(env "\\utqueantsource{a.gabc}\\utqueantnote[origin=5:10]{g'}")\\end{minipage}"
+expect sourceformat "this score has the format 2, and this version of UtQueant reads only format 1" "$(env "\\utqueantsource[format=2]{a.gabc}\\syl{a}{g'}")"
+expect sourceoutside "only works inside" '\utqueantsource{a.gabc}'
+expect sourcename "there is no bar with the identifier 'x' (\\a%b#c  d.gabc:1:2, in " "$(env "\\utqueantsource{\\\\a\\%b\\#c \\ d.gabc}\\syl{a}{g'}\\utqueantmark[bar=x,origin=1:2]{a}")"
+expect sourceat "(a@b_c:d.gabc:1:2, in " "\\makeatletter$(env "\\utqueantsource{a\\@b_c\\:d.gabc}\\syl{a}{g'}\\utqueantmark[bar=x,origin=1:2]{a}")"
+warns originnosource "" "$(env "\\utqueantnote[id=n,origin=5:10]{g'}\\utqueantsource[format=1,sha256=0]{no such file.gabc}")"
+[ "$failures" = 0 ] && echo "errors: 89 errors and 26 warnings, 0 failures"
 exit "$failures"

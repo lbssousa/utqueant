@@ -1,6 +1,6 @@
 # UtQueant: specification
 
-> **Status:** draft 18, 2026-12-28. Phases 0 and 1 are implemented and phase 2a has begun; [section 11](#11-what-works-today) lists what works.
+> **Status:** draft 19, 2026-12-28. Phases 0 and 1 are implemented and phase 2a has begun; [section 11](#11-what-works-today) lists what works.
 > **Purpose:** the rules every part of the project follows. If another document disagrees, this one prevails.
 
 It consolidates three design plans, called alfa, beta and gama.
@@ -51,11 +51,39 @@ It consolidates three design plans, called alfa, beta and gama.
 
 - **Format:** a readable UTF-8 fragment with the extension `.utq.tex` **[D]**, with no preamble and no Lua code. It compiles without the tool and without the source file.
 - **Content:** events, lyrics, bars, marks, editorial settings and a format version. No font measurements, coordinates or automatic breaks.
-- **Origin:** each event records file, line and column, so errors point to the `.gabc` or `.utq` file.
+- **Origin:** each event records file, line and column, so errors point to the `.gabc` or `.utq` file. **[P]** The key `origin=5:10` has the line and the column, and `\utqueantsource` the file, once for the whole score. A message gives both places: `kyrie.gabc:5:10, in kyrie.utq.tex:33`.
 - **Text:** always literal. No TeX command from a music file is ever executed.
 - **Reproducibility:** the same input, options and version give the same bytes, with no dates or absolute paths.
 - **Errors:** if a conversion fails, the last valid output is kept.
-- **[P]** The header holds the SHA-256 of the source and of its own body. The package warns when the source has changed, and the preprocessor refuses to overwrite a file edited by hand without `--force`.
+- **[P]** The header holds the SHA-256 of the source and of its own body. The package warns when the source has changed, and the preprocessor refuses to overwrite a file edited by hand, or one that it did not write, without `--force`.
+
+**[P]** The form of a generated file:
+
+```latex
+% UtQueant score, format 1, written by utqueant 0.0.1 from kyrie.gabc
+% To change the music, change the source and convert it again. If this file is
+% changed by hand, 'utqueant convert' overwrites it only with --force.
+% body-sha256: 697861ee...
+% options: breaks=respect
+% header name: Kyrie
+\begin{utqueant}
+  \utqueantsource[format=1, sha256=87d934c3...]{kyrie.gabc}
+  \utqueantstaff[id=s1, clef=treble, origin=3:2]
+  \utqueantvoice[id=v1, staff=s1, origin=3:2]
+  \utqueantnote[id=n1, origin=3:9]{g'}
+  \utqueantsyllable[note=n1, origin=3:6]{Ky-}
+  ...
+\end{utqueant}
+```
+
+- The body, for its hash, is the whole file without the line of the hash itself, so any change is noticed.
+- Both hashes take every end of a line as LF. A program that changes only them, as Git can do, changes nothing. For a source with LF, the hash is that of the file itself.
+- The headers of the source are comments, one line each, as they are in the source. Those with TeX code that Gregorio gives to TeX are left out.
+- `\utqueantsource` has the format version, the SHA-256 of the source and its name. A package that does not know the format stops the score. The hash of the source is only here, and not also in a comment.
+- The name of the source is its path from the generated file, or only the file name if both have nothing in common but the root of the file system: an absolute path is never written. In `\utqueantsource`, a `\` comes before every character that could mean something to TeX.
+- The package looks for the source from the place of the generated file, without shell escape. If it is there and has another SHA-256, there is a warning; if it is not there, there is no message.
+- After `\utqueantsource`, the rest of the environment is read with the category codes of plain LaTeX, whatever `babel` or the document has made active. A user who edits the file can use macros there, but not shorthands such as `"a`.
+- Defaults are not written: `stanza=1`, `justify=true`, `key=0`, and `voice=`, because there is only one. Each element has a line of its own.
 
 **[D]** The preprocessor has two subcommands: `check` validates the input and writes nothing; `convert` writes the file. Both recognise the input type.
 
@@ -63,6 +91,40 @@ It consolidates three design plans, called alfa, beta and gama.
 utqueant check kyrie.gabc
 utqueant convert kyrie.gabc -o kyrie.utq.tex --report kyrie.json
 ```
+
+**The command line.** The rules marked [D] are decisions of 2026-12-28; the others are **[P]**.
+
+| Option | Effect |
+|---|---|
+| `-o`, `--output` | The file that `convert` writes. By default it is beside the source, with `.utq.tex` instead of `.gabc` |
+| `--report` | A JSON report, for `check` too |
+| `--breaks` | `respect` **[D]**, the default, or `auto` (section 6) |
+| `--language` | `convert` writes `lyric-language=` in the score. **[D]** Without it the document decides; the header `language` of the source is never used |
+| `--info` | **[D]** Shows the messages of severity `info` too. Without it only their number is shown |
+| `--force` | Overwrites a file that was edited by hand or that `utqueant` did not write |
+| `-h`, `--help`, `--version` | The help and the version |
+
+- The input type comes from the extension. Only `.gabc` is known today.
+- A message has the form `file:line:column: severity: text`. All of them go to the standard error, with the counts on a line at the end. Only the help and the version go to the standard output.
+- Exit status: 0 without errors, also with warnings; 1 if the source has errors; 2 for a wrong command; 3 if a file cannot be read or written, or is refused.
+- One file at a time. `-` for the standard input or output is not supported. A name that begins with `-` goes after `--`.
+- Only the output and the report are written. The text goes first to a new file beside each, `kyrie.utq.tex.new`, which then takes its name, so a write that fails leaves the old file whole. Because the file is a new one, it has the usual permissions and not those of the old one.
+- Some files are refused as an output or a report, even with `--force`: a symbolic link, which could stand for a file in another folder; a read-only file; and what is no ordinary file. Links in the path to the folder are allowed.
+- The source is never overwritten, not even with `--force`. The output and the report cannot be the same file. An existing file that is no report of `utqueant` is not overwritten by one without `--force`.
+- `utqueant` does not check that `--language` is a language with vowel rules: the package warns and uses Latin.
+
+**The JSON report** is one object. New fields may be added; a change of the others gives a new `version`.
+
+| Field | Content |
+|---|---|
+| `version` | 1, the version of the report |
+| `generator` | `utqueant` and its version |
+| `command` | `check` or `convert` |
+| `source`, `type`, `sha256` | The source as it was named in the command, `gabc`, and its hash, the same as in the generated file |
+| `options` | `breaks`, and `language` if it was given |
+| `output` | The file that was written. It is absent if none was |
+| `counts` | The numbers of `error`, `warning` and `info` |
+| `diagnostics` | **[D]** The whole list, also without `--info`. Each has `file`, `line`, `column`, `code`, `severity` and `message`. The codes are stable; the messages may change |
 
 ### 2.2 LaTeX commands
 
@@ -92,20 +154,21 @@ utqueant convert kyrie.gabc -o kyrie.utq.tex --report kyrie.json
 
 | Command | Keys | Short name |
 |---|---|---|
-| `\utqueantstaff[...]` | `id`, `clef`, `key` | |
-| `\utqueantvoice[...]` | `id`, `staff` | |
-| `\utqueantnote[...]{g'}` | `id`, `voice`, `role`, `neume` | |
-| `\utqueantsyllable[...]{Glo-}` | `note`, `last`, `stanza` | |
-| `\utqueantsyllable[...]{†}` | `bar`, `stanza` | |
-| `\utqueantbar[...]{minima}` | `id`, `voice`, `span` | |
-| `\utqueantmark[...]{℣}` | `id`, `bar`, `side`, `align`, `place`, `affinity` | |
-| `\utqueantclef[...]{treble}` | `id`, `voice` | `\clef` |
-| `\utqueantkey[...]{-1}` | `id`, `voice` | `\key` |
-| `\utqueantbreak[...]` | `id`, `voice`, `justify` | `\scorebreak` |
+| `\utqueantstaff[...]` | `id`, `clef`, `key`, `origin` | |
+| `\utqueantvoice[...]` | `id`, `staff`, `origin` | |
+| `\utqueantnote[...]{g'}` | `id`, `voice`, `role`, `neume`, `origin` | |
+| `\utqueantsyllable[...]{Glo-}` | `note`, `last`, `stanza`, `origin` | |
+| `\utqueantsyllable[...]{†}` | `bar`, `stanza`, `origin` | |
+| `\utqueantbar[...]{minima}` | `id`, `voice`, `span`, `origin` | |
+| `\utqueantmark[...]{℣}` | `id`, `bar`, `side`, `align`, `place`, `affinity`, `origin` | |
+| `\utqueantclef[...]{treble}` | `id`, `voice`, `origin` | `\clef` |
+| `\utqueantkey[...]{-1}` | `id`, `voice`, `origin` | `\key` |
+| `\utqueantbreak[...]` | `id`, `voice`, `justify`, `origin` | `\scorebreak` |
 | `\utqueantsyl[...]{Glo-}{g' a'}` | `voice`, `role` | `\syl` |
 | `\utqueantsyl[...]{†}{minima}` | `id`, `voice` | `\syl` |
 | `\utqueantscorebar[...]{minima}` | `id`, `voice`, `span`, `above`, `below`, `align`, `place`, `affinity` | `\scorebar` |
 | `\utqueantnewbar{name}{...}` | `from`, `to`, `strokes`, `style`, `base` | |
+| `\utqueantsource[...]{kyrie.gabc}` | `format`, `sha256` | |
 | `\utqueantscore[...]{file}` | the settings below | |
 | `\utqueantsetup{...}` | the settings below | |
 | `\utqueantsign{versicle}` | none; one of the signs of section 3.4 | |
@@ -126,6 +189,7 @@ Rules:
   - **[P]** Such a text has no vowel to centre: brackets and a final hyphen are printed as they are written.
 - **[P] Neumatic groups:** in `\syl`, a `/` between notes separates groups, as in GABC; in `\utqueantnote`, `neume=` names the group of the note. Section 2.3 has the details.
 - **[P] Errors:** a repeated identifier, a missing reference or a link to the wrong kind of element stops the score and reports the line.
+- **[P] Converted scores:** `\utqueantsource` and `origin=` say where the elements come from (section 2.1). `origin=` is a line and a column, as in `5:10`; anything else is an error. Without `\utqueantsource` it has no effect. Neither is meant for scores written by hand.
 - Handwritten lyrics accept the user's macros. Text from music files stays literal.
 
 ### 2.3 Notes
@@ -658,7 +722,8 @@ One module gives the elements of section 2.2, for conversion and for direct incl
 **Bars, texts and lyrics**
 
 - **[3]** Bars follow the table of section 3; `;1` to `;8` and `,1` to `,8` are Dominican bars, within the limit for the lines of the source staff. **[P]** A bar that is higher, or in parentheses, has its ordinary form, with a warning.
-- **[P]** The text of a syllable that has only a bar goes under this bar, except for the signs of A51 below. A text without notes, such as `*()` or `<i>Ps.</i>()`, goes under the bar directly before it, or else directly after it, if that bar has no text of its own; otherwise it gets an `invisible` bar. Inside a word, letters without notes join the next syllable that has notes, or else the last one, unless a line break with notes after it comes between: they are then a text without notes, as in `a(gz)b() c(h)`.
+- **[P]** The text of a syllable that has only a bar goes under this bar, except for the signs of A51 below. A text without notes, such as `*()` or `<i>Ps.</i>()`, goes under the bar directly before it, or else directly after it, if that bar has no text of its own; otherwise it gets an `invisible` bar. Inside a word, letters without notes join the next syllable that has notes, or else the last one, unless a bar, or a line break with notes after it, comes between: they are then a text without notes, as in `a(gz)b() c(h)`.
+- **[D]** A bar separates too (A53): letters without notes directly after a parenthesis with a bar, and without a later note in the word, do not join the syllable before the bar. In `a(g::)<sp>V/</sp>.() Ve(h)` the sign goes under the bar. Letters with a later note in the word still join it, as in `a(g:)b()c(h)`, and after a line break A51 below applies.
 - **[P]** `†` and `*` at the beginning or at the end of the text of a note go to a bar in the same way, because they are never in the syllable of a note (section 3.4). In the middle of it they are printed as plain text, with a warning. Under a bar inside a word they end the word, with a warning.
 - **[P]** A syllable has the final hyphen of section 2.2 when a later one of the same word has a text. A forced hyphen at the end of a word is printed as text.
 - **[P]** The forced centre `{...}` becomes `[...]`. Without a letter in it, or under a bar, it is ignored with a warning. Brackets of the source are printed as text and never centre anything.
@@ -681,13 +746,15 @@ One module gives the elements of section 2.2, for conversion and for direct incl
 
 - **[3]** Everything else has an entry in the report: texts above the staff, translations, braces, slurs, choral signs, ledger lines, *custodes*, hints for the spacing and for line breaks. TeX code is always dropped. **[P]** Only what says nothing in modern notation goes without an entry: comments, the width of a space, the soft form of an accidental (`X`, `Y`, `##`), a clef that repeats the one in force, and a style or a blank around nothing.
 
-**What the writer of LaTeX code must escape.** The texts are literal, so whoever prints them:
+**What the writer of LaTeX code escapes.** The texts are literal. `convert`:
 
-- escapes `\ { } $ & # ^ _ ~ %`, and prevents what else LaTeX would change: ligatures such as `--`, and characters made active by the document, such as `"` with `babel`;
+- escapes `\ { } $ & # ^ _ ~ %`, and writes `"`, `'` and `` ` `` as the commands of LaTeX for the plain characters, so that they stay as they are in the source. **[P]** `\kern0pt` separates the pairs that the font would join, such as `--`, `,,` and `<<`;
+- leaves all other characters as they are, because `\utqueantsource` gives them their usual meaning (section 2.1);
 - puts in an `\mbox` the characters marked as plain text, because UtQueant would read them as a sign, a centre or a hyphen;
 - adds the brackets of a centre and the final hyphen itself.
+- **[P]** **Limit:** the typography of the document still applies to the texts, as to any other: the French of `babel` puts a space before `;`, `:`, `!` and `?`.
 
-The headers are literal too and need the same escapes. TeX code is dropped only from those that Gregorio gives to TeX (`annotation`, `mode`, `mode-modifier`, `mode-differentia` and `def-m`); in the others, such as `name` or `book`, a `\` is an ordinary character. **[P]** Each value has one line, so that it can stand in a comment: ends of lines become spaces.
+The headers are only in comments, where nothing needs an escape. TeX code is dropped only from those that Gregorio gives to TeX (`annotation`, `mode`, `mode-modifier`, `mode-differentia` and `def-m`); in the others, such as `name` or `book`, a `\` is an ordinary character. **[P]** Each value has one line, so that it can stand in a comment: ends of lines become spaces.
 
 ## 7. Phases
 
@@ -717,7 +784,8 @@ The headers are literal too and need the same escapes. TeX code is dropped only 
 - **[3]** Both ends of every bar are checked, on four and five lines. **[D]** Only five-line staves are engraved (A44), so the ends on four lines are checked in the computation and not in the PDF.
 - **[3]** Three widths: an annotated bar goes from the middle of a line to the margin and then to the next line.
 - **[3]** Widening a syllable never reduces a minimum distance.
-- **[3]** A canary macro in GABC must not run, also in the generated LaTeX code.
+- **[3]** A canary macro in GABC must not run, also in the generated LaTeX code. **[P]** The test puts it in every field, and reads the file in a document where the digits and most of the punctuation are active and run the canary too.
+- **[P]** A converted file gives the same model and the same geometry as the elements given to the engine directly.
 - **[3]** Everything compiles with `-no-shell-escape`.
 - **[P]** Shorthands and linked elements give the same geometry; wrong identifiers give errors.
 - **[2]** A document compiles with only the Bravura package installed and, choosing that font, with only Leland.
@@ -787,6 +855,7 @@ On 2026-12-26, unless the decision has another date.
 | A50 | Errors in a GABC source (2026-12-28) | `convert` shows them all, writes nothing and keeps the last valid output. Warnings never stop it |
 | A51 | Versicle signs after a line break in a GABC source (2026-12-28) | A `℣.`, `℟.` or `A/.` alone, without notes, after a line break and before the next note goes to the start of the text of that note, on the new line. `†`, `*` and other texts stay on the line before, with a warning |
 | A52 | Line break at an invisible bar with a text (2026-12-28) | It costs the same as between two words, also in handwritten scores. Without a text the cost does not change |
+| A53 | Letters after a bar in a GABC source (2026-12-28) | A bar separates: letters without notes directly after a parenthesis with a bar, and with no later note in the word, are a text without notes and do not join the syllable before the bar |
 | S1 | Notes | `{g'4}`: the number is the duration |
 | S2 | Syllables | `\utqueantsyl` is the shorthand, `\utqueantsyllable` the linked element |
 | S3 | Bar type | Mandatory argument: `{minima}` |
@@ -820,11 +889,13 @@ Tablature, percussion, chord diagrams, part extraction, MIDI, MusicXML and MEI, 
 
 **Engraved:** one free-rhythm voice on one staff, with its clef and key signature and their changes, neumatic groups with their slurs, phrasing slurs over long melismas, all chant divisions, `single`, `double` and `final` bars, repeat bars, marks on bars, texts of the lyrics under bars, liturgical signs from the Gregorio fonts, several stanzas, vowel centring, hyphens, reciting notes, justification, global line breaking and line breaks chosen by the user. Every score has an alternative text for screen readers (section 2.5).
 
+**Converted:** GABC files, with `utqueant check` and `utqueant convert` (section 2.1). The result has the elements of section 6.1.
+
 **Read and checked, but not engraved:** measured music, several staves, two voices per staff, chords and rests. Trying to engrave them is an error.
 
 **Not there yet:**
 
-- the preprocessor and any GABC input (phase 2a). The reader of the syntax and the transcription of section 6.1 exist as Lua modules that no command uses yet;
+- the direct inclusion of a `.gabc` file with `\utqueantscore` (phase 2a);
 - the structure inside a score, such as its lyrics, in a tagged document (after 1.0);
 - volta brackets, *segno* and *coda*;
 - `bar-text-offset=flexible`, elisions with `~`, melisma extenders and *custos* (phase 2b);

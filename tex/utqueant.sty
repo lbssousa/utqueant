@@ -136,7 +136,7 @@
 
 \clist_map_inline:nn
   { id, clef, key, staff, voice, role, stanza, note, last, neume, type, span, bar, side, align, place, affinity,
-    from, to, strokes, style, base, justify }
+    from, to, strokes, style, base, justify, origin, format, sha256 }
   { \tl_new:c { l__utqueant_key_ #1 _tl } }
 
 % #1: command name, #2: list of its keys
@@ -155,18 +155,19 @@
 \cs_new:Npn \__utqueant_field:n #1
   { ["#1"] = \exp_args:Nc \__utqueant_q:N { l__utqueant_key_ #1 _tl } , }
 
-\__utqueant_command_keys:nn { staff }    { id, clef, key }
-\__utqueant_command_keys:nn { voice }    { id, staff }
-\__utqueant_command_keys:nn { note }     { id, voice, role, neume }
-\__utqueant_command_keys:nn { syllable } { stanza, note, last, bar }
-\__utqueant_command_keys:nn { clef }     { id, voice }
-\__utqueant_command_keys:nn { key }      { id, voice }
-\__utqueant_command_keys:nn { break }    { id, voice, justify }
+\__utqueant_command_keys:nn { staff }    { id, clef, key, origin }
+\__utqueant_command_keys:nn { voice }    { id, staff, origin }
+\__utqueant_command_keys:nn { note }     { id, voice, role, neume, origin }
+\__utqueant_command_keys:nn { syllable } { stanza, note, last, bar, origin }
+\__utqueant_command_keys:nn { clef }     { id, voice, origin }
+\__utqueant_command_keys:nn { key }      { id, voice, origin }
+\__utqueant_command_keys:nn { break }    { id, voice, justify, origin }
 \__utqueant_command_keys:nn { syl }      { id, voice, role }
-\__utqueant_command_keys:nn { bar }      { id, voice, span }
-\__utqueant_command_keys:nn { mark }     { id, bar, side, align, place, affinity }
+\__utqueant_command_keys:nn { bar }      { id, voice, span, origin }
+\__utqueant_command_keys:nn { mark }     { id, bar, side, align, place, affinity, origin }
 \__utqueant_command_keys:nn { scorebar } { id, voice, span, align, place, affinity }
 \__utqueant_command_keys:nn { newbar }   { from, to, strokes, style, base }
+\__utqueant_command_keys:nn { source }   { format, sha256 }
 
 \tl_new:N \l__utqueant_above_tl
 \tl_new:N \l__utqueant_below_tl
@@ -181,6 +182,26 @@
           { \msg_error:nn { utqueant } { lyrics-key } }
           { \msg_error:nnee { keys } { unknown } { \l_keys_path_str } { \exp_not:n {#1} } }
       },
+  }
+
+% ---- generated files ----------------------------------------------------
+
+% What a converted score comes from. #1: keys, #2: the file, with a \ before each
+% special character. The rest of the environment is read with the characters of plain
+% LaTeX: the texts are literal, whatever babel or the document has made active.
+% This includes its own arguments: the file could have an @.
+\NewDocumentCommand \utqueantsource { }
+  {
+    \bool_if:NT \l__utqueant_inside_bool { \catcodetable \use:c { catcodetable@latex } }
+    \__utqueant_source:w
+  }
+\NewDocumentCommand \__utqueant_source:w { O{} m }
+  {
+    \__utqueant_inside:Nn \utqueantsource
+      {
+        \__utqueant_read_source:n {#1}
+        \lua_now:e { utqueant.source( { \__utqueant_table_source: } , \__utqueant_q:n {#2} ) }
+      }
   }
 
 % ---- linked elements ----------------------------------------------------

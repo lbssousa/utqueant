@@ -39,6 +39,34 @@ Each score has an alternative text for screen readers. By default it has the lyr
 
 Use a tagged document, as above: without tagging, a reader may ignore the text. A tagged document needs a second run, for the place of each score on the page. `alt-prefix=Partitura` changes the first words of the automatic text, and `artifact` leaves a score without any. The lyrics can still be copied and searched. See [section 2.5](docs/SPECIFICATION.md#25-alternative-text) of the specification.
 
+### Chant from GABC
+
+The command line `utqueant` converts the [GABC](https://gregorio-project.github.io/gabc/) notation of the Gregorio project to LaTeX code, which you can read and correct. It needs only `texlua`, which comes with LuaTeX:
+
+```sh
+texlua scripts/utqueant.lua check kyrie.gabc      # what is wrong, or not supported yet
+texlua scripts/utqueant.lua convert kyrie.gabc    # writes kyrie.utq.tex
+```
+
+```latex
+\utqueantscore{kyrie.utq.tex}
+```
+
+- The messages have the form `file:line:column: severity: text`. With errors nothing is written; with warnings the file is. `--info` also shows what makes no difference in modern notation, and `--report kyrie.json` writes everything to a file.
+- `-o` gives another name to the result. `--breaks auto` leaves out the line breaks of the source, and `--language` chooses the language of the lyrics. `--help` lists all options.
+- If you correct the converted file by hand, `convert` does not overwrite it without `--force`. If you change the source, the package reminds you to convert it again.
+- The converted file does not need the source or the command.
+- *Episema*, *mora*, *quilisma*, liquescence and other special signs still give ordinary notes, with a warning.
+
+With Nix or in the devcontainer, `just utqueant check kyrie.gabc` does the same, with file names from the root of this repository. With the container alone, for a file in the present folder:
+
+```sh
+docker run --rm -v "$PWD:/work" -v /path/to/utqueant:/utqueant:ro -w /work utqueant-dev \
+  texlua /utqueant/scripts/utqueant.lua convert kyrie.gabc
+```
+
+The section [Development](#development) says how to build the image and what Podman needs. [`examples/chant`](examples/chant) has a source and its result. Section [2.1](docs/SPECIFICATION.md#21-generated-files) of the specification has the details.
+
 ## Mission
 
 UtQueant aims to be a solution of excellence for writing scores in modern notation. It draws on the best that LuaLaTeX can offer in graphic quality, as the [Gregorio project](https://gregorio-project.github.io/) does for scores in Gregorian notation.

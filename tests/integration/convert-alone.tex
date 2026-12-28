@@ -1,0 +1,21 @@
+% One converted file without the preprocessor and without its source, at two widths and
+% with other fonts, the last with the other renderer of luaotfload.
+\documentclass{article}
+\usepackage[a4paper,margin=20mm]{geometry}
+\usepackage{fontspec}\setmainfont{EB Garamond}
+\usepackage[geometry]{utqueant}
+\newfontfamily\other{Latin Modern Sans}[Renderer=HarfBuzz]
+\newcommand\canary{\errmessage{the canary has run}}
+\directlua{
+  for _, name in ipairs { "gabc", "transcribe", "convert" } do
+    if kpse.find_file("utqueant/" .. name, "lua") or pcall(require, "utqueant." .. name) then tex.error("the module " .. name .. " is there") end
+  end}
+\begin{document}
+\newcommand\both[1]{%
+  \utqueantscore{#1}
+  \begin{minipage}{75mm}\utqueantscore{#1}\end{minipage}
+  \utqueantscore[music-font=Leland,lyric-font=\other]{#1}}
+\both{populus.utq.tex}
+\newpage
+\both{literal.utq.tex}
+\end{document}

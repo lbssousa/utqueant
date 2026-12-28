@@ -3269,5 +3269,6 @@ assert(loadfile(T.root .. "/tests/unit/breaks.lua"))(T, font)
 -- GABC
 assert(loadfile(T.root .. "/tests/unit/gabc.lua"))(T)
 assert(loadfile(T.root .. "/tests/unit/transcribe.lua"))(T, font)
+assert(loadfile(T.root .. "/tests/unit/convert.lua"))(T)
 
 T.finish("unit")

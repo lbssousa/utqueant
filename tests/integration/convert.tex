@@ -1,0 +1,30 @@
+% A converted score is what transcribe.feed gives to the engine, whatever the document
+% has done to the characters. \sources: names in build/convert/, without the extension
+\documentclass{article}
+\usepackage[a4paper,margin=20mm]{geometry}
+\usepackage{fontspec}\setmainfont{EB Garamond}% with the TeX ligatures, as by default
+\usepackage[geometry]{utqueant}
+\newcommand\canary{\errmessage{the canary has run}}
+\directlua{feed = dofile("../tests/integration/convert-feed.lua")}
+\newcommand\feed[2]{\begin{utqueant}\directlua{feed("convert/#1.gabc", "#2")}\end{utqueant}}
+% What a document can do to the characters, and more: all of these run the canary
+\ExplSyntaxOn
+\cs_new_protected:Npn \hostile #1
+  {
+    \group_begin:
+    \tl_map_inline:nn { !"'()*+,-.:;<=>?@`|/0123456789†éa }
+      { \char_set_active_eq:nN { `##1 } \canary \char_set_catcode_active:n { `##1 } }
+    \char_set_catcode_letter:n { `a }
+    \char_set_catcode_escape:n { `| }
+    \char_set_catcode_math_toggle:n { `; }
+    #1
+    \group_end:
+  }
+\ExplSyntaxOff
+\begin{document}
+\makeatletter
+\@for\name:=\sources\do{%
+  \feed\name{respect}\utqueantscore{convert/\name.utq.tex}%
+  \edef\call{\noexpand\utqueantscore{convert/\name-auto.utq.tex}}%
+  \feed\name{auto}\hostile\call}
+\end{document}

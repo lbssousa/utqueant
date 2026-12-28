@@ -18,6 +18,11 @@ unit:
 typeset file:
     {{ dev }} tests/tex.sh {{ file }}
 
+# the preprocessor: just utqueant check file.gabc
+[positional-arguments]
+utqueant *arguments:
+    {{ dev }} texlua scripts/utqueant.lua "$@"
+
 # measure the engine with real syllables; the result is in the log
 benchmark:
     {{ dev }} tests/tex.sh benchmarks/real-syllables.tex

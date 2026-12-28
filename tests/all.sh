@@ -240,6 +240,49 @@ benchmark() { # the document of `just benchmark`, in a short version
 
 errors() { tests/integration/errors.sh; }
 
+command_line() { tests/integration/command.sh; }
+
+converted() { # converted files, and the same elements given to the engine directly
+  mkdir -p build/convert
+  cp tests/integration/literal.gabc build/convert/literal.gabc
+  cp examples/chant/populus-sion.gabc build/convert/populus.gabc
+  for name in literal populus; do
+    texlua scripts/utqueant.lua convert "build/convert/$name.gabc" --force 2>/dev/null
+    texlua scripts/utqueant.lua convert "build/convert/$name.gabc" --breaks auto -o "build/convert/$name-auto.utq.tex" --force 2>/dev/null
+  done
+  printf '\\def\\sources{literal,populus}\\input{integration/convert.tex}\n' >build/converted.tex
+  tests/tex.sh build/converted.tex
+  if grep -a 'utqueant Warning' build/converted.log; then exit 1; fi
+  texlua tests/integration/convert.lua build/converted.utqgeom.json 8
+  # a copy of the package without the preprocessor
+  alone=build/alone
+  rm -rf "$alone"
+  mkdir -p "$alone/tests" "$alone/build" "$alone/scores" build/texmf-var
+  cp -R tex data lua "$alone/"
+  rm "$alone/lua/utqueant/gabc.lua" "$alone/lua/utqueant/transcribe.lua" "$alone/lua/utqueant/convert.lua"
+  cp tests/tex.sh "$alone/tests/"
+  ln -s ../../texmf-var "$alone/build/texmf-var"
+  cp tests/integration/convert-alone.tex "$alone/scores/"
+  cp build/convert/literal.utq.tex build/convert/populus.utq.tex "$alone/build/"
+  "$alone/tests/tex.sh" "$alone/scores/convert-alone.tex"
+  if grep -a 'utqueant Warning' "$alone/build/convert-alone.log"; then exit 1; fi
+  pdftotext -layout "$alone/build/convert-alone.pdf" "$alone/build/convert-alone.txt"
+  texlua tests/integration/convert-alone.lua "$alone/build/convert-alone.utqgeom.json" "$alone/build/convert-alone.txt"
+  # with the source beside it: silent until the source changes
+  for change in '' crlf '% changed'; do
+    cp build/convert/literal.gabc build/convert/populus.gabc "$alone/build/"
+    case $change in
+      crlf) sed -i 's/$/\r/' "$alone/build/literal.gabc" "$alone/build/populus.gabc"; change= ;; # changes nothing
+      ?*) echo "$change" >>"$alone/build/literal.gabc" ;;
+    esac
+    "$alone/tests/tex.sh" "$alone/scores/convert-alone.tex"
+    count=$(tr -d '\n' <"$alone/build/convert-alone.log" | grep -a -o "the source '[a-z]*.gabc' has changed since" | sort | uniq -c | tr -s ' ')
+    wanted=${change:+" 3 the source 'literal.gabc' has changed since"}
+    [ "$count" = "$wanted" ] || { echo "  FAIL: warnings about the source: '$count'"; exit 1; }
+  done
+  echo "converted files: a warning when the source has changed"
+}
+
 if [ $# -gt 0 ]; then "$@"; exit; fi
 
 {
@@ -276,7 +319,7 @@ if [ $# -gt 0 ]; then "$@"; exit; fi
   echo lyric_line
   echo "above Bravura"
   echo "above Leland"
-  printf '%s\n' unit widths engraving equivalence determinism places titles slides report benchmark errors
+  printf '%s\n' unit widths engraving equivalence determinism places titles slides report benchmark errors command_line converted
 } | xargs -P 4 -I{} sh -c '
   name=$(echo "{}" | tr " " -)
   if "$0" {} >"build/results/$name" 2>&1; then cat "build/results/$name"

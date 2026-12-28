@@ -39,6 +39,7 @@
 | `911600b` | Automatic tests on GitHub; criterion of phase 1 without four-line staves (A44) |
 | `daa5490` | Reader of the syntax of GABC (part 1 of phase 2a) |
 | `6628763` | From GABC to the elements of a score, and forced line breaks (A45 to A50; part 2 of phase 2a) |
+| `42ccb4e` | Versicle signs after a line break, and the cost of a break at an invisible bar with a text (A51, A52) |
 
 ## Review notes
 
@@ -58,7 +59,9 @@ The GABC reader (part 1 of phase 2a) was approved in its second review round. Th
 
 Part 2 of phase 2a was approved in its second review round. The seven findings, three of them important, were resolved. One remedy that the reviewer had suggested was disputed and withdrawn: a text after a line break cannot reach the new line by going to the next bar (A43). The reviewer read the pitches of 435 files of the Gregorio project with separate code, and all agree; scores without forced breaks are engraved as before. The suite passed in the container. Not checked: the `gregorio` program itself, and a printed modern transcription.
 
-A51 and A52 were approved in their second review round; both findings were accepted and resolved. The suite passed in the container. No file of the Gregorio project has a sign alone after a line break, so the evidence for A51 comes from tests written for it. Open question for the maintainer: a sign directly after a parenthesis with a bar, without a space or a line break, as in `a(g::)<sp>V/</sp>.()`, joins the syllable before the bar without a warning.
+A51 and A52 were approved in their second review round; both findings were accepted and resolved. The suite passed in the container. No file of the Gregorio project has a sign alone after a line break, so the evidence for A51 comes from tests written for it. The maintainer then decided that a bar separates too: in `a(g::)<sp>V/</sp>.()` the sign goes under the bar and not to the syllable before it (A53, with part 3).
+
+Part 3 of phase 2a, the preprocessor, was approved in its second review round. The eight findings, three of them important, were accepted and resolved; the reviewer accepted that one part, the permissions of a rewritten file, is only documented. Of 435 files of the Gregorio project, 386 convert with the same model and geometry as the direct way, and 49 are refused with errors. No source or file name could run TeX. The suite passed in the container. Not checked: Windows, and file systems that ignore case.
 
 ## Phase 1 is complete
 
@@ -71,11 +74,11 @@ Started on 2026-12-28 on the maintainer's new computer. The parts, each with its
 1. `lua/utqueant/gabc.lua`: the syntax of GABC, with the place of every element and a report of what is not supported. **Approved** on 2026-12-28.
 2. From the source to the model: pitches, clefs, bars, groups, lyrics, line breaks (`breaks=respect`), in `transcribe.lua`. **Approved** on 2026-12-28.
    - **Small task, approved** on 2026-12-28: signs such as `℣.` alone after a line break go to the next note (A51), and a line break after an invisible bar with a text costs the same as one between two words (A52).
-3. `convert.lua` and `scripts/utqueant.lua`: `check` and `convert`. **With the developer.**
-4. Direct inclusion with `\utqueantscore`, and the test that both ways give the same geometry.
+3. `convert.lua` and `scripts/utqueant.lua`: `check` and `convert`, with a converted chant in `examples/chant/`. **Approved** on 2026-12-28.
+4. Direct inclusion with `\utqueantscore`, and the test that both ways give the same geometry. **With the developer.**
 5. *Quilisma* as a zigzag sign (A32).
 
-**For part 3:** texts and headers are literal, and the writer must escape them; section 6.1 of the specification says what. Decided by the maintainer on 2026-12-28: the `language` header does not set `lyric-language`, which only an option changes; `check` and `convert` show errors, warnings and the number of `info` entries, while the JSON report and an option of the command give the whole list. The new [P] rules of sections 2.2, 2.3, 5 and 6.1 wait for confirmation.
+The new [P] rules of sections 2.1, 2.2, 2.3, 5 and 6.1 wait for the maintainer's confirmation. Open question, perhaps for phase 2b: whether *Ps.* under a bar, as in `<i>Ps.</i>(::)`, should go to the next note when the line ends at that bar.
 
 Decided by the maintainer on 2026-12-28, now A45 to A50 in the specification:
 

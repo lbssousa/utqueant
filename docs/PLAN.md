@@ -49,18 +49,21 @@ lua/utqueant/
   signs.lua                 liturgical signs, and the place of their strokes
   gabc.lua                  reader of the syntax of GABC
   transcribe.lua            from that syntax to the elements of a score
+  convert.lua sha256.lua    writer of LaTeX code; hashes of the source and of the code
   slur.lua                  the curve of a slur
   spacing.lua breaking.lua  columns and line breaks
   layout.lua render.lua     positioned objects; TeX nodes
   alternative.lua           alternative text for screen readers
+scripts/utqueant.lua        the command line: check and convert
 data/                       vowel rules per language
 examples/corpus/            test pieces
+examples/chant/             a converted chant, with its GABC source
 tests/ benchmarks/          automatic tests and measurements
 flake.nix nix/              Nix environment and font packages
 .devcontainer/              container environment for hosts without Nix
 ```
 
-Still to come: `convert.lua` and `scripts/utqueant.lua` (phase 2a); `beam.lua` and `skyline.lua` (phase 3).
+Still to come: `beam.lua` and `skyline.lua` (phase 3).
 
 ## 5. Phase 0 results
 

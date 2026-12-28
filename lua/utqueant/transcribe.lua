@@ -427,24 +427,24 @@ function Reader:read_word(syllables)
     word[i], list[i] = entry, trim(self:read_text(syllable.text))
   end
   -- letters without notes join those of the next notes in the word, or of the last ones
-  -- in the word; but after a line break that is respected, they are on another line
-  -- than those last ones, and so they are a text without notes
+  -- in the word; but after a bar, or a line break that is respected, they are apart
+  -- from those last ones, and so they are a text without notes
   local waiting, last = {}, nil
-  local later, place = {}, nil -- what waits after such a break, and the first syllable of it
+  local later, place = {}, nil -- what waits after such a bar or break, and the first syllable of it
   local following = self.notes -- the notes after the word: without any, the break has no effect
   for _, syllable in ipairs(syllables) do
     for _, item in ipairs(syllable.notes) do
       if item.type == "note" then following = following - 1 end
     end
   end
-  local broken = false -- is there a line break after the last note?
+  local apart = false -- is there a bar or a line break after the last note?
   local function join(first, second) return trim(table.move(second, 1, #second, #first + 1, first)) end
   for i, entry in ipairs(word) do
     if entry.notes then
       if #waiting + #later > 0 then list[i], waiting, later = join(join(waiting, later), list[i]), {}, {} end
       last = i
     elseif #list[i] > 0 and not entry.bars and not has_sign(list[i]) then
-      if last and broken then
+      if last and apart then
         if #later == 0 then place = entry end
         later, list[i] = join(later, list[i]), {}
       else
@@ -453,8 +453,9 @@ function Reader:read_word(syllables)
       end
     end
     for _, item in ipairs(entry.source.notes) do
-      if item.type == "note" then broken = false
-      elseif item.type == "line-break" then broken = self.breaks == "respect" and following > 0 end
+      if item.type == "note" then apart = false
+      elseif item.type == "bar" then apart = true
+      elseif item.type == "line-break" then apart = apart or self.breaks == "respect" and following > 0 end
     end
   end
   if #later > 0 then place.loose = later end

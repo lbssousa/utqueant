@@ -237,6 +237,24 @@ for source, expected in pairs {
   check("(c4) " .. source, expected[1], expected[2])
 end
 check("(c4) a(gz)b() c(h)", [[g' "ab" a' "c"]], "", { breaks = "auto" })
+-- a bar separates too (A53)
+for source, expected in pairs {
+  ["a(g::)<sp>V/</sp>.() Ve(h)"] = [[g' "a" |finalis "℣."| a' "Ve"]],
+  ["a(g)(,)b() c(h)"] = [[g' "a" |minima "b"| a' "c"]], ["a(g`)b()"] = [[g' "a" |virgula "b"|]],
+  ["a(g:)b()d() c(h)"] = [[g' "a" |maior "bd"| a' "c"]],
+  ["a(g:)b()c(h) d(h)"] = [[g' "a-" |maior a' "bc" a' "d"]], -- a later note in the word
+  ["a(g:h)b() c(h)"] = [[g':g1 |maior a':g2 "ab"<n1-n2 a' "c"]], ["a(g)b()(:) c(h)"] = [[g' "ab" |maior a' "c"]], -- the bar is not before the letters
+  ["a(g:) b() c(h)"] = [[g' "a" |maior "b"| a' "c"]],
+  ["a(g)ij.(:)b() c(h)"] = [[g' "a" |maior "ij."| |invisible "b"| a' "c"]], -- the bar has a text of its own
+  ["a(g:)*() c(h)"] = [[g' "a" |maior "*"| a' "c"]],
+  ["a(g:)b()(;) c(h)"] = [[g' "a" |maior "b"| |minor a' "c"]],
+} do
+  check("(c4) " .. source, expected)
+  check("(c4) " .. source, expected, "", { breaks = "auto" })
+end
+check("(c4) a(g:z)V/.() Ve(h)", [[g' "a" |maior break a' "℣. Ve"]]) -- A51 after a line break
+check("(c4) a(g:z)V/.() Ve(h)", [[g' "a" |maior "℣."| a' "Ve"]], "", { breaks = "auto" })
+check("(c4) a(g:z)b() c(h)", [[g' "a" |maior "b"| break a' "c"]], "text-before-break 3:12")
 do -- nothing in a text but its runs
   for _, e in ipairs(read(header .. "(c4) a(gz) V/.() b(h) V/.(:) c(h) *(:)").elements) do
     for k in pairs(e.text or {}) do T.check(type(k) == "number", "a text has the field " .. tostring(k)) end
@@ -437,7 +455,7 @@ do
 end
 
 -- Real chant, whose melodies are in the public domain: the beginning of an introit and of
--- an alleluia (Graduale Romanum, 1908), adapted from the files PopulusSion.gabc and
+-- an alleluia (Graduale Romanum, 1908, by its source), adapted from PopulusSion.gabc and
 -- veni.gabc of the Gregorio project. The Kyrie is a melody made up for this test.
 local chant = {
   kyrie = [[name: Test melody;
