@@ -1,6 +1,6 @@
 # UtQueant: specification
 
-> **Status:** draft 16, 2026-12-27. Phase 0 is implemented and phase 1 has begun; [section 11](#11-what-works-today) lists what works.
+> **Status:** draft 17, 2026-12-28. Phases 0 and 1 are implemented and phase 2a has begun; [section 11](#11-what-works-today) lists what works.
 > **Purpose:** the rules every part of the project follows. If another document disagrees, this one prevails.
 
 It consolidates three design plans, called alfa, beta and gama.
@@ -101,6 +101,7 @@ utqueant convert kyrie.gabc -o kyrie.utq.tex --report kyrie.json
 | `\utqueantmark[...]{℣}` | `id`, `bar`, `side`, `align`, `place`, `affinity` | |
 | `\utqueantclef[...]{treble}` | `id`, `voice` | `\clef` |
 | `\utqueantkey[...]{-1}` | `id`, `voice` | `\key` |
+| `\utqueantbreak[...]` | `id`, `voice`, `justify` | `\scorebreak` |
 | `\utqueantsyl[...]{Glo-}{g' a'}` | `voice`, `role` | `\syl` |
 | `\utqueantsyl[...]{†}{minima}` | `id`, `voice` | `\syl` |
 | `\utqueantscorebar[...]{minima}` | `id`, `voice`, `span`, `above`, `below`, `align`, `place`, `affinity` | `\scorebar` |
@@ -115,7 +116,8 @@ Rules:
 - **[D] `\clef`** applies to the staff of the last voice declared, or to a staff declared after that voice.
 - **[P] `\key`** follows the same rule and does the same as `key=`. Section 2.3 explains the value.
 - **[P] Changes:** after the first note of the voice, `\clef` and `\key` change the clef or the signature from that point on. Section 2.3 has the details.
-- **[P] Syllables arrive already divided.** A final hyphen, as in `Glo-`, says that the word continues; the engine draws the hyphens itself, after justification.
+- **[P] Line breaks:** `\utqueantbreak` ends the line of music. `justify=false` leaves that line with its natural distances; the default is `true`. Section 2.3 has the details.
+- **[P] Syllables arrive already divided.** A final hyphen, as in `Glo-`, says that the word continues, also after a box, as in `\mbox{*}-`; the engine draws the hyphens itself, after justification. A hyphen that is the whole text is text, and is printed.
 - **[P] Melismas:** the syllable points to its first note and `last=` gives the final one. `\syl` does this by itself.
 - **Texts under bars.** **[D]** `\syl{†}{minima}` creates the bar and its text in the first stanza; `\utqueantsyllable[bar=b1, stanza=2]{*}` attaches a text to a bar that exists, in any stanza. Section 3.4 has the rules for `†` and `*`.
   - **[P]** The second argument of `\syl` is a bar if it is the name of a bar type, built in or created. `\utqueantnewbar` therefore refuses a name that can be read as notes, such as `fis`.
@@ -183,6 +185,23 @@ Rules:
 - A change may stand inside a syllable, a melisma or a neumatic group. It has no sound, so it divides none of them, unlike a bar. The notes of one `\syl` are a single argument, so a change between them needs the linked commands.
 - From the change on, the places of the notes follow the new clef, and the notes show the signs that differ from the new signature. Note names stay absolute.
 - The JSON report has the changes as events of the voice, with `kind` `clef` or `key`. Their signs have the roles `clef-change` and `key-change`, while those at the start of a line keep the roles `clef` and `key`. A courtesy sign also has `courtesy`, a scaled one has `scale`, and each has the `id` of its change.
+
+**[P]** Line breaks. These two forms give the same geometry:
+
+```latex
+\syl{a}{g'} \scorebar{maior} \scorebreak \syl{a}{a'}
+
+\utqueantnote[id=n1]{g'} \utqueantbar[id=b1]{maior} \utqueantbreak[id=z1] \utqueantnote[id=n2]{a'}
+\utqueantsyllable[note=n1]{a} \utqueantsyllable[note=n2]{a}
+```
+
+- A line break is an element of a voice, like a bar, and stands between two notes. It has no sound and divides no syllable, melisma or neumatic group. Without `voice=` it belongs to the last voice declared.
+- The line ends at the only place that the other rules allow between these notes: after the bars, or before the part of a bar that starts a repeat (section 3.3). The order of the break, the bars and the changes between them therefore makes no difference.
+- Everything else is as at any other line break: courtesy signs, hyphens and the parts of a cut slur.
+- `justify=false` leaves the line that ends there unstretched, as the last line of a score usually is. Of several breaks between two notes, the last one is valid.
+- The engine still adds the breaks that the width requires. A piece between two breaks that does not fit is the usual error.
+- A break before the first note or after the last one has no effect and gives a warning, also with `render=false`.
+- The JSON report has it as an event with `kind` `break` and `justify`.
 
 Validity of accidentals:
 
@@ -532,7 +551,7 @@ UtQueant reads the font directly. It does not load `gregoriosyms`, which defines
 - **[3]** Measured music uses a logarithmic scale of durations, with optical correction.
 - **[3]** Consecutive syllables of a stanza keep their minimum distance even with several notes in between.
 - **[3]** Collisions are tested with boxes and `cutOut*` anchors first, and with outlines only when the boxes overlap.
-- **[3]** Breaks are chosen by dynamic programming over the whole score.
+- **[3]** Breaks are chosen by dynamic programming over the whole score. **[P]** The breaks of the user (section 2.3) are fixed first, cost nothing, and the best lines are chosen around them.
 - **[D]** No line has only bars, if the score has notes. Bars stay on the line of the note before them, except where a repeat starts (section 3.3), and a score that begins with bars has its first note on the line of these bars.
   - If the bars and the first note do not fit on one line together, the score stops with the usual error, which gives the width that the music needs and the width of the line. A bar alone on a line would hide the problem, and this is what happens with any other music that cannot be divided.
   - A score without notes has all its bars on one line.
@@ -613,7 +632,54 @@ UtQueant reads the font directly. It does not load `gregoriosyms`, which defines
 - **[3]** TeX commands inside GABC are never executed. All special characters of imported text are neutralised, and a fixed table recognises the common liturgical symbols.
 - **[3]** Whatever is not supported, NABC included, goes to a report with file, line and column. Nothing is lost silently.
 - **[P]** Lines and columns start from 1. A column counts characters (code points of UTF-8), not bytes.
-- **[P]** Each entry of the report has a stable code and a severity. An `error` means that the source is malformed and its reading is a guess; a `warning`, that the reading is certain but something in it is ignored or suspicious.
+- **[P]** Each entry of the report has a stable code and a severity. An `error` means that the source is malformed and its reading is a guess; a `warning`, that the reading is certain but something in it is ignored or suspicious; an `info`, that nothing sung is lost, because the source only chooses between forms that modern notation does not tell apart, such as a *virga*, or helps the layout of square notation.
+- **[D]** `convert` shows all errors, writes nothing if there is one, and keeps the last valid output. Warnings never stop it (A50). A source without anything to engrave is an error too **[P]**.
+
+### 6.1 From GABC to modern notation
+
+One module gives the elements of section 2.2, for conversion and for direct inclusion. Each has the file, line and column of its origin, and an identifier that depends only on the source and the options: `n1`, `b1` and so on.
+
+**Pitches and accidentals**
+
+- **[D]** The clef is a treble clef. The C clef of GABC gives `c''` and the F clef `f'`, on any line, without transposition (A45). A change of clef in the source changes how the next positions are read and never the modern clef.
+- **[D]** A clef with a flat, such as `cb3`, gives a key signature of one flat (A47). **[P]** It is always B flat. A later clef with or without the flat changes the signature.
+- **[P]** Without a clef before the first note the source is read with `c3`, as in Gregorio, with a warning. Of two linked clefs only the first counts, with a warning. A clef with which no note is read, because another one replaces it or nothing follows, gives an `info`.
+- **[D]** An accidental in the melody is valid until the end of the word, the next bar or a natural, whichever comes first (A47). Every note that it alters shows its sign, as in A22. **[P]** It is valid only at its own height, and another accidental there replaces it. A natural also cancels the flat of the clef. One that no note takes gives a warning, and one that repeats what is already valid, such as a natural on a natural note or a second flat in the same word, an `info`.
+
+**Notes and groups**
+
+- **[D]** `/`, `//` and a space divide a neume into groups; `!`, `/!` and `/0` do not (A46). **[P]** `/[n]` does if *n* is above 0. A line break, a clef, a bar and a new pair of parentheses also begin a group.
+- **[D]** `gss`, `gsss`, `gvv` and the like give that many separate notes in one group, with its slur (A48).
+- **[D]** Signs that are not engraved yet, such as the *episema*, the *mora*, the *ictus*, liquescence, the *oriscus* and the *stropha*, give an ordinary note and a warning (A49). The *quilisma* does too until its sign exists (A32), but its note is already marked as one.
+- **[P]** Notes without a text of their own belong to the melisma of the syllable before them, also after a bar, unless `†` or `*` came in between. The latter are notes without lyrics.
+
+**Bars, texts and lyrics**
+
+- **[3]** Bars follow the table of section 3; `;1` to `;8` and `,1` to `,8` are Dominican bars, within the limit for the lines of the source staff. **[P]** A bar that is higher, or in parentheses, has its ordinary form, with a warning.
+- **[P]** The text of a syllable that has only a bar goes under this bar. A text without notes, such as `*()` or `<i>Ps.</i>()`, goes under the bar directly before it, or else directly after it, if that bar has no text of its own; otherwise it gets an `invisible` bar. Inside a word, letters without notes join the next syllable that has notes, or else the last one.
+- **[P]** `†` and `*` at the beginning or at the end of the text of a note go to a bar in the same way, because they are never in the syllable of a note (section 3.4). In the middle of it they are printed as plain text, with a warning. Under a bar inside a word they end the word, with a warning.
+- **[P]** A syllable has the final hyphen of section 2.2 when a later one of the same word has a text. A forced hyphen at the end of a word is printed as text.
+- **[P]** The forced centre `{...}` becomes `[...]`. Without a letter in it, or under a bar, it is ignored with a warning. Brackets of the source are printed as text and never centre anything.
+- **[P]** Italic, bold, small capitals and typewriter type are kept; colour and underlining are not, with a warning. The tie `~` gives a space, with a warning, until elisions are engraved (phase 2b).
+- **[P]** The special characters are `<sp>` with `ae`, `oe`, `'ae`, `'oe`, `V/`, `R/`, `A/`, `*`, `+` (the dagger), `\`, `&`, `#`, `_`, `%` and `~`. `V/.`, `R/.` and `A/.` at the beginning of a text are the signs of section 3.4. An unknown code is printed as text, as in Gregorio, with a warning.
+
+**Line breaks**
+
+- **[P]** With `breaks=respect`, `z` is a line break and `Z` one with `justify=false`. Those before the first note or after the last one are left out with an `info`.
+- **[P] Limit:** what comes after a line break and before the next note is printed at the end of the line *before* the break, because bars, with their texts, stay on the line of the note before them (A43). A text there, such as the `℣.` of the next verse in `(::Z) <sp>V/</sp>.() b(h)`, gives a warning, and a bar without text an `info`. To have the sign on the new line, write it in the syllable of the note: `V/. b(h)`.
+- **[P]** With `breaks=auto` all are left out, without a message.
+
+**What is not carried over**
+
+- **[3]** Everything else has an entry in the report: texts above the staff, translations, braces, slurs, choral signs, ledger lines, *custodes*, hints for the spacing and for line breaks. TeX code is always dropped. **[P]** Only what says nothing in modern notation goes without an entry: comments, the width of a space, the soft form of an accidental (`X`, `Y`, `##`), a clef that repeats the one in force, and a style or a blank around nothing.
+
+**What the writer of LaTeX code must escape.** The texts are literal, so whoever prints them:
+
+- escapes `\ { } $ & # ^ _ ~ %`, and prevents what else LaTeX would change: ligatures such as `--`, and characters made active by the document, such as `"` with `babel`;
+- puts in an `\mbox` the characters marked as plain text, because UtQueant would read them as a sign, a centre or a hyphen;
+- adds the brackets of a centre and the final hyphen itself.
+
+The headers are literal too and need the same escapes. TeX code is dropped only from those that Gregorio gives to TeX (`annotation`, `mode`, `mode-modifier`, `mode-differentia` and `def-m`); in the others, such as `name` or `book`, a `\` is an ordinary character. **[P]** Each value has one line, so that it can stand in a comment: ends of lines become spaces.
 
 ## 7. Phases
 
@@ -705,6 +771,12 @@ On 2026-12-26, unless the decision has another date.
 | A42 | Alternative text (2026-12-27) | Every score has an automatic one by default, with the lyrics but without `†` and `*`. `alt-prefix` changes its first words, which do not follow the language of the document. Without lyrics it is only `Musical score`, without a warning. The signs are read as they are copied, with `A/.` for the antiphon sign; other texts under bars are read at their place, after the word if it crosses the bar; `\utqueantsign` in `alt` gives its sign. Section 2.5 has the details |
 | A43 | Lines with only bars (2026-12-27) | No line has only bars, if the score has notes. If the bars that begin a score do not fit on one line with the first note, the score stops with the usual error about the width |
 | A44 | Four-line staves (2026-12-27) | Out of the criterion of phase 1. UtQueant engraves modern notation, on five lines; the square notation on four lines comes in phase 6, set by GregorioTeX. The computation of the bars for four lines stays, with its tests |
+| A45 | Clef and octave of a GABC source (2026-12-28) | A treble clef; the C clef gives `c''` and the F clef `f'`, without transposition |
+| A46 | Neumatic groups of a GABC source (2026-12-28) | `/`, `//` and a space divide a neume; `!`, `/!` and `/0` do not |
+| A47 | Accidentals of a GABC source (2026-12-28) | Valid until the end of the word, the next bar or a natural, whichever comes first; each altered note shows its sign (A22). A clef with a flat gives a key signature of one flat |
+| A48 | Repeated notes of a GABC source (2026-12-28) | `gss`, `gsss`, `gvv` and the like give separate notes in one group, with its slur |
+| A49 | Signs of a GABC source that are not engraved yet (2026-12-28) | An ordinary note, and a warning with line and column |
+| A50 | Errors in a GABC source (2026-12-28) | `convert` shows them all, writes nothing and keeps the last valid output. Warnings never stop it |
 | S1 | Notes | `{g'4}`: the number is the duration |
 | S2 | Syllables | `\utqueantsyl` is the shorthand, `\utqueantsyllable` the linked element |
 | S3 | Bar type | Mandatory argument: `{minima}` |
@@ -736,13 +808,13 @@ Tablature, percussion, chord diagrams, part extraction, MIDI, MusicXML and MEI, 
 
 ## 11. What works today
 
-**Engraved:** one free-rhythm voice on one staff, with its clef and key signature and their changes, neumatic groups with their slurs, phrasing slurs over long melismas, all chant divisions, `single`, `double` and `final` bars, repeat bars, marks on bars, texts of the lyrics under bars, liturgical signs from the Gregorio fonts, several stanzas, vowel centring, hyphens, reciting notes, justification and global line breaking. Every score has an alternative text for screen readers (section 2.5).
+**Engraved:** one free-rhythm voice on one staff, with its clef and key signature and their changes, neumatic groups with their slurs, phrasing slurs over long melismas, all chant divisions, `single`, `double` and `final` bars, repeat bars, marks on bars, texts of the lyrics under bars, liturgical signs from the Gregorio fonts, several stanzas, vowel centring, hyphens, reciting notes, justification, global line breaking and line breaks chosen by the user. Every score has an alternative text for screen readers (section 2.5).
 
 **Read and checked, but not engraved:** measured music, several staves, two voices per staff, chords and rests. Trying to engrave them is an error.
 
 **Not there yet:**
 
-- the preprocessor and any GABC input (phase 2a). Only the reader of the syntax exists, as a Lua module that no command uses yet;
+- the preprocessor and any GABC input (phase 2a). The reader of the syntax and the transcription of section 6.1 exist as Lua modules that no command uses yet;
 - the structure inside a score, such as its lyrics, in a tagged document (after 1.0);
 - volta brackets, *segno* and *coda*;
 - `bar-text-offset=flexible`, elisions with `~`, melisma extenders and *custos* (phase 2b);

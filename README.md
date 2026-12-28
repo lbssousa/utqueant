@@ -6,7 +6,7 @@
 
 Modern music engraving inside LuaLaTeX, with the care GregorioTeX gives to square notation: syllables centred on their vowels, bars of any size, and symbols aligned with them.
 
-> **Experimental.** UtQueant is in phase 1. It engraves one voice of free-rhythm chant; commands may still change. See [what works today](docs/SPECIFICATION.md#11-what-works-today).
+> **Experimental.** UtQueant is in phase 2a. It engraves one voice of free-rhythm chant; commands may still change. See [what works today](docs/SPECIFICATION.md#11-what-works-today).
 
 ```latex
 \documentclass{article}

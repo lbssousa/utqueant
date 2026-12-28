@@ -375,8 +375,10 @@ local function build_columns(voice, options)
   end
   continues = {} -- per stanza: the previous syllable's word goes on
   local open = {}      -- per stanza: event index where the current syllable ends
+  local wanted         -- the last line break since the note before
   for _, event in ipairs(voice.events) do
-    if event.kind == "clef" or event.kind == "key" then goto continue end -- see states and carried
+    if event.kind == "break" then wanted = event end
+    if event.kind ~= "note" and event.kind ~= "bar" then goto continue end -- see states and carried
     local previous = columns[#columns]
     local column
     if event.kind == "note" then
@@ -465,6 +467,7 @@ local function build_columns(voice, options)
       end
       column.right = column.half
       column.room = column.half + d.line_right
+      column.line_break, wanted = wanted, nil
     else
       local problem
       column, problem = bar_column(event, carried[event], options, lyric_pad)
@@ -506,13 +509,15 @@ local function build_columns(voice, options)
   for k, column in ipairs(columns) do
     local next_column = columns[k + 1]
     if next_column and next_column.kind ~= "bar" then
+      local at = k -- the only place between two notes where a line may end
       if column.kind == "bar" then
-        local at = column.break_at
-        if at == nil then at = k end
+        if column.break_at ~= nil then at = column.break_at end
         if at then columns[at].penalty = columns[at].bar.penalty end
       else
         column.penalty = d[next_column.link.penalty]
       end
+      local line_break = next_column.line_break
+      if at and line_break then columns[at].forced, columns[at].ragged = true, line_break.ragged end
     end
   end
   local row, has_text = {}, false
@@ -1063,7 +1068,7 @@ function M.score(score, options)
     options.prefix, options.line = row[first].prefix, { first = first, last = last }
     local xs, width = spacing.place(row, first, last, s, starts)
     local justified = true
-    if i == #lines and options.ragged_last ~= false and width <= options.width then
+    if line.ragged and width <= options.width then
       justified = false
     else
       xs, s, width = spacing.justify(row, first, last, options.width, starts)

@@ -1,0 +1,851 @@
+-- utqueant/transcribe.lua: from the syntax of a GABC file to the elements of a score.
+-- Part of UtQueant. Copyright (C) 2026 Laercio de Sousa.
+-- SPDX-License-Identifier: GPL-3.0-or-later
+
+--
+-- gabc.lua says what the source says; this module says what it means in modern
+-- notation. The preprocessor and the direct inclusion both start from its result, so
+-- that they cannot differ. No TeX calls here.
+--
+-- M.read(score, options) takes the score of gabc.read and returns
+--
+--   elements     list, see below
+--   headers      list of { name, value } with their places. Those that Gregorio gives to
+--                TeX are left out if they have TeX code. All others are literal, like the
+--                texts below: one line each, and a \ in them is only a character
+--   diagnostics  those of the reader and of this module, in the order of the file. The
+--                codes of this module are in M.codes
+--
+-- options.breaks: "respect" (the default) or "auto", which leaves out the line breaks
+-- of the source.
+--
+-- The elements are the linked ones of the specification (section 2.2), in an order in
+-- which each comes after those it points to. Their fields are the keys of the LaTeX
+-- commands and the argument, by `kind`:
+--
+--   staff { id, clef, key }     key is a number, 0 without a signature
+--   voice { id, staff }
+--   note { id, pitch, neume, quilisma }   pitch as in "bes'"; quilisma is true or nil
+--   bar { id, type }
+--   key { id, key }             a new signature
+--   break { id, justify }       justify is false for a line that is not stretched
+--   syllable { note, last, stanza, text, continues }   or { bar, stanza, text }
+--
+-- Every element has the file, line and column of its origin. The identifiers depend
+-- only on the source and the options.
+--
+-- A text is a list of runs, each with `text` and the styles italic, bold, smallcaps
+-- and typewriter, true or nil. It is always literal: nothing in it is TeX code, it has
+-- no control characters, and only single spaces, none at its ends. Who typesets it
+--
+--   * escapes every character that is special for TeX, which are \ { } $ & # ^ _ ~ %,
+--     and those that the document may have made active, such as the " of babel;
+--   * prints a run with `boxed` inside an \mbox, because UtQueant would otherwise take
+--     its characters for a manual centre, a hyphen or a sign that ends a word;
+--   * puts one pair of brackets around the runs with `centre`, which are consecutive.
+--     They are the forced centre, and all other brackets are boxed;
+--   * writes \utqueantsign{sign} for a run with `sign`;
+--   * adds a "-" at the end if the syllable `continues`.
+
+local gabc = require("utqueant.gabc")
+
+local M = {}
+
+-- With "info", nothing that is sung is lost: the source chooses between forms that
+-- modern notation does not tell apart, or helps the layout of square notation.
+M.codes = {
+  ["above-ignored"] = { "warning", "a text above the staff" },
+  ["accidental-redundant"] = { "info", "an accidental that repeats what is already valid" },
+  ["accidental-unused"] = { "warning", "an accidental that no note takes" },
+  ["attribute-ignored"] = { "warning", "braces, slurs, choral signs and other attributes" },
+  ["bar-before-break"] = { "info", "a bar after a line break, which ends the line before it" },
+  ["bar-form-ignored"] = { "warning", "a bar that is higher or in parentheses" },
+  ["break-ignored"] = { "info", "a line break without notes on both sides" },
+  ["brackets-ignored"] = { "warning", "brackets around notes" },
+  ["centre-ignored"] = { "warning", "a forced centre that cannot be used" },
+  ["clef-unused"] = { "info", "a clef with which no note is read" },
+  ["custos-ignored"] = { "info", "a custos, or its absence, at a chosen place" },
+  ["elision-ignored"] = { "warning", "a letter or a tie of an elision" },
+  ["layout-ignored"] = { "info", "a hint for the layout of square notation" },
+  ["liquescence-ignored"] = { "warning", "a liquescent note" },
+  ["no-clef"] = { "warning", "notes before the first clef" },
+  ["no-music"] = { "error", "a score without notes, bars and texts, which the engine cannot engrave" },
+  ["note-sign-ignored"] = { "warning", "an episema, a mora or another sign on a note or bar" },
+  ["parentheses-ignored"] = { "warning", "an accidental in parentheses" },
+  ["quilisma-ignored"] = { "warning", "a quilisma" },
+  ["second-clef"] = { "warning", "a second clef in the same place" },
+  ["shape-ignored"] = { "warning", "a special note, such as an oriscus or a stropha" },
+  ["shape-simplified"] = { "info", "a virga or another shape of an ordinary note" },
+  ["sign-in-text"] = { "warning", "a dagger or a star inside the text of a note" },
+  ["sign-in-word"] = { "warning", "a dagger or a star between two syllables of a word" },
+  ["style-ignored"] = { "warning", "a style of the text" },
+  ["text-before-break"] = { "warning", "a text without notes after a line break, which stays on the line before it" },
+  ["translation-ignored"] = { "warning", "a translation" },
+  ["unknown-special"] = { "warning", "a special character that is not in the table" },
+}
+
+local Reader = {}
+Reader.__index = Reader
+
+function Reader:report(code, element, message, ...)
+  self.diagnostics[#self.diagnostics + 1] = {
+    severity = M.codes[code][1], code = code, message = message:format(...),
+    file = element.file, line = element.line, column = element.column,
+  }
+end
+
+---------------------------------------------------------------------------
+-- Texts
+--
+-- While it is being put together, a text is a list of characters: { text = one
+-- character, sign, centre, boxed, italic, bold, smallcaps, typewriter }. at: the segment it
+-- comes from, for the diagnostics.
+
+-- The codes that GregorioTeX knows without a definition of the user. The antiphon sign
+-- has no character of its own.
+local specials = {
+  ae = "æ", oe = "œ", ["'ae"] = "ǽ", ["'oe"] = "œ\u{301}", ["'æ"] = "ǽ", ["'œ"] = "œ\u{301}",
+  ["V/"] = "℣", ["R/"] = "℟", ["*"] = "*", ["+"] = "†",
+  ["\\"] = "\\", ["&"] = "&", ["#"] = "#", ["_"] = "_", ["%"] = "%", ["~"] = "~",
+}
+local ties = { ot = true, ut = true, dt = true }
+-- the signs written with letters, at the beginning of a text; A/. stays as it is
+local written = { V = "℣", R = "℟" }
+
+local styles = { i = "italic", b = "bold", sc = "smallcaps", tt = "typewriter" }
+local style_names = { ul = "underlined text", c = "text in colour" }
+local run_fields = { "sign", "centre", "boxed", "italic", "bold", "smallcaps", "typewriter" }
+
+-- †, * and the like, which can only be under a bar
+local function is_sign(char) return char and not char.boxed and (char.text == "†" or char.text == "*") end
+local function is_space(char) return char.text == " " end
+
+local function is_letter(char)
+  if not char or char.boxed or char.sign then return false end
+  local code = utf8.codepoint(char.text)
+  return char.text:find("^%a$") ~= nil
+    or code >= 0xC0 and code ~= 0xD7 and code ~= 0xF7 and not (code >= 0x2000 and code < 0x2C00) and not (code >= 0x3000 and code < 0x3040)
+end
+
+local function is_punctuation(char) return not (is_letter(char) or char.sign or char.text:find("^%d$")) end
+
+function Reader:add_characters(list, text, segment)
+  for _, code in utf8.codes((text:gsub("%s", " "):gsub("%c", ""))) do
+    local char = { text = utf8.char(code), at = segment, centre = self.centre }
+    for _, style in pairs(styles) do char[style] = self.styles[style] end
+    list[#list + 1] = char
+  end
+end
+
+-- The characters of a syllable. The styles can go on in the next ones.
+function Reader:read_text(segments)
+  local list = {}
+  local function read_tag(segment)
+    local tag, open = segment.tag, segment.type == "open" or nil
+    if tag == "center" then
+      self.centre = open and segment
+      if not open and (#list == 0 or not list[#list].centre) then
+        self:report("centre-ignored", segment, "the forced centre is empty")
+      end
+    elseif styles[tag] then
+      self.styles[styles[tag]] = open
+    elseif open then -- the end needs no message of its own
+      if tag == "e" then
+        self:report("elision-ignored", segment, "the letters of an elision are printed as the others")
+      elseif style_names[tag] then
+        self:report("style-ignored", segment, "%s is printed as the rest", style_names[tag])
+      else
+        self:report("layout-ignored", segment, "'<%s>' has no effect on the line breaks", tag)
+      end
+    end
+  end
+  for _, segment in ipairs(segments) do
+    local kind = segment.type
+    if kind == "text" then
+      self:add_characters(list, segment.text, segment)
+    elseif kind == "special" then
+      if segment.text == "A/" then
+        self:add_characters(list, "A", segment)
+        list[#list].text, list[#list].sign = "A/", "antiphon"
+      elseif segment.text == "-" then
+        self:report("layout-ignored", segment, "the hyphen without width is left out")
+      elseif ties[segment.text] then
+        self:report("elision-ignored", segment, "the tie of an elision is not engraved; there is a space in its place")
+        self:add_characters(list, " ", segment)
+      elseif specials[segment.text] then
+        self:add_characters(list, specials[segment.text], segment)
+      else -- GregorioTeX prints it too
+        self:report("unknown-special", segment, "there is no special character '%s'; it is printed as text", segment.text)
+        self:add_characters(list, segment.text, segment)
+      end
+    elseif kind == "tie" then
+      self:report("elision-ignored", segment, "the tie of an elision is not engraved; there is a space in its place")
+      self:add_characters(list, " ", segment)
+    elseif kind == "open" or kind == "close" then
+      read_tag(segment)
+    elseif kind == "above" then
+      if not segment.tex then self:report("above-ignored", segment, "the text above the staff is not engraved: '%s'", segment.text) end
+    elseif kind == "translation" then
+      self:report("translation-ignored", segment, "translations are not engraved")
+      -- a style can begin or end inside it, for the text outside
+      local open = {}
+      for _, inner in ipairs(segment.content) do
+        if inner.type == "open" then
+          open[#open + 1] = inner
+        elseif inner.type == "close" then
+          local match
+          for i, other in ipairs(open) do if other.tag == inner.tag then match = i end end
+          if match then table.remove(open, match) else read_tag(inner) end
+        end
+      end
+      for _, inner in ipairs(open) do read_tag(inner) end
+    elseif kind == "translation-end" then
+      self:report("translation-ignored", segment, "translations are not engraved; the place of one ends here")
+    elseif kind == "clear" or kind == "protrusion" then
+      self:report("layout-ignored", segment, "'%s' has no effect on the spacing", kind == "clear" and "<clear>" or "<pr>")
+    elseif kind ~= "verbatim" then -- the reader has reported the TeX code
+      error("unknown segment " .. tostring(kind))
+    end
+  end
+  self.centre = nil
+  return list
+end
+
+-- Without the spaces at both ends, and with single ones inside
+local function trim(list)
+  local out = {}
+  for _, char in ipairs(list) do
+    if not is_space(char) or out[1] and not is_space(out[#out]) then out[#out + 1] = char end
+  end
+  if out[1] and is_space(out[#out]) then out[#out] = nil end
+  return out
+end
+
+local function slice(list, first, last) return trim(table.move(list, first, last, 1, {})) end
+
+-- The signs at the beginning and at the end of the text of a note, and the rest of it.
+-- With a word of only signs and punctuation, as in "(*) Et", the whole word goes.
+local function split_signs(list, at_start, at_end)
+  local first, last = 1, #list
+  while at_start and first <= last do
+    local stop, signs, plain = first, 0, true
+    while stop <= last and not is_space(list[stop]) do
+      if is_sign(list[stop]) then signs = signs + 1 end
+      plain = plain and is_punctuation(list[stop])
+      stop = stop + 1
+    end
+    if signs == 0 then break end
+    if not plain then
+      stop = first
+      while is_sign(list[stop]) do stop = stop + 1 end
+      if stop == first then break end
+      first = stop
+      break
+    end
+    first = stop + 1
+  end
+  local lead = slice(list, 1, math.min(first - 1, last))
+  while at_end and last >= first do
+    local start, signs, plain = last, 0, true
+    while start >= first and not is_space(list[start]) do
+      if is_sign(list[start]) then signs = signs + 1 end
+      plain = plain and is_punctuation(list[start])
+      start = start - 1
+    end
+    if signs == 0 then break end
+    if not plain then
+      while is_sign(list[last]) do last = last - 1 end
+      break
+    end
+    last = start - 1
+  end
+  return lead, slice(list, first, last), slice(list, math.max(last, first - 1) + 1, #list)
+end
+
+local function has_sign(list)
+  for _, char in ipairs(list) do
+    if is_sign(char) then return true end
+  end
+  return false
+end
+
+-- The sign of the antiphon is written with letters where the engine reads it so
+local function write_antiphon(list)
+  local first, second = list[1], list[2]
+  if first and first.sign and not first.centre and second and second.text == "." and not second.sign then
+    first.sign = nil
+  end
+end
+
+local function write_signs(list)
+  local letter = list[1] and written[list[1].text]
+  if letter and list[3] and list[2].text == "/" and list[3].text == "." and not (list[1].centre or list[2].centre) then
+    list[1].text = letter
+    table.remove(list, 2)
+  end
+  write_antiphon(list)
+end
+
+function Reader:drop_centre(list, reason)
+  local reported = {}
+  for _, char in ipairs(list) do
+    if char.centre and not reported[char.centre] then
+      reported[char.centre] = true
+      self:report("centre-ignored", char.centre, "the forced centre is ignored: %s", reason)
+    end
+    char.centre = nil
+  end
+end
+
+local function runs_of(list)
+  local runs = {}
+  for _, char in ipairs(list) do
+    local last = runs[#runs]
+    local same = last and not char.sign
+    for _, field in ipairs(run_fields) do
+      local value = char[field]
+      if field == "centre" then value = value and true end
+      same = same and last[field] == value
+    end
+    if same then
+      last.text = last.text .. char.text
+    else
+      last = { text = char.text }
+      for _, field in ipairs(run_fields) do last[field] = char[field] end
+      last.centre = char.centre and true
+      runs[#runs + 1] = last
+    end
+  end
+  return runs
+end
+
+-- The text of a note. source: its syllable; continues: the word goes on.
+function Reader:sung_text(list, source, continues)
+  if source.forced_hyphen and continues and list[1] and list[#list].text == "-" then
+    list = slice(list, 1, #list - 1) -- the engine draws it
+  end
+  write_signs(list)
+  for i, char in ipairs(list) do
+    if is_sign(char) then
+      self:report("sign-in-text", char.at, "'%s' is inside the text of a note, and it is printed there as plain text", char.text)
+      char.boxed = true
+    elseif char.text == "[" or char.text == "]" or char.text == "-" and i == #list then
+      char.boxed = true
+    end
+  end
+  -- one centre, with something in it that the engine can find
+  local centre, good
+  for i = #list, 1, -1 do
+    local char = list[i]
+    centre = centre or char.centre
+    if centre and char.centre == centre and not (char.boxed or char.sign or is_space(char)) then good = true end
+  end
+  if centre and not good then
+    self:drop_centre(list, "it has no letter")
+  elseif centre then
+    local others = {}
+    for _, char in ipairs(list) do
+      if char.centre and char.centre ~= centre then others[#others + 1] = char end
+    end
+    self:drop_centre(others, "the text of the note has another one")
+  end
+  return runs_of(list)
+end
+
+-- The text under a bar. Its field `sign` says whether it has one, which ends a word.
+function Reader:bar_text(list)
+  write_signs(list)
+  local i = 1
+  while i <= #list do
+    local first = i
+    while is_sign(list[i]) do i = i + 1 end
+    if i > first then
+      local before, after = list[first - 1], list[i]
+      if is_letter(before) and is_letter(after) or before and before.text == "-" or after and after.text == "-" then
+        self:report("sign-in-text", list[first].at, "'%s' is inside a word, and it is printed there as plain text", list[first].text)
+        for k = first, i - 1 do list[k].boxed = true end
+      end
+    end
+    i = i + 1
+  end
+  self:drop_centre(list, "the text is under a bar")
+  local runs = runs_of(list)
+  runs.sign = has_sign(list)
+  return runs
+end
+
+---------------------------------------------------------------------------
+-- Words
+
+-- What the syllables of a word print. Each gets { source, loose, lead, sung, trail,
+-- under, continues }: a text without notes and bars, the signs before its first note
+-- and after its last one, the text of its notes and that of its first bar.
+function Reader:read_word(syllables)
+  local word, list = {}, {}
+  for i, syllable in ipairs(syllables) do
+    local entry = { source = syllable }
+    for _, item in ipairs(syllable.notes) do
+      entry.notes = entry.notes or item.type == "note"
+      entry.bars = entry.bars or item.type == "bar"
+    end
+    word[i], list[i] = entry, trim(self:read_text(syllable.text))
+  end
+  -- letters without notes join those of the next notes in the word, or of the last ones
+  local waiting, last = {}, nil
+  local function join(first, second) return trim(table.move(second, 1, #second, #first + 1, first)) end
+  for i, entry in ipairs(word) do
+    if entry.notes then
+      if #waiting > 0 then list[i], waiting = join(waiting, list[i]), {} end
+      last = i
+    elseif #list[i] > 0 and not entry.bars and not has_sign(list[i]) then
+      waiting, list[i] = join(waiting, list[i]), {}
+      entry.waiting = true
+    end
+  end
+  if #waiting > 0 then
+    if last then
+      list[last] = join(list[last], waiting)
+    else
+      for _, entry in ipairs(word) do
+        if entry.waiting then entry.loose = waiting break end
+      end
+    end
+  end
+
+  local first, final -- the syllables with letters and notes
+  for i, entry in ipairs(word) do
+    if entry.notes and #list[i] > 0 then first, final = first or i, i end
+  end
+  for i, entry in ipairs(word) do
+    if entry.notes then
+      entry.lead, entry.sung, entry.trail = split_signs(list[i], i == first, i == final)
+    elseif #list[i] > 0 then
+      entry[entry.bars and "under" or "loose"] = list[i]
+    end
+  end
+  -- where the word goes on: up to the next letters, but not beyond a sign
+  local open, sign
+  for _, entry in ipairs(word) do
+    for _, name in ipairs { "loose", "lead", "under" } do
+      if entry[name] and #entry[name] > 0 then
+        entry[name] = self:bar_text(entry[name])
+        if entry[name].sign then sign = sign or entry.source end
+      end
+    end
+    if entry.sung and #entry.sung > 0 then
+      if open and sign then
+        self:report("sign-in-word", sign, "a dagger or a star divides a word here; it ends the word before it")
+      elseif open then
+        open.continues = true
+      end
+      open, sign = entry, nil
+    end
+    if entry.trail and #entry.trail > 0 then entry.trail = self:bar_text(entry.trail) end
+  end
+  for _, entry in ipairs(word) do
+    if entry.sung and #entry.sung > 0 then entry.sung = self:sung_text(entry.sung, entry.source, entry.continues) end
+    for _, name in ipairs { "loose", "lead", "under", "sung", "trail" } do
+      if entry[name] and #entry[name] == 0 then entry[name] = nil end
+    end
+  end
+  return word
+end
+
+---------------------------------------------------------------------------
+-- Music
+--
+-- The events are notes, bars, keys and breaks. A lyric is { text, first, last }: the
+-- notes on which a syllable is sung. A group is a table shared by its notes.
+
+local letters = { [0] = "c", "d", "e", "f", "g", "a", "b" }
+local alterations = { flat = -1, natural = 0, sharp = 1 }
+local suffixes = { [-1] = "es", [0] = "", [1] = "is" }
+local flat_step = 6 -- a flat clef has its flat on b
+
+local function pitch_name(step, alter)
+  local octave = step // 7 - 3
+  return letters[step % 7] .. suffixes[alter] .. (octave >= 0 and ("'"):rep(octave) or (","):rep(-octave))
+end
+
+-- The C clef gives c'' and the F clef f', wherever they are
+local clef_steps = { c = 35, f = 31 }
+
+function Reader:step(item)
+  if not self.clef then
+    self:report("no-clef", item, "there is no clef before the first note; it is read with 'c3', as in Gregorio")
+    self.clef = { clef = "c", staff_line = 3 }
+  end
+  self.clef_used = true
+  return clef_steps[self.clef.clef] + item.position - 2 * (self.clef.staff_line - 1)
+end
+
+-- What the signature of a flat clef does to a note
+function Reader:signature(step) return self.key ~= 0 and step % 7 == flat_step and -1 or 0 end
+
+function Reader:add_event(kind, element, fields)
+  fields = fields or {}
+  fields.kind, fields.file, fields.line, fields.column = kind, element.file, element.line, element.column
+  self.events[#self.events + 1] = fields
+  return fields
+end
+
+-- moved: the text comes after a line break, and the bar ends the line before it
+function Reader:set_bar_text(bar, text, source, moved)
+  bar.text, bar.text_source, bar.text_moved = text, source, moved
+  if text.sign then self.lyric = nil end -- the syllable before it is over
+end
+
+function Reader:add_bar(kind, element)
+  local bar = self:add_event("bar", element, { type = kind, moved = self.broken })
+  self.latest, self.divided = bar, true
+  return bar
+end
+
+-- A text that waits for a bar and did not find one gets an invisible bar.
+function Reader:release()
+  local waiting = self.waiting
+  if not waiting then return end
+  self.waiting = nil
+  self:set_bar_text(self:add_bar("invisible", waiting.source), waiting.text, waiting.source, waiting.moved)
+end
+
+-- A text of the lyrics without a note: under the bar before it or after it, if this
+-- has no text of its own.
+function Reader:place_text(text, source)
+  if not text then return end
+  self:release()
+  local bar = self.latest
+  if bar and bar.kind == "bar" and not bar.text then return self:set_bar_text(bar, text, source, self.broken) end
+  self.waiting = { text = text, source = source, moved = self.broken }
+end
+
+function Reader:end_accidentals()
+  for _, entry in pairs(self.altered) do self:check_used(entry) end
+  self.altered = {}
+end
+
+function Reader:check_used(entry)
+  if entry and not entry.used then
+    self:report("accidental-unused", entry.item, "the %s has no note: it is valid until the end of the word, the next bar or another accidental",
+      entry.item.accidental)
+  end
+end
+
+local sign_names = {
+  accentus = "accent", ["accentus-reversus"] = "reversed accent", circulus = "circle", semicirculus = "semicircle",
+  ["semicirculus-reversus"] = "reversed semicircle", ["musica-ficta-flat"] = "editorial flat",
+  ["musica-ficta-natural"] = "editorial natural", ["musica-ficta-sharp"] = "editorial sharp",
+}
+local attribute_names = {
+  cs = "choral sign", cn = "choral sign in NABC", shape = "special shape", ob = "brace", ocb = "brace", ocba = "brace",
+  ub = "brace", oslur = "slur", uslur = "slur", oh = "place of the episema", uh = "place of the episema",
+  oll = "ledger line", ull = "ledger line", hl = "ledger line", ll = "ledger line",
+}
+
+function Reader:read_attribute(attribute)
+  if attribute.tex or attribute.range == "close" then return end -- reported by the reader, or at its beginning
+  if attribute.name:find("^alt") then
+    return self:report("above-ignored", attribute, "the text above the staff is not engraved: '%s'", attribute.value)
+  end
+  self:report("attribute-ignored", attribute, "the %s '[%s...]' is not engraved", attribute_names[attribute.name] or "attribute", attribute.name)
+end
+
+-- the signs of any item
+function Reader:read_marks(item)
+  for _, mark in ipairs(item.marks or {}) do
+    if mark.type == "attribute" then
+      self:read_attribute(mark)
+    else
+      self:report("note-sign-ignored", mark, "the %s is not engraved", mark.type == "sign" and sign_names[mark.sign] or mark.type)
+    end
+  end
+end
+
+local simple = { punctum = true, virga = true, ["virga-reversa"] = true, ["punctum-inclinatum"] = true, quadratum = true, bivirga = true, trivirga = true }
+local repeated = { distropha = 2, tristropha = 3, bivirga = 2, trivirga = 3 }
+
+-- What a note and an accidental can both have
+function Reader:read_form(item, name)
+  if item.hollow then self:report("shape-ignored", item, "the hollow %s is engraved as an ordinary one", name) end
+  if item.fused then self:report("shape-simplified", item, "the %s is not joined to what is before it", name) end
+  if item.initio_debilis then self:report("shape-ignored", item, "the '-' before the %s has no effect", name) end
+end
+
+function Reader:read_note(item, text)
+  self:release()
+  self.broken = false -- is there a line break after the last note?
+  local step = self:step(item)
+  local shape = item.shape
+  local quilisma = shape:find("^quilisma") and true or nil
+  if quilisma then
+    self:report("quilisma-ignored", item, "the quilisma is engraved as an ordinary note")
+  elseif not simple[shape] then
+    self:report("shape-ignored", item, "the %s is engraved as %s", shape:gsub("%-", " "),
+      repeated[shape] and repeated[shape] .. " ordinary notes" or "an ordinary note")
+  elseif shape ~= "punctum" then
+    self:report("shape-simplified", item, "the %s is engraved as %s", shape:gsub("%-", " "),
+      repeated[shape] and repeated[shape] .. " ordinary notes" or "an ordinary note")
+  end
+  self:read_form(item, "note")
+  if item.liquescence then self:report("liquescence-ignored", item, "the liquescent note is engraved as an ordinary one") end
+  self:read_marks(item)
+
+  local altered = self.altered[step]
+  if altered then altered.used = true end
+  local alter = altered and altered.alter or self:signature(step)
+  if text then self.lyric = { text = text.runs, continues = text.continues, origin = text.source, groups = {} } end
+  if self.divided then self.group, self.divided = {}, false end
+  for _ = 1, repeated[shape] or 1 do
+    local note = self:add_event("note", item, { pitch = pitch_name(step, alter), quilisma = quilisma, group = self.group })
+    local lyric = self.lyric
+    note.lyric = lyric
+    if lyric then
+      lyric.first, lyric.last = lyric.first or note, note
+      if lyric.groups[#lyric.groups] ~= self.group then lyric.groups[#lyric.groups + 1] = self.group end
+    end
+    self.latest = note
+  end
+  self.sounds = true
+end
+
+function Reader:end_clef()
+  if self.clef and not self.clef_used then
+    self:report("clef-unused", self.clef, "no note is read with the clef '%s'", self.clef.source)
+  end
+end
+
+function Reader:read_clef(item)
+  local before = self.clef
+  if not (before and before.clef == item.clef and before.staff_line == item.staff_line and not before.flat == not item.flat) then
+    self:end_clef()
+    self.clef, self.clef_used = item, false
+  end
+  self.divided = true
+  if item.linked then
+    self:report("second-clef", item.linked, "only the first of two clefs in one place is read")
+  end
+  self:read_marks(item)
+  local key = item.flat and -1 or 0
+  if not self.sounds then
+    self.staff.file, self.staff.line, self.staff.column = item.file, item.line, item.column
+    self.staff.key = key
+  elseif key ~= self.key then
+    self:add_event("key", item, { key = key })
+  end
+  self.key = key
+end
+
+local dividing = { small = true, medium = true, large = true }
+
+-- The items of a syllable without its first note and bar, which have the text
+function Reader:read_item(item)
+  local kind = item.type
+  if kind == "clef" then return self:read_clef(item) end
+  self:read_marks(item)
+  if kind == "accidental" then
+    local step, alter = self:step(item), alterations[item.accidental]
+    local before = self.altered[step]
+    self:check_used(before)
+    if alter == (before and before.alter or self:signature(step)) then
+      self:report("accidental-redundant", item, "the %s changes nothing: it is already valid here", item.accidental)
+    end
+    self.altered[step] = { alter = alter, item = item }
+    self:read_form(item, item.accidental)
+    if item.parentheses then self:report("parentheses-ignored", item, "the parentheses of the %s are not engraved", item.accidental) end
+    if item.liquescence then self:report("liquescence-ignored", item, "the liquescence of an accidental has no meaning here") end
+  elseif kind == "space" then
+    if dividing[item.space] or item.space == "custom" and item.factor > 0 then
+      self.divided = true
+      if item.no_break then self:report("layout-ignored", item, "a line can still end at this space") end
+    end
+  elseif kind == "line-break" then
+    self.divided = true
+    if self.breaks == "respect" then
+      self:add_event("break", item, { justify = not item.ragged })
+      self.broken = self.sounds
+    end
+    if item.custos ~= nil then self:report("custos-ignored", item, "the custos of '%s' is not engraved", item.source) end
+  elseif kind == "custos" or kind == "no-custos" then
+    self:report("custos-ignored", item, "'%s' has no effect, because there is no custos", item.source)
+  elseif kind == "open" then
+    if item.tag == "bracket" then self:report("brackets-ignored", item, "the brackets around the notes are not engraved")
+    else self:report("layout-ignored", item, "'%s' has no effect", item.source) end
+  elseif kind == "attribute" then
+    self:read_attribute(item)
+  elseif not (kind == "close" or kind == "nabc" or kind == "empty" or kind == "unknown") then -- reported before
+    error("unknown item " .. tostring(kind))
+  end
+end
+
+function Reader:read_syllable(entry)
+  local source = entry.source
+  local items = source.notes
+  self:place_text(entry.loose, source)
+  self:place_text(entry.lead, source)
+  self.divided = true
+  local text = entry.sung and { runs = entry.sung, continues = entry.continues, source = source }
+  local under, final = entry.under, nil
+  for i, item in ipairs(items) do
+    if item.type == "note" then final = i end
+  end
+  for i, item in ipairs(items) do
+    if item.type == "note" then
+      self:read_note(item, text)
+      text = nil
+      if i == final then self:place_text(entry.trail, source) end
+    elseif item.type == "bar" then
+      if under then self:release() end
+      local bar = self:add_bar(item.bar, item)
+      self:end_accidentals()
+      if under then
+        self:set_bar_text(bar, under, source, self.broken)
+        under = nil
+      elseif self.waiting then
+        self:set_bar_text(bar, self.waiting.text, self.waiting.source, self.waiting.moved)
+        self.waiting = nil
+      end
+      if item.high then self:report("bar-form-ignored", item, "the bar '%s' is engraved at its usual height", item.source) end
+      if item.parentheses then self:report("bar-form-ignored", item, "the parentheses of the bar '%s' are not engraved", item.source) end
+      self:read_marks(item)
+    else
+      self:read_item(item)
+    end
+  end
+  if source.ends_word then self:end_accidentals() end
+end
+
+---------------------------------------------------------------------------
+-- The list
+
+-- What a syllable points to comes before it; a syllable has its place after its last
+-- note or its bar.
+function Reader:write_elements()
+  local events, elements = self.events, {}
+  local first, last
+  for i, event in ipairs(events) do
+    if event.kind == "note" then first, last = first or i, i end
+  end
+  local counts = {}
+  local function name(prefix)
+    counts[prefix] = (counts[prefix] or 0) + 1
+    return prefix .. counts[prefix]
+  end
+  local function add(kind, origin, fields)
+    fields.kind, fields.file, fields.line, fields.column = kind, origin.file, origin.line, origin.column
+    elements[#elements + 1] = fields
+  end
+  if not self.latest then
+    self:report("no-music", self.staff, "there are no notes, bars or texts to engrave")
+    return elements
+  end
+  add("staff", self.staff, { id = name("s"), clef = "treble", key = self.staff.key })
+  add("voice", self.staff, { id = name("v"), staff = "s1" })
+  for i, event in ipairs(events) do
+    if event.kind == "note" then
+      event.id = name("n")
+      local lyric, group = event.lyric, event.group
+      -- the notes of a syllable are one group unless they have names
+      if not lyric or #lyric.groups > 1 then group.name = group.name or name("g") end
+      add("note", event, { id = event.id, pitch = event.pitch, neume = group.name, quilisma = event.quilisma })
+      if lyric and event == lyric.last then
+        add("syllable", lyric.origin, {
+          note = lyric.first.id, last = lyric.last ~= lyric.first and lyric.last.id or nil,
+          stanza = 1, text = lyric.text, continues = lyric.continues,
+        })
+      end
+    elseif event.kind == "bar" then
+      event.id = name("b")
+      if last and i < last then -- otherwise there is no line after it
+        if event.text_moved then
+          self:report("text-before-break", event.text_source, "the text comes after a line break, but it is printed at the end of the line before it")
+        elseif event.moved and event.type ~= "invisible" then
+          self:report("bar-before-break", event, "the bar comes after a line break, but it ends the line before it")
+        end
+      end
+      add("bar", event, { id = event.id, type = event.type })
+      if event.text then
+        event.text.sign = nil
+        add("syllable", event.text_source, { bar = event.id, stanza = 1, text = event.text })
+      end
+    elseif event.kind == "key" then
+      add("key", event, { id = name("k"), key = event.key })
+    elseif not first or i < first or i > last then
+      self:report("break-ignored", event, "there is no note %s this line break", (not first or i < first) and "before" or "after")
+    else
+      add("break", event, { id = name("z"), justify = event.justify })
+    end
+  end
+  return elements
+end
+
+-- A value of several lines would leave the comment in which someone writes it
+local function one_line(value) return (value:gsub("%s+", " "):gsub("%c", ""):gsub("^ ", ""):gsub(" $", "")) end
+
+function M.read(score, options)
+  local breaks = options and options.breaks or "respect"
+  if breaks ~= "respect" and breaks ~= "auto" then
+    return nil, ("breaks must be 'respect' or 'auto', not '%s'"):format(tostring(breaks))
+  end
+  local origin = score.syllables[1] or { file = score.file, line = 1, column = 1 }
+  local reader = setmetatable({
+    breaks = breaks, diagnostics = table.move(score.diagnostics, 1, #score.diagnostics, 1, {}),
+    events = {}, styles = {}, altered = {}, key = 0,
+    staff = { key = 0, file = origin.file, line = origin.line, column = origin.column },
+  }, Reader)
+  local word = {}
+  for i, syllable in ipairs(score.syllables) do
+    word[#word + 1] = syllable
+    if syllable.ends_word or i == #score.syllables then
+      for _, entry in ipairs(reader:read_word(word)) do reader:read_syllable(entry) end
+      word = {}
+    end
+  end
+  reader:release()
+  reader:end_clef()
+  local result = { elements = reader:write_elements(), headers = {}, diagnostics = reader.diagnostics }
+  for _, header in ipairs(score.headers) do
+    if not header.tex then
+      result.headers[#result.headers + 1] = {
+        name = header.name, value = one_line(header.value), file = header.file, line = header.line, column = header.column,
+      }
+    end
+  end
+  for i, diagnostic in ipairs(result.diagnostics) do diagnostic.order = i end
+  table.sort(result.diagnostics, function(a, b)
+    if a.line ~= b.line then return a.line < b.line end
+    if a.column ~= b.column then return a.column < b.column end
+    return a.order < b.order
+  end)
+  for _, diagnostic in ipairs(result.diagnostics) do diagnostic.order = nil end
+  return result
+end
+
+-- Gives the elements to a score of model.lua, as the LaTeX commands do. typeset: a
+-- function that takes a syllable and returns its measured text.
+function M.feed(elements, score, typeset)
+  for _, element in ipairs(elements) do
+    local kind, t = element.kind, { origin = gabc.where(element) }
+    for _, field in ipairs { "id", "clef", "staff", "neume", "type", "note", "last", "bar", "stanza" } do t[field] = element[field] end
+    if kind == "staff" then
+      t.key = element.key
+      score:add_staff(t)
+    elseif kind == "voice" then
+      score:add_voice(t)
+    elseif kind == "note" then
+      t.text = element.pitch
+      score:add_note(t)
+    elseif kind == "bar" then
+      score:add_bar(t)
+    elseif kind == "key" then
+      score:set_key(element.key, t)
+    elseif kind == "break" then
+      t.justify = tostring(element.justify)
+      score:add_break(t)
+    elseif kind == "syllable" then
+      t.text = typeset(element)
+      score:add_syllable(t)
+    end
+  end
+end
+
+return M

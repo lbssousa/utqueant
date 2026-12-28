@@ -32,7 +32,7 @@ local function normalize(score)
   visit(score)
   return json.encode(score)
 end
-T.equal(#report.scores, 25, "twenty-five scores")
+T.equal(#report.scores, 28, "twenty-eight scores")
 local a, b, c = normalize(report.scores[1]), normalize(report.scores[2]), normalize(report.scores[3])
 T.check(a == b, "linked elements and shorthand agree")
 T.check(a == c, "a second inclusion agrees with the first")
@@ -86,6 +86,16 @@ T.check(normalize(report.scores[16]) == normalize(report.scores[17]), "\\syl wit
 T.check(normalize(report.scores[18]) == normalize(report.scores[19]), "id= in \\syl names the bar")
 for _, i in ipairs { 20, 22, 24 } do
   T.check(normalize(report.scores[i]) == normalize(report.scores[i + 1]), "\\utqueantsign is the same as the character, score " .. i)
+end
+T.check(normalize(report.scores[26]) == normalize(report.scores[27]), "short and long names of the line breaks agree")
+T.equal(#report.scores[26].systems, 3, "lines of the score with two line breaks")
+do
+  local hyphens, plain = 0, 0
+  for _, object in ipairs(report.scores[28].systems[1].objects) do
+    if object.role == "hyphen" then hyphens = hyphens + 1 end
+    if object.role == "syllable" and object.text == "-" then plain = plain + 1 end
+  end
+  T.equal(hyphens .. " " .. plain, "4 1", "hyphens between syllables, also after a box, and one that is text")
 end
 -- the text is a syllable that points to the bar, in the model and in the engraving
 local event = report.scores[17].model.voices[1].events[2]

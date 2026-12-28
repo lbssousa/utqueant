@@ -57,4 +57,14 @@
 % spaces around a sign alone
 \begin{utqueant}\syl{a}{g'}\syl{ \utqueantsign{star} }{ minima }\syl{a}{g'}\end{utqueant}
 \begin{utqueant}\syl{a}{g'}\syl{*}{minima}\syl{a}{g'}\end{utqueant}
+% line breaks, by both ways
+\begin{utqueant}\syl{a}{g'}\scorebreak\syl{a}{g'}\scorebar{maior}\scorebreak[justify=false]\syl{a}{g'}\end{utqueant}
+\begin{utqueant}
+  \utqueantvoice[id=v]
+  \utqueantnote[id=n1]{g'} \utqueantbreak[id=x, voice=v, justify=true] \utqueantnote[id=n2]{g'}
+  \utqueantbar[id=b]{maior} \utqueantbreak[justify=false] \utqueantnote[id=n3]{g'}
+  \utqueantsyllable[note=n1]{a} \utqueantsyllable[note=n2]{a} \utqueantsyllable[note=n3]{a}
+\end{utqueant}
+% a final hyphen after a box, and a hyphen that is the whole text
+\begin{utqueant}\syl{\mbox{-}-}{g'}\syl{\mbox{*}-}{g'}\syl{\mbox{[}-}{g'}\syl{a-}{g'}\syl{a}{g'}\syl{-}{g'}\end{utqueant}
 \end{document}

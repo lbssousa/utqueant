@@ -136,7 +136,7 @@
 
 \clist_map_inline:nn
   { id, clef, key, staff, voice, role, stanza, note, last, neume, type, span, bar, side, align, place, affinity,
-    from, to, strokes, style, base }
+    from, to, strokes, style, base, justify }
   { \tl_new:c { l__utqueant_key_ #1 _tl } }
 
 % #1: command name, #2: list of its keys
@@ -161,6 +161,7 @@
 \__utqueant_command_keys:nn { syllable } { stanza, note, last, bar }
 \__utqueant_command_keys:nn { clef }     { id, voice }
 \__utqueant_command_keys:nn { key }      { id, voice }
+\__utqueant_command_keys:nn { break }    { id, voice, justify }
 \__utqueant_command_keys:nn { syl }      { id, voice, role }
 \__utqueant_command_keys:nn { bar }      { id, voice, span }
 \__utqueant_command_keys:nn { mark }     { id, bar, side, align, place, affinity }
@@ -288,6 +289,15 @@
       {
         \__utqueant_read_key:n {#1}
         \lua_now:e { utqueant.key( { \__utqueant_table_key: } , \__utqueant_q:n {#2} ) }
+      }
+  }
+
+\NewDocumentCommand \utqueantbreak { O{} }
+  {
+    \__utqueant_inside:Nn \utqueantbreak
+      {
+        \__utqueant_read_break:n {#1}
+        \lua_now:e { utqueant.line_break { \__utqueant_table_break: } }
       }
   }
 
@@ -636,6 +646,7 @@
     \cs_set_eq:NN \key \utqueantkey
     \cs_set_eq:NN \syl \utqueantsyl
     \cs_set_eq:NN \scorebar \utqueantscorebar
+    \cs_set_eq:NN \scorebreak \utqueantbreak
     \hbox_set:Nw \l__utqueant_body_box
     \tex_ignorespaces:D
   }

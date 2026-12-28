@@ -87,6 +87,13 @@ repeats() { # font
   texlua tests/geometry/repeats.lua "build/$job.pdf" "$1"
 }
 
+breaks() { # font
+  job="breaks-$1"
+  printf '\\def\\musicfont{%s}\\input{geometry/breaks.tex}\n' "$1" >"build/$job.tex"
+  tests/tex.sh "build/$job.tex"
+  texlua tests/geometry/breaks.lua "build/$job.pdf" "$1"
+}
+
 ends() { # font
   job="ends-$1"
   printf '\\def\\musicfont{%s}\\input{geometry/ends.tex}\n' "$1" >"build/$job.tex"
@@ -252,6 +259,8 @@ if [ $# -gt 0 ]; then "$@"; exit; fi
   echo "changes Leland"
   echo "repeats Bravura"
   echo "repeats Leland"
+  echo "breaks Bravura"
+  echo "breaks Leland"
   echo "ends Bravura"
   echo "ends Leland"
   echo "alternative untagged"

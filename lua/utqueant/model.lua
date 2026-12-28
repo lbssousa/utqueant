@@ -153,7 +153,7 @@ function Score:add_neume(name)
 end
 
 -- previous: the note or bar before the note in its voice; a change of clef or
--- key has no sound and divides nothing
+-- key, or a line break, has no sound and divides nothing
 function Score:join_neume(note, neume, previous)
   if note.rest then return self:fail(note.origin, "a rest cannot belong to a neume") end
   if neume.voice and neume.voice ~= note.voice then
@@ -199,6 +199,22 @@ function Score:add_note(t)
   local parsed, message = pitch.parse(t.text)
   if not parsed then return self:fail(t.origin, "%s", message) end
   return self:append_note(parsed, t)
+end
+
+-- A line of music ends between the notes on both sides of the break. It has no sound
+-- and divides nothing, like a change of clef or key.
+function Score:add_break(t)
+  local justify = t.justify or "true"
+  if justify ~= "true" and justify ~= "false" then
+    return self:fail(t.origin, "justify= must be true or false in a line break, not '%s'", justify)
+  end
+  local voice = self:voice_for(t.voice, t.origin)
+  local item = voice and self:register({ voice = voice, ragged = justify == "false" or nil, origin = t.origin }, "break", t.id)
+  if item then
+    voice.events[#voice.events + 1] = item
+    item.index = #voice.events
+  end
+  return item
 end
 
 -- The number of the stanza of a syllable, 1 by default.
@@ -373,7 +389,7 @@ function Score:check_neumes()
           sung[stanza] = now
         end
       end
-      if event.kind ~= "clef" and event.kind ~= "key" then previous = event.neume end
+      if event.kind == "note" or event.kind == "bar" then previous = event.neume end
     end
   end
 end
@@ -440,6 +456,29 @@ function Score:check_repeats()
   end
 end
 
+-- A line has notes, so a break needs some on both sides.
+function Score:check_breaks()
+  for _, voice in ipairs(self.voices) do
+    local waiting, sounds = {}, false
+    local function warn(where)
+      for _, item in ipairs(waiting) do
+        self.warnings[#self.warnings + 1] = { origin = item.origin,
+          message = ("the line break '%s' has no effect: there is no note %s it"):format(item.id, where) }
+      end
+      waiting = {}
+    end
+    for _, event in ipairs(voice.events) do
+      if event.kind == "break" then
+        waiting[#waiting + 1] = event
+        if not sounds then warn("before") end
+      elseif event.kind == "note" then
+        sounds, waiting = true, {}
+      end
+    end
+    warn("after")
+  end
+end
+
 -- Final checks, once every element is known.
 function Score:finish()
   local count = 0
@@ -453,6 +492,7 @@ function Score:finish()
   end
   self:check_neumes()
   self:check_repeats()
+  self:check_breaks()
   self:check_bar_syllables()
   -- such a key would be lost: another staff was declared for the music
   local sung = {}
@@ -519,6 +559,8 @@ function Score:describe()
         for stanza, syllable in pairs(event.syllables or {}) do
           item["stanza" .. stanza] = { text = syllable.text.source }
         end
+      elseif event.kind == "break" then
+        item.justify = not event.ragged
       else
         item.clef, item.key = event.clef, event.key
       end

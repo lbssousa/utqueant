@@ -83,7 +83,7 @@ function M.resolve(events, clef, key)
       if bars.is_visible(event.type) then bar = event end
       row[#row + 1] = event
       states[event] = state
-    else
+    elseif event.kind == "note" then
       close(event)
       bar, row = nil, {}
       states[event] = state

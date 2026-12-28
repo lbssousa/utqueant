@@ -459,8 +459,15 @@ local function plain_text(head)
   return table.concat(out)
 end
 
+-- Is there a box with something in it before the node, such as an \mbox?
+local function box_before(n)
+  n = n.prev
+  while n and not ((n.id == hlist_id or n.id == vlist_id) and n.width ~= 0) do n = n.prev end
+  return n ~= nil
+end
+
 -- Number the glyphs; remove [ ] around a manual centre and a final hyphen,
--- which only says that the word continues.
+-- which only says that the word continues. A hyphen that is the whole text is text.
 local function number_characters(head)
   head = place_signs(head)
   local items = {} -- the glyphs and the signs: { node, sign }
@@ -489,7 +496,7 @@ local function number_characters(head)
     local char = not sign and n.char
     local drop = manual_close and (i == manual_open or i == manual_close)
     local inside = manual_close and i > manual_open and i < manual_close
-    if captured.lyric and i == #items and i > 1 and char == 45 then
+    if captured.lyric and i == #items and char == 45 and (i > 1 or box_before(n)) then
       captured.continues, drop = true, true
     end
     if drop then

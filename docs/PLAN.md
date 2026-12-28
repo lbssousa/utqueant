@@ -48,6 +48,7 @@ lua/utqueant/
   bars.lua                  bar types and geometry
   signs.lua                 liturgical signs, and the place of their strokes
   gabc.lua                  reader of the syntax of GABC
+  transcribe.lua            from that syntax to the elements of a score
   slur.lua                  the curve of a slur
   spacing.lua breaking.lua  columns and line breaks
   layout.lua render.lua     positioned objects; TeX nodes

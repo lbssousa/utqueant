@@ -37,6 +37,7 @@
 | `4dc793f` | Alternative text for scores (A42, `d79b998`), joined with A41 |
 | `dbc5848` | No line has only bars (A43) |
 | `911600b` | Automatic tests on GitHub; criterion of phase 1 without four-line staves (A44) |
+| `daa5490` | Reader of the syntax of GABC (part 1 of phase 2a) |
 
 ## Review notes
 
@@ -54,6 +55,8 @@ A43 was approved in its first round, with two minor findings that the coordinato
 
 The GABC reader (part 1 of phase 2a) was approved in its second review round. The six findings, one of them important, were accepted and resolved; none was withdrawn or disputed. The suite passed in the container. Not run: the `gregorio` program itself, whose behaviour was read from its source.
 
+Part 2 of phase 2a was approved in its second review round. The seven findings, three of them important, were resolved. One remedy that the reviewer had suggested was disputed and withdrawn: a text after a line break cannot reach the new line by going to the next bar (A43). The reviewer read the pitches of 435 files of the Gregorio project with separate code, and all agree; scores without forced breaks are engraved as before. The suite passed in the container. Not checked: the `gregorio` program itself, and a printed modern transcription.
+
 ## Phase 1 is complete
 
 Every point of its criterion in the [plan](PLAN.md) has a test in the suite; four-line staves left the criterion (A44).
@@ -63,14 +66,15 @@ Every point of its criterion in the [plan](PLAN.md) has a test in the suite; fou
 Started on 2026-12-28 on the maintainer's new computer. The parts, each with its own review:
 
 1. `lua/utqueant/gabc.lua`: the syntax of GABC, with the place of every element and a report of what is not supported. **Approved** on 2026-12-28.
-2. From the source to the model: pitches, clefs, bars, groups, lyrics, line breaks (`breaks=respect`). **With the developer.**
+2. From the source to the model: pitches, clefs, bars, groups, lyrics, line breaks (`breaks=respect`), in `transcribe.lua`. **Approved** on 2026-12-28.
+   - **Next, a small task:** a versicle, response or antiphon sign (`℣.`, `℟.`, `A/.`) alone after a line break goes to the start of the syllable of the next note, so that it is on the new line. `†`, `*` and other texts stay on the line before, with the warning. Decided by the maintainer on 2026-12-28; to be entered in the specification with the task.
 3. `convert.lua` and `scripts/utqueant.lua`: `check` and `convert`.
 4. Direct inclusion with `\utqueantscore`, and the test that both ways give the same geometry.
 5. *Quilisma* as a zigzag sign (A32).
 
-**For part 2:** the reader keeps signs that are not engraved, such as braces, slurs and liquescence, without a diagnostic, so the mapping must report them. An element with `tex = true` still has raw TeX code in its text: drop or neutralise it, never print it.
+**For part 3:** texts and headers are literal, and the writer must escape them; section 6.1 of the specification says what. Open questions for the maintainer: whether the `language` header sets `lyric-language`; whether `info` entries are shown by default; whether an invisible bar made for a loose text should be a worse place for a line break. The new [P] rules of sections 2.2, 2.3, 5 and 6.1 wait for confirmation.
 
-Decided by the maintainer on 2026-12-28, to be entered in the specification with part 2:
+Decided by the maintainer on 2026-12-28, now A45 to A50 in the specification:
 
 - **Clef and octave:** by default a treble clef, where the C clef of GABC gives `c''` and the F clef gives `f'`.
 - **Signs not engraved yet** (*episema*, *mora*, *ictus*, liquescence, *oriscus*, *stropha*): an ordinary note, and a warning in the report with line and column.

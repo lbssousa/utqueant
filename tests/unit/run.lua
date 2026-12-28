@@ -3264,7 +3264,10 @@ do
   T.equal(alternative.pdf_string(""), "<FEFF>", "empty PDF string")
 end
 
+assert(loadfile(T.root .. "/tests/unit/breaks.lua"))(T, font)
+
 -- GABC
 assert(loadfile(T.root .. "/tests/unit/gabc.lua"))(T)
+assert(loadfile(T.root .. "/tests/unit/transcribe.lua"))(T, font)
 
 T.finish("unit")

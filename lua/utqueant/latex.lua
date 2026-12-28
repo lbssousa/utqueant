@@ -78,6 +78,7 @@ function M.staff(t) score:add_staff(blank_to_nil(t)) end
 function M.voice(t) score:add_voice(blank_to_nil(t)) end
 function M.clef(t, name) score:set_clef(name, blank_to_nil(t)) end
 function M.key(t, value) score:set_key(value, blank_to_nil(t)) end
+function M.line_break(t) score:add_break(blank_to_nil(t)) end
 function M.note(t) score:add_note(blank_to_nil(t)) end
 function M.bar(t) return score:add_bar(blank_to_nil(t)) end
 

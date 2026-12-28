@@ -64,13 +64,18 @@ end
 -- prevails for the lines that begin with it),
 -- ragged_last (default true).
 -- columns[k].penalty is the cost of breaking after column k; nil forbids it,
--- and columns[k].forced makes it mandatory.
--- Returns a list of { first, last, columns = those of the line }, with its total
--- cost, or nil, k, width when column k starts a piece that cannot fit. Two lines
+-- and columns[k].forced makes it mandatory; with ragged too, the line that ends
+-- there is not stretched, as the last one.
+-- Returns a list of { first, last, columns = those of the line, ragged }, with its
+-- total cost, or nil, k, width when column k starts a piece that cannot fit. Two lines
 -- share the index of a divided bar, each with its own part of it.
 function M.choose(columns, options)
   local n = #columns
   local target, starts = options.target, options.starts
+  local function ragged(k)
+    if k == n then return options.ragged_last ~= false end
+    return columns[k].forced and columns[k].ragged or false
+  end
   local best = { [0] = { cost = 0 } }
   local farthest = 0
   local too_wide
@@ -105,7 +110,7 @@ function M.choose(columns, options)
           end
           w1, w2 = w1 or spacing.width(states[2]), w2 or spacing.width(states[3])
           local bad
-          if final and options.ragged_last ~= false and w1 <= target then
+          if ragged(k) and w1 <= target then
             bad = 0
           else
             bad = badness(stretch_for(target, w0, w1, w2))
@@ -129,7 +134,7 @@ function M.choose(columns, options)
   while k > 0 do
     local previous = best[k].previous
     local first, last, line = line_view(columns, previous, k)
-    table.insert(lines, 1, { first, last, columns = line })
+    table.insert(lines, 1, { first, last, columns = line, ragged = ragged(k) })
     k = previous
   end
   return lines

@@ -1,0 +1,31 @@
+% Line breaks of the user; breaks.lua measures the PDF and has what each line must
+% have, in the same order.
+\documentclass{article}
+\pdfvariable compresslevel=0 \pdfvariable objcompresslevel=0
+\usepackage[a4paper,margin=15mm]{geometry}
+\usepackage{fontspec}\setmainfont{EB Garamond}
+\ifdefined\musicfont\else\def\musicfont{Bravura}\fi
+\usepackage{utqueant}
+\edef\setup{\noexpand\utqueantsetup{music-font=\musicfont}}\setup
+\pagestyle{empty}\parindent0pt
+% #1: width, #2: settings, #3: music
+\newcommand\column[3]{\begin{minipage}{#1}\begin{utqueant}[#2]#3\end{utqueant}\end{minipage}\par}
+\newcommand\s{\syl{a}{g'}}
+\newcommand\g[1]{\utqueantnote[neume=#1]{g'}}
+\begin{document}
+% 1. the lines are justified, but not the last one, nor one with justify=false
+\column{100mm}{}{\s\s\s\scorebreak\s\s\s\s\scorebreak[justify=false]\s\s\s}
+\column{100mm}{justify-last}{\s\s\s\scorebreak[justify=false]\s\s\s}
+% 2. bars end the line of the note before them, on both sides of the break
+\column{60mm}{}{\s\s\scorebreak\scorebar{maior}\s\s\scorebar{maior}\scorebreak\s\s}
+% 3. where a repeat starts, its bar begins the next line
+\column{60mm}{}{\s\s\scorebar{repeat-start}\scorebreak\s\s\scorebreak\scorebar{repeat-both}\s\s\scorebar{repeat-end}}
+% 4. courtesy signs before the end of the line
+\column{60mm}{}{\s\s\key{1}\scorebreak\s\s\scorebreak\clef{bass}\s\s}
+% 5. a break inside a group and a melisma: the slurs have a part on each line
+\column{60mm}{}{\utqueantnote[id=a,neume=p]{g'}\g{p}\g{q}\scorebreak\g{q}\g{r}\utqueantnote[id=z,neume=r]{g'}\utqueantsyllable[note=a,last=z]{a}}
+% 6. a break changes nothing where a line ends by itself: both have the same lines
+\newcommand\four{\s\s\s\s}
+\column{30mm}{}{\four\four}
+\column{30mm}{}{\four\scorebreak\four}
+\end{document}
