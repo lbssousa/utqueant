@@ -9,6 +9,20 @@
   { Run~this~document~with~lualatex;~no~other~engine~can~engrave~the~scores. }
 \msg_new:nnn { utqueant } { outside }
   { The~command~#1~only~works~inside~the~utqueant~environment. }
+\msg_new:nnn { utqueant } { outside-verses }
+  { The~command~#1~only~works~inside~the~utqueantverses~environment. }
+\msg_new:nnn { utqueant } { verses-in-score }
+  { The~utqueantverses~environment~cannot~be~used~inside~utqueant. }
+\msg_new:nnn { utqueant } { nested-verses }
+  { A~utqueantverses~environment~cannot~contain~another~one. }
+\msg_new:nnn { utqueant } { tone-empty }
+  { A~psalm~tone~name~cannot~be~empty. }
+\msg_new:nnn { utqueant } { tone-exists }
+  { The~psalm~tone~'#1'~already~exists. }
+\msg_new:nnn { utqueant } { tone-unknown }
+  { There~is~no~psalm~tone~called~'#1'. }
+\msg_new:nnn { utqueant } { verse-start }
+  { start=~must~be~a~whole~number~from~1,~not~'#1'. }
 \msg_new:nnn { utqueant } { lyrics-key }
   {
     \token_to_str:N \scorebar \ has~no~key~'lyrics';~write~the~text~and~its~bar~as~
@@ -55,6 +69,27 @@
 \tl_new:N \l__utqueant_alt_tl
 \tl_new:N \l__utqueant_alt_prefix_tl
 \bool_new:N \l__utqueant_artifact_bool
+
+\prop_new:N \g__utqueant_tones_prop
+\tl_new:N \l__utqueant_tone_name_tl
+\str_new:N \l__utqueant_tone_name_str
+\tl_new:N \l__utqueant_tone_body_tl
+\tl_new:N \l__utqueant_accent_style_tl
+\tl_new:N \l__utqueant_preparatory_style_tl
+\tl_new:N \l__utqueant_verse_font_tl
+\tl_new:N \l__utqueant_verse_skip_tl
+\skip_new:N \l__utqueant_verse_skip
+\tl_new:N \l__utqueant_verse_indent_tl
+\dim_new:N \l__utqueant_verse_indent_dim
+\tl_new:N \l__utqueant_verses_tone_tl
+\tl_new:N \l__utqueant_verses_tone_options_tl
+\int_new:N \l__utqueant_verse_start_int
+\int_new:N \l__utqueant_verse_int
+\bool_new:N \l__utqueant_verse_numbers_bool
+\bool_new:N \l__utqueant_verse_seen_bool
+\bool_new:N \l__utqueant_in_verses_bool
+\bool_new:N \l__utqueant_verse_has_number_bool
+\tl_new:N \l__utqueant_verse_number_tl
 
 \keys_define:nn { utqueant }
   {
@@ -118,6 +153,70 @@
     alt-prefix        .initial:n  = Musical~score,
     artifact          .bool_set:N = \l__utqueant_artifact_bool,
     artifact          .initial:n  = false,
+    accent-style      .tl_set:N   = \l__utqueant_accent_style_tl,
+    accent-style      .initial:n  = \bfseries,
+    preparatory-style .tl_set:N   = \l__utqueant_preparatory_style_tl,
+    preparatory-style .initial:n  = \itshape,
+    verse-font        .tl_set:N   = \l__utqueant_verse_font_tl,
+    verse-skip        .code:n     =
+      {
+        \skip_set:Nn \l__utqueant_verse_skip {#1}
+        \tl_set:Nn \l__utqueant_verse_skip_tl {#1}
+      },
+    verse-skip        .initial:n  = 3pt~plus~1pt~minus~1pt,
+    verse-indent      .code:n     =
+      {
+        \dim_set:Nn \l__utqueant_verse_indent_dim {#1}
+        \tl_set:Nn \l__utqueant_verse_indent_tl {#1}
+      },
+    verse-indent      .initial:n  = 1.5em,
+  }
+
+\keys_define:nn { utqueant / verses }
+  {
+    tone              .tl_set:N   = \l__utqueant_verses_tone_tl,
+    tone-options      .tl_set:N   = \l__utqueant_verses_tone_options_tl,
+    start             .code:n     =
+      {
+        \regex_match:nnTF { \A [+]? [0-9]+ \Z } {#1}
+          {
+            \int_set:Nn \l__utqueant_verse_start_int {#1}
+            \int_compare:nNnT \l__utqueant_verse_start_int < 1
+              {
+                \msg_error:nnn { utqueant } { verse-start } {#1}
+                \int_set:Nn \l__utqueant_verse_start_int { 1 }
+              }
+          }
+          {
+            \msg_error:nnn { utqueant } { verse-start } {#1}
+            \int_set:Nn \l__utqueant_verse_start_int { 1 }
+          }
+      },
+    numbers           .bool_set:N = \l__utqueant_verse_numbers_bool,
+    accent-style      .tl_set:N   = \l__utqueant_accent_style_tl,
+    preparatory-style .tl_set:N   = \l__utqueant_preparatory_style_tl,
+    verse-font        .tl_set:N   = \l__utqueant_verse_font_tl,
+    verse-skip        .code:n     =
+      {
+        \skip_set:Nn \l__utqueant_verse_skip {#1}
+        \tl_set:Nn \l__utqueant_verse_skip_tl {#1}
+      },
+    verse-indent      .code:n     =
+      {
+        \dim_set:Nn \l__utqueant_verse_indent_dim {#1}
+        \tl_set:Nn \l__utqueant_verse_indent_tl {#1}
+      },
+    sign-font         .choices:nn = { gregorio, text }
+      { \tl_set_eq:NN \l__utqueant_sign_font_tl \l_keys_choice_tl },
+  }
+
+\keys_define:nn { utqueant / verse }
+  {
+    number .code:n =
+      {
+        \bool_set_true:N \l__utqueant_verse_has_number_bool
+        \tl_set:Nn \l__utqueant_verse_number_tl {#1}
+      },
   }
 
 \NewDocumentCommand \utqueantsetup { m } { \keys_set:nn { utqueant } { #1 } }
@@ -775,6 +874,168 @@
         }
         { \file_input:n {#2} } % the usual message about a missing file
     \group_end:
+  }
+
+% ---- psalm tones and verses ---------------------------------------------
+
+\cs_generate_variant:Nn \tl_if_blank:nF { VF }
+
+\cs_new_protected:Npn \__utqueant_normalize_tone_name:n #1
+  {
+    \tl_set:Nn \l__utqueant_tone_name_tl {#1}
+    \tl_trim_spaces:N \l__utqueant_tone_name_tl
+    \str_set:Ne \l__utqueant_tone_name_str { \tl_to_str:N \l__utqueant_tone_name_tl }
+  }
+
+\NewDocumentCommand \utqueantdefinetone { m +m }
+  {
+    \__utqueant_normalize_tone_name:n {#1}
+    \tl_if_empty:NTF \l__utqueant_tone_name_tl
+      { \msg_error:nn { utqueant } { tone-empty } }
+      {
+        \prop_if_in:NeTF \g__utqueant_tones_prop { \l__utqueant_tone_name_str }
+          { \msg_error:nne { utqueant } { tone-exists } { \l__utqueant_tone_name_str } }
+          { \prop_gput:Nen \g__utqueant_tones_prop { \l__utqueant_tone_name_str } {#2} }
+      }
+  }
+
+\cs_new_protected:Npn \__utqueant_engrave_tone:nn #1#2
+  {
+    \__utqueant_normalize_tone_name:n {#2}
+    \tl_if_empty:NTF \l__utqueant_tone_name_tl
+      { \msg_error:nn { utqueant } { tone-empty } }
+      {
+        \prop_get:NeNTF \g__utqueant_tones_prop { \l__utqueant_tone_name_str }
+          \l__utqueant_tone_body_tl
+          {
+            \begin{utqueant}[#1]
+              \tl_use:N \l__utqueant_tone_body_tl
+            \end{utqueant}
+          }
+          { \msg_error:nne { utqueant } { tone-unknown } { \l__utqueant_tone_name_str } }
+      }
+  }
+\cs_generate_variant:Nn \__utqueant_engrave_tone:nn { VV }
+
+\NewDocumentCommand \utqueanttone { O{} m }
+  { \__utqueant_engrave_tone:nn {#1} {#2} }
+
+\cs_new_protected:Npn \__utqueant_in_verses:Nn #1#2
+  {
+    \bool_if:NTF \l__utqueant_in_verses_bool
+      {#2}
+      { \msg_error:nnn { utqueant } { outside-verses } {#1} }
+  }
+
+\NewDocumentCommand \utqueantverse { O{} m }
+  {
+    \__utqueant_in_verses:Nn \utqueantverse
+      {
+        \par
+        \bool_if:NTF \l__utqueant_verse_seen_bool
+          { \skip_vertical:N \l__utqueant_verse_skip }
+          {
+            \addvspace { \l__utqueant_verse_skip }
+            \bool_set_true:N \l__utqueant_verse_seen_bool
+          }
+        \bool_set_false:N \l__utqueant_verse_has_number_bool
+        \tl_clear:N \l__utqueant_verse_number_tl
+        \keys_set:nn { utqueant / verse } {#1}
+        \if@inlabel
+          \bool_lazy_all:nT
+            {
+              { \dim_compare_p:nNn { \itemindent } > { \c_zero_dim } }
+              { \dim_compare_p:nNn { \box_wd:N \@labels } = { \itemindent } }
+              { \dim_compare_p:nNn { \box_ht:N \@labels } = { \c_zero_dim } }
+              { \dim_compare_p:nNn { \box_dp:N \@labels } = { \c_zero_dim } }
+            }
+            { \box_gclear:N \@labels }
+          \hbox_gset:Nn \@labels { \tex_kern:D -\l__utqueant_verse_indent_dim \tex_unhbox:D \@labels }
+        \fi
+        \tex_indent:D
+        \bool_if:NTF \l__utqueant_verse_has_number_bool
+          {
+            \tl_trim_spaces:N \l__utqueant_verse_number_tl
+            \tl_if_empty:NF \l__utqueant_verse_number_tl
+              { { \l__utqueant_verse_number_tl } \nobreakspace }
+          }
+          {
+            \bool_if:NT \l__utqueant_verse_numbers_bool
+              {
+                \int_use:N \l__utqueant_verse_int . \nobreakspace
+                \int_incr:N \l__utqueant_verse_int
+              }
+          }
+        #2
+        \par
+      }
+  }
+
+\NewDocumentCommand \utqueantaccent { m }
+  {
+    \__utqueant_in_verses:Nn \utqueantaccent
+      { \mode_leave_vertical: \group_begin: \l__utqueant_accent_style_tl #1 \group_end: }
+  }
+
+\NewDocumentCommand \utqueantprep { m }
+  {
+    \__utqueant_in_verses:Nn \utqueantprep
+      { \mode_leave_vertical: \group_begin: \l__utqueant_preparatory_style_tl #1 \group_end: }
+  }
+
+\NewDocumentCommand \utqueantflex { }
+  { \__utqueant_in_verses:Nn \utqueantflex { \utqueantsign { dagger } } }
+
+\NewDocumentCommand \utqueantmediant { }
+  { \__utqueant_in_verses:Nn \utqueantmediant { \utqueantsign { star } } }
+
+\NewDocumentEnvironment { utqueantverses } { O{} }
+  {
+    \bool_if:NTF \l__utqueant_inside_bool
+      { \msg_error:nn { utqueant } { verses-in-score } }
+      {
+        \bool_if:NTF \l__utqueant_in_verses_bool
+          { \msg_error:nn { utqueant } { nested-verses } }
+          {
+            \par
+            \tl_clear:N \l__utqueant_verses_tone_tl
+            \tl_clear:N \l__utqueant_verses_tone_options_tl
+            \int_set:Nn \l__utqueant_verse_start_int { 1 }
+            \bool_set_true:N \l__utqueant_verse_numbers_bool
+            \keys_set:nn { utqueant / verses } {#1}
+            \tl_if_blank:VF \l__utqueant_verses_tone_tl
+              {
+                \__utqueant_engrave_tone:VV
+                  \l__utqueant_verses_tone_options_tl
+                  \l__utqueant_verses_tone_tl
+              }
+            \tl_if_empty:NTF \l__utqueant_verse_font_tl
+              { \l__utqueant_lyric_font_tl }
+              { \l__utqueant_verse_font_tl }
+            \dim_set:Nn \l__utqueant_verse_indent_dim { \l__utqueant_verse_indent_tl }
+            \skip_set:Nn \l__utqueant_verse_skip { \l__utqueant_verse_skip_tl }
+            \skip_add:Nn \tex_leftskip:D { \l__utqueant_verse_indent_dim }
+            \dim_set:Nn \tex_parindent:D { -\l__utqueant_verse_indent_dim }
+            \skip_zero:N \tex_parskip:D
+            \int_set_eq:NN \l__utqueant_verse_int \l__utqueant_verse_start_int
+            \bool_set_false:N \l__utqueant_verse_seen_bool
+            \bool_set_true:N \l__utqueant_in_verses_bool
+            % local names; the previous meanings return when the environment ends
+            \cs_set_eq:NN \psalmverse \utqueantverse
+            \cs_set_eq:NN \acc \utqueantaccent
+            \cs_set_eq:NN \prep \utqueantprep
+            \cs_set_eq:NN \flex \utqueantflex
+            \cs_set_eq:NN \mediant \utqueantmediant
+          }
+      }
+  }
+  {
+    \bool_if:NT \l__utqueant_in_verses_bool
+      {
+        \par
+        \bool_if:NT \l__utqueant_verse_seen_bool
+          { \addvspace { \l__utqueant_verse_skip } }
+      }
   }
 
 \AtEndDocument { \lua_now:n { utqueant.write_geometry() } }

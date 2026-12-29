@@ -202,6 +202,28 @@ expect agpartnone "the notes of the accent-group 'x' must belong to the same par
 expect agsingle "the accent-group 'solo' has only one note" "$(env "\\utqueantnote[accent-group=solo]{g'}" '[render=false]')"
 expect agrest "a rest cannot belong to an accent-group" "$(env "\\utqueantnote[accent-group=x]{r4}" '[mode=measured,render=false]')"
 expect agbarshorthand "accent-group= is for notes, not for the bar 'minima'" "$(env "\\syl{a}{g'}\\syl[accent-group=x]{†}{minima}" '[render=false]')"
+# psalm tones and pointed verses
+expect toneempty "A psalm tone name cannot be empty" '\utqueantdefinetone{}{\syl{a}{g'\''}}'
+expect toneblank "A psalm tone name cannot be empty" '\utqueantdefinetone{   }{\syl{a}{g'\''}}'
+expect tonecallblank "A psalm tone name cannot be empty" '\utqueanttone{  }'
+expect toneduplicate "The psalm tone 'dup' already exists" '\utqueantdefinetone{dup}{\syl{a}{g'\''}}\utqueantdefinetone{dup}{\syl{b}{a'\''}}'
+expect toneunknown "There is no psalm tone called 'nope'" '\utqueanttone{nope}'
+expect versestoneunknown "There is no psalm tone called 'nope'" '\begin{utqueantverses}[tone=nope]\end{utqueantverses}'
+expect verseoutside "utqueantverses environment." '\utqueantverse{a}'
+expect accentoutside "utqueantverses environment." '\utqueantaccent{a}'
+expect prepoutside "utqueantverses environment." '\utqueantprep{a}'
+expect flexoutside "utqueantverses environment." '\utqueantflex'
+expect mediantoutside "utqueantverses environment." '\utqueantmediant'
+expect versestartzero "start= must be a whole number from 1, not '0'" '\begin{utqueantverses}[start=0]\end{utqueantverses}'
+expect versestartneg "start= must be a whole number from 1, not '-2'" '\begin{utqueantverses}[start=-2]\end{utqueantverses}'
+expect versestartword "start= must be a whole number from 1, not 'abc'" '\begin{utqueantverses}[start=abc]\end{utqueantverses}'
+expect versestartfloat "start= must be a whole number from 1, not '1.5'" '\begin{utqueantverses}[start=1.5]\end{utqueantverses}'
+expect versenumbers "Key 'utqueant/verses/numbers' accepts boolean values only" '\begin{utqueantverses}[numbers=maybe]\end{utqueantverses}'
+expect verseskey "The key 'utqueant/verses/bogus' is unknown" '\begin{utqueantverses}[bogus=1]\end{utqueantverses}'
+expect versekey "The key 'utqueant/verse/bogus' is unknown" '\begin{utqueantverses}\psalmverse[bogus=1]{a}\end{utqueantverses}'
+expect versesignfont "Key 'utqueant/verses/sign-font' accepts only a fixed set" '\begin{utqueantverses}[sign-font=gregorian]\end{utqueantverses}'
+expect versesnested "utqueantverses environment cannot contain another" '\begin{utqueantverses}\begin{utqueantverses}\end{utqueantverses}\end{utqueantverses}'
+expect versesinscore "utqueantverses environment cannot be used inside" "$(env '\begin{utqueantverses}\end{utqueantverses}')"
 # what converted files have
 expect origin "origin= must be the line and the column in the source, as in 5:10, not '5'" "$(env "\\utqueantnote[id=n,origin=5]{g'}")"
 expect originplace "'x' is a note, not a bar (a b.gabc:5:10, in " "$(env "\\utqueantsource{a b.gabc}\\utqueantnote[id=x]{g'}\\utqueantsyllable[bar=x,origin=5:10]{a}")"

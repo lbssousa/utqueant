@@ -1,0 +1,39 @@
+% Psalm 109, verses 1 to 3 and the Gloria Patri, illustrating a psalm tone
+% formula defined once and followed by pointed verses (level 2 of psalmody).
+% The melody is only an illustration, written for this file. It is no psalm
+% tone, and it does not come from an edition.
+\ifcsname utqueant@corpus@psalm@formula\endcsname\else
+  \expandafter\gdef\csname utqueant@corpus@psalm@formula\endcsname{}
+  \utqueantdefinetone{corpus-psalm-formula}{
+    \key{-1}
+    \psalmpart{intonation} \utqueantnote{f'} \utqueantnote{g'}
+    \psalmpart{tenor}      \utqueantnote[role=recite]{a'}
+    \psalmpart{flex}       \utqueantnote[function=accent]{a'} \utqueantnote{g'}
+    \syl{†}{minima}
+    \psalmpart{tenor}      \utqueantnote[role=recite]{a'}
+    \psalmpart{mediant}    \utqueantnote[function=accent, accent-group=med1]{bes'}
+                           \utqueantnote[function=additional, accent-group=med1]{a'}
+                           \utqueantnote{a'}
+                           \utqueantnote[function=accent]{g'}
+                           \utqueantnote{a'}
+    \syl{*}{minor}
+    \psalmpart{tenor}      \utqueantnote[role=recite]{a'}
+    \psalmpart{final}      \utqueantnote[function=preparatory]{g'}
+                           \utqueantnote[function=accent, accent-group=fin1]{a'}
+                           \utqueantnote[function=additional, accent-group=fin1]{g'}
+                           \utqueantnote{g'}
+                           \utqueantnote[function=accent]{f'}
+                           \utqueantnote{g'}
+    \scorebar{finalis}
+  }
+\fi
+\begin{utqueantverses}[
+  tone=corpus-psalm-formula,
+  tone-options={accent-signs=true, additional-size=small, part-names=true},
+]
+  \psalmverse{Dixit Dóminus \acc{Dó}mino \acc{me}o: \mediant\ Sede a \prep{de}\acc{xtris} \acc{me}is.}
+  \psalmverse{Donec ponam inimícos \acc{tu}os, \flex\ scabéllum \acc{pe}dum tu\acc{ó}rum: \mediant\ virgam virtútis tuæ emíttet Dóminus ex Sion: domináre in médio \prep{in}i\acc{mí}corum tu\acc{ó}rum.}
+  \psalmverse{Tecum princípium in die virtútis \acc{tu}æ \flex\ in splendóribus \acc{sanc}tó\acc{rum}: \mediant\ ex útero ante lucíferum \prep{gé}nu\acc{i} \acc{te}.}
+  \psalmverse[number={}]{Glória Patri, et \acc{Fí}lio, \mediant\ et Spirí\prep{tu}i \acc{Sanc}to.}
+  \psalmverse[number={}]{Sicut erat in princípio, et nunc, et \acc{sem}per, \mediant\ et in sǽcula sæcu\prep{ló}rum. \acc{A}men.}
+\end{utqueantverses}

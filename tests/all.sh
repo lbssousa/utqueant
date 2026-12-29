@@ -122,6 +122,23 @@ psalm_signs() { # font
   texlua tests/geometry/psalm_signs.lua "build/$job.pdf" "$1"
 }
 
+verses() { # untagged, hidden, tagged or memoir
+  job="verses-$1"
+  prefix=
+  runs=1
+  fonts=${TTFONTS-}
+  case $1 in
+    hidden) fonts="$root/build/none" ;;
+    tagged) prefix='\def\tagged{}'; runs="1 2" ;;
+    memoir) prefix='\def\usememoir{}' ;;
+  esac
+  printf '%s\\input{integration/verses.tex}\n' "$prefix" >"build/$job.tex"
+  for run in $runs; do TTFONTS=$fonts tests/tex.sh "build/$job.tex"; done
+  if [ "$1" = tagged ] && grep -A3 'tagpdf Warning: Parent-Child' "build/$job.log"; then exit 1; fi
+  pdftotext -layout "build/$job.pdf" "build/$job.txt"
+  texlua tests/integration/verses.lua "build/$job" "$1"
+}
+
 ends() { # font
   job="ends-$1"
   printf '\\def\\musicfont{%s}\\input{geometry/ends.tex}\n' "$1" >"build/$job.tex"
@@ -344,6 +361,7 @@ if [ $# -gt 0 ]; then "$@"; exit; fi
   echo "recite Leland"
   echo "psalm_signs Bravura"
   echo "psalm_signs Leland"
+  for variant in untagged hidden tagged memoir; do echo "verses $variant"; done
   echo "ends Bravura"
   echo "ends Leland"
   echo "alternative untagged"

@@ -283,6 +283,32 @@ function P.systems(name)
   return systems
 end
 
+-- All pages of a document: { page, items, text }, with P.lines(page) usable on each.
+function P.pages(name)
+  local objects, pages, fonts = {}, {}, {}
+  for number, body in T.read(name):gmatch("(%d+) 0 obj(.-)endobj") do
+    objects[number] = body
+    local contents = body:find("/Type /Page ", 1, true) and body:match("/Contents (%d+) 0 R")
+    if contents then pages[#pages + 1] = contents end
+  end
+  for _, body in pairs(objects) do
+    for label, number in body:gmatch("(/F%d+) (%d+) 0 R") do
+      if not fonts[label] and objects[number] then fonts[label] = read_font(objects, number) end
+    end
+  end
+  local out = { leaks = {} }
+  for page, contents in ipairs(pages) do
+    local items = read_page(objects[contents]:match("stream\r?\n(.-)endstream"), fonts, page)
+    table.move(items.leaks, 1, #items.leaks, #out.leaks + 1, out.leaks)
+    local text = {}
+    for _, item in ipairs(items) do
+      if item.kind == "glyph" and not item.music then text[#text + 1] = item end
+    end
+    out[page] = { page = page, items = items, text = text }
+  end
+  return out
+end
+
 -- Bar strokes of a system, from left to right.
 function P.strokes(system)
   local found = {}

@@ -2,7 +2,7 @@
 
 > **Status:** design approved by the maintainer on 2026-12-27, for phase 2b. The answers in section 6 are decided (A24 in the [specification](../SPECIFICATION.md)), and so are the names `part`, `function` and `\psalmpart` (A62).
 >
-> **Implemented:** section 3, section 4 (all items), and section 4.1, with the details in sections 2.2, 2.3, 2.4, 4.1 and 5 of the specification. The preferred distances (A63) and the names and measures of section 4.1 (A67) are decided; the minimums and the costs of line breaks await check V5. **Not yet:** the sign of the reciting note in organ scores, and levels 2 and 3 of section 5.
+> **Implemented:** section 3, section 4 (all items), section 4.1, and section 5 level 2 (reusable tones and pointed verses), with the details in sections 2.2, 2.3, 2.4, 4.1, 4.2 and 5 of the specification. The preferred distances (A63) and the names and measures of section 4.1 (A67) are decided; the minimums and the costs of line breaks await check V5, and the names and defaults of section 4.2 are provisional (**[P]**). **Not yet:** the sign of the reciting note in organ scores, and level 3 of section 5 (after version 1.0).
 
 ## 1. Goal
 
@@ -98,7 +98,7 @@ An **epenthesis** is the extra syllable of a cadence, sung on what this document
 | **2. Formula** | The tone once, then verses with accents marked | The formula, followed by the other verses as text, with accents in bold and preparatory syllables in italics |
 | **3. Automatic** | The tone and plain text | The program places the syllables by itself |
 
-Level 1 needs only sections 3 and 4. Level 2 needs a command to define a tone and another for the text. Level 3 depends on language rules, and difficult endings would still need an editor.
+Level 1 needs only sections 3 and 4. Level 2 is implemented (provisional **[P]**) with `\utqueantdefinetone`, `\utqueanttone` and the `utqueantverses` environment (section 4.2 of the specification). Level 3 depends on language rules, and difficult endings would still need an editor.
 
 ## 6. Decisions of the maintainer
 

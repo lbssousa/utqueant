@@ -175,6 +175,13 @@ utqueant convert kyrie.gabc -o kyrie.utq.tex --report kyrie.json
 | `\utqueantscore[...]{file}` | the settings below; the file is LaTeX code or, with the extension `.gabc`, a GABC source (section 6) | |
 | `\utqueantsetup{...}` | the settings below | |
 | `\utqueantsign{versicle}` | none; one of the signs of section 3.4 | |
+| `\utqueantdefinetone{name}{body}` **[P]** | none; stores a reusable psalm tone globally (section 4.2) | |
+| `\utqueanttone[...]{name}` **[P]** | the settings of section 2.4; engraves a defined tone (section 4.2) | |
+| `\utqueantverse[...]{text}` **[P]** | `number`; one pointed verse inside `utqueantverses` (section 4.2) | `\psalmverse` |
+| `\utqueantaccent{text}` **[P]** | none; accented syllable inside `utqueantverses` | `\acc` |
+| `\utqueantprep{text}` **[P]** | none; preparatory syllable inside `utqueantverses` | `\prep` |
+| `\utqueantflex` **[P]** | none; flex sign (`†`) inside `utqueantverses` | `\flex` |
+| `\utqueantmediant` **[P]** | none; mediant sign (`*`) inside `utqueantverses` | `\mediant` |
 
 Rules:
 
@@ -349,8 +356,13 @@ Validity of accidentals:
 | `alt` | the alternative text of the score; empty for an automatic one. See section 2.5 | empty |
 | `alt-prefix` | how the automatic text begins | `Musical score` |
 | `artifact` | `true` leaves the score without alternative text | `false` |
+| `accent-style` **[P]** | font commands for accented syllables in `utqueantverses` (section 4.2) | `\bfseries` |
+| `preparatory-style` **[P]** | font commands for preparatory syllables in `utqueantverses` (section 4.2) | `\itshape` |
+| `verse-font` **[P]** | base text font for `utqueantverses`; empty inherits `lyric-font` (section 4.2) | empty |
+| `verse-skip` **[P]** | vertical skip between verses in `utqueantverses` (section 4.2) | `3pt plus 1pt minus 1pt` |
+| `verse-indent` **[P]** | hanging indentation of continuation lines in `utqueantverses` (section 4.2) | `1.5em` |
 
-They can be given to the package, to `\utqueantsetup`, to `\utqueantscore` or to one environment. The most local one wins.
+They can be given to the package, to `\utqueantsetup`, to `\utqueantscore` or to one environment. The most local one wins. `utqueantverses` also accepts its own keys (`tone`, `tone-options`, `start`, `numbers`) together with the verse settings above and `sign-font` (section 4.2).
 
 ### 2.5 Alternative text
 
@@ -672,6 +684,46 @@ UtQueant reads the font directly. It does not load `gregoriosyms`, which defines
 - The costs are in section 5. Copied text and the alternative text have the whole text once.
 
 **JSON report:** a repeated note has the same `id` on every line, and `repeated` with the value `true` on each line after the first. The syllables under it have it too, and `text` with the words of their line. The model has the note and its text once. The figure of `breve-wide` has the role `note`, but is a `polygon` with its corners in `points` and those of its opening in `hole`. That of `breve-wide-filled` has the same `points` and no `hole`.
+
+### 4.2 Psalm tones and pointed verses
+
+**[P]** All new command names, key names, styles and default measures in this section are provisional until confirmed by the maintainer (level 2 of the [psalmody design](proposals/psalmody.md)).
+
+**Defining and engraving a psalm tone.**
+
+- **[P]** `\utqueantdefinetone{name}{body}` stores `body` (ordinary `utqueant` commands, including blank lines) globally under `name`, without executing it until the tone is engraved. It works in the preamble and in the document body. Leading and trailing spaces in `name` are trimmed; an empty or whitespace-only `name`, or a `name` that already exists, is an error.
+- **[P]** `\utqueanttone[score-options]{name}` engraves the stored tone inside a `utqueant` environment with `[score-options]`. Every setting of section 2.4 works (`recite-note`, `accent-signs`, `additional-notes`, `additional-size`, `part-names`, `music-font`, `staff-size`, `alt`, `artifact`, `geometry`, `render=false`...). The same tone can be engraved several times in one document with different widths, fonts or settings. An empty or unknown `name` is an error.
+- A tone defined without note lyrics automatically draws its `function=additional` notes in parentheses under `additional-notes=auto` (section 2.3). A tone may also include verse 1 lyrics if desired.
+
+**Pointed verses (`utqueantverses`).**
+
+```latex
+\begin{utqueantverses}[tone=mode-1g, tone-options={accent-signs=true, additional-size=small}]
+  \psalmverse{Dixit Dóminus \acc{Dó}mino \acc{me}o: \mediant\ Sede a \prep{de}\acc{xtris} \acc{me}is.}
+  \psalmverse[number={}]{Glória Patri, et \acc{Fí}lio, \mediant\ et Spirí\prep{tu}i \acc{Sanc}to.}
+\end{utqueantverses}
+```
+
+- **[P]** Environment options (also accepting `accent-style`, `preparatory-style`, `verse-font`, `verse-skip`, `verse-indent` and `sign-font` from section 2.4):
+
+  | Key | Effect | Default |
+  |---|---|---|
+  | `tone` | optional name of a defined tone; when non-empty, engraves `\utqueanttone[<tone-options>]{<name>}` before the verses. An unknown name is an error | empty |
+  | `tone-options` | score settings forwarded to `\utqueanttone` when `tone=` is given | empty |
+  | `start` | starting verse number, a whole number from 1; anything else is an error | `1` |
+  | `numbers` | `true` or `false`: whether verses are numbered automatically | `true` |
+
+- **[P]** Commands inside `utqueantverses` (short names exist only inside the environment and restore any prior meaning on exit; global LaTeX commands such as `\verse` and `\v` are never redefined; using the long commands outside `utqueantverses` is an error):
+  - `\utqueantverse[number=<text>]{<verse>}` (short: `\psalmverse`): typesets one verse as a real LaTeX paragraph with hanging indentation (`verse-indent`, evaluated in the active verse font, preserved also inside list environments such as `quote` and `itemize`), separated from neighbouring verses by `verse-skip`.
+    - Without `number=`: when `numbers=true`, prints `<n>.` followed by a non-breaking space and increments the automatic counter; when `numbers=false`, prints no number.
+    - With `number={}` (empty or whitespace-only): prints no number and does not increment the automatic counter (for *Gloria Patri* or unnumbered verses).
+    - With non-empty `number=<label>`: trims outer spaces, prints `<label>` as given (without appending a full stop) followed by a non-breaking space, and does not alter the automatic counter.
+  - `\utqueantaccent{<text>}` (short: `\acc`): typesets `<text>` in a group with `accent-style` (default `\bfseries`).
+  - `\utqueantprep{<text>}` (short: `\prep`): typesets `<text>` in a group with `preparatory-style` (default `\itshape`).
+  - `\utqueantflex` (short: `\flex`): prints `\utqueantsign{dagger}` (`†`, respecting `sign-font` and copying as `†`).
+  - `\utqueantmediant` (short: `\mediant`): prints `\utqueantsign{star}` (`*`, respecting `sign-font` and copying as `*`).
+- **[P]** `verse-font` defaults to empty, in which case `utqueantverses` inherits the current `lyric-font` so the verses match the score's lyrics. Setting `verse-font` affects only the verses and not a tone engraved by `tone=`.
+- **[P]** Verses are ordinary LaTeX paragraphs: they break across lines and pages, work in `article`, `memoir`, `multicols`, `minipage`, list environments (`quote`, `itemize`, `enumerate`) and tagged documents (`\DocumentMetadata{tagging=on}`), where the tone score is a `Figure` with its alternative text and the verses stay real text paragraphs. Nesting `utqueantverses` inside `utqueant` or inside another `utqueantverses` is an error.
 
 ## 5. Spacing and breaking
 
@@ -1024,7 +1076,7 @@ Tablature, percussion, chord diagrams, part extraction, MIDI, MusicXML and MEI, 
 
 ## 11. What works today
 
-**Engraved:** one free-rhythm voice on one staff, with its clef and key signature and their changes, neumatic groups with their slurs, phrasing slurs over long melismas, the *quilisma*, all chant divisions, `single`, `double` and `final` bars, repeat bars, marks on bars, texts of the lyrics under bars, liturgical signs from the Gregorio fonts, several stanzas, vowel centring, hyphens, reciting notes with their four signs and with texts over several lines, the space between the parts of a psalm tone, additional notes in parentheses (normal or small), accent signs and curly braces over accented groups, optional names of the parts of a psalm tone, justification, global line breaking and line breaks chosen by the user. Every score has an alternative text for screen readers (section 2.5).
+**Engraved:** one free-rhythm voice on one staff, with its clef and key signature and their changes, neumatic groups with their slurs, phrasing slurs over long melismas, the *quilisma*, all chant divisions, `single`, `double` and `final` bars, repeat bars, marks on bars, texts of the lyrics under bars, liturgical signs from the Gregorio fonts, several stanzas, vowel centring, hyphens, reciting notes with their four signs and with texts over several lines, the space between the parts of a psalm tone, additional notes in parentheses (normal or small), accent signs and curly braces over accented groups, optional names of the parts of a psalm tone, reusable psalm tones (`\utqueantdefinetone`, `\utqueanttone`) and pointed psalm verses (`utqueantverses`), justification, global line breaking and line breaks chosen by the user. Every score has an alternative text for screen readers (section 2.5).
 
 **GABC files:** converted with `utqueant check` and `utqueant convert` (section 2.1), or included directly with `\utqueantscore` (section 6). The result has the elements of section 6.1.
 
@@ -1036,7 +1088,7 @@ Tablature, percussion, chord diagrams, part extraction, MIDI, MusicXML and MEI, 
 - volta brackets, *segno* and *coda*;
 - `bar-text-offset=flexible`, elisions with `~`, melisma extenders and *custos* (phase 2b);
 - slurs between syllables, liquescence and special note shapes other than the *quilisma*;
-- in psalm tones (phase 2b), formulas with verses (level 2 of the approved [design](proposals/psalmody.md));
+- in psalm tones, automatic syllable placement (level 3 of the [design](proposals/psalmody.md), planned after version 1.0);
 - a rare case at the end of a line: a wide mark or text on an earlier bar can decide the width of a line that ends with several bars. The last bar then goes to the margin, further from the signs before it than the 1.0 of section 3.3;
 - the font's own division of ligatures: only the estimate is implemented;
 - `span` is accepted but makes no difference yet, because only one staff is engraved. `affinity` matters only for a `repeat-both` at a line break, and `ink-center` only for repeat bars.

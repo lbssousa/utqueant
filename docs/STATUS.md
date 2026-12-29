@@ -1,6 +1,6 @@
 # Project status and handover
 
-> **Updated:** 2026-12-29, after confirming part 3 of phase 2b (A67). Update this file at the end of every step, and before stopping for any reason.
+> **Updated:** 2026-12-29, after part 4 of phase 2b. Update this file at the end of every step, and before stopping for any reason.
 > It lets another session, with any AI tool, continue the work. The [specification](SPECIFICATION.md) has the rules and decisions; this file only says where the work stands.
 
 ## How to resume
@@ -52,7 +52,8 @@
 | `0ada88f` | Refined vertical proportions of `breve-wide` and `breve-wide-filled` (`0.56` body, `0.12` stroke, full `breve` end bars) |
 | `81473bf` | Confirm the proportions of `breve-wide` and `breve-wide-filled` (A66); no change of code |
 | `adebe0f` | Additional notes in parentheses, accent signs and braces, and part names (part 3 of phase 2b) |
-| the commit after it | Confirm the names, measures and rules of part 3 of phase 2b (A67); no change of code |
+| `a05538c` | Confirm the names, measures and rules of part 3 of phase 2b (A67); no change of code |
+| the commit after it | Reusable psalm tones and pointed verses (part 4 of phase 2b) |
 
 ## Review notes
 
@@ -94,6 +95,8 @@ The refinement of the vertical proportions of `breve-wide` and `breve-wide-fille
 
 Part 3 of phase 2b (additional notes in parentheses, optional smaller size, accent signs and curly braces for accented groups, and optional names of the parts) was approved in its second review round. The three findings (two important — part names not clearing the accent/brace band across the line, and parenthesized wide reciting breves before bars intruding into `recite_pad`; and one minor — an outdated status sentence in `docs/proposals/psalmody.md`) were accepted and resolved; none was withdrawn or disputed. The suite passed with Nix, and the reviewer checked additional edge cases and rendered PNGs in Bravura and Leland. Not run: the container. Not checked: a printed edition. The proof is in `build/review/b3/psalm-signs-1.png` and `build/review/b3/psalm-signs-2.png`.
 
+Part 4 of phase 2b (reusable psalm tones with `\utqueantdefinetone`/`\utqueanttone` and pointed verses in `utqueantverses`, Level 2 of `docs/proposals/psalmody.md`) was approved in its second review round. The three findings (two important — hanging indentation lost inside LaTeX list environments such as `quote`/`itemize` due to `\hangindent` + `\parshape`, and corpus piece 18 failing on repeated inclusion due to an unguarded global tone definition; and one minor — whitespace-only `number={   }` printing spaces) were accepted and resolved; none was withdrawn or disputed. The suite passed with Nix across untagged, hidden (without `greextra`), `memoir`, and tagged PDF variants (zero `tagpdf` warnings), and the reviewer verified additional edge cases (`beamer`, `multicols`, direct `\item`, custom labels, `microtype` + `gregoriotex`) and rendered PNGs. Not run: the container, and `babel` `french`/`ngerman` (not installed in Nix). Not checked: a printed edition. The proof is in `build/review/b4/psalm-formula-1.png` and `build/review/b4/psalm-formula-2.png`.
+
 ## Phase 1 is complete
 
 Every point of its criterion in the [plan](PLAN.md) has a test in the suite; four-line staves left the criterion (A44).
@@ -120,8 +123,9 @@ The maintainer approved this division on 2026-12-29, and the names `part`, `func
    - The maintainer confirmed the names and the rules of parts 1 and 2 on 2026-12-29 (A65), and the `musixlit`-based vertical proportions (`0.56` body, `0.12` stroke, full `breve` end bars) on 2026-12-29 (A66).
    - The sign in organ scores stays open for phase 4b.
 3. Additional notes (epenthesis) in parentheses, optionally smaller; accent signs over a note, or over a brace for a group; optional names of the parts. **Done** (A67; section 4.1 of the [design](proposals/psalmody.md)).
-4. Formula with verses: the tone once, then the other verses as text. **In progress.**
-5. *Custos*, elisions with `~`, melisma extenders.
+4. Formula with verses: the tone once, then the other verses as text. **Done** (Level 2 of the [design](proposals/psalmody.md)).
+   - Provisional names, styles and defaults still **[P]** awaiting confirmation of `build/review/b4/psalm-formula-1.png` and `build/review/b4/psalm-formula-2.png`: `\utqueantdefinetone`, `\utqueanttone`, `utqueantverses`, `\utqueantverse`/`\psalmverse`, `\utqueantaccent`/`\acc`, `\utqueantprep`/`\prep`, `\utqueantflex`/`\flex`, `\utqueantmediant`/`\mediant`, and options `tone`, `tone-options`, `start`, `numbers`, `accent-style`, `preparatory-style`, `verse-font`, `verse-skip` (`3pt plus 1pt minus 1pt`), `verse-indent` (`1.5em`).
+5. *Custos*, elisions with `~`, melisma extenders. **Next.**
 6. GABC: *Ps.* under a bar and other texts after a line break (A57, A61).
 
 **Still [P] until check V5:** the minimums between parts (3.2 and 2.5) and the costs of breaks, including inside a recited text.

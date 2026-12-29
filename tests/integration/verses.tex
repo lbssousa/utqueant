@@ -1,0 +1,176 @@
+% Psalm tone definition, reuse, and pointed verses (utqueantverses).
+% Optional caller flags: \def\tagged{} for a tagged document, \def\usememoir{} for memoir.
+\ifdefined\tagged
+  \DocumentMetadata{tagging=on,lang=en,uncompress}
+\fi
+\ifdefined\usememoir
+  \documentclass[11pt,a4paper]{memoir}
+\else
+  \documentclass[11pt,a4paper]{article}
+\fi
+\pdfvariable compresslevel=0 \pdfvariable objcompresslevel=0
+\usepackage[margin=25mm]{geometry}
+\usepackage{fontspec}\setmainfont{EB Garamond}
+\usepackage{multicol}
+\usepackage[geometry]{utqueant}
+
+% Defined in the preamble, with blank lines inside the body.
+\utqueantdefinetone{formula}{
+  \key{-1}
+  \psalmpart{intonation} \utqueantnote{f'} \utqueantnote{g'}
+  \psalmpart{tenor}      \utqueantnote[role=recite]{a'}
+  \psalmpart{flex}       \utqueantnote[function=accent]{a'} \utqueantnote{g'}
+  \syl{†}{minima}
+
+  \psalmpart{tenor}      \utqueantnote[role=recite]{a'}
+  \psalmpart{mediant}    \utqueantnote[function=accent, accent-group=med]{bes'}
+                         \utqueantnote[function=additional, accent-group=med]{a'}
+                         \utqueantnote{a'}
+                         \utqueantnote[function=accent]{g'}
+                         \utqueantnote{a'}
+  \syl{*}{minor}
+
+  \psalmpart{tenor}      \utqueantnote[role=recite]{a'}
+  \psalmpart{final}      \utqueantnote[function=preparatory]{g'}
+                         \utqueantnote[function=accent, accent-group=fin]{a'}
+                         \utqueantnote[function=additional, accent-group=fin]{g'}
+                         \utqueantnote{g'}
+                         \utqueantnote[function=accent]{f'}
+                         \utqueantnote{g'}
+  \scorebar{finalis}
+}
+
+% Outer spaces in the name are trimmed consistently.
+\utqueantdefinetone{  simple-tone  }{
+  \psalmpart{tenor}   \utqueantnote[role=recite]{a'}
+  \psalmpart{mediant} \utqueantnote[function=accent]{g'} \utqueantnote{a'}
+  \syl{*}{minor}
+  \psalmpart{tenor}   \utqueantnote[role=recite]{a'}
+  \psalmpart{final}   \utqueantnote[function=accent]{g'} \utqueantnote{f'}
+  \scorebar{finalis}
+}
+
+\begin{document}
+% Pre-existing user macros must be restored when utqueantverses ends.
+\newcommand\psalmverse{kept}
+\newcommand\acc{kept}
+\newcommand\prep{kept}
+\newcommand\flex{kept}
+\newcommand\mediant{kept}
+\let\origverse\verse
+\let\origv\v
+
+% 1. Same tone engraved twice at different widths, fonts and staff sizes.
+\utqueanttone[accent-signs=true, alt={Formula tone full width}]{formula}
+\noindent\begin{minipage}{90mm}
+  \utqueanttone[music-font=Leland, staff-size=14pt, additional-size=small, alt={Formula tone narrow}]{formula}
+\end{minipage}
+
+% 2. Formula with numbered pointed verses, unnumbered Gloria Patri, custom labels,
+%    flex/mediant signs, and multi-line hanging indent.
+\begin{utqueantverses}[
+  tone=formula,
+  tone-options={accent-signs=true, additional-size=small, recite-note=breve-wide, alt={Formula with verses}},
+]
+  \psalmverse{Dixit Dóminus \acc{Dó}mino \acc{me}o: \mediant\ Sede a \prep{de}\acc{xtris} \acc{me}is.}
+  \psalmverse{Donec ponam inimícos \acc{tu}os in terra vivéntium et in consílio justórum \flex\ scabéllum \acc{pe}dum tu\acc{ó}rum: \mediant\ virgam virtútis tuæ emíttet Dóminus ex Sion domináre in médio \prep{in}i\acc{mí}corum tu\acc{ó}rum.}
+  \psalmverse[number={}]{Glória Patri, et \acc{Fí}lio, \mediant\ et Spirí\prep{tu}i \acc{Sanc}to.}
+  \psalmverse[number={   }]{Whitespace number label \acc{tri}mmed.}
+  \psalmverse[number={ 10 }]{Sicut erat in princípio, et \acc{sem}per, \mediant\ et in sǽcula sæcu\prep{ló}rum. \acc{A}men.}
+  \psalmverse{Tecum princípium in die virtútis \acc{tu}æ \flex\ in splendóribus \acc{sanc}tórum: \mediant\ ex útero ante lucíferum \prep{gé}nu\acc{i} te.}
+  \psalmverse[number={\utqueantsign{versicle}.}]{Cantáte \acc{cán}ticum \v{c}árum \mediant\ et \prep{lau}dáte eum.}
+\end{utqueantverses}
+
+\newpage
+% 3. Local sign-font=text override on utqueantverses.
+\begin{utqueantverses}[sign-font=text]
+  \psalmverse{Textsign flex \flex\ and \acc{me}diant \mediant\ \prep{fi}nal.}
+\end{utqueantverses}
+
+% 4. Verse 1 under music, followed by verses starting at 2.
+\begin{utqueant}[alt={Verse one under music}]
+  \psalmpart{tenor}   \syl[role=recite]{Dixit Dóminus}{a'}
+  \psalmpart{mediant} \syl[function=accent]{me-}{g'} \syl{o:}{a'} \syl{*}{minor}
+  \psalmpart{tenor}   \syl[role=recite]{Sede a dextris}{a'}
+  \psalmpart{final}   \syl[function=accent]{me-}{g'} \syl{is.}{f'} \scorebar{finalis}
+\end{utqueant}
+\begin{utqueantverses}[start=2]
+  \psalmverse{Second \acc{ver}se after music \mediant\ \prep{en}ding.}
+  \psalmverse{Third \acc{ver}se after music \mediant\ \prep{en}ding.}
+\end{utqueantverses}
+
+% 5. numbers=false, custom styles, explicit verse-indent=24pt, verse-skip=12pt, verse-font=\footnotesize.
+\begin{utqueantverses}[
+  numbers=false,
+  accent-style=\bfseries\itshape,
+  preparatory-style=\bfseries,
+  verse-indent=24pt,
+  verse-skip=12pt,
+  verse-font=\footnotesize,
+]
+  \psalmverse{Unnumbered custom verse long enough to wrap onto a second line so that the twenty-four point hanging indent is measured directly in the PDF with \acc{bol}ditalic and \prep{bol}dprep.}
+  \psalmverse{Second unnumbered custom verse for skip check.}
+\end{utqueantverses}
+
+% 6. Document-wide defaults via \utqueantsetup (including inheriting lyric-font).
+\begingroup
+\utqueantsetup{
+  lyric-font=\small,
+  accent-style=\itshape,
+  preparatory-style=\bfseries,
+  verse-indent=18pt,
+  verse-skip=8pt,
+}
+\begin{utqueantverses}
+  \utqueantverse{Setup inherited verse long enough to wrap onto a second line so that the eighteen point hanging indent and small lyric font are measured with \utqueantaccent{ita}lic and \utqueantprep{bol}d \utqueantflex\ and \utqueantmediant.}
+\end{utqueantverses}
+\endgroup
+
+\newpage
+% 7. Composability: minipage and multicols.
+\noindent\begin{minipage}{80mm}
+  \begin{utqueantverses}[tone=simple-tone, tone-options={alt={Tone in minipage}}]
+    \psalmverse{Minipage \acc{ver}se one \mediant\ \prep{in} side.}
+    \psalmverse{Minipage \acc{ver}se two \mediant\ \prep{in} side.}
+  \end{utqueantverses}
+\end{minipage}
+
+\begin{multicols}{2}
+  \begin{utqueantverses}[tone=simple-tone, tone-options={alt={Tone in multicols}}]
+    \psalmverse{First column \acc{ver}se one \flex\ with \mediant\ \prep{se}cond half.}
+    \psalmverse{First column \acc{ver}se two \mediant\ \prep{an}other half.}
+    \psalmverse{Second column \acc{ver}se three \mediant\ \prep{cl}osing half.}
+    \psalmverse{Second column \acc{ver}se four \mediant\ \prep{fi}nal half.}
+  \end{utqueantverses}
+\end{multicols}
+
+% 8. List environments (quote, quotation, itemize): hanging indent must survive \parshape.
+\begin{quote}
+  \begin{utqueantverses}
+    \psalmverse{Quoted wrapped verse long enough to continue onto a second line so that hanging indent inside quote is measured directly in the PDF with \acc{ac}cent.}
+  \end{utqueantverses}
+\end{quote}
+\begin{quotation}
+  \begin{utqueantverses}
+    \psalmverse{Quotation wrapped verse long enough to continue onto a second line so that hanging indent inside quotation is measured directly in the PDF with \acc{ac}cent.}
+  \end{utqueantverses}
+\end{quotation}
+\begin{itemize}
+  \item Item intro.
+  \begin{utqueantverses}
+    \psalmverse{Itemized wrapped verse long enough to continue onto a second line so that hanging indent inside itemize is measured directly in the PDF with \acc{ac}cent.}
+  \end{utqueantverses}
+\end{itemize}
+
+\newpage
+% 9. Corpus piece 18 included twice in one document with different music fonts.
+\utqueantscore[music-font=Bravura]{corpus/18-psalm-formula.utq.tex}
+\utqueantscore[music-font=Leland]{corpus/18-psalm-formula.utq.tex}
+
+% Verify all short names and standard LaTeX commands are restored/untouched.
+\newcommand\kept{kept}
+\newcommand\unchanged[1]{\ifx#1\kept\else\errmessage{short name \string#1 leaked}\fi}
+\unchanged\psalmverse \unchanged\acc \unchanged\prep \unchanged\flex \unchanged\mediant
+\ifx\verse\origverse\else\errmessage{\string\verse\space was clobbered}\fi
+\ifx\v\origv\else\errmessage{\string\v\space was clobbered}\fi
+\end{document}
