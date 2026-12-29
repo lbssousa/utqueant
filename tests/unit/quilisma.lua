@@ -1,6 +1,7 @@
 -- The quilisma. Run by run.lua, which gives the helpers.
 local T, font = ...
 local model = require("utqueant.model")
+local pitch = require("utqueant.pitch")
 local layout = require("utqueant.layout")
 local slur = require("utqueant.slur")
 local alternative = require("utqueant.alternative")
@@ -22,6 +23,72 @@ do
   for _, op in ipairs(ops) do if op.role == "note" then notes[#notes + 1] = op end end
   T.equal(notes[1].op .. " " .. notes[1].shape .. " " .. notes[1].id .. " " .. notes[1].neume, "polygon quilisma a p", "the object of a quilisma")
   T.equal(notes[2].op .. " " .. tostring(notes[2].shape), "glyph nil", "the object of an ordinary note")
+end
+
+-- The short form in \syl: the letter w after a note (decision A56)
+do
+  local function shapes(text)
+    local notes, message = pitch.parse_list(text)
+    if not notes then return message end
+    local out = {}
+    for i, note in ipairs(notes) do
+      local p = note.pitches[1]
+      out[i] = p.step .. ":" .. p.alter .. (note.shape and "q" or "") .. (note.group or "")
+    end
+    return table.concat(out, " ")
+  end
+  T.equal(shapes("g' a'w b'"), "32:0 33:0q 34:0", "a quilisma between two notes")
+  T.equal(shapes("besw fis''w as,w"), "27:-1q 38:1q 19:-1q", "with accidentals and octaves")
+  T.equal(shapes("g'w/a'w b' / c''w"), "32:0q1 33:0q2 34:02 35:0q3", "with separators")
+  for text, message in pairs {
+    ["w"] = "cannot read the note 'w'", ["g' w"] = "cannot read the note 'w'", ["g'ww"] = "cannot read the note 'g'ww'",
+    ["gw'"] = "cannot read the note 'gw''", ["wg'"] = "cannot read the note 'wg''", ["h'w"] = "cannot read the note 'h'w'",
+    ["g'W"] = "cannot read", ["g'w."] = "cannot read", ["g'w4w"] = "cannot read", ["g'3w"] = "cannot read the duration",
+    ["<g'w b'>"] = "cannot read the pitch 'g'w' in '<g'w b'>'",
+  } do
+    T.check(shapes(text):find(message, 1, true), ("'%s' must be rejected: %s"):format(text, shapes(text)))
+  end
+  for _, text in ipairs { "g'w", "bes'w", "g'w4", "g'4w" } do T.check(not pitch.parse(text), text .. " is only for \\syl") end
+
+  local json = require("utqueant.json")
+  -- the model and the engraved lines, with the automatic names, as text
+  local function result(key, build)
+    local score = model.new()
+    score:set_key(key)
+    build(score)
+    T.check(score:finish(), "short form: " .. tostring(score.errors[1] and score.errors[1].message))
+    return json.encode { model = score:describe(), systems = layout.score(score, { width = 60, font = font }) }
+  end
+  local linked = { { "g'" }, { "bes'", true }, { "b'", true }, { "a'", true, 2 }, { "fis'", false, 2 } }
+  for key = -2, 2 do
+    local short = result(key, function(score) score:add_shorthand { notes = "g' bes'w b'w / a'w fis'", text = T.text(1) } end)
+    local long = result(key, function(score)
+      local neumes = { score:add_neume(), score:add_neume() }
+      local first, last
+      for _, note in ipairs(linked) do
+        last = score:add_note { text = note[1], shape = note[2] and "quilisma" or nil, group = neumes[note[3] or 1] }
+        first = first or last
+      end
+      score:add_syllable { note = first.id, last = last.id, text = T.text(1) }
+    end)
+    T.check(short == long, "short and linked forms agree with key " .. key)
+    T.check(short:find('"quilisma"', 1, true), "the short form gives quilismas")
+  end
+
+  local function fails(message, notes, role, mode)
+    local score = model.new { mode = mode }
+    score:add_shorthand { notes = notes, role = role, text = T.text(1), origin = "line 7" }
+    local first = score.errors[1] or {}
+    T.equal(first.message, message, "short form: " .. notes)
+    T.equal(first.origin, "line 7", "short form, the place of the error: " .. notes)
+  end
+  local function refused(what, written) return ("%s cannot have shape=quilisma, written with the letter w in '%s'"):format(what, written) end
+  fails(refused("a reciting note", "a'w"), "a'w", "recite")
+  fails(refused("a rest", "rw"), "g' rw")
+  fails(refused("a chord", "<g' b'>w"), "<g' b'>w")
+  for _, text in ipairs { "g'w", "g'4w", "g'w4", "g'w4." } do fails(refused("a note with mode=measured", text), text, nil, "measured") end
+  fails(refused("a note with mode=measured", "a'w"), "g'4 a'w", nil, "measured")
+  fails("notes have no duration when mode=free; remove the number or use mode=measured", "g'4w")
 end
 
 -- Random melodies: the zigzag has the distances of any other note, at every width

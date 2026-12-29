@@ -1,6 +1,6 @@
 # Project status and handover
 
-> **Updated:** 2026-12-28, at the end of phase 2a. Update this file at the end of every step, and before stopping for any reason.
+> **Updated:** 2026-12-29, after phase 2a, with the short form of the *quilisma*. Update this file at the end of every step, and before stopping for any reason.
 > It lets another session, with any AI tool, continue the work. The [specification](SPECIFICATION.md) has the rules and decisions; this file only says where the work stands.
 
 ## How to resume
@@ -42,7 +42,8 @@
 | `42ccb4e` | Versicle signs after a line break, and the cost of a break at an invisible bar with a text (A51, A52) |
 | `5e6eab5` | The commands `check` and `convert` (A53; part 3 of phase 2a) |
 | `beee143` | GABC files read directly by `\utqueantscore` (part 4 of phase 2a) |
-| the commit after it | *Quilisma* as a zigzag sign (A54; part 5 of phase 2a) |
+| `be302a9` | *Quilisma* as a zigzag sign (A54; part 5 of phase 2a) |
+| the commit after it | Short form of the *quilisma* in `\syl` (A56); section 2.1 confirmed (A55) |
 
 ## Review notes
 
@@ -70,19 +71,21 @@ Part 4 of phase 2a, direct inclusion, was approved in its second review round. B
 
 Part 5 of phase 2a, the *quilisma*, was approved in its second review round. The only finding, a gap in the documentation, was accepted and resolved. The reviewer also checked the drawing with the last stroke going up, which the maintainer asked for after the first round. No slur touches the sign, and scores without one are engraved as before. The suite passed in the container. Not checked: the sign on paper; its measures do not come from the model edition.
 
+The short form of the *quilisma* (A56) was approved in its first review round. The only finding, an outdated comment in corpus piece 14, was corrected by the coordinator. The reviewer compared both forms in the PDF, with other keys, a narrow column and Leland: the pages are identical. The suite passed with Nix on a new computer. Not run: the container.
+
 ## Phase 1 is complete
 
 Every point of its criterion in the [plan](PLAN.md) has a test in the suite; four-line staves left the criterion (A44).
 
 ## Phase 2a is complete
 
-Its criterion in the [plan](PLAN.md) is met: both ways of using GABC are equivalent, and no event is lost without a warning. The decisions are A45 to A54 in the specification.
+Its criterion in the [plan](PLAN.md) is met: both ways of using GABC are equivalent, and no event is lost without a warning. The decisions are A45 to A54 in the specification, and A55 to A57 came after it.
 
 **Waiting for the maintainer:**
 
-1. **The new [P] rules** of sections 2.1, 2.2, 2.3, 2.4, 5, 6 and 6.1. The plan is to go through them together, grouped by subject, with images for the visual ones.
-2. **The short form of the *quilisma*** in `\syl`; nothing is implemented. Recommended: `\syl{a}{g' a'w b'}`, with the letter that GABC uses. The others were `a'\quilisma`, which is long, and `~a'`, which clashes with the plans for elisions.
-3. ***Ps.* under a bar**, as in `<i>Ps.</i>(::)`: should it go to the next note when the line ends at that bar? Perhaps for phase 2b.
+1. **The new [P] rules** of sections 2.2, 2.3, 2.4, 5, 6 and 6.1, and the older ones of the other sections. They are confirmed in groups by subject, with images for the visual ones. Section 2.1 is confirmed (A55). Next: commands and notes (2.2 and 2.3); then bars and signs, lyrics and spacing, and GABC.
+
+Decided on 2026-12-29: the short form of the *quilisma* is `\syl{a}{g' a'w b'}` (A56), and *Ps.* under a bar at the end of a line waits for phase 2b (A57).
 
 ## Remote repository
 
@@ -91,12 +94,12 @@ Created on 2026-12-27 at the maintainer's request, before the end of phase 1: <h
 
 ## Moving to another computer
 
-The work moves again after phase 2a. The repository is cloned from the remote. The files that are not in it, listed at the end, are in an archive with instructions in Portuguese, in a folder `utqueant-transfer` that the maintainer copies by hand. On a computer without Nix the suite runs in the container, as the README explains.
+The work moved again after phase 2a, on 2026-12-29. For another move, the repository is cloned from the remote. The files that are not in it, listed at the end, are in an archive with instructions in Portuguese, in a folder `utqueant-transfer` that the maintainer copies by hand. On a computer without Nix the suite runs in the container, as the README explains.
 
 ## Queue
 
 1. The points that wait for the maintainer, above.
-2. **Phase 2b:** psalmody, as [designed](proposals/psalmody.md); *custos*, elisions, melisma extenders.
+2. **Phase 2b:** psalmody, as [designed](proposals/psalmody.md), with the question of *Ps.* under a bar (A57); *custos*, elisions, melisma extenders.
 3. Later phases are in the specification, section 7. The maintainer added phase 6, after version 1.0, on 2026-12-27: the chant in square notation, by a real integration with GregorioTeX, above organ staves in modern notation.
 
 ## Known limits, not scheduled

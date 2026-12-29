@@ -67,4 +67,18 @@
 \end{utqueant}
 % a final hyphen after a box, and a hyphen that is the whole text
 \begin{utqueant}\syl{\mbox{-}-}{g'}\syl{\mbox{*}-}{g'}\syl{\mbox{[}-}{g'}\syl{a-}{g'}\syl{a}{g'}\syl{-}{g'}\end{utqueant}
+% the quilisma, by both ways and with the long name of \syl, engraved and only read
+\newcommand\shortquilisma{\syl{a-}{g' a'w b'}\syl{a-}{a' bes'w / b'w fis'w/f'}\syl{a}{c'''w}}
+\newcommand\longquilisma{\utqueantsyl{a-}{g' a'w b'}\utqueantsyl{a-}{a' bes'w / b'w fis'w/f'}\utqueantsyl{a}{c'''w}}
+\newcommand\Q[2][]{\utqueantnote[shape=quilisma, #1]{#2}}
+\newcommand\linkedquilisma{\utqueantnote[id=a]{g'}\Q{a'}\utqueantnote[id=b]{b'}%
+  \utqueantnote[id=c, neume=x]{a'}\Q[neume=x]{bes'}\Q[neume=y]{b'}\Q[neume=y]{fis'}\utqueantnote[id=d, neume=z]{f'}\Q[id=e]{c'''}%
+  \utqueantsyllable[note=a, last=b]{a-}\utqueantsyllable[note=c, last=d]{a-}\utqueantsyllable[note=e]{a}}
+\newcommand\three[2]{\begin{utqueant}[#1]\key{#2}\shortquilisma\end{utqueant}
+  \begin{utqueant}[#1]\key{#2}\longquilisma\end{utqueant}
+  \begin{utqueant}[#1]\key{#2}\linkedquilisma\end{utqueant}}
+\three{}{0}
+\three{}{-1}
+\three{}{2}
+\three{render=false}{-1}
 \end{document}

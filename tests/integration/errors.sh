@@ -37,6 +37,11 @@ expect shaperest "a rest cannot have shape=quilisma" "$(env "\\utqueantnote[shap
 expect shapechord "a chord cannot have shape=quilisma" "$(env "\\utqueantnote[shape=quilisma]{<g' b'>}")"
 expect shapemeasured "a note with mode=measured cannot have shape=quilisma" "$(env "\\utqueantnote[shape=quilisma]{g'4}" '[mode=measured]')"
 expect shapesyl "utqueant/syl/shape' is unknown" "$(env "\\syl[shape=quilisma]{a}{g'}")"
+expect sylrecite "a reciting note cannot have shape=quilisma, written with the letter w in 'a'w' ($root/build/error-sylrecite.tex:3)" "$(env "\\syl[role=recite]{a}{g' a'w}" '[render=false]')"
+expect sylrest "a rest cannot have shape=quilisma, written with the letter w in 'rw' ($root/build/error-sylrest.tex:3)" "$(env "\\syl{a}{g' rw}" '[render=false]')"
+expect sylchord "a chord cannot have shape=quilisma, written with the letter w in '<g' b'>w' ($root/build/error-sylchord.tex:3)" "$(env "\\utqueantsyl{a}{<g' b'>w}" '[render=false]')"
+expect sylmeasured "a note with mode=measured cannot have shape=quilisma, written with the letter w in 'g'4w' ($root/build/error-sylmeasured.tex:3)" "$(env "\\syl{a}{g'4w}" '[render=false,mode=measured]')"
+expect notew "cannot read the note 'g'w'" "$(env "\\utqueantnote{g'w}")"
 expect stray "text outside the UtQueant commands" "$(env "\\syl{a}{g'} oops")"
 expect bar "unknown bar type 'minim'" "$(env "\\syl{a}{g'}\\scorebar{minim}")"
 expect stanza "points to stanza 3" "$(env "\\utqueantnote[id=n]{g'}\\utqueantsyllable[note=n]{a}\\utqueantbar[id=b]{maior}\\utqueantsyllable[bar=b,stanza=3]{*}")"
@@ -84,6 +89,7 @@ expect barrole "role= is for notes, not for the bar 'maior'" "$(env "\\syl{a}{g'
 expect sylid "names a bar, and 'g'' is not a bar type" "$(env "\\syl[id=x]{a}{g'}")"
 expect syltype "and 'minma' is not a bar type" "$(env "\\syl{a}{g'}\\syl{†}{minma}")"
 expect newbarnotes "cannot be called 'fis', because that can be read as notes" '\utqueantnewbar{fis}{base=maior}'
+expect newbarquilisma "cannot be called 'aw', because that can be read as notes" '\utqueantnewbar{aw}{base=maior}'
 expect chord "chords are not supported yet" "$(env "\\syl{a}{<g' a'>}")"
 expect nonote "the syllable needs note=" "$(env "\\utqueantnote{g'}\\utqueantsyllable{a}")"
 expect nobar "the mark needs bar=" "$(env "\\syl{a}{g'}\\scorebar{maior}\\utqueantmark{x}")"
@@ -160,5 +166,5 @@ expect sourceoutside "only works inside" '\utqueantsource{a.gabc}'
 expect sourcename "there is no bar with the identifier 'x' (\\a%b#c  d.gabc:1:2, in " "$(env "\\utqueantsource{\\\\a\\%b\\#c \\ d.gabc}\\syl{a}{g'}\\utqueantmark[bar=x,origin=1:2]{a}")"
 expect sourceat "(a@b_c:d.gabc:1:2, in " "\\makeatletter$(env "\\utqueantsource{a\\@b_c\\:d.gabc}\\syl{a}{g'}\\utqueantmark[bar=x,origin=1:2]{a}")"
 warns originnosource "" "$(env "\\utqueantnote[id=n,origin=5:10]{g'}\\utqueantsource[format=1,sha256=0]{no such file.gabc}")"
-[ "$failures" = 0 ] && echo "errors: 95 errors and 26 warnings, 0 failures"
+[ "$failures" = 0 ] && echo "errors: 101 errors and 26 warnings, 0 failures"
 exit "$failures"

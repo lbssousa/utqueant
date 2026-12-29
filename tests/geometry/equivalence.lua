@@ -32,7 +32,7 @@ local function normalize(score)
   visit(score)
   return json.encode(score)
 end
-T.equal(#report.scores, 28, "twenty-eight scores")
+T.equal(#report.scores, 40, "forty scores")
 local a, b, c = normalize(report.scores[1]), normalize(report.scores[2]), normalize(report.scores[3])
 T.check(a == b, "linked elements and shorthand agree")
 T.check(a == c, "a second inclusion agrees with the first")
@@ -105,4 +105,19 @@ for _, object in ipairs(report.scores[17].systems[1].objects) do
   if object.bar then under[#under + 1] = ("%s %s %s %s"):format(object.role, object.text, tostring(object.note), object.stanza) end
 end
 T.equal(table.concat(under, ", "), "syllable † nil 1, syllable *ij. nil 1", "texts under bars among the objects")
+-- the quilisma: \syl, \utqueantsyl and the linked elements, in four settings
+for i = 29, 38, 3 do
+  local short = normalize(report.scores[i])
+  T.check(short == normalize(report.scores[i + 1]), "\\syl and \\utqueantsyl agree on the quilisma, score " .. i)
+  T.check(short == normalize(report.scores[i + 2]), "the letter w and shape=quilisma agree, score " .. i)
+  local shapes, drawn = {}, 0
+  for j, note in ipairs(report.scores[i].model.voices[1].events) do shapes[j] = note.shape and "q" or "-" end
+  T.equal(table.concat(shapes), "-q--qqq-q", "quilismas in the model, score " .. i)
+  for _, system in ipairs(report.scores[i].systems or {}) do
+    for _, object in ipairs(system.objects) do
+      if object.role == "note" and object.op == "polygon" and object.shape == "quilisma" then drawn = drawn + 1 end
+    end
+  end
+  T.equal(drawn, i < 38 and 5 or 0, "engraved quilismas, score " .. i)
+end
 T.finish("equivalence")

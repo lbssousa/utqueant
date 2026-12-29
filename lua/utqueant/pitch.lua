@@ -70,6 +70,21 @@ function M.parse(text)
   return result
 end
 
+-- A note of \syl, which may have the letter w of a quilisma after it (decision A56);
+-- then the result also has shape, and written, the text of the user for messages.
+-- The w can come before or after a duration. Such notes are never valid, but this
+-- way the message is about the quilisma.
+local function parse_in_list(token)
+  local note, message = M.parse(token)
+  if note then return note end
+  local name, duration = token:match("^(.+)w$"), ""
+  if not name then name, duration = token:match("^([^%d]+)w(%d.*)$") end
+  note = name and M.parse(name .. duration)
+  if not note then return nil, message end
+  note.shape, note.written = "quilisma", token
+  return note
+end
+
 -- Several notes for \syl. A duration carries over to the next notes. A "/"
 -- between two notes separates neumatic groups; then each note has the number
 -- of its group in `group`.
@@ -90,7 +105,7 @@ function M.parse_list(text)
       goto continue
     end
     separated = false
-    local note, message = M.parse((token:gsub("\1", " ")))
+    local note, message = parse_in_list((token:gsub("\1", " ")))
     if not note then return nil, message end
     if note.duration then
       last = note

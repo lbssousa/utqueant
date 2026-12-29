@@ -23,6 +23,8 @@ Modern music engraving inside LuaLaTeX, with the care GregorioTeX gives to squar
 \end{document}
 ```
 
+The letter `w` after a note in `\syl` gives the zigzag of a *quilisma*, as in `\syl{a}{g' a'w b'}`.
+
 Signs such as `†`, `*` and `V/.` are drawn with the font of the Gregorio project if the package `gregoriotex` is installed, and with the text font if it is not.
 
 Compile with `lualatex`. No shell escape or external program is needed, and no second run, except in a [tagged document](#accessibility). More examples are in [`examples/corpus`](examples/corpus).

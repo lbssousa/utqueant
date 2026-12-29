@@ -168,7 +168,8 @@ function Score:join_neume(note, neume, previous)
   neume.voice, neume.last, note.neume = note.voice, note, neume
 end
 
--- t.neume: the name of a group; t.group: a group made by the shorthand
+-- t.neume: the name of a group; t.group: a group made by the shorthand.
+-- parsed.written: how the shorthand writes a note with a shape
 function Score:append_note(parsed, t)
   local voice = self:voice_for(t.voice, t.origin)
   if not voice then return end
@@ -180,7 +181,10 @@ function Score:append_note(parsed, t)
     if not shapes[t.shape] then return self:fail(t.origin, "unknown note shape '%s'", t.shape) end
     local where = parsed.rest and "a rest" or #parsed.pitches > 1 and "a chord" or role == "recite" and "a reciting note"
       or self.mode == "measured" and "a note with mode=measured"
-    if where then return self:fail(t.origin, "%s cannot have shape=%s", where, t.shape) end
+    if where then
+      return self:fail(t.origin, "%s cannot have shape=%s%s", where, t.shape,
+        parsed.written and (", written with the letter w in '%s'"):format(parsed.written) or "")
+    end
   end
   if self.mode == "free" and parsed.duration then
     return self:fail(t.origin, "notes have no duration when mode=free; remove the number or use mode=measured")
@@ -312,7 +316,7 @@ function Score:add_shorthand(t)
   local groups = {}
   for _, item in ipairs(parsed) do
     if item.group and not groups[item.group] then groups[item.group] = self:add_neume() end
-    local note = self:append_note(item, { voice = t.voice, role = t.role, group = groups[item.group], origin = t.origin })
+    local note = self:append_note(item, { voice = t.voice, role = t.role, shape = item.shape, group = groups[item.group], origin = t.origin })
     if not note then return end
     first, last = first or note, note
   end

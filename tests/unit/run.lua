@@ -556,7 +556,7 @@ do
     "maior", "maior-dotted", "minor", "minima", "minimis", "virgula", "dominican(1)" } do
     T.check(model.bar_type(name) == name and not pitch.parse_list(name), name .. " cannot be read as notes")
   end
-  for _, name in ipairs { "g'", "a b", "fis", "r", "c4", "g/a", "<c e>", " d " } do
+  for _, name in ipairs { "g'", "a b", "fis", "r", "c4", "g/a", "<c e>", " d ", "aw", "g'w", "besw", "g aw", "rw", "aw4", "a4w" } do
     local new, message = bars.new(name, {}, "maior")
     T.check(not new and message:find("can be read as notes", 1, true), ("a bar type called '%s'"):format(name))
   end

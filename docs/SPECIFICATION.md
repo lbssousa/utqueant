@@ -1,6 +1,6 @@
 # UtQueant: specification
 
-> **Status:** draft 22, 2026-12-28. Phases 0 and 1 are implemented and phase 2a has begun; [section 11](#11-what-works-today) lists what works.
+> **Status:** draft 23, 2026-12-29. Phases 0, 1 and 2a are implemented; [section 11](#11-what-works-today) lists what works.
 > **Purpose:** the rules every part of the project follows. If another document disagrees, this one prevails.
 
 It consolidates three design plans, called alfa, beta and gama.
@@ -53,13 +53,13 @@ A `.gabc` file can also go straight to the package, which then makes the same La
 
 - **Format:** a readable UTF-8 fragment with the extension `.utq.tex` **[D]**, with no preamble and no Lua code. It compiles without the tool and without the source file.
 - **Content:** events, lyrics, bars, marks, editorial settings and a format version. No font measurements, coordinates or automatic breaks.
-- **Origin:** each event records file, line and column, so errors point to the `.gabc` or `.utq` file. **[P]** The key `origin=5:10` has the line and the column, and `\utqueantsource` the file, once for the whole score. A message gives both places: `kyrie.gabc:5:10, in kyrie.utq.tex:33`.
+- **Origin:** each event records file, line and column, so errors point to the `.gabc` or `.utq` file. **[D]** The key `origin=5:10` has the line and the column, and `\utqueantsource` the file, once for the whole score. A message gives both places: `kyrie.gabc:5:10, in kyrie.utq.tex:33`.
 - **Text:** always literal. No TeX command from a music file is ever executed.
 - **Reproducibility:** the same input, options and version give the same bytes, with no dates or absolute paths.
 - **Errors:** if a conversion fails, the last valid output is kept.
-- **[P]** The header holds the SHA-256 of the source and of its own body. The package warns when the source has changed, and the preprocessor refuses to overwrite a file edited by hand, or one that it did not write, without `--force`.
+- **[D]** The header holds the SHA-256 of the source and of its own body. The package warns when the source has changed, and the preprocessor refuses to overwrite a file edited by hand, or one that it did not write, without `--force`.
 
-**[P]** The form of a generated file:
+**[D]** The form of a generated file:
 
 ```latex
 % UtQueant score, format 1, written by utqueant 0.0.1 from kyrie.gabc
@@ -81,7 +81,7 @@ A `.gabc` file can also go straight to the package, which then makes the same La
 - The body, for its hash, is the whole file without the line of the hash itself, so any change is noticed.
 - Both hashes take every end of a line as LF. A program that changes only them, as Git can do, changes nothing. For a source with LF, the hash is that of the file itself.
 - The headers of the source are comments, one line each, as they are in the source. Those with TeX code that Gregorio gives to TeX are left out.
-- `\utqueantsource` has the format version, the SHA-256 of the source and its name. A package that does not know the format stops the score. **[P]** The number changes only when an older package would misread a file without an error. A new key, such as `shape=quilisma`, does not change it: an older package reports the key as an error and, if LaTeX goes on, engraves the note without it. The hash of the source is only here, and not also in a comment.
+- `\utqueantsource` has the format version, the SHA-256 of the source and its name. A package that does not know the format stops the score. **[D]** The number changes only when an older package would misread a file without an error. A new key, such as `shape=quilisma`, does not change it: an older package reports the key as an error and, if LaTeX goes on, engraves the note without it. The hash of the source is only here, and not also in a comment.
 - The name of the source is its path from the generated file, or only the file name if both have nothing in common but the root of the file system: an absolute path is never written. In `\utqueantsource`, a `\` comes before every character that could mean something to TeX.
 - The package looks for the source from the place of the generated file, without shell escape. If it is there and has another SHA-256, there is a warning; if it is not there, there is no message.
 - After `\utqueantsource`, the rest of the environment is read with the category codes of plain LaTeX, whatever `babel` or the document has made active. A user who edits the file can use macros there, but not shorthands such as `"a`.
@@ -94,7 +94,7 @@ utqueant check kyrie.gabc
 utqueant convert kyrie.gabc -o kyrie.utq.tex --report kyrie.json
 ```
 
-**The command line.** The rules marked [D] are decisions of 2026-12-28; the others are **[P]**.
+**The command line.** All these rules are **[D]**.
 
 | Option | Effect |
 |---|---|
@@ -185,11 +185,12 @@ Rules:
 - **[P] Syllables arrive already divided.** A final hyphen, as in `Glo-`, says that the word continues, also after a box, as in `\mbox{*}-`; the engine draws the hyphens itself, after justification. A hyphen that is the whole text is text, and is printed.
 - **[P] Melismas:** the syllable points to its first note and `last=` gives the final one. `\syl` does this by itself.
 - **Texts under bars.** **[D]** `\syl{†}{minima}` creates the bar and its text in the first stanza; `\utqueantsyllable[bar=b1, stanza=2]{*}` attaches a text to a bar that exists, in any stanza. Section 3.4 has the rules for `†` and `*`.
-  - **[P]** The second argument of `\syl` is a bar if it is the name of a bar type, built in or created. `\utqueantnewbar` therefore refuses a name that can be read as notes, such as `fis`.
+  - **[P]** The second argument of `\syl` is a bar if it is the name of a bar type, built in or created. `\utqueantnewbar` therefore refuses a name that can be read as notes, such as `fis` or, with the *quilisma*, `aw`.
   - **[P]** `\syl[id=b1]{†}{minima}` names the bar, so that other stanzas and marks can point to it. With notes, `id=` is an error.
   - **[P]** `bar=` together with `note=` or `last=` is an error, and so are `role=` with a bar, two texts on the same bar in one stanza, and a stanza that the score does not have.
   - **[P]** Such a text has no vowel to centre: brackets and a final hyphen are printed as they are written.
 - **[P] Neumatic groups:** in `\syl`, a `/` between notes separates groups, as in GABC; in `\utqueantnote`, `neume=` names the group of the note. Section 2.3 has the details.
+- **[D] Quilisma:** in `\syl`, the letter `w` after a note, as in GABC (A56); in `\utqueantnote`, `shape=quilisma`. Section 2.3 has the details.
 - **[P] Errors:** a repeated identifier, a missing reference or a link to the wrong kind of element stops the score and reports the line.
 - **[P] Converted scores:** `\utqueantsource` and `origin=` say where the elements come from (section 2.1). `origin=` is a line and a column, as in `5:10`; anything else is an error. Without `\utqueantsource` it has no effect. Neither is meant for scores written by hand.
 - Handwritten lyrics accept the user's macros. Text from music files stays literal.
@@ -224,14 +225,19 @@ Rules:
 - All of this is also checked with `render=false`.
 - The JSON report gives the group of each note as `neume`, both in the model and in the engraved objects. Groups made with `/` get automatic names. Notes without a given group, such as those of a syllable without `/`, have no such field.
 
-**Quilisma.** **[D]** It is a zigzag drawn by UtQueant in the place of the head, the same with every music font (A54).
+**Quilisma.** **[D]** It is a zigzag drawn by UtQueant in the place of the head, the same with every music font (A54). In `\syl` it is the letter `w` after the note, as in GABC (A56). These two forms give the same geometry:
 
 ```latex
-\utqueantnote[id=n2, shape=quilisma, neume=x]{a'}
+\syl{a}{g' a'w b'}
+
+\utqueantnote[id=n1]{g'} \utqueantnote[id=n2, shape=quilisma]{a'} \utqueantnote[id=n3]{b'}
+\utqueantsyllable[note=n1, last=n3]{a}
 ```
 
 - **[P]** `shape=` says how the note is drawn. `quilisma` is the only value; without the key the note has an ordinary head. Any other value is an error.
-- **[P]** It is an error on a reciting note, a rest or a chord, and in measured music, also with `render=false`. `\syl` has no form for it.
+- **[P]** It is an error on a reciting note, a rest or a chord, and in measured music, also with `render=false`. The same holds for the short form.
+- **[P]** The `w` comes directly after the whole note, with its accidental and octave, as in `bes'w`. It applies only to that note. A `w` alone, doubled, before the octave or inside a chord is an error.
+- **[P]** The `w` is only for `\syl` and its long name `\utqueantsyl`. In the argument of `\utqueantnote` it is an error.
 - **[D]** The zigzag has four strokes: down, up, down and up. It ends with the stroke that goes up. **[P]** It is 1.75 staff spaces wide and 0.84 high, and each stroke measures 0.34 along the staff. Its middle is at the height of the note.
 - In everything else it is a note like any other. Its ink takes the place of that of the head for the distances, the ends of the lines, the ledger lines, the accidental, the centring of the vowel, bars, marks, lyrics and slurs.
 - **[P]** The JSON report has `shape` with the value `quilisma`, in the model and in the engraved object. This object keeps the role `note`, but is a `polygon` with its corners in `points`, and not a `glyph`. Other notes have no such field.
@@ -886,6 +892,9 @@ On 2026-12-26, unless the decision has another date.
 | A52 | Line break at an invisible bar with a text (2026-12-28) | It costs the same as between two words, also in handwritten scores. Without a text the cost does not change |
 | A53 | Letters after a bar in a GABC source (2026-12-28) | A bar separates: letters without notes directly after a parenthesis with a bar, and with no later note in the word, are a text without notes and do not join the syllable before the bar |
 | A54 | Drawing of the *quilisma* (2026-12-28) | A zigzag drawn by UtQueant in the place of the note head, the same with every music font. Four strokes: down, up, down and up, so the last one goes up. Section 2.3 has its measures |
+| A55 | Generated files and command line (2026-12-29) | All the rules of section 2.1 are confirmed |
+| A56 | Short form of the *quilisma* (2026-12-29) | In `\syl`, the letter `w` after the note, as in GABC: `\syl{a}{g' a'w b'}` |
+| A57 | *Ps.* under a bar at the end of a line (2026-12-29) | Whether it goes to the next note is decided in phase 2b, with psalmody. Until then it stays under the bar |
 | S1 | Notes | `{g'4}`: the number is the duration |
 | S2 | Syllables | `\utqueantsyl` is the shorthand, `\utqueantsyllable` the linked element |
 | S3 | Bar type | Mandatory argument: `{minima}` |
