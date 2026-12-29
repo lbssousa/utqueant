@@ -1,6 +1,6 @@
 # Project status and handover
 
-> **Updated:** 2026-12-29, after phase 2a, with the short form of the *quilisma*. Update this file at the end of every step, and before stopping for any reason.
+> **Updated:** 2026-12-29, after phase 2a, with its rules confirmed. Update this file at the end of every step, and before stopping for any reason.
 > It lets another session, with any AI tool, continue the work. The [specification](SPECIFICATION.md) has the rules and decisions; this file only says where the work stands.
 
 ## How to resume
@@ -43,7 +43,8 @@
 | `5e6eab5` | The commands `check` and `convert` (A53; part 3 of phase 2a) |
 | `beee143` | GABC files read directly by `\utqueantscore` (part 4 of phase 2a) |
 | `be302a9` | *Quilisma* as a zigzag sign (A54; part 5 of phase 2a) |
-| the commit after it | Short form of the *quilisma* in `\syl` (A56); section 2.1 confirmed (A55) |
+| `ab1c8f1` | Short form of the *quilisma* in `\syl` (A56); section 2.1 confirmed (A55) |
+| the commit after it | The other [P] rules confirmed (A58 to A61); no change of code |
 
 ## Review notes
 
@@ -51,7 +52,7 @@ The second and final review of A38 approved the change. All the numbered finding
 
 The maintainer chose 1B and 2B in `build/review/a38-small-divisions.png`. The second review approved A39. Both findings were fixed and verified in the PDF, including invisible bars and custom bars derived from the three divisions. No findings were withdrawn or disputed. The full suite passed in Nix and in the devcontainer. The reviewer reran the unit tests separately after an interrupted run. The new proof is in `build/review/a39.png`.
 
-A40 had two review rounds and a check of the last change of a rule, which the reviewer approved. No findings were withdrawn or disputed. The suite passed with Nix and in the container. Rules that no image showed are still [P] in section 3.3.
+A40 had two review rounds and a check of the last change of a rule, which the reviewer approved. No findings were withdrawn or disputed. The suite passed with Nix and in the container. Rules that no image showed were confirmed later, with the proof `build/review/a59/bars-1.png` (A59).
 
 The design of A41 changed after its first approval, at the maintainer's decision: the signs became lyric elements. The new design had two review rounds and a check of the rule for reciting notes, all approved; the last correction, for several stanzas, was verified by the coordinator with the reviewer's trial (`build/review/a41r5/w.tex`). No findings were withdrawn or disputed. The suite passed with Nix and in the container.
 
@@ -81,9 +82,12 @@ Every point of its criterion in the [plan](PLAN.md) has a test in the suite; fou
 
 Its criterion in the [plan](PLAN.md) is met: both ways of using GABC are equivalent, and no event is lost without a warning. The decisions are A45 to A54 in the specification, and A55 to A57 came after it.
 
-**Waiting for the maintainer:**
+**The [P] rules** were confirmed on 2026-12-29 (A55 and A58 to A61). These stay [P] on purpose:
 
-1. **The new [P] rules** of sections 2.2, 2.3, 2.4, 5, 6 and 6.1, and the older ones of the other sections. They are confirmed in groups by subject, with images for the visual ones. Section 2.1 is confirmed (A55). Next: commands and notes (2.2 and 2.3); then bars and signs, lyrics and spacing, and GABC.
+- the measures of the *quilisma*, until they are seen on paper;
+- the minimum distances, the minimum around a bar and the costs of line breaks, until check V5;
+- accidentals in measured music, until it is engraved;
+- slurs with organ accompaniment, until it is engraved.
 
 Decided on 2026-12-29: the short form of the *quilisma* is `\syl{a}{g' a'w b'}` (A56), and *Ps.* under a bar at the end of a line waits for phase 2b (A57).
 
@@ -98,9 +102,8 @@ The work moved again after phase 2a, on 2026-12-29. For another move, the reposi
 
 ## Queue
 
-1. The points that wait for the maintainer, above.
-2. **Phase 2b:** psalmody, as [designed](proposals/psalmody.md), with the question of *Ps.* under a bar (A57); *custos*, elisions, melisma extenders.
-3. Later phases are in the specification, section 7. The maintainer added phase 6, after version 1.0, on 2026-12-27: the chant in square notation, by a real integration with GregorioTeX, above organ staves in modern notation.
+1. **Phase 2b:** psalmody, as [designed](proposals/psalmody.md), with the question of *Ps.* under a bar (A57); *custos*, elisions, melisma extenders.
+2. Later phases are in the specification, section 7. The maintainer added phase 6, after version 1.0, on 2026-12-27: the chant in square notation, by a real integration with GregorioTeX, above organ staves in modern notation.
 
 ## Known limits, not scheduled
 
