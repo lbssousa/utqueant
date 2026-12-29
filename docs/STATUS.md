@@ -1,6 +1,6 @@
 # Project status and handover
 
-> **Updated:** 2026-12-29, after refining the vertical proportions of `breve-wide` and `breve-wide-filled` to compare with `musixlit`. Update this file at the end of every step, and before stopping for any reason.
+> **Updated:** 2026-12-29, after confirming the proportions of `breve-wide` and `breve-wide-filled` (A66). Update this file at the end of every step, and before stopping for any reason.
 > It lets another session, with any AI tool, continue the work. The [specification](SPECIFICATION.md) has the rules and decisions; this file only says where the work stands.
 
 ## How to resume
@@ -49,7 +49,8 @@
 | `78f5806` | Long recitations and `recite-note` (A64; part 2 of phase 2b) |
 | `2fa73b2` | Filled wide reciting breve (`breve-wide-filled`) and reduced height (`0.7`) for wide reciting breves |
 | `53ee1e8` | Vowel centring after explicit and discretionary hyphens, and confirmation of parts 1 and 2 of phase 2b (A65) |
-| the commit after it | Refined vertical proportions of `breve-wide` and `breve-wide-filled` (`0.56` body, `0.12` stroke, full `breve` end bars) |
+| `0ada88f` | Refined vertical proportions of `breve-wide` and `breve-wide-filled` (`0.56` body, `0.12` stroke, full `breve` end bars) |
+| the commit after it | Confirm the proportions of `breve-wide` and `breve-wide-filled` (A66); no change of code |
 
 ## Review notes
 
@@ -111,10 +112,10 @@ Decided on 2026-12-29: the short form of the *quilisma* is `\syl{a}{g' a'w b'}` 
 The maintainer approved this division on 2026-12-29, and the names `part`, `function` and `\psalmpart`. Each part goes through the roles and gets its own commit.
 
 1. Parts of a psalm tone: `part=`, `function=`, `\psalmpart`, the space between parts and the preferred breaks. **Done** (A62, A63).
-2. Long recitations and `recite-note` (`double-whole`, `breve`, `breve-wide`, `breve-wide-filled` with full-width ledger lines). **Done** (A64, A65).
-   - The maintainer confirmed the names and the rules of parts 1 and 2 on 2026-12-29 (A65), then asked to reduce the height of `breve-wide` and `breve-wide-filled` further against `musixlit` (`musixdoc.pdf`, p. 135). The new vertical proportions (`0.56` body, `0.12` stroke, full `breve` end bars) are **[P]** awaiting confirmation of `build/review/b2/recite-musixlit-1.png` and `build/review/b2/recite-musixlit-2.png`.
+2. Long recitations and `recite-note` (`double-whole`, `breve`, `breve-wide`, `breve-wide-filled` with full-width ledger lines). **Done** (A64, A65, A66).
+   - The maintainer confirmed the names and the rules of parts 1 and 2 on 2026-12-29 (A65), and the `musixlit`-based vertical proportions (`0.56` body, `0.12` stroke, full `breve` end bars) on 2026-12-29 (A66).
    - The sign in organ scores stays open for phase 4b.
-3. Additional notes (epenthesis) in parentheses, optionally smaller; accent signs over a note, or over a brace for a group; optional names of the parts. Asked for by the maintainer on 2026-12-29: section 4.1 of the [design](proposals/psalmody.md). **Next**.
+3. Additional notes (epenthesis) in parentheses, optionally smaller; accent signs over a note, or over a brace for a group; optional names of the parts. Asked for by the maintainer on 2026-12-29: section 4.1 of the [design](proposals/psalmody.md). **In progress.**
 4. Formula with verses: the tone once, then the other verses as text.
 5. *Custos*, elisions with `~`, melisma extenders.
 6. GABC: *Ps.* under a bar and other texts after a line break (A57, A61).
