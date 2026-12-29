@@ -551,8 +551,8 @@ do
   for _, sign in ipairs { "breve-wide", "breve-wide-filled" } do
     T.check(select(2, marked("pitch(4)", sign)):find("touches a note", 1, true), "a mark on " .. sign)
     local auto_y = marked("auto", sign)
-    local scaled_top = 5 + font:box("noteheadDoubleWholeSquare").top * d.breve_height
-    T.near(auto_y, scaled_top + d.mark_gap + T.text(14).depth, 1e-9, "mark clearance uses reduced height for " .. sign)
+    local bar_top = 5 + font:box("noteheadDoubleWholeSquare").top * d.breve_bar
+    T.near(auto_y, bar_top + d.mark_gap + T.text(14).depth, 1e-9, "mark clearance uses full breve_bar height for " .. sign)
     T.check(auto_y > marked("auto", "breve") + 1, "a mark above " .. sign)
   end
   T.equal(select(2, marked("pitch(4)", "breve")), nil, "the same mark beside a breve")
@@ -575,6 +575,8 @@ do
     local note, curve = objects(system, "note")[1], objects(system, "phrasing-slur")[1]
     T.near((curve.outer[1] + curve.inner[1]) / 2, note.x + (6 * 2 + 5 * 0.6) / 2, 1e-6, sign .. ": a phrasing slur from the middle of the figure")
     T.equal(note.hole ~= nil, sign == "breve-wide", sign .. ": hole on phrasing slur note")
+    local bar_bottom = note.y + font:box("noteheadDoubleWholeSquare").bottom * d.breve_bar
+    T.check(math.max(curve.outer[2], curve.inner[2]) < bar_bottom - 0.1, sign .. ": phrasing slur clears full breve_bar bottom")
   end
   local systems = melisma(20)
   T.check(#systems > 1, "a melisma whose text goes on")
@@ -607,13 +609,18 @@ do
     -- r3 has no syllable: minimum width
     return score
   end
+  T.equal(d.breve_height, 0.56, "default breve_height")
+  T.equal(d.breve_stroke, 0.12, "default breve_stroke")
+  T.equal(d.breve_bar, 1, "default breve_bar")
+  T.equal(d.breve_side, 0.13, "default breve_side")
+  T.equal(d.breve_pad, 1, "default breve_pad")
   local hollow = engrave(build_full(), { width = 22, recite_note = "breve-wide" })
   local filled = engrave(build_full(), { width = 22, recite_note = "breve-wide-filled" })
   T.equal(#filled, #hollow, "breve-wide-filled: same number of systems")
   T.check(#filled >= 2, "breve-wide-filled: multi-line score")
   local box = font:box("noteheadDoubleWholeSquare")
   local least, side, h = box.right - box.left, d.breve_side, d.breve_height / 2
-  local bottom, top, inner = box.bottom * d.breve_height, box.top * d.breve_height, h - d.breve_stroke
+  local bottom, top, inner = box.bottom * d.breve_bar, box.top * d.breve_bar, h - d.breve_stroke
   local checked = 0
   for s = 1, #hollow do
     local hs, fs = hollow[s], filled[s]
@@ -637,7 +644,7 @@ do
         for j = 1, #ho.points do
           T.near(fo.points[j], ho.points[j], 1e-9, "breve-wide-filled: corner coordinate " .. j)
         end
-        -- verify exact outer polygon structure: end bars (breve_side wide, scaled bottom..top)
+        -- verify exact outer polygon structure: end bars (breve_side wide, breve_bar * bottom..top)
         -- and body (-h..h), plus exact inner hole for breve-wide
         local x1, x2, y = fo.points[1], fo.points[11], fo.y
         local expected = {
@@ -661,11 +668,30 @@ do
     end
   end
   T.check(checked >= 4, "breve-wide-filled: checked polygons (" .. checked .. ")")
-  -- system top for a high reciting note reflects the reduced height rather than full breve height
-  local high_score = recitation({ text { 5 } }, 1, { pitch = "e'''" })
-  local high_sys = engrave(high_score, { recite_note = "breve-wide-filled" })[1]
-  T.near(high_sys.top, 5 + top, 1e-9, "breve-wide-filled: system top matches reduced height")
-  T.check(high_sys.top < 5 + box.top - 0.1, "breve-wide-filled: strictly shorter than unscaled breve")
+  -- generous clearance between the body and adjacent staff lines in a space (a' at y = -0.5),
+  -- and an open hollow interior when sitting on a staff line (b' at y = 0)
+  local half_line = font.defaults.staffLineThickness / 2
+  T.check(-half_line - (-0.5 + h) > 0.14, "wide breve body clears upper staff line in a space")
+  T.check((-0.5 - h) - (-1 + half_line) > 0.14, "wide breve body clears lower staff line in a space")
+  T.check(inner - half_line > 0.08, "breve-wide hollow opening clears staff line on a line")
+  -- system top and lyric clearance use the full breve_bar end-bar height
+  for _, sign in ipairs { "breve-wide", "breve-wide-filled" } do
+    local high_sys = engrave(recitation({ text { 5 } }, 1, { pitch = "e'''" }), { recite_note = sign })[1]
+    T.near(high_sys.top, 5 + top, 1e-9, sign .. ": system top matches full breve_bar height")
+    local low_sys = engrave(recitation({ text { 5 } }, 1, { pitch = "c'" }), { recite_note = sign })[1]
+    local syl = objects(low_sys, "syllable")[1]
+    T.near(syl.y + syl.text.height, -3 + bottom - d.lyric_gap, 1e-9, sign .. ": lyrics clear full breve_bar bottom")
+  end
+  -- breve_bar scales end bars independently from breve_height
+  local custom_sys = engrave(recitation({ text { 5 } }, 1, { pitch = "e'''" }), {
+    recite_note = "breve-wide", metrics = { breve_bar = 0.8 },
+  })[1]
+  local custom_note = objects(custom_sys, "note")[1]
+  T.near(custom_note.points[2], 5 + box.bottom * 0.8, 1e-9, "custom breve_bar scales end-bar bottom")
+  T.near(custom_note.points[14], 5 + box.top * 0.8, 1e-9, "custom breve_bar scales end-bar top")
+  T.near(custom_note.points[6], 5 - h, 1e-9, "custom breve_bar keeps body bottom unchanged")
+  T.near(custom_note.points[18], 5 + h, 1e-9, "custom breve_bar keeps body top unchanged")
+  T.near(custom_sys.top, 5 + box.top * 0.8, 1e-9, "custom breve_bar updates system top")
 end
 
 -- Many stanzas with long texts take no long time

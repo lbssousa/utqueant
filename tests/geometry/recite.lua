@@ -174,10 +174,11 @@ local function figure(label, position, width, before, filled)
     T.near(head.x2 - head.x1, (breve_ink[3] - breve_ink[1]) * 4 * space, tolerance, label .. ": the least width")
     T.check(head.x2 - head.x1 > right - left + space / 4, label .. ": wider than its text")
   end
-  local scale, h = 0.7, 0.35
+  local body, stroke, bar_scale = 0.56, 0.12, 1
+  local h, inner = body / 2, body / 2 - stroke
   T.near(head.y, system.y + position * space, tolerance, label .. ": height")
-  T.near(shape.y1, head.y + breve_ink[2] * 4 * scale * space, tolerance, label .. ": bottom of end bars")
-  T.near(shape.y2, head.y + breve_ink[4] * 4 * scale * space, tolerance, label .. ": top of end bars")
+  T.near(shape.y1, head.y + breve_ink[2] * 4 * bar_scale * space, tolerance, label .. ": bottom of end bars")
+  T.near(shape.y2, head.y + breve_ink[4] * 4 * bar_scale * space, tolerance, label .. ": top of end bars")
   local side, x1, x2, y1, y2 = 0.13 * space, shape.x1, shape.x2, shape.y1, shape.y2
   local expected = {
     { x1, y1 }, { x1 + side, y1 }, { x1 + side, head.y - h * space }, { x2 - side, head.y - h * space },
@@ -188,17 +189,23 @@ local function figure(label, position, width, before, filled)
     T.near(shape.corners[i][1], want[1], 0.01, ("%s: corner %d x"):format(label, i))
     T.near(shape.corners[i][2], want[2], 0.01, ("%s: corner %d y"):format(label, i))
   end
-  if position == -0.5 then -- in a space: visible white between the body and the adjacent staff lines
-    local half_line = defaults.staffLineThickness / 2 * space
-    T.check(shape.corners[9][2] < system.y - half_line - 0.05 * space, label .. ": white below upper staff line")
-    T.check(shape.corners[3][2] > system.y - space + half_line + 0.05 * space, label .. ": white above lower staff line")
+  local half_line = defaults.staffLineThickness / 2 * space
+  if position == -0.5 then -- in a space: generous white between the body and adjacent staff lines
+    T.check(shape.corners[9][2] < system.y - half_line - 0.14 * space, label .. ": white below upper staff line")
+    T.check(shape.corners[3][2] > system.y - space + half_line + 0.14 * space, label .. ": white above lower staff line")
   end
   if filled then
     T.equal(hole, nil, label .. ": no hole")
   else
     T.near(hole.x1 - shape.x1, 0.13 * space, 0.01, label .. ": left stroke")
     T.near(shape.x2 - hole.x2, 0.13 * space, 0.01, label .. ": right stroke")
-    T.near(hole.y2 - hole.y1, (scale - 2 * 0.18) * space, 0.01, label .. ": between the long strokes")
+    T.near(hole.y1, head.y - inner * space, 0.01, label .. ": bottom of hole")
+    T.near(hole.y2, head.y + inner * space, 0.01, label .. ": top of hole")
+    T.near(hole.y2 - hole.y1, (body - 2 * stroke) * space, 0.01, label .. ": between the long strokes")
+    if position == 0 then -- on a staff line: hollow opening clears the line on both sides
+      T.check(hole.y2 > system.y + half_line + 0.08 * space, label .. ": opening above staff line")
+      T.check(hole.y1 < system.y - half_line - 0.08 * space, label .. ": opening below staff line")
+    end
   end
   local ledgers = {}
   for _, r in ipairs(system.rules) do
@@ -212,8 +219,13 @@ local function figure(label, position, width, before, filled)
     T.near((r.y1 + r.y2) / 2, system.y + (position > 0 and 1 or -1) * (2 + i) * space, tolerance, label .. ": height of a ledger line")
     T.near(r.y2 - r.y1, thickness * space, 0.02, label .. ": thickness of a ledger line")
   end
-  local top = edges(P.lines(system)[1]) and P.lines(system)[1].y
-  T.check(top < math.min(shape.y1, system.y - 2 * space), label .. ": the lyrics are below")
+  local lyric_line = P.lines(system)[1]
+  local lyric_top = lyric_line.y
+  for _, g in ipairs(lyric_line.glyphs) do
+    local ink = P.text_font(g)
+    lyric_top = math.max(lyric_top, g.y + ink[4] * g.size)
+  end
+  T.check(lyric_top <= math.min(shape.y1, system.y - 2 * space) - 0.7 * space + tolerance, label .. ": lyrics clear full breve_bar bottom")
   return system
 end
 local figure_cases = {
@@ -279,7 +291,8 @@ do
     local head = heads(wide)[1]
     local mark = P.lines(wide)[1].glyphs[1]
     T.check(mark.x < head.x2, name .. ": the mark is over the figure")
-    T.near(bottom(wide), head.y2 - wide.y + 0.6 * wide.space, tolerance, name .. ": the mark clears the reduced figure")
+    T.near(head.y2 - wide.y, 5 * wide.space + breve_ink[4] * 4 * wide.space, tolerance, name .. ": end bar top matches full breve height")
+    T.near(bottom(wide), head.y2 - wide.y + 0.6 * wide.space, tolerance, name .. ": the mark clears the full breve_bar height")
     T.check(bottom(wide) > bottom(breve) + wide.space, name .. ": the mark is higher than beside a breve")
   end
 end
@@ -290,7 +303,8 @@ for _, name in ipairs { "breve-wide", "breve-wide-filled" } do
   local head, curve = heads(system)[1], system.curves[1]
   if T.check(curve, "a phrasing slur over " .. name) then
     T.near((curve.outer[1] + curve.inner[1]) / 2, (head.x1 + head.x2) / 2, tolerance, name .. ": it begins in the middle of the figure")
-    T.check(math.max(curve.outer[2], curve.inner[2]) < head.y1, name .. ": it begins below the figure")
+    T.near(head.y1, head.y + breve_ink[2] * 4 * system.space, tolerance, name .. ": end bar bottom matches full breve height")
+    T.check(math.max(curve.outer[2], curve.inner[2]) < head.y1 - 0.1 * system.space, name .. ": it begins below the full breve_bar figure")
   end
 end
 

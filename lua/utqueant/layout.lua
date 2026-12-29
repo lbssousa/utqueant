@@ -48,9 +48,10 @@ M.defaults = {
   bar_before = 2, bar_after = 2.2, bar_pad = 0.5, -- from ink to ink too
   recite_pad = 1, -- between a bar after a reciting note and the texts on both sides
   -- recite-note=breve-wide and breve-wide-filled: the width of the strokes on both sides,
-  -- the height of the body (end bars are scaled by the same factor), the thickness of the
-  -- long ones (hollow only), and the least white between the figure and what follows it on the staff
-  breve_side = 0.13, breve_height = 0.7, breve_stroke = 0.18, breve_pad = 1,
+  -- the height of the body, the scale of the vertical end bars relative to the font's breve,
+  -- the thickness of the long ones (hollow only), and the least white between the figure and
+  -- what follows it on the staff
+  breve_side = 0.13, breve_height = 0.56, breve_bar = 1, breve_stroke = 0.12, breve_pad = 1,
   hyphen_pad = 0.12, word_pad = 0.9,
   accidental_gap = 0.2,
   -- The zigzag of a quilisma (decision A54), drawn in the place of the head: the width
@@ -252,7 +253,7 @@ local function widen(column, texts, d, filled)
     if column.event.syllables[stanza].last == column.event then ink = math.max(ink, text.width - (text.lead or 0) - half) end
   end
   local side, h = d.breve_side, d.breve_height / 2
-  local bottom, top, inner = box.bottom * d.breve_height, box.top * d.breve_height, h - d.breve_stroke
+  local bottom, top, inner = box.bottom * d.breve_bar, box.top * d.breve_bar, h - d.breve_stroke
   column.glyph, column.ink = nil, ink
   column.box = { left = -half, right = ink, bottom = bottom, top = top }
   column.points = {

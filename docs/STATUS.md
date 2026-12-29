@@ -1,6 +1,6 @@
 # Project status and handover
 
-> **Updated:** 2026-12-29, after the fix for hyphens before a vowel and confirmation of parts 1 and 2 of phase 2b (A65). Update this file at the end of every step, and before stopping for any reason.
+> **Updated:** 2026-12-29, after refining the vertical proportions of `breve-wide` and `breve-wide-filled` to compare with `musixlit`. Update this file at the end of every step, and before stopping for any reason.
 > It lets another session, with any AI tool, continue the work. The [specification](SPECIFICATION.md) has the rules and decisions; this file only says where the work stands.
 
 ## How to resume
@@ -48,7 +48,8 @@
 | `39e2f17` | Parts of a psalm tone (A62, A63; part 1 of phase 2b), together with a faster test suite (`TEST_JOBS`) |
 | `78f5806` | Long recitations and `recite-note` (A64; part 2 of phase 2b) |
 | `2fa73b2` | Filled wide reciting breve (`breve-wide-filled`) and reduced height (`0.7`) for wide reciting breves |
-| the commit after it | Vowel centring after explicit and discretionary hyphens, and confirmation of parts 1 and 2 of phase 2b (A65) |
+| `53ee1e8` | Vowel centring after explicit and discretionary hyphens, and confirmation of parts 1 and 2 of phase 2b (A65) |
+| the commit after it | Refined vertical proportions of `breve-wide` and `breve-wide-filled` (`0.56` body, `0.12` stroke, full `breve` end bars) |
 
 ## Review notes
 
@@ -86,6 +87,8 @@ The follow-up adding `recite-note=breve-wide-filled` and reducing the height of 
 
 The fix for hyphens before a vowel and A65 were approved in the first round without findings. All three new PDF cases failed before the fix and passed afterwards. The reviewer also checked two stanzas independently. The full suite passed with Nix. The container was not run.
 
+The refinement of the vertical proportions of `breve-wide` and `breve-wide-filled` (`0.56` body height, `0.12` horizontal stroke, full `breve` end bars via `breve_bar = 1`) was approved in its first review round with one minor finding (noting in A65 that the vertical proportions were reopened as `[P]` in section 4.1), which the coordinator corrected. The suite passed with Nix, and the reviewer checked additional edge cases and rendered PNGs in Bravura and Leland at 14 and 18 pt. Not run: the container. Not checked: a printed edition. The proof is in `build/review/b2/recite-musixlit-1.png` and `build/review/b2/recite-musixlit-2.png`.
+
 ## Phase 1 is complete
 
 Every point of its criterion in the [plan](PLAN.md) has a test in the suite; four-line staves left the criterion (A44).
@@ -108,8 +111,8 @@ Decided on 2026-12-29: the short form of the *quilisma* is `\syl{a}{g' a'w b'}` 
 The maintainer approved this division on 2026-12-29, and the names `part`, `function` and `\psalmpart`. Each part goes through the roles and gets its own commit.
 
 1. Parts of a psalm tone: `part=`, `function=`, `\psalmpart`, the space between parts and the preferred breaks. **Done** (A62, A63).
-2. Long recitations and `recite-note` (`double-whole`, `breve`, `breve-wide`, `breve-wide-filled` with full-width ledger lines and `0.7` body height). **Done** (A64).
-   - The maintainer confirmed the names and the visual rules of parts 1 and 2 on 2026-12-29 (A65).
+2. Long recitations and `recite-note` (`double-whole`, `breve`, `breve-wide`, `breve-wide-filled` with full-width ledger lines). **Done** (A64, A65).
+   - The maintainer confirmed the names and the rules of parts 1 and 2 on 2026-12-29 (A65), then asked to reduce the height of `breve-wide` and `breve-wide-filled` further against `musixlit` (`musixdoc.pdf`, p. 135). The new vertical proportions (`0.56` body, `0.12` stroke, full `breve` end bars) are **[P]** awaiting confirmation of `build/review/b2/recite-musixlit-1.png` and `build/review/b2/recite-musixlit-2.png`.
    - The sign in organ scores stays open for phase 4b.
 3. Additional notes (epenthesis) in parentheses, optionally smaller; accent signs over a note, or over a brace for a group; optional names of the parts. Asked for by the maintainer on 2026-12-29: section 4.1 of the [design](proposals/psalmody.md). **Next**.
 4. Formula with verses: the tone once, then the other verses as text.
