@@ -158,7 +158,7 @@ utqueant convert kyrie.gabc -o kyrie.utq.tex --report kyrie.json
 |---|---|---|
 | `\utqueantstaff[...]` | `id`, `clef`, `key`, `origin` | |
 | `\utqueantvoice[...]` | `id`, `staff`, `origin` | |
-| `\utqueantnote[...]{g'}` | `id`, `voice`, `role`, `part`, `function`, `shape`, `neume`, `origin` | |
+| `\utqueantnote[...]{g'}` | `id`, `voice`, `role`, `part`, `function`, `accent-group`, `shape`, `neume`, `origin` | |
 | `\utqueantsyllable[...]{Glo-}` | `note`, `last`, `stanza`, `origin` | |
 | `\utqueantsyllable[...]{†}` | `bar`, `stanza`, `origin` | |
 | `\utqueantbar[...]{minima}` | `id`, `voice`, `span`, `origin` | |
@@ -167,7 +167,7 @@ utqueant convert kyrie.gabc -o kyrie.utq.tex --report kyrie.json
 | `\utqueantkey[...]{-1}` | `id`, `voice`, `origin` | `\key` |
 | `\utqueantbreak[...]` | `id`, `voice`, `justify`, `origin` | `\scorebreak` |
 | `\utqueantpsalmpart[...]{tenor}` | `voice` | `\psalmpart` |
-| `\utqueantsyl[...]{Glo-}{g' a'}` | `voice`, `role`, `function` | `\syl` |
+| `\utqueantsyl[...]{Glo-}{g' a'}` | `voice`, `role`, `function`, `accent-group` | `\syl` |
 | `\utqueantsyl[...]{†}{minima}` | `id`, `voice` | `\syl` |
 | `\utqueantscorebar[...]{minima}` | `id`, `voice`, `span`, `above`, `below`, `align`, `place`, `affinity` | `\scorebar` |
 | `\utqueantnewbar{name}{...}` | `from`, `to`, `strokes`, `style`, `base` | |
@@ -188,7 +188,7 @@ Rules:
 - **Texts under bars.** **[D]** `\syl{†}{minima}` creates the bar and its text in the first stanza; `\utqueantsyllable[bar=b1, stanza=2]{*}` attaches a text to a bar that exists, in any stanza. Section 3.4 has the rules for `†` and `*`.
   - **[D]** The second argument of `\syl` is a bar if it is the name of a bar type, built in or created. `\utqueantnewbar` therefore refuses a name that can be read as notes, such as `fis` or, with the *quilisma*, `aw`.
   - **[D]** `\syl[id=b1]{†}{minima}` names the bar, so that other stanzas and marks can point to it. With notes, `id=` is an error.
-  - **[D]** `bar=` together with `note=` or `last=` is an error, and so are `role=` and `function=` with a bar, two texts on the same bar in one stanza, and a stanza that the score does not have.
+  - **[D]** `bar=` together with `note=` or `last=` is an error, and so are `role=`, `function=` and `accent-group=` with a bar, two texts on the same bar in one stanza, and a stanza that the score does not have.
   - **[D]** Such a text has no vowel to centre: brackets and a final hyphen are printed as they are written.
 - **[D] Neumatic groups:** in `\syl`, a `/` between notes separates groups, as in GABC; in `\utqueantnote`, `neume=` names the group of the note. Section 2.3 has the details.
 - **[D] Quilisma:** in `\syl`, the letter `w` after a note, as in GABC (A56); in `\utqueantnote`, `shape=quilisma`. Section 2.3 has the details.
@@ -264,8 +264,11 @@ Rules:
 - **[D]** `part=` in a note prevails over `\psalmpart`. An empty `\psalmpart{}` ends the part: the notes that follow have none.
 - **[D]** A part goes on while the notes of the voice have the same value. Bars, changes and line breaks do not divide it.
 - **[D]** There is a warning if the last note of a `flex` or a `mediant` is not followed by a bar, also with `render=false`. **[D]** Any bar will do, and a change or a line break may come before it.
-- The space between the parts and the line breaks around them are in section 5. `function=` changes nothing in the engraving yet: it is only read, checked and reported.
-- The JSON report has `part` and `function` in the notes that have them, in the model and in the engraved objects. The alternative text does not mention them.
+- The space between the parts and the line breaks around them are in section 5.
+- **Additional notes (epenthesis).** **[D]** A note with `function=additional` is drawn as an ordinary black notehead (never hollow, P5) in parentheses (`noteheadParenthesisLeft` and `noteheadParenthesisRight`) when the score has no lyrics, when the note has no syllable in any stanza, or when only some stanzas sing a syllable on it (P7), and as an ordinary note when every stanza sings a syllable on it (starting on it or covering it via `last=`). **[D]** A setting shows it in parentheses all the same (**[P]** `additional-notes=auto` by default, or `parentheses`). **[P]** `additional-size=small` draws the notehead and its parentheses at `0.75` scale when parenthesized (`normal` is the default). **[P]** Parentheses are ink of the note for every horizontal and vertical distance (spacing, accidentals, ends of lines, bars, slurs, marks, lyrics and accent braces), separated from the head by `0.08` spaces (scaled when small); ledger lines stay centred on the notehead.
+- **Accent signs and accented groups.** **[P]** Consecutive notes of one voice with the same `accent-group=` name form a group; reusing a name after another note or a bar, or in another voice, or on a rest is an error (clef/key changes and line breaks have no sound and do not divide a group, as with `neume=`). All notes of an `accent-group` must belong to the same `part`, and a group must have at least two notes (checked also with `render=false`). **[P]** With `accent-signs=true` (`false` by default), a single `function=accent` note outside an `accent-group` gets an acute accent polygon centred above the staff; an `accent-group` gets a horizontal curly brace polygon spanning from the left ink edge of its first note to the right ink edge of its last note (parentheses included), with an acute accent centred over its middle tip, taking the place of individual accent signs of its notes. All accent signs and braces on a line share one height above the staff (at least `0.6` spaces above the staff and above overlapping notes, ledger lines, accidentals, slurs, bars and marks on bars).
+- **Names of the parts.** **[P]** With `part-names=true` (`false` by default), each part's name (`Intonation`, `Tenor`, `Flex`, `Mediant`, `Final`) is placed above the staff at the first note of each consecutive run of that part (not repeated when a part continues across a line break), left-aligned with the first note's ink (head or left parenthesis) and clamped inside the margins. All part names on a line share one baseline above notes, slurs, marks on bars and accent signs/braces; if two would overlap horizontally, the second stacks above the first.
+- The JSON report has `part`, `function` and `accent_group` in the notes that have them, in the model and in the engraved objects; engraved parenthesized notes add `parenthesized` and `scale` (when small), parentheses have `role="parenthesis"` with `note` and optional `scale`, accents have `role="accent"` (`op="polygon"`, `note`, optional `accent_group`), braces have `role="accent-brace"` (`op="polygon"`, `note`, `last`, `accent_group`), and part names have `role="part-name"` with `part` and `note`. None of these annotations change the automatic alternative text (section 2.5).
 
 **[D]** Key signatures:
 
@@ -331,6 +334,10 @@ Validity of accidentals:
 | `bar-style` | `gregorio`, `compact` | `gregorio` |
 | `neume-style` | `slur`, `spacing` (no slurs); see section 5.1 | `slur` |
 | `recite-note` | sign of the reciting note: `double-whole`, `breve`, `breve-wide`, `breve-wide-filled`; see section 4.1 | `double-whole` |
+| `additional-notes` **[P]** | parentheses on `function=additional` notes: `auto` (when unsung or partially sung), `parentheses` (always); see section 2.3 | `auto` |
+| `additional-size` **[P]** | size of parenthesized `function=additional` notes: `normal`, `small` (`0.75` scale); see section 2.3 | `normal` |
+| `accent-signs` **[P]** | acute accents over `function=accent` notes and curly braces over `accent-group=` groups: `true`, `false`; see section 2.3 | `false` |
+| `part-names` **[P]** | names of the parts of a psalm tone above the staff: `true`, `false`; see section 2.3 | `false` |
 | `melisma-slur` | place of the phrasing slur of a long melisma: `below`, `above`, `none`; see section 5.1 | `below` |
 | `melisma-groups` | how many groups make a melisma long: a whole number from 2 | `3` |
 | `bar-text-offset` | `strict`; `flexible` comes in phase 2b | `strict` |
@@ -669,7 +676,7 @@ UtQueant reads the font directly. It does not load `gregoriosyms`, which defines
 ## 5. Spacing and breaking
 
 - **[3]** Free chant is spaced by function: same neume, different neumes, syllables, words.
-- **[D]** In every free-rhythm score, with or without neumatic groups, these distances go from ink to ink, up to the accidental if there is one. The zigzag of a *quilisma* is ink like a head. A syllable without `/` counts as one group.
+- **[D]** In every free-rhythm score, with or without neumatic groups, these distances go from ink to ink, up to the accidental if there is one. The zigzag of a *quilisma* and the parentheses of an additional note are ink like a head. A syllable without `/` counts as one group.
 - **[D]** The preferred distances are those of the [model edition](references/nova-organi-harmonia.md) (A33), except those between the parts of a psalm tone (A63). **[P]** The minimums and the costs are initial values (check V5). Everything is in staff spaces, and ledger lines are not counted:
 
   | Between | Preferred | Minimum | Cost of a line break |
@@ -722,6 +729,7 @@ UtQueant reads the font directly. It does not load `gregoriosyms`, which defines
   | Inside a cadence, also at a bar | The usual cost and 10 000 000 more. This is more than the worst line can cost, so a very loose line comes first |
 
   - After a flex or a mediant that ends inside a word, without a bar, the third row applies.
+  - **[P]** Inside an `accent-group`, a line break has the same `10 000 000` extra cost as inside a cadence, even on notes without `part`.
   - A break of the user costs nothing here either.
 - **Inside a recited text** (section 4.1). **[P]** A line break between two words of the text costs 200, and 10 000 000 more on a note of a cadence. A line that ends inside the text and has nothing to stretch has another cost, for the white left at its end: 100 for 10 staff spaces, as for a line stretched to twice its distances, and it grows with the square of the white.
 
@@ -1015,7 +1023,7 @@ Tablature, percussion, chord diagrams, part extraction, MIDI, MusicXML and MEI, 
 
 ## 11. What works today
 
-**Engraved:** one free-rhythm voice on one staff, with its clef and key signature and their changes, neumatic groups with their slurs, phrasing slurs over long melismas, the *quilisma*, all chant divisions, `single`, `double` and `final` bars, repeat bars, marks on bars, texts of the lyrics under bars, liturgical signs from the Gregorio fonts, several stanzas, vowel centring, hyphens, reciting notes with their four signs and with texts over several lines, the space between the parts of a psalm tone, justification, global line breaking and line breaks chosen by the user. Every score has an alternative text for screen readers (section 2.5).
+**Engraved:** one free-rhythm voice on one staff, with its clef and key signature and their changes, neumatic groups with their slurs, phrasing slurs over long melismas, the *quilisma*, all chant divisions, `single`, `double` and `final` bars, repeat bars, marks on bars, texts of the lyrics under bars, liturgical signs from the Gregorio fonts, several stanzas, vowel centring, hyphens, reciting notes with their four signs and with texts over several lines, the space between the parts of a psalm tone, additional notes in parentheses (normal or small), accent signs and curly braces over accented groups, optional names of the parts of a psalm tone, justification, global line breaking and line breaks chosen by the user. Every score has an alternative text for screen readers (section 2.5).
 
 **GABC files:** converted with `utqueant check` and `utqueant convert` (section 2.1), or included directly with `\utqueantscore` (section 6). The result has the elements of section 6.1.
 
@@ -1027,7 +1035,7 @@ Tablature, percussion, chord diagrams, part extraction, MIDI, MusicXML and MEI, 
 - volta brackets, *segno* and *coda*;
 - `bar-text-offset=flexible`, elisions with `~`, melisma extenders and *custos* (phase 2b);
 - slurs between syllables, liquescence and special note shapes other than the *quilisma*;
-- in psalm tones (phase 2b), the rest of the approved [design](proposals/psalmody.md): additional notes in parentheses, names of the parts, accent signs and formulas with verses. `function=` is read, but not engraved;
+- in psalm tones (phase 2b), formulas with verses (level 2 of the approved [design](proposals/psalmody.md));
 - a rare case at the end of a line: a wide mark or text on an earlier bar can decide the width of a line that ends with several bars. The last bar then goes to the margin, further from the signs before it than the 1.0 of section 3.3;
 - the font's own division of ligatures: only the estimate is implemented;
 - `span` is accepted but makes no difference yet, because only one staff is engraved. `affinity` matters only for a `repeat-both` at a line break, and `ink-center` only for repeat bars.

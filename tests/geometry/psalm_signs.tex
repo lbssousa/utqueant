@@ -1,0 +1,147 @@
+% Additional notes (epenthesis), accent signs and braces, and part names.
+% psalm_signs.lua measures every rule directly in the PDF.
+\documentclass{article}
+\pdfvariable compresslevel=0 \pdfvariable objcompresslevel=0
+\usepackage[paperwidth=300mm,paperheight=400mm,margin=15mm]{geometry}
+\usepackage{fontspec}\setmainfont{EB Garamond}
+\ifdefined\musicfont\else\def\musicfont{Bravura}\fi
+\usepackage{utqueant}
+\edef\setup{\noexpand\utqueantsetup{music-font=\musicfont}}\setup
+\pagestyle{empty}\parindent0pt
+\begin{document}
+% 1. Two stanzas: first additional note sung by stanza 1 only (parenthesized in auto),
+% second additional note sung by both stanzas (ordinary in auto, parenthesized with additional-notes=parentheses).
+\newcommand\twostanzas{%
+  \utqueantnote[id=a]{g'}
+  \utqueantnote[id=b, function=additional]{a'}
+  \utqueantnote[id=c, function=additional]{b'}
+  \utqueantnote[id=d]{a'}
+  \utqueantsyllable[note=a, stanza=1]{a}
+  \utqueantsyllable[note=b, stanza=1]{a}
+  \utqueantsyllable[note=c, stanza=1]{a}
+  \utqueantsyllable[note=d, stanza=1]{a}
+  \utqueantsyllable[note=a, stanza=2]{a}
+  \utqueantsyllable[note=c, stanza=2]{a}
+  \utqueantsyllable[note=d, stanza=2]{a}}
+\begin{utqueant}[additional-notes=auto, additional-size=normal]\twostanzas\end{utqueant}
+\begin{utqueant}[additional-notes=auto, additional-size=small]\twostanzas\end{utqueant}
+\begin{utqueant}[additional-notes=parentheses, additional-size=small]\twostanzas\end{utqueant}
+
+% 2. Parentheses ink spacing: first note, accidental before left paren, gap between notes, last note
+\begin{utqueant}[additional-notes=parentheses, additional-size=normal]
+  \utqueantnote[function=additional]{g'}
+  \utqueantnote[function=additional]{fis'}
+  \utqueantnote[function=additional]{a'}
+\end{utqueant}
+
+% 3. Ledger lines above and below on normal and small parenthesized notes
+\begin{utqueant}[additional-notes=parentheses, additional-size=normal]
+  \syl[function=additional]{a}{a''} \syl[function=additional]{a}{c'}
+\end{utqueant}
+\begin{utqueant}[additional-notes=parentheses, additional-size=small]
+  \syl[function=additional]{a}{a''} \syl[function=additional]{a}{c'}
+\end{utqueant}
+
+% 4. Coexistence of treble_8 clef change and small (0.75) epenthesis in one score
+\begin{utqueant}[additional-notes=parentheses, additional-size=small]
+  \syl{a}{g'} \clef{treble_8} \syl[function=additional]{a}{a'} \syl{a}{g'}
+\end{utqueant}
+
+% 5. Single accent and curly brace spanning parentheses at both ends (and replacing individual accents)
+\begin{utqueant}[accent-signs=true, additional-notes=parentheses, additional-size=normal]
+  \syl[function=accent]{a}{g'}
+  \syl[function=additional, accent-group=g1]{a}{a'}
+  \syl[function=accent, accent-group=g1]{a}{b'}
+  \syl[function=additional, accent-group=g1]{a}{a'}
+\end{utqueant}
+
+% 6. Shared accent height clearing a high note with ledger lines
+\begin{utqueant}[accent-signs=true]
+  \syl[function=accent]{a}{g'} \syl[function=accent]{a}{c'''}
+\end{utqueant}
+
+% 7. Accents clearing a neume slur above and a phrasing slur above
+\begin{utqueant}[accent-signs=true, melisma-slur=below]
+  \utqueantnote[id=n1, neume=x, accent-group=g]{f''}
+  \utqueantnote[id=n2, neume=x, accent-group=g]{g''}
+  \utqueantnote[id=n3, neume=y]{f''}
+  \utqueantnote[id=n4, neume=z]{e''}
+  \utqueantsyllable[note=n1, last=n4]{a}
+\end{utqueant}
+\begin{utqueant}[accent-signs=true, melisma-slur=above]
+  \utqueantnote[id=n1, neume=x, accent-group=g]{f''}
+  \utqueantnote[id=n2, neume=x, accent-group=g]{g''}
+  \utqueantnote[id=n3, neume=y]{f''}
+  \utqueantnote[id=n4, neume=z]{e''}
+  \utqueantsyllable[note=n1, last=n4]{a}
+\end{utqueant}
+
+% 8. Accents clearing a wide mark on a bar
+\begin{utqueant}[accent-signs=true]
+  \syl[function=accent]{a}{g'} \scorebar[above=Very wide mark on bar]{minima} \syl[function=accent]{a}{g'}
+\end{utqueant}
+
+% 9. Forced line break inside an accent-group renders cleanly on both lines
+\begin{utqueant}[accent-signs=true]
+  \syl[accent-group=cut]{a}{g'} \scorebreak \syl[accent-group=cut]{a}{a'}
+\end{utqueant}
+
+% 10. Part names: all five parts with accents, braces, and marks on bars; shared baseline and clearance
+\begin{utqueant}[accent-signs=true, part-names=true, additional-notes=parentheses]
+  \psalmpart{intonation} \syl{a}{f'} \syl{a}{g'}
+  \psalmpart{tenor}      \syl[role=recite]{Dóminus}{a'}
+  \psalmpart{flex}       \syl[function=accent]{a}{a'} \syl{a}{g'} \syl{†}{minima}
+  \psalmpart{mediant}    \syl[function=accent, accent-group=m]{a}{bes'} \syl[function=additional, accent-group=m]{a}{a'} \syl{*}{minor}
+  \psalmpart{final}      \syl[function=additional]{a}{g'} \syl{a}{f'} \scorebar{finalis}
+\end{utqueant}
+
+% 11. Part continuing across a line break is not repeated; new part on line 2 gets its label
+\begin{utqueant}[part-names=true]
+  \psalmpart{tenor} \syl{a}{a'} \scorebreak \syl{a}{a'} \psalmpart{final} \syl{a}{g'} \syl{a}{f'}
+\end{utqueant}
+
+% 12. Overlapping part names stack cleanly, and right-edge part name is clamped inside the margin
+\begin{minipage}{55mm}
+\begin{utqueant}[part-names=true, justify-last=true]
+  \psalmpart{intonation} \syl{a-}{f'}
+  \psalmpart{tenor}      \syl{a-}{g'}
+  \psalmpart{flex}       \syl{a}{a'}
+  \psalmpart{mediant}    \syl{a}{b'}
+  \psalmpart{final}      \syl{a}{g'}
+\end{utqueant}
+\end{minipage}
+
+% 13. Part names clear the entire accent/brace layer: preparatory note before accent-group,
+% and wide 4-note accent-group whose midpoint lies to the right of the part name
+\begin{utqueant}[accent-signs=true, part-names=true, additional-notes=parentheses]
+  \psalmpart{final}
+    \syl[function=preparatory]{lu-}{g'}
+    \syl[function=accent, accent-group=fg]{cí-}{a'}
+    \syl[function=additional, accent-group=fg]{fe-}{g'}
+    \syl{rum}{g'}
+  \scorebar{finalis}
+\end{utqueant}
+\begin{utqueant}[accent-signs=true, part-names=true]
+  \psalmpart{mediant}
+    \syl[accent-group=wg]{Dó-}{bes'}
+    \syl[accent-group=wg]{mi-}{a'}
+    \syl[accent-group=wg]{no}{a'}
+    \syl[accent-group=wg]{me-}{g'}
+    \syl{o:}{a'}
+  \syl{*}{minor}
+\end{utqueant}
+
+% 14. Parenthesized breve-wide and breve-wide-filled reciting notes followed by bars
+\begin{utqueant}[recite-note=breve-wide, additional-notes=parentheses]
+  \syl[role=recite, function=additional]{Dóminus dixit ad me}{a'} \scorebar{finalis}
+\end{utqueant}
+\begin{utqueant}[recite-note=breve-wide, additional-notes=parentheses]
+  \syl[role=recite, function=additional]{Dóminus dixit ad me}{a'} \syl{*}{minor} \syl{Fílius}{g'}
+\end{utqueant}
+\begin{utqueant}[recite-note=breve-wide-filled, additional-notes=parentheses]
+  \syl[role=recite, function=additional]{Dóminus dixit ad me}{a'} \scorebar{finalis}
+\end{utqueant}
+\begin{utqueant}[recite-note=breve-wide-filled, additional-notes=parentheses]
+  \syl[role=recite, function=additional]{Dóminus dixit ad me}{a'} \scorebar{minor} \syl{Fílius}{g'}
+\end{utqueant}
+\end{document}

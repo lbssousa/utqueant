@@ -105,4 +105,18 @@
 \recitation{breve}
 \recitation{breve-wide}
 \recitation{breve-wide-filled}
+% additional notes, accent signs, accented groups and part names, by both ways, engraved and only read
+\newcommand\shortpsalmsigns{\psalmpart{tenor}\syl[role=recite]{aaaa}{a'}%
+  \psalmpart{mediant}\syl[function=accent, accent-group=g]{a-}{bes'}\syl[function=additional, accent-group=g]{a}{a'}%
+  \syl[function=accent]{a}{g'}\syl{*}{minor}}
+\newcommand\linkedpsalmsigns{\utqueantnote[id=a, part=tenor, role=recite]{a'}%
+  \utqueantnote[id=b, part=mediant, function=accent, accent-group=g]{bes'}%
+  \utqueantnote[id=c, part=mediant, function=additional, accent-group=g]{a'}%
+  \utqueantnote[id=d, part=mediant, function=accent]{g'}\utqueantbar[id=e]{minor}%
+  \utqueantsyllable[note=a]{aaaa}\utqueantsyllable[note=b]{a-}\utqueantsyllable[note=c]{a}%
+  \utqueantsyllable[note=d]{a}\utqueantsyllable[bar=e]{*}}
+\begin{utqueant}[additional-notes=parentheses, additional-size=small, accent-signs=true, part-names=true]\shortpsalmsigns\end{utqueant}
+\begin{utqueant}[additional-notes=parentheses, additional-size=small, accent-signs=true, part-names=true]\linkedpsalmsigns\end{utqueant}
+\begin{utqueant}[render=false]\shortpsalmsigns\end{utqueant}
+\begin{utqueant}[render=false]\linkedpsalmsigns\end{utqueant}
 \end{document}

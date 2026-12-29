@@ -107,7 +107,7 @@ local function extend_row(state, column)
     state.row, state.note = row, { x = state.x, tight = state.tight, column = state.column, real = state.column }
     if column.lanes.recited then -- the text goes on to its end, as if the note were so wide
       local note = state.column
-      local right = note.half
+      local right = note.ink or note.right or note.half
       for _, lane in ipairs(column.recited or {}) do
         local text = before[lane] -- with several reciting notes it can begin on the line before
         if text then right = math.max(right, text.tight + text.right - state.tight) end
@@ -150,7 +150,7 @@ end
 -- than the staff lane allows. All from the first note. nearest: where the line lets
 -- the bar begin.
 local function middle(note, bar, following, d, nearest)
-  local x = (note.half + d - start_of(bar, following) + bar.left - bar.right) / 2
+  local x = ((note.right or note.half) + d - start_of(bar, following) + bar.left - bar.right) / 2
   return math.min(math.max(x, staff_rod(note, bar), nearest), d - staff_rod(bar, following))
 end
 
@@ -170,7 +170,7 @@ end
 local function centre_bar(note, row, column, _, _, _, nearest)
   local item = row.bars[1]
   local bar, d, late = item.column, 0, nearest
-  local shift = note.half - start_of(bar, column) + bar.left - bar.right
+  local shift = (note.right or note.half) - start_of(bar, column) + bar.left - bar.right
   local rod = staff_rod(bar, column)
   local held = 0 -- the part that gets smaller when s grows
   for _, need in ipairs(item.needs or {}) do
@@ -222,7 +222,8 @@ local function centre_block(note, row, column, _, _, _)
   local bars = row.bars
   local first, final = bars[1], bars[#bars]
   local rod, before = staff_rod(final.column, column), staff_rod(note, first.column)
-  local ends = start_of(final.column, column) + final.column.right + note.half + first.column.left
+  local note_right = note.right or note.half
+  local ends = start_of(final.column, column) + final.column.right + note_right + first.column.left
   local d, d0 = 0, 0
   -- need: from the note before to a bar; room: from a bar to the note after. What
   -- would get smaller when s grows counts with its least value.
@@ -230,7 +231,7 @@ local function centre_block(note, row, column, _, _, _)
     local after, before_it = final.at - item.at, item.least - first.least
     local after0, before0 = final.least - item.least, item.at - first.at
     if need then
-      local centred = 2 * (need[1] - note.half - first.column.left) + ends - before_it
+      local centred = 2 * (need[1] - note_right - first.column.left) + ends - before_it
       d = math.max(d, math.max(centred + after, need[1] + after + rod) - (need.slack or 0))
       if not need.slack then d0 = math.max(d0, centred + after0, need[1] + after0 + rod) end
     else
@@ -248,7 +249,7 @@ local function centre_block(note, row, column, _, _, _)
   end
   return d, d0, function(i, chosen)
     local inside = final.at - first.at
-    local at = (note.half + first.column.left + chosen - start_of(final.column, column) - final.column.right - inside) / 2
+    local at = (note_right + first.column.left + chosen - start_of(final.column, column) - final.column.right - inside) / 2
     at = math.min(math.max(at, before), chosen - rod - inside)
     return bars[i].at - first.at + at
   end

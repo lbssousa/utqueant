@@ -115,6 +115,13 @@ recite() { # font
   texlua tests/geometry/recite.lua "build/$job.pdf" "$1"
 }
 
+psalm_signs() { # font
+  job="psalm_signs-$1"
+  printf '\\def\\musicfont{%s}\\input{geometry/psalm_signs.tex}\n' "$1" >"build/$job.tex"
+  tests/tex.sh "build/$job.tex"
+  texlua tests/geometry/psalm_signs.lua "build/$job.pdf" "$1"
+}
+
 ends() { # font
   job="ends-$1"
   printf '\\def\\musicfont{%s}\\input{geometry/ends.tex}\n' "$1" >"build/$job.tex"
@@ -335,6 +342,8 @@ if [ $# -gt 0 ]; then "$@"; exit; fi
   echo "parts Leland"
   echo "recite Bravura"
   echo "recite Leland"
+  echo "psalm_signs Bravura"
+  echo "psalm_signs Leland"
   echo "ends Bravura"
   echo "ends Leland"
   echo "alternative untagged"

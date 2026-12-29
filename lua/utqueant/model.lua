@@ -31,6 +31,7 @@ function M.new(options)
     mode = mode, staves = {}, voices = {}, syllables = {}, marks = {},
     ids = {}, errors = {}, warnings = {}, auto = 0, stanzas = 0,
     neumes = {}, -- neumatic groups: a list, and "=name" for those named by the user
+    accent_groups = {}, -- accented groups: a list, and "=name" for each named group
   }, Score)
   if mode ~= "free" and mode ~= "measured" then
     score:fail(nil, "the mode must be 'free' or 'measured', not '%s'", mode)
@@ -172,6 +173,43 @@ function Score:join_neume(note, neume, previous)
   neume.voice, neume.last, note.neume = note.voice, note, neume
 end
 
+-- An accented group: { name, voice, first, last, part, count, invalid }.
+function Score:add_accent_group(name)
+  local group = { name = name, count = 0 }
+  self.accent_groups[#self.accent_groups + 1] = group
+  self.accent_groups["=" .. name] = group
+  return group
+end
+
+-- previous: the note or bar before the note in its voice; a change of clef or
+-- key, or a line break, has no sound and divides nothing.
+function Score:join_accent_group(note, group, previous)
+  if note.rest then
+    group.invalid = true
+    return self:fail(note.origin, "a rest cannot belong to an accent-group")
+  end
+  if group.voice and group.voice ~= note.voice then
+    group.invalid = true
+    return self:fail(note.origin, "the accent-group '%s' belongs to the voice '%s', not to '%s'",
+      group.name, group.voice.id, note.voice.id)
+  end
+  if group.last and group.last ~= previous then
+    group.invalid = true
+    return self:fail(note.origin, "the notes of the accent-group '%s' are not consecutive: something comes between '%s' and '%s'",
+      group.name, group.last.id, note.id)
+  end
+  if group.count > 0 and group.part ~= note.part then
+    group.invalid = true
+    self:fail(note.origin, "the notes of the accent-group '%s' must belong to the same part: '%s' has %s, but '%s' has %s",
+      group.name, group.first.id, group.part and ("part=" .. group.part) or "no part",
+      note.id, note.part and ("part=" .. note.part) or "no part")
+  end
+  group.voice, group.first, group.last = note.voice, group.first or note, note
+  group.count = group.count + 1
+  if group.count == 1 then group.part = note.part end
+  note.accent_group = group
+end
+
 function Score:check_part(part, origin)
   if not part or parts[part] then return true end
   self:fail(origin, "unknown part of a psalm tone '%s'; it is intonation, tenor, flex, mediant or final", part)
@@ -229,6 +267,10 @@ function Score:append_note(parsed, t)
   if note then
     local neume = t.group or t.neume and (self.neumes["=" .. t.neume] or self:add_neume(t.neume))
     if neume then self:join_neume(note, neume, voice.latest) end
+    local ag_name = t.accent_group or t["accent-group"]
+    if ag_name == "" then ag_name = nil end
+    local ag = ag_name and (self.accent_groups["=" .. ag_name] or self:add_accent_group(ag_name))
+    if ag then self:join_accent_group(note, ag, voice.latest) end
     voice.events[#voice.events + 1] = note
     note.index = #voice.events
     voice.latest, voice.sounds = note, true
@@ -332,9 +374,12 @@ end
 -- identifiers. Only a bar may get one from the user, for the texts of other stanzas.
 function Score:add_shorthand(t)
   local bar_type = M.bar_type(t.notes)
+  local ag_name = t.accent_group or t["accent-group"]
+  if ag_name == "" then ag_name = nil end
   if bar_type then
     if t.role then return self:fail(t.origin, "role= is for notes, not for the bar '%s'", bar_type) end
     if t["function"] then return self:fail(t.origin, "function= is for notes, not for the bar '%s'", bar_type) end
+    if ag_name then return self:fail(t.origin, "accent-group= is for notes, not for the bar '%s'", bar_type) end
     local bar = self:add_bar { type = bar_type, id = t.id, voice = t.voice, origin = t.origin }
     return bar and self:add_syllable { bar = bar.id, stanza = 1, text = t.text, origin = t.origin }
   end
@@ -347,7 +392,10 @@ function Score:add_shorthand(t)
   local groups = {}
   for _, item in ipairs(parsed) do
     if item.group and not groups[item.group] then groups[item.group] = self:add_neume() end
-    local note = self:append_note(item, { voice = t.voice, role = t.role, ["function"] = t["function"], shape = item.shape, group = groups[item.group], origin = t.origin })
+    local note = self:append_note(item, {
+      voice = t.voice, role = t.role, ["function"] = t["function"], accent_group = ag_name,
+      shape = item.shape, group = groups[item.group], origin = t.origin,
+    })
     if not note then return end
     first, last = first or note, note
   end
@@ -542,6 +590,17 @@ function Score:check_cadences()
   end
 end
 
+-- An accented group must cover at least two notes.
+function Score:check_accent_groups()
+  for _, group in ipairs(self.accent_groups) do
+    if not group.invalid and group.count == 1 then
+      self:fail(group.first.origin,
+        "the accent-group '%s' has only one note ('%s'); an accent-group needs at least two notes (use function=accent for a single note)",
+        group.name, group.first.id)
+    end
+  end
+end
+
 -- Final checks, once every element is known.
 function Score:finish()
   local count = 0
@@ -554,6 +613,7 @@ function Score:finish()
     end
   end
   self:check_neumes()
+  self:check_accent_groups()
   self:check_repeats()
   self:check_breaks()
   self:check_cadences()
@@ -612,6 +672,7 @@ function Score:describe()
       if event.kind == "note" then
         item.role, item.rest, item.shape = event.role, event.rest, event.shape
         item.part, item["function"] = event.part, event["function"]
+        item.accent_group = event.accent_group and event.accent_group.name
         item.neume = event.neume and event.neume.name
         item.duration = event.duration and tostring(event.duration)
         item.steps, item.alter = {}, {}

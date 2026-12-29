@@ -31,14 +31,18 @@
 \tl_new:N \l__utqueant_melisma_slur_tl
 \tl_new:N \l__utqueant_melisma_groups_tl
 \tl_new:N \l__utqueant_recite_note_tl
+\tl_new:N \l__utqueant_additional_notes_tl
+\tl_new:N \l__utqueant_additional_size_tl
 \tl_new:N \l__utqueant_mode_tl
 \tl_new:N \l__utqueant_offset_tl
-\tl_new:N \l__utqueant_small_size_tl
+\clist_new:N \l__utqueant_scaled_sizes_clist
 \tl_new:N \l__utqueant_sign_font_tl
 \tl_new:N \l__utqueant_breaks_tl
 \tl_new:N \l__utqueant_file_tl
 \dim_new:N \l__utqueant_staff_size_dim
 \skip_new:N \l__utqueant_system_skip
+\bool_new:N \l__utqueant_accent_signs_bool
+\bool_new:N \l__utqueant_part_names_bool
 \bool_new:N \l__utqueant_ragged_last_bool
 \bool_new:N \l__utqueant_render_bool
 \bool_new:N \l__utqueant_geometry_bool
@@ -82,6 +86,16 @@
     recite-note       .choices:nn = { double-whole, breve, breve-wide, breve-wide-filled }
       { \tl_set_eq:NN \l__utqueant_recite_note_tl \l_keys_choice_tl },
     recite-note       .initial:n  = double-whole,
+    additional-notes  .choices:nn = { auto, parentheses }
+      { \tl_set_eq:NN \l__utqueant_additional_notes_tl \l_keys_choice_tl },
+    additional-notes  .initial:n  = auto,
+    additional-size   .choices:nn = { normal, small }
+      { \tl_set_eq:NN \l__utqueant_additional_size_tl \l_keys_choice_tl },
+    additional-size   .initial:n  = normal,
+    accent-signs      .bool_set:N = \l__utqueant_accent_signs_bool,
+    accent-signs      .initial:n  = false,
+    part-names        .bool_set:N = \l__utqueant_part_names_bool,
+    part-names        .initial:n  = false,
     bar-text-offset   .choices:nn = { strict }
       { \tl_set_eq:NN \l__utqueant_offset_tl \l_keys_choice_tl },
     bar-text-offset   .initial:n  = strict,
@@ -144,7 +158,7 @@
 % ---- keys of the commands -----------------------------------------------
 
 \clist_map_inline:nn
-  { id, clef, key, staff, voice, role, part, function, shape, stanza, note, last, neume, type, span, bar, side, align, place, affinity,
+  { id, clef, key, staff, voice, role, part, function, accent-group, shape, stanza, note, last, neume, type, span, bar, side, align, place, affinity,
     from, to, strokes, style, base, justify, origin, format, sha256 }
   { \tl_new:c { l__utqueant_key_ #1 _tl } }
 
@@ -166,12 +180,12 @@
 
 \__utqueant_command_keys:nn { staff }    { id, clef, key, origin }
 \__utqueant_command_keys:nn { voice }    { id, staff, origin }
-\__utqueant_command_keys:nn { note }     { id, voice, role, part, function, shape, neume, origin }
+\__utqueant_command_keys:nn { note }     { id, voice, role, part, function, accent-group, shape, neume, origin }
 \__utqueant_command_keys:nn { syllable } { stanza, note, last, bar, origin }
 \__utqueant_command_keys:nn { clef }     { id, voice, origin }
 \__utqueant_command_keys:nn { key }      { id, voice, origin }
 \__utqueant_command_keys:nn { break }    { id, voice, justify, origin }
-\__utqueant_command_keys:nn { syl }      { id, voice, role, function }
+\__utqueant_command_keys:nn { syl }      { id, voice, role, function, accent-group }
 \__utqueant_command_keys:nn { psalmpart } { voice }
 \__utqueant_command_keys:nn { bar }      { id, voice, span, origin }
 \__utqueant_command_keys:nn { mark }     { id, bar, side, align, place, affinity, origin }
@@ -642,15 +656,21 @@
     \tex_font:D \l__utqueant_music_font
       = "[\l__utqueant_music_font_tl .otf]:mode=base" ~ at ~ \l__utqueant_staff_size_dim
   }
-% only for scores with signs that the font does not have in a small size
-\cs_new_protected:Npn \__utqueant_load_small_font:
+% only for scores with signs that are scaled (clef changes, small epentheses, ...)
+\cs_new_protected:Npn \__utqueant_load_scaled_fonts:
   {
-    \tl_set:Ne \l__utqueant_small_size_tl { \lua_now:n { utqueant.small_size() } }
-    \tl_if_empty:NF \l__utqueant_small_size_tl
+    \clist_set:Ne \l__utqueant_scaled_sizes_clist { \lua_now:n { utqueant.scaled_sizes() } }
+    \clist_map_inline:Nn \l__utqueant_scaled_sizes_clist
       {
-        \tex_font:D \l__utqueant_small_font
-          = "[\l__utqueant_music_font_tl .otf]:mode=base" ~ at ~ \l__utqueant_small_size_tl sp \scan_stop:
+        \exp_args:Nc \tex_font:D { l__utqueant_music_font_##1 }
+          = "[\l__utqueant_music_font_tl .otf]:mode=base" ~ at ~ ##1 sp \scan_stop:
       }
+  }
+
+\cs_new_protected:Npn \__utqueant_measure_part_name:nn #1#2
+  {
+    \__utqueant_text:nn { text_begin(false) } { \footnotesize\itshape #2 }
+    \lua_now:e { utqueant.part_name( "#1" ) }
   }
 
 \NewDocumentEnvironment { utqueant } { O{} }
@@ -666,7 +686,6 @@
           staff_size = \dim_to_decimal_in_sp:n { \l__utqueant_staff_size_dim } ,
           font = \__utqueant_q:N \l__utqueant_music_font_tl ,
           music_font = "\cs_to_str:N \l__utqueant_music_font" ,
-          small_font = "\cs_to_str:N \l__utqueant_small_font" ,
           sign_font = \__utqueant_q:N \l__utqueant_sign_font_tl ,
           language = \__utqueant_q:N \l__utqueant_language_tl ,
           centering = \__utqueant_q:N \l__utqueant_centering_tl ,
@@ -675,6 +694,10 @@
           melisma_slur = \__utqueant_q:N \l__utqueant_melisma_slur_tl ,
           melisma_groups = \__utqueant_q:N \l__utqueant_melisma_groups_tl ,
           recite_note = \__utqueant_q:N \l__utqueant_recite_note_tl ,
+          additional_notes = \__utqueant_q:N \l__utqueant_additional_notes_tl ,
+          additional_size = \__utqueant_q:N \l__utqueant_additional_size_tl ,
+          accent_signs = \__utqueant_b:N \l__utqueant_accent_signs_bool ,
+          part_names = \__utqueant_b:N \l__utqueant_part_names_bool ,
           ragged_last = \__utqueant_b:N \l__utqueant_ragged_last_bool ,
           render = \__utqueant_b:N \l__utqueant_render_bool ,
           geometry = \__utqueant_b:N \l__utqueant_geometry_bool
@@ -683,6 +706,14 @@
     \bool_set_true:N \l__utqueant_inside_bool
     \__utqueant_text:nn { text_begin(false) } { - }
     \lua_now:n { utqueant.hyphen() }
+    \bool_if:NT \l__utqueant_part_names_bool
+      {
+        \__utqueant_measure_part_name:nn { intonation } { Intonation }
+        \__utqueant_measure_part_name:nn { tenor }      { Tenor }
+        \__utqueant_measure_part_name:nn { flex }       { Flex }
+        \__utqueant_measure_part_name:nn { mediant }    { Mediant }
+        \__utqueant_measure_part_name:nn { final }      { Final }
+      }
     % local names; the previous meanings return when the environment ends
     \cs_set_eq:NN \clef \utqueantclef
     \cs_set_eq:NN \key \utqueantkey
@@ -711,7 +742,7 @@
 
 \cs_new_protected:Npn \__utqueant_place_systems:
   {
-    \__utqueant_load_small_font:
+    \__utqueant_load_scaled_fonts:
     \__utqueant_alt_begin:
     \skip_vertical:N \l__utqueant_system_skip
     \int_step_inline:nn \l__utqueant_systems_int

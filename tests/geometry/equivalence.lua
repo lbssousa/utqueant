@@ -32,7 +32,7 @@ local function normalize(score)
   visit(score)
   return json.encode(score)
 end
-T.equal(#report.scores, 52, "scores")
+T.equal(#report.scores, 56, "scores")
 local a, b, c = normalize(report.scores[1]), normalize(report.scores[2]), normalize(report.scores[3])
 T.check(a == b, "linked elements and shorthand agree")
 T.check(a == c, "a second inclusion agrees with the first")
@@ -175,5 +175,32 @@ do
     end
   end
   T.check(normalize(hollow) == normalize(filled), "breve-wide-filled matches breve-wide apart from hole")
+end
+-- additional notes, accent signs, accented groups and part names, by both ways
+do
+  for i = 53, 55, 2 do
+    T.check(normalize(report.scores[i]) == normalize(report.scores[i + 1]), "psalm signs shorthand and linked agree, score " .. i)
+    local ag = {}
+    for _, event in ipairs(report.scores[i].model.voices[1].events) do
+      if event.kind == "note" then ag[#ag + 1] = event.accent_group or "-" end
+    end
+    T.equal(table.concat(ag, " "), "- g g -", "accent_group in the model, score " .. i)
+  end
+  local roles = { parenthesis = 0, accent = 0, ["accent-brace"] = 0, ["part-name"] = 0 }
+  local parenthesized_note = false
+  for _, object in ipairs(report.scores[53].systems[1].objects) do
+    if roles[object.role] then roles[object.role] = roles[object.role] + 1 end
+    if object.role == "note" and object.parenthesized then
+      parenthesized_note = true
+      T.equal(object.scale, 0.75, "small epenthesis scale in report")
+    elseif object.role == "parenthesis" then
+      T.equal(object.scale, 0.75, "small parenthesis scale in report")
+    end
+  end
+  T.check(parenthesized_note, "parenthesized note in report")
+  T.equal(roles.parenthesis, 2, "two parentheses in report")
+  T.equal(roles["accent-brace"], 1, "one accent-brace in report")
+  T.equal(roles.accent, 2, "two accents in report")
+  T.equal(roles["part-name"], 2, "two part-names in report")
 end
 T.finish("equivalence")

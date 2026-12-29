@@ -2,7 +2,7 @@
 
 > **Status:** design approved by the maintainer on 2026-12-27, for phase 2b. The answers in section 6 are decided (A24 in the [specification](../SPECIFICATION.md)), and so are the names `part`, `function` and `\psalmpart` (A62).
 >
-> **Implemented:** section 3, and items 1 to 4 and 7 of section 4, with the details in sections 2.3, 4.1 and 5 of the specification. The preferred distances are decided (A63): 5.0 staff spaces between the notes of two parts and 4.0 between their texts, both stretching with the line. The minimums and the costs of line breaks are initial values. **Not yet:** items 5 and 6 of section 4, section 4.1, the sign of the reciting note in organ scores, and levels 2 and 3 of section 5.
+> **Implemented:** section 3, section 4 (all items), and section 4.1, with the details in sections 2.2, 2.3, 2.4, 4.1 and 5 of the specification. The preferred distances are decided (A63): 5.0 staff spaces between the notes of two parts and 4.0 between their texts, both stretching with the line. The minimums, the costs of line breaks, and the provisional names and measures of section 4.1 (`additional-notes`, `additional-size`, `accent-signs`, `accent-group`, `part-names`) await confirmation. **Not yet:** the sign of the reciting note in organ scores, and levels 2 and 3 of section 5.
 
 ## 1. Goal
 
@@ -64,7 +64,7 @@ The melody is only an illustration, of a cadence with two accents. `mi-` is the 
 
 ### 4.1 Accented notes and epenthesis
 
-Asked for by the maintainer on 2026-12-29, for part 3 of phase 2b. It extends items 5 and 6 above. Nothing here is implemented; the names and the measures are proposals. The sketch is `build/review/recite/accents-1.png`.
+Asked for by the maintainer on 2026-12-29, for part 3 of phase 2b. It extends items 5 and 6 above. Implemented in part 3 of phase 2b; the names and the measures remain provisional until confirmed by the maintainer. The sketch is `build/review/recite/accents-1.png`.
 
 An **epenthesis** is the extra syllable of a cadence, sung on what this document calls an additional note.
 

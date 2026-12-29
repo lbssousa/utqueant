@@ -1,6 +1,6 @@
 # Project status and handover
 
-> **Updated:** 2026-12-29, after confirming the proportions of `breve-wide` and `breve-wide-filled` (A66). Update this file at the end of every step, and before stopping for any reason.
+> **Updated:** 2026-12-29, after part 3 of phase 2b. Update this file at the end of every step, and before stopping for any reason.
 > It lets another session, with any AI tool, continue the work. The [specification](SPECIFICATION.md) has the rules and decisions; this file only says where the work stands.
 
 ## How to resume
@@ -50,7 +50,8 @@
 | `2fa73b2` | Filled wide reciting breve (`breve-wide-filled`) and reduced height (`0.7`) for wide reciting breves |
 | `53ee1e8` | Vowel centring after explicit and discretionary hyphens, and confirmation of parts 1 and 2 of phase 2b (A65) |
 | `0ada88f` | Refined vertical proportions of `breve-wide` and `breve-wide-filled` (`0.56` body, `0.12` stroke, full `breve` end bars) |
-| the commit after it | Confirm the proportions of `breve-wide` and `breve-wide-filled` (A66); no change of code |
+| `81473bf` | Confirm the proportions of `breve-wide` and `breve-wide-filled` (A66); no change of code |
+| the commit after it | Additional notes in parentheses, accent signs and braces, and part names (part 3 of phase 2b) |
 
 ## Review notes
 
@@ -90,6 +91,8 @@ The fix for hyphens before a vowel and A65 were approved in the first round with
 
 The refinement of the vertical proportions of `breve-wide` and `breve-wide-filled` (`0.56` body height, `0.12` horizontal stroke, full `breve` end bars via `breve_bar = 1`) was approved in its first review round with one minor finding (noting in A65 that the vertical proportions were reopened as `[P]` in section 4.1), which the coordinator corrected. The suite passed with Nix, and the reviewer checked additional edge cases and rendered PNGs in Bravura and Leland at 14 and 18 pt. Not run: the container. Not checked: a printed edition. The proof is in `build/review/b2/recite-musixlit-1.png` and `build/review/b2/recite-musixlit-2.png`.
 
+Part 3 of phase 2b (additional notes in parentheses, optional smaller size, accent signs and curly braces for accented groups, and optional names of the parts) was approved in its second review round. The three findings (two important — part names not clearing the accent/brace band across the line, and parenthesized wide reciting breves before bars intruding into `recite_pad`; and one minor — an outdated status sentence in `docs/proposals/psalmody.md`) were accepted and resolved; none was withdrawn or disputed. The suite passed with Nix, and the reviewer checked additional edge cases and rendered PNGs in Bravura and Leland. Not run: the container. Not checked: a printed edition. The proof is in `build/review/b3/psalm-signs-1.png` and `build/review/b3/psalm-signs-2.png`.
+
 ## Phase 1 is complete
 
 Every point of its criterion in the [plan](PLAN.md) has a test in the suite; four-line staves left the criterion (A44).
@@ -115,8 +118,9 @@ The maintainer approved this division on 2026-12-29, and the names `part`, `func
 2. Long recitations and `recite-note` (`double-whole`, `breve`, `breve-wide`, `breve-wide-filled` with full-width ledger lines). **Done** (A64, A65, A66).
    - The maintainer confirmed the names and the rules of parts 1 and 2 on 2026-12-29 (A65), and the `musixlit`-based vertical proportions (`0.56` body, `0.12` stroke, full `breve` end bars) on 2026-12-29 (A66).
    - The sign in organ scores stays open for phase 4b.
-3. Additional notes (epenthesis) in parentheses, optionally smaller; accent signs over a note, or over a brace for a group; optional names of the parts. Asked for by the maintainer on 2026-12-29: section 4.1 of the [design](proposals/psalmody.md). **In progress.**
-4. Formula with verses: the tone once, then the other verses as text.
+3. Additional notes (epenthesis) in parentheses, optionally smaller; accent signs over a note, or over a brace for a group; optional names of the parts. **Done** (section 4.1 of the [design](proposals/psalmody.md)).
+   - Provisional names and visual measures still **[P]** awaiting confirmation of `build/review/b3/psalm-signs-1.png` and `build/review/b3/psalm-signs-2.png`: `additional-notes`, `additional-size` (`0.75` scale), `accent-signs`, `accent-group`, `part-names`, parenthesis gap (`0.08`), accent/brace shapes and gaps (`0.6`, `0.18`), and part-name style (`\footnotesize\itshape`) and gap (`0.6`).
+4. Formula with verses: the tone once, then the other verses as text. **Next.**
 5. *Custos*, elisions with `~`, melisma extenders.
 6. GABC: *Ps.* under a bar and other texts after a line break (A57, A61).
 

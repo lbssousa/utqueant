@@ -25,6 +25,8 @@ else
     { "Two", 2 },
     { "Long", 4, pages = true },
     { "Musical score: autem cathólica hæc est: ut unum Deum in Trinitáte, et Trinitátem in unitáte", 2 },
+    { "Musical score: Dóminus Dómino meo", 1 },
+    { "Musical score: Dóminus Dómino meo", 1 },
   }
 end
 

@@ -15,7 +15,7 @@ local sha256 = require("utqueant.sha256")
 
 local M = {}
 
-local score, settings, systems, hyphens, pending
+local score, settings, systems, hyphens, part_names, pending
 local upcoming -- the source of the next score, if TeX does not read it from a converted file
 local reported = {} -- the sources with warnings that are in the log
 local fonts = {}
@@ -87,7 +87,7 @@ function M.begin(options)
     score:fail(origin(), "melisma-groups must be a whole number from 2, not '%s'", options.melisma_groups)
   end
   settings.melisma_groups = groups
-  systems, hyphens = {}, {}
+  systems, hyphens, part_names = {}, {}, {}
   lyrics.install()
 end
 
@@ -222,6 +222,8 @@ end
 
 function M.hyphen() settings.hyphen = take() end
 
+function M.part_name(name) part_names[name] = take() end
+
 -- One sign, anywhere in the document.
 function M.sign(name, sign_font)
   local sign = lyrics.sign(name, sign_font)
@@ -290,6 +292,8 @@ function M.finish(width, stray)
         width = width / settings.unit, font = font, hyphens = hyphens,
         bar_style = settings.bar_style, neume_style = settings.neume_style, centering = settings.centering,
         recite_note = settings.recite_note, melisma_slur = settings.melisma_slur, melisma_groups = settings.melisma_groups,
+        additional_notes = settings.additional_notes, additional_size = settings.additional_size,
+        accent_signs = settings.accent_signs, part_names = settings.part_names and part_names or nil,
         ragged_last = settings.ragged_last, warn = warn,
       })
       if result then
@@ -303,22 +307,35 @@ function M.finish(width, stray)
   tex.sprint(-2, tostring(#systems))
 end
 
--- The size of the music font for the signs that are scaled down, in sp; nothing
--- if there are none.
-function M.small_size()
+-- The distinct sizes of the music font needed for scaled glyphs (clef changes,
+-- small epentheses, ...), in sp, sorted and separated by commas; empty if none.
+function M.scaled_sizes()
+  local seen, sizes = {}, {}
+  settings.scaled = {}
   for _, system in ipairs(systems) do
     for _, op in ipairs(system.ops) do
-      if op.scale then
-        settings.has_small = true
-        return tex.sprint(-2, ("%d"):format(math.floor(settings.staff_size * op.scale + 0.5)))
+      if op.scale and not settings.scaled[op.scale] then
+        local size = math.floor(settings.staff_size * op.scale + 0.5)
+        settings.scaled[op.scale] = size
+        if not seen[size] then
+          seen[size] = true
+          sizes[#sizes + 1] = size
+        end
       end
     end
   end
+  table.sort(sizes)
+  local out = {}
+  for i, size in ipairs(sizes) do out[i] = tostring(size) end
+  tex.sprint(-2, table.concat(out, ","))
 end
 
 function M.fetch(index, register)
-  tex.box[register] = render.system(systems[index], settings.unit, font.id(settings.music_font),
-    settings.has_small and font.id(settings.small_font))
+  local scaled_fonts = {}
+  for scale, size in pairs(settings.scaled or {}) do
+    scaled_fonts[scale] = font.id("l__utqueant_music_font_" .. size)
+  end
+  tex.box[register] = render.system(systems[index], settings.unit, font.id(settings.music_font), scaled_fonts)
 end
 
 -- The alternative text goes back to TeX, which knows whether the document is
@@ -353,7 +370,7 @@ end
 
 function M.close()
   if score then lyrics.uninstall() end
-  score, systems, hyphens, pending = nil, nil, nil, nil
+  score, systems, hyphens, part_names, pending = nil, nil, nil, nil, nil
 end
 
 -- The report goes next to the other output files. Lua's own io.open does not

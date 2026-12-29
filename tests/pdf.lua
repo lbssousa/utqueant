@@ -375,6 +375,7 @@ P.signs = {
   [0xE260] = "accidentalFlat", [0xE261] = "accidentalNatural", [0xE262] = "accidentalSharp",
   [0xE263] = "accidentalDoubleSharp", [0xE264] = "accidentalDoubleFlat",
   [0xE0A0] = "noteheadDoubleWhole", [0xE0A1] = "noteheadDoubleWholeSquare", [0xE0A4] = "noteheadBlack",
+  [0xE0F5] = "noteheadParenthesisLeft", [0xE0F6] = "noteheadParenthesisRight",
   [0xE07A] = "gClefChange", [0xE07B] = "cClefChange", [0xE07C] = "fClefChange",
 }
 

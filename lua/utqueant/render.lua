@@ -62,9 +62,9 @@ local function polygon(corners, hole, x, y, unit)
   return literal(loop(corners) .. (hole and loop(hole) or "") .. "f")
 end
 
--- unit: staff space in sp; music_font: font id; small_font: the one for the
--- glyphs with a scale, which is the same for all. Returns an hlist node.
-function M.system(system, unit, music_font, small_font)
+-- unit: staff space in sp; music_font: font id; scaled_fonts: table of
+-- scale -> font id (or a single font id) for scaled glyphs. Returns an hlist node.
+function M.system(system, unit, music_font, scaled_fonts)
   local function sp(value) return math.floor(value * unit + 0.5) end
   local head, tail
   for _, op in ipairs(system.ops) do
@@ -76,7 +76,8 @@ function M.system(system, unit, music_font, small_font)
       x, y = sp(op.x1), sp(op.y1)
     elseif op.op == "glyph" then
       content = node.new("glyph")
-      content.font, content.char = op.scale and small_font or music_font, smufl.codepoints[op.name]
+      local f = op.scale and (type(scaled_fonts) == "table" and scaled_fonts[op.scale] or scaled_fonts) or music_font
+      content.font, content.char = f, smufl.codepoints[op.name]
       content.subtype = 256
       x, y = sp(op.x), sp(op.y)
     elseif op.op == "curve" then

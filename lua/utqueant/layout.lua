@@ -57,6 +57,9 @@ M.defaults = {
   -- The zigzag of a quilisma (decision A54), drawn in the place of the head: the width
   -- and the height of its ink, and the width of a stroke, measured along the staff.
   quilisma_width = 1.75, quilisma_height = 0.84, quilisma_stroke = 0.34,
+  -- Additional notes (epenthesis), accent signs/braces, and part names in psalm tones.
+  additional_scale = 0.75, paren_gap = 0.08,
+  accent_gap = 0.6, brace_accent_gap = 0.18, part_name_gap = 0.6,
   mark_gap = 0.6, stack_gap = 0.35,
   lyric_gap = 0.7, stanza_gap = 0.25,
   -- Where a line break cuts a slur: the second part begins this far after the
@@ -169,8 +172,9 @@ end
 
 -- The zigzag of a quilisma, as x, y, x, y... around its centre: four strokes, down,
 -- up, down and up, joined in one outline. Returns also the box of its ink.
-local function quilisma(d)
-  local w, h, t = d.quilisma_width / 2, d.quilisma_height / 2, d.quilisma_stroke
+local function quilisma(d, size)
+  size = size or 1
+  local w, h, t = d.quilisma_width / 2 * size, d.quilisma_height / 2 * size, d.quilisma_stroke * size
   local step = (2 * w - t) / 4 -- from one end of a stroke to the other
   local notch = t * h / step -- from an edge to the corner where two strokes meet
   local function at(k) return k * step - w end
@@ -188,19 +192,49 @@ local recite_notes = {
 local wide_recite = { ["breve-wide"] = true, ["breve-wide-filled"] = true }
 
 -- signs: alteration to print before each pitch, from keys.signs
-local function note_column(note, signs, font, clef, options)
+-- parenthesized: true when an additional note (epenthesis) is drawn in parentheses
+local function note_column(note, signs, font, clef, options, parenthesized)
   local d = options.metrics
-  local head, points, box = note.role == "recite" and recite_notes[options.recite_note or "double-whole"] or "noteheadBlack", nil, nil
+  local scale = (parenthesized and options.additional_size == "small") and d.additional_scale or nil
+  local size = scale or 1
+  local head, points, raw_box, head_box = note.role == "recite" and recite_notes[options.recite_note or "double-whole"] or "noteheadBlack", nil, nil, nil
   if note.shape == "quilisma" then
-    head, points, box = nil, quilisma(d)
+    head, points, head_box = nil, quilisma(d, size)
   else
-    box = font:box(head)
+    raw_box = font:box(head)
+    head_box = {
+      left = raw_box.left * size, right = raw_box.right * size,
+      bottom = raw_box.bottom * size, top = raw_box.top * size,
+    }
   end
-  local half = (box.right - box.left) / 2
+  local head_half = (head_box.right - head_box.left) / 2
+  local half, ink, box = head_half, head_half, head_box
+  local paren_left, paren_right
+  if parenthesized then
+    local lp_box, rp_box = font:box("noteheadParenthesisLeft"), font:box("noteheadParenthesisRight")
+    local gap = d.paren_gap * size
+    local lp_w, rp_w = (lp_box.right - lp_box.left) * size, (rp_box.right - rp_box.left) * size
+    paren_left = {
+      x = -head_half - gap - lp_box.right * size, x1 = -head_half - gap - lp_w, x2 = -head_half - gap,
+      bottom = lp_box.bottom * size, top = lp_box.top * size,
+    }
+    paren_right = {
+      x = head_half + gap - rp_box.left * size, x1 = head_half + gap, x2 = head_half + gap + rp_w,
+      bottom = rp_box.bottom * size, top = rp_box.top * size,
+    }
+    half, ink = -paren_left.x1, paren_right.x2
+    box = {
+      left = -half, right = ink,
+      bottom = math.min(head_box.bottom, paren_left.bottom, paren_right.bottom),
+      top = math.max(head_box.top, paren_left.top, paren_right.top),
+    }
+  end
   local column = {
-    kind = "note", event = note, glyph = head, points = points, half = half, box = box, -- a glyph or an outline
+    kind = "note", event = note, glyph = head, points = points, scale = scale,
+    parenthesized = parenthesized or nil, paren_left = paren_left, paren_right = paren_right,
+    head_half = head_half, head_ink = head_half, head_box = head_box, font_box = raw_box,
+    half = half, ink = ink, right = ink, box = box, -- half/right/ink include parentheses; ink also grows for wide breve
     positions = {}, accidentals = {}, lanes = {},
-    ink = half, -- the right edge of the head; that of a wide breve is further away
   }
   local left = half
   for i, p in ipairs(note.pitches) do
@@ -247,25 +281,47 @@ end
 -- the origin of the note in x, which is the middle of an ordinary breve, and around its
 -- centre in y. The texts that go on over other notes do not count. texts: those of the
 -- note, by stanza. filled: true for a solid figure with no hole.
-local function widen(column, texts, d, filled)
-  local box, half, ink = column.font_box, column.half, column.half
+local function widen(column, texts, d, filled, font)
+  local size = column.scale or 1
+  local box, head_half, head_ink = column.font_box, column.head_half, column.head_half
   for stanza, text in pairs(texts) do
-    if column.event.syllables[stanza].last == column.event then ink = math.max(ink, text.width - (text.lead or 0) - half) end
+    if column.event.syllables[stanza].last == column.event then
+      head_ink = math.max(head_ink, text.width - (text.lead or 0) - column.half)
+    end
   end
-  local side, h = d.breve_side, d.breve_height / 2
-  local bottom, top, inner = box.bottom * d.breve_bar, box.top * d.breve_bar, h - d.breve_stroke
-  column.glyph, column.ink = nil, ink
-  column.box = { left = -half, right = ink, bottom = bottom, top = top }
+  local side, h = d.breve_side * size, d.breve_height / 2 * size
+  local bottom, top, inner = box.bottom * d.breve_bar * size, box.top * d.breve_bar * size, h - d.breve_stroke * size
+  column.glyph, column.head_ink = nil, head_ink
+  column.head_box = { left = -head_half, right = head_ink, bottom = bottom, top = top }
   column.points = {
-    -half, bottom, side - half, bottom, side - half, -h, ink - side, -h, ink - side, bottom, ink, bottom,
-    ink, top, ink - side, top, ink - side, h, side - half, h, side - half, top, -half, top,
+    -head_half, bottom, side - head_half, bottom, side - head_half, -h, head_ink - side, -h, head_ink - side, bottom, head_ink, bottom,
+    head_ink, top, head_ink - side, top, head_ink - side, h, side - head_half, h, side - head_half, top, -head_half, top,
   }
-  column.hole = not filled and { side - half, -inner, side - half, inner, ink - side, inner, ink - side, -inner } or nil
+  column.hole = not filled and { side - head_half, -inner, side - head_half, inner, head_ink - side, inner, head_ink - side, -inner } or nil
+  local ink = head_ink
+  if column.paren_right then
+    local rp_box = font:box("noteheadParenthesisRight")
+    local gap = d.paren_gap * size
+    local rp_w = (rp_box.right - rp_box.left) * size
+    column.paren_right = {
+      x = head_ink + gap - rp_box.left * size, x1 = head_ink + gap, x2 = head_ink + gap + rp_w,
+      bottom = rp_box.bottom * size, top = rp_box.top * size,
+    }
+    ink = head_ink + gap + rp_w
+    column.box = {
+      left = -column.half, right = ink,
+      bottom = math.min(bottom, column.paren_left.bottom, column.paren_right.bottom),
+      top = math.max(top, column.paren_left.top, column.paren_right.top),
+    }
+  else
+    column.box = column.head_box
+  end
+  column.ink = ink
   column.room = ink + d.line_right
   -- the preferred distances do not change; only this white comes before the next thing
-  local wide, after = ink > half + 1e-6, column.after_wide
+  local wide, after = ink > column.right + 1e-6, column.after_wide
   column.lanes.figure = (wide or after) and {
-    left = after and column.left or 0, first = 0, right = wide and ink or -half, pad = after and d.breve_pad or 0,
+    left = after and column.left or 0, first = 0, right = wide and ink or -column.half, pad = after and d.breve_pad or 0,
   } or nil
 end
 
@@ -293,7 +349,14 @@ local function recite_piece(column, from, to, base, options)
     end
   end
   if wide_recite[options.recite_note] then
-    widen(piece, texts, options.metrics, options.recite_note == "breve-wide-filled")
+    widen(piece, texts, options.metrics, options.recite_note == "breve-wide-filled", options.font)
+    if piece.lanes.recited then piece.lanes.recited = { left = 0, right = piece.ink, pad = 0 } end
+    for stanza in pairs(column.event.syllables) do
+      local recited = "recited " .. stanza
+      if piece.lanes[recited] then
+        piece.lanes[recited] = { left = 0, right = math.max(piece.lanes[recited].right, piece.ink), pad = 0 }
+      end
+    end
   end
   if to then piece.courtesy, piece.ending = false, false end -- they come after the whole text
   return piece
@@ -463,11 +526,11 @@ local function follow_bar(column, previous, d)
   if recited then
     pad = d.recite_pad
     previous.lanes.recited = previous.lanes.recited or { left = 0, pad = 0 }
-    previous.lanes.recited.right = previous.half
+    previous.lanes.recited.right = previous.ink
     column.recited = {}
     for stanza, note in pairs(recited) do
       local lane = "recited " .. stanza
-      note.lanes[lane] = { left = 0, right = note.lanes[stanza].right, pad = 0 }
+      note.lanes[lane] = { left = 0, right = math.max(note.lanes[stanza].right, note.ink), pad = 0 }
       column.lanes[lane] = { left = column.left, right = column.right, pad = pad }
       column.recited[#column.recited + 1] = lane
     end
@@ -550,8 +613,10 @@ local function break_penalty(columns, k, usual, d)
   while columns[after].kind == "bar" do after = after + 1 end
   local part, link = before > 0 and columns[before].event.part, columns[after].link
   local following, direct = columns[after].event.part, after == before + 1
-  if not part then return usual end
-  if part == following then return model.cadences[part] and usual + d.break_cadence or usual end
+  local same_accent = before > 0 and columns[before].event.accent_group ~= nil
+    and columns[before].event.accent_group == columns[after].event.accent_group
+  if not part then return same_accent and usual + d.break_cadence or usual end
+  if part == following then return (model.cadences[part] or same_accent) and usual + d.break_cadence or usual end
   if not direct or link == links.part or link == links.word then -- not inside a word
     if part == "mediant" then return d.break_mediant elseif part == "flex" then return d.break_flex end
   end
@@ -561,7 +626,7 @@ end
 -- Returns the columns and the melismas: for each stretch of notes without a new
 -- syllable in any stanza, { first, last = columns, groups = how many, named }.
 -- Without separators or names the notes are one group, whatever bars divide them.
-local function build_columns(voice, options)
+local function build_columns(voice, options, stanzas)
   local d, font = options.metrics, options.font
   local columns, melismas, melisma = {}, {}, nil
   local states, carried, trailing = changes.resolve(voice.events, voice.staff.clef, voice.staff.key)
@@ -586,6 +651,7 @@ local function build_columns(voice, options)
   continues = {} -- per stanza: the previous syllable's word goes on
   local open = {}      -- per stanza: event index where the current syllable ends
   local wanted         -- the last line break since the note before
+  local prev_part      -- the part of the previous note in this voice
   for _, event in ipairs(voice.events) do
     if event.kind == "break" then wanted = event end
     if event.kind ~= "note" and event.kind ~= "bar" then goto continue end -- see states and carried
@@ -598,7 +664,24 @@ local function build_columns(voice, options)
       if #event.pitches > 1 then
         return nil, { origin = event.origin, message = "chords are not supported yet when mode=free" }
       end
-      column = note_column(event, signs[event], font, states[event].clef, options)
+      local parenthesized = false
+      if event["function"] == "additional" then
+        if options.additional_notes == "parentheses" or stanzas == 0 then
+          parenthesized = true
+        else
+          for stanza = 1, stanzas do
+            local covered = (event.syllables and event.syllables[stanza] ~= nil)
+              or (open[stanza] ~= nil and event.index <= open[stanza])
+            if not covered then
+              parenthesized = true
+              break
+            end
+          end
+        end
+      end
+      column = note_column(event, signs[event], font, states[event].clef, options, parenthesized)
+      if event.part and event.part ~= prev_part then column.starts_part = event.part end
+      prev_part = event.part
       local same_syllable, starts_word = false, true
       for stanza, last in pairs(open) do
         if event.index <= last then same_syllable = true end
@@ -662,7 +745,7 @@ local function build_columns(voice, options)
       elseif previous and previous.sign_pad then
         pad = previous.sign_pad
       end
-      column.lanes.staff = { left = column.left, first = own_left, right = column.half, pad = pad }
+      column.lanes.staff = { left = column.left, first = own_left, right = column.right, pad = pad }
       for stanza, syllable in pairs(event.syllables or {}) do
         local left, right = syllable_extent(syllable, syllable.text, column, options)
         column.lanes[stanza] = {
@@ -686,22 +769,20 @@ local function build_columns(voice, options)
           column.gap = d[column.link.gap]
         end
       end
-      if previous and previous.kind == "note" and previous.ink > previous.half then -- see widen
+      if previous and previous.kind == "note" and previous.ink > previous.right + 1e-6 then -- see widen
         column.after_wide = true
         column.lanes.figure = { left = column.left, first = 0, right = -column.half, pad = d.breve_pad }
       end
-      column.right = column.half
-      column.room = column.half + d.line_right
+      column.room = column.right + d.line_right
       if event.role == "recite" and wide_recite[options.recite_note] then
         local texts = {}
         for stanza, syllable in pairs(event.syllables or {}) do texts[stanza] = syllable.text end
-        column.font_box = column.box
-        widen(column, texts, d, options.recite_note == "breve-wide-filled")
+        widen(column, texts, d, options.recite_note == "breve-wide-filled", font)
       end
       local places = event.role == "recite" and recite_places(column)
       if places then
         column.parts = { places = places, white = d.recite_white, column = function(from, to, base) return recite_piece(column, from, to, base, options) end }
-        column.parts.penalty = d.break_recite + (model.cadences[event.part] and d.break_cadence or 0)
+        column.parts.penalty = d.break_recite + ((model.cadences[event.part] or event.accent_group) and d.break_cadence or 0)
       end
       column.line_break, wanted = wanted, nil
     else
@@ -810,7 +891,7 @@ local function recentre_bars(columns, first, last, xs, width, justified)
         -- Keep the small clef beside the note even when the lyrics push it away.
         if low <= high then xs[k] = high end
       elseif k > first and before.kind == "note" and after.kind == "note" then
-        local middle = (xs[k - 1] + before.half + xs[k + 1] - after.half) / 2
+        local middle = (xs[k - 1] + before.right + xs[k + 1] - after.half) / 2
         -- a bar is centred together with its repeat dots and the signs of a change around it
         middle = middle + (column.left - column.right) / 2
         if low <= high then
@@ -897,21 +978,30 @@ local function fit_slur(columns, from, to, xs, width, side, cut_left, cut_right,
       first, last = first or k, k
       local position = column.positions[1]
       local y = side * position
+      local size = column.scale or 1
       local top = y + (side > 0 and column.box.top or -column.box.bottom)
-      middles[k] = x + (column.ink - column.half) / 2 -- of the head
-      local function add(glyph, at) -- at: origin of the glyph
+      middles[k] = x + (column.head_ink - column.head_half) / 2 -- of the head
+      local function add(glyph, at, scale) -- at: origin of the glyph
+        local s = scale or 1
         for _, step in ipairs(font:outline(glyph, side)) do
-          obstacles[#obstacles + 1] = { x1 = at + step.x1, x2 = at + step.x2, top = y + step.top }
+          obstacles[#obstacles + 1] = { x1 = at + step.x1 * s, x2 = at + step.x2 * s, top = y + step.top * s }
         end
       end
       if column.glyph then
-        add(column.glyph, x - column.half - column.box.left)
+        add(column.glyph, x - column.head_half - column.head_box.left, size)
       else
-        obstacles[#obstacles + 1] = { x1 = x - column.half, x2 = x + column.ink, top = top }
+        obstacles[#obstacles + 1] = {
+          x1 = x - column.head_half, x2 = x + column.head_ink,
+          top = y + (side > 0 and column.head_box.top or -column.head_box.bottom),
+        }
+      end
+      if column.paren_left then
+        add("noteheadParenthesisLeft", x + column.paren_left.x, size)
+        add("noteheadParenthesisRight", x + column.paren_right.x, size)
       end
       if math.abs(y) >= 3 then -- the outermost ledger line
         local ledger = (y > 0 and math.floor(y) or -3) + thickness
-        obstacles[#obstacles + 1] = { x1 = x - column.half - extension, x2 = x + column.ink + extension, top = ledger }
+        obstacles[#obstacles + 1] = { x1 = x - column.head_half - extension, x2 = x + column.head_ink + extension, top = ledger }
         top = math.max(top, ledger)
       end
       local sign = column.accidentals[1]
@@ -1069,6 +1159,41 @@ local function level_marks(columns, first, last, xs, options, objects, reach)
   return places
 end
 
+-- Acute accent polygon centered at cx, with lowest ink at y_min.
+local function acute_polygon(cx, y_min)
+  local base = y_min + 0.06
+  local points = {
+    cx - 0.32, base, cx - 0.18, base - 0.06, cx + 0.42, base + 0.72, cx + 0.12, base + 0.86,
+  }
+  return points, cx - 0.32, cx + 0.42, y_min, base + 0.86
+end
+
+-- Horizontal curly brace polygon from l to r, with lowest ink at y_min.
+local function brace_polygon(l, r, y_min)
+  local b = y_min + 0.03
+  local q = (r - l) / 2
+  local curve = math.min(0.6, math.max(q / 2, 1e-6))
+  local function at(t) -- 0 at an end, 1 at the tip
+    local a = math.min(1, t * q / curve)
+    local e = math.max(0, 1 - (1 - t) * q / curve)
+    return 0.32 * math.sin(a * math.pi / 2) + 0.36 * (1 - math.cos(e * math.pi / 2))
+  end
+  local up, low = {}, {}
+  local min_y, max_y = math.huge, -math.huge
+  for i = 0, 60 do
+    local t = i / 30
+    local u = t <= 1 and t or 2 - t
+    local px, py, w = l + q * t, b + at(u), 0.03 + 0.07 * math.sin(math.pi * u)
+    up[#up + 1] = { px, py + w }
+    low[#low + 1] = { px, py - w }
+    min_y, max_y = math.min(min_y, py - w), math.max(max_y, py + w)
+  end
+  local points = {}
+  for _, v in ipairs(up) do points[#points + 1], points[#points + 2] = v[1], v[2] end
+  for i = #low, 1, -1 do points[#points + 1], points[#points + 2] = low[i][1], low[i][2] end
+  return points, l, r, min_y, max_y
+end
+
 local function draw_system(columns, first, last, xs, width, options, stanzas)
   local d, font = options.metrics, options.font
   local list = {}
@@ -1095,14 +1220,20 @@ local function draw_system(columns, first, last, xs, width, options, stanzas)
     end
     if column.kind == "note" then
       for i, y in ipairs(column.positions) do
-        local head_top, head_bottom = y + column.box.top, y + column.box.bottom
-        top, bottom = math.max(top, head_top), math.min(bottom, head_bottom)
+        local head_top, head_bottom = y + column.head_box.top, y + column.head_box.bottom
+        local note_top, note_bottom = y + column.box.top, y + column.box.bottom
+        top, bottom = math.max(top, note_top), math.min(bottom, note_bottom)
         local extension, half = font.defaults.legerLineExtension, font.defaults.legerLineThickness / 2
-        local x1, x2 = x - column.half - extension, x + column.ink + extension -- as long as the figure needs
+        local x1, x2 = x - column.head_half - extension, x + column.head_ink + extension -- as long as the figure needs
         for leger = 3, math.floor(y) do rule(list, x1, x2, leger - half, leger + half, "leger") end
         for leger = -3, math.ceil(y), -1 do rule(list, x1, x2, leger - half, leger + half, "leger") end
         if math.abs(y) < 3 then x1, x2 = x1 + extension, x2 - extension end
         objects[#objects + 1] = { name = "a note", x1 = x1, x2 = x2, top = head_top, bottom = head_bottom }
+        if column.paren_left then
+          local lp, rp = column.paren_left, column.paren_right
+          objects[#objects + 1] = { name = "a note", x1 = x + lp.x1, x2 = x + lp.x2, top = y + lp.top, bottom = y + lp.bottom }
+          objects[#objects + 1] = { name = "a note", x1 = x + rp.x1, x2 = x + rp.x2, top = y + rp.top, bottom = y + rp.bottom }
+        end
         local sign = column.accidentals[i]
         if sign then
           list[#list + 1] = { op = "glyph", name = sign.name, x = x + sign.x, y = y, role = "accidental" }
@@ -1113,11 +1244,20 @@ local function draw_system(columns, first, last, xs, width, options, stanzas)
             top = y + box.top, bottom = y + box.bottom,
           }
         end
+        if column.paren_left then
+          list[#list + 1] = {
+            op = "glyph", name = "noteheadParenthesisLeft", scale = column.scale,
+            x = x + column.paren_left.x, y = y, role = "parenthesis", note = column.event.id,
+          }
+        end
         local note = {
-          op = "glyph", name = column.glyph, x = x - column.half - column.box.left, y = y,
+          op = "glyph", name = column.glyph, scale = column.scale,
+          x = x - column.head_half - column.head_box.left, y = y,
           role = "note", id = column.event.id, center = x, shape = column.event.shape,
           neume = column.event.neume and column.event.neume.name,
-          part = column.event.part, ["function"] = column.event["function"], repeated = column.repeated,
+          part = column.event.part, ["function"] = column.event["function"],
+          accent_group = column.event.accent_group and column.event.accent_group.name,
+          parenthesized = column.parenthesized, repeated = column.repeated,
         }
         if column.points then
           local function moved(points)
@@ -1125,9 +1265,15 @@ local function draw_system(columns, first, last, xs, width, options, stanzas)
             for j, value in ipairs(points or {}) do out[j] = value + (j % 2 == 1 and x or y) end
             return points and out
           end
-          note.op, note.x, note.points, note.hole = "polygon", x - column.half, moved(column.points), moved(column.hole)
+          note.op, note.x, note.points, note.hole = "polygon", x - column.head_half, moved(column.points), moved(column.hole)
         end
         list[#list + 1] = note
+        if column.paren_right then
+          list[#list + 1] = {
+            op = "glyph", name = "noteheadParenthesisRight", scale = column.scale,
+            x = x + column.paren_right.x, y = y, role = "parenthesis", note = column.event.id,
+          }
+        end
       end
     else
       draw_bar(list, column, x)
@@ -1228,6 +1374,168 @@ local function draw_system(columns, first, last, xs, width, options, stanzas)
     end
   end
 
+  -- Accent signs and accented groups above the staff: all on this line share one
+  -- common height and clear notes, ledger lines, accidentals, slurs, bars and marks.
+  local accent_top = -math.huge
+  if options.accent_signs then
+    local items = {}
+    local k = first
+    while k <= last do
+      local column = columns[k]
+      if column.kind == "note" then
+        local group = column.event.accent_group
+        if group then
+          local to = k
+          while to < last and columns[to + 1].kind == "note" and columns[to + 1].event.accent_group == group do
+            to = to + 1
+          end
+          local l, r = xs[k] - column.half, xs[to] + columns[to].ink
+          local cx = (l + r) / 2
+          items[#items + 1] = {
+            kind = "brace", group = group.name,
+            first_id = column.event.id, last_id = columns[to].event.id,
+            l = l, r = r, cx = cx,
+            x1 = math.min(l, cx - 0.32), x2 = math.max(r, cx + 0.42),
+          }
+          k = to + 1
+        elseif column.event["function"] == "accent" then
+          local cx = xs[k] + (column.head_ink - column.head_half) / 2
+          items[#items + 1] = {
+            kind = "accent", note_id = column.event.id, cx = cx,
+            x1 = cx - 0.32, x2 = cx + 0.42,
+          }
+          k = k + 1
+        else
+          k = k + 1
+        end
+      else
+        k = k + 1
+      end
+    end
+    if #items > 0 then
+      local y_min = 2 + d.accent_gap
+      for _, item in ipairs(items) do
+        for _, object in ipairs(objects) do
+          local high = extent(object, item.x1, item.x2)
+          if high then y_min = math.max(y_min, high + d.accent_gap) end
+        end
+      end
+      for _, item in ipairs(items) do
+        if item.kind == "brace" then
+          local bp, bx1, bx2, by1, by2 = brace_polygon(item.l, item.r, y_min)
+          list[#list + 1] = {
+            op = "polygon", x = bp[1], y = bp[2], points = bp,
+            role = "accent-brace", note = item.first_id, last = item.last_id,
+            accent_group = item.group,
+          }
+          objects[#objects + 1] = { name = "an accent brace", x1 = bx1, x2 = bx2, top = by2, bottom = by1 }
+          local ap, ax1, ax2, ay1, ay2 = acute_polygon(item.cx, by2 + d.brace_accent_gap)
+          list[#list + 1] = {
+            op = "polygon", x = ap[1], y = ap[2], points = ap,
+            role = "accent", note = item.first_id, accent_group = item.group,
+          }
+          objects[#objects + 1] = { name = "an accent", x1 = ax1, x2 = ax2, top = ay2, bottom = ay1 }
+          accent_top = math.max(accent_top, ay2)
+          top = math.max(top, ay2)
+        else
+          local ap, ax1, ax2, ay1, ay2 = acute_polygon(item.cx, y_min)
+          list[#list + 1] = {
+            op = "polygon", x = ap[1], y = ap[2], points = ap,
+            role = "accent", note = item.note_id,
+          }
+          objects[#objects + 1] = { name = "an accent", x1 = ax1, x2 = ax2, top = ay2, bottom = ay1 }
+          accent_top = math.max(accent_top, ay2)
+          top = math.max(top, ay2)
+        end
+      end
+    end
+  end
+
+  -- Optional names of the parts of a psalm tone, above everything else on the line.
+  if type(options.part_names) == "table" then
+    local entries = {}
+    local max_depth = 0
+    for _, text in pairs(options.part_names) do
+      max_depth = math.max(max_depth, text.depth or 0)
+    end
+    for k = first, last do
+      local column = columns[k]
+      if column.kind == "note" and column.starts_part and not column.repeated then
+        local part = column.starts_part
+        local text = options.part_names[part]
+        if text then
+          local x_note = xs[k] - column.half
+          local x1
+          if text.width > width + 1e-6 then
+            options.warn(column.event.origin, ("the part name '%s' is %.1f staff spaces wide, but the line has %.1f; it will pass the margins")
+              :format(text.source or part, text.width, width))
+            x1 = 0
+          else
+            x1 = math.max(0, math.min(x_note, width - text.width))
+          end
+          entries[#entries + 1] = {
+            part = part, text = text, note = column.event.id,
+            x1 = x1, x2 = x1 + text.width,
+          }
+        end
+      end
+    end
+    if #entries > 0 then
+      local row, stacked = {}, {}
+      for _, entry in ipairs(entries) do
+        local free = true
+        for _, other in ipairs(row) do
+          if entry.x1 - d.word_pad < other.x2 and entry.x2 + d.word_pad > other.x1 then
+            free = false
+            break
+          end
+        end
+        if free then row[#row + 1] = entry else stacked[#stacked + 1] = entry end
+      end
+      local baseline = 2 + d.part_name_gap + max_depth
+      if accent_top > -math.huge then
+        baseline = math.max(baseline, accent_top + d.part_name_gap + max_depth)
+      end
+      for _, entry in ipairs(row) do
+        for _, object in ipairs(objects) do
+          local space = object.space or 0
+          local high = extent(object, entry.x1 - space, entry.x2 + space)
+          if high then baseline = math.max(baseline, high + (object.gap or d.part_name_gap) + entry.text.depth) end
+        end
+      end
+      for _, entry in ipairs(row) do
+        entry.y = baseline
+        objects[#objects + 1] = {
+          name = "a part name", x1 = entry.x1, x2 = entry.x2,
+          top = baseline + entry.text.height, bottom = baseline - entry.text.depth,
+          gap = d.stack_gap, space = d.word_pad,
+        }
+        top = math.max(top, baseline + entry.text.height)
+      end
+      for _, entry in ipairs(stacked) do
+        local edge = baseline - entry.text.depth
+        for _, object in ipairs(objects) do
+          local space = object.space or 0
+          local high = extent(object, entry.x1 - space, entry.x2 + space)
+          if high then edge = math.max(edge, high + (object.gap or d.part_name_gap)) end
+        end
+        entry.y = edge + entry.text.depth
+        objects[#objects + 1] = {
+          name = "a part name", x1 = entry.x1, x2 = entry.x2,
+          top = entry.y + entry.text.height, bottom = entry.y - entry.text.depth,
+          gap = d.stack_gap, space = d.word_pad,
+        }
+        top = math.max(top, entry.y + entry.text.height)
+      end
+      for _, entry in ipairs(entries) do
+        list[#list + 1] = {
+          op = "text", text = entry.text, x = entry.x1, y = entry.y,
+          role = "part-name", part = entry.part, note = entry.note,
+        }
+      end
+    end
+  end
+
   -- one baseline per stanza for the whole system
   local edge = math.min(bottom - d.lyric_gap, slur_bottom - d.slur_lyric_gap)
   bottom = math.min(bottom, slur_bottom)
@@ -1291,7 +1599,7 @@ function M.score(score, options)
   options.warn = options.warn or function() end
   options.hyphens = options.hyphens or {}
   options.melisma_groups = options.melisma_groups or 3
-  local columns, extra = build_columns(voice, options)
+  local columns, extra = build_columns(voice, options, score.stanzas)
   if not columns then return nil, extra end
   options.melismas = extra
 
