@@ -179,6 +179,14 @@ warns repeats "" "$(env "\\syl{a}{g'}\\scorebar{repeat-end}\\syl{a}{g'}\\scoreba
 warns repeatopen "the repeat that starts at the bar 'b' has no end" "$(env "\\scorebar[id=b]{repeat-start}\\syl{a}{g'}" '[render=false]')"
 warns repeatempty "the bar 'b' ends a repeat without any notes" "$(env "\\scorebar[id=b]{repeat-both}\\syl{a}{g'}\\scorebar{repeat-end}")"
 warns repeatdots "at the fixed place pitch(-0.2) touches a repeat dot" "$(env "\\utqueantnewbar{low}{base=repeat-end,from=-2,to=-1}\\syl{a}{g'}\\scorebar[above=wide mark,place=pitch(-0.2)]{low}")"
+# reciting notes
+expect recitenote "Key 'utqueant/recite-note' accepts only a fixed set" "$(env "\\syl{a}{g'}" '[recite-note=whole]')"
+expect recitewide "needs" "\\begin{minipage}{40mm}$(env "\\syl[role=recite]{a mmmmmmmmmmmmmmmmmmmmmmmmmmmmm a}{g'}")\\end{minipage}"
+expect recitesign "needs" "\\begin{minipage}{30mm}$(env "\\syl[role=recite]{V/. mmmmmmmmm a}{g'}")\\end{minipage}"
+warns recitelong "" "\\begin{minipage}{40mm}$(env "\\syl[role=recite]{a mmmmmm mmmm mmmmm mmmm a}{g'}" '[recite-note=breve-wide]')\\end{minipage}"
+recited="\\syl[role=recite]{mmmm mmmm}{e'''}\\scorebar[above=mmmmmmm,place=pitch(4)]{minor}\\syl{a}{g'}"
+warns recitemark "at the fixed place pitch(4) touches a note" "$(env "$recited" '[recite-note=breve-wide]')"
+warns recitebreve "" "$(env "$recited" '[recite-note=breve]')"
 # what converted files have
 expect origin "origin= must be the line and the column in the source, as in 5:10, not '5'" "$(env "\\utqueantnote[id=n,origin=5]{g'}")"
 expect originplace "'x' is a note, not a bar (a b.gabc:5:10, in " "$(env "\\utqueantsource{a b.gabc}\\utqueantnote[id=x]{g'}\\utqueantsyllable[bar=x,origin=5:10]{a}")"

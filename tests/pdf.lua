@@ -42,6 +42,12 @@ local function music_characters(name)
   return chars, ink, names
 end
 
+-- The character and the ink of a symbol of a music font, by its code: { code }, ink
+function P.font_ink(name, code)
+  local chars, ink = music_characters(name)
+  for glyph, char in pairs(chars) do if char[1] == code then return char, ink[glyph] end end
+end
+
 -- Codes and advance widths (in thousandths) of a font with two-byte codes.
 local function read_font(objects, number)
   local body = objects[number]
@@ -83,7 +89,8 @@ end
 -- glyph, colour } and { kind = "curve", outer,
 -- inner }, in drawing order. A curve is a filled shape between two Bézier
 -- curves, both given from left to right as eight coordinates. A filled shape with
--- straight sides is { kind = "polygon", corners = { { x, y }, ... }, x1, x2, y1, y2 }.
+-- straight sides is { kind = "polygon", corners = { { x, y }, ... }, x1, x2, y1, y2 }, with
+-- hole = { corners, x1, ... } if there is one in it, drawn in the other direction.
 -- items.leaks has
 -- the operators that change the state for the rest of the page: those outside
 -- every q ... Q, except for the moves of the origin.
@@ -107,11 +114,23 @@ local function read_page(stream, fonts, page)
     items[#items + 1] = { kind = "curve", page = page, outer = edges[1], inner = edges[2], operators = path.operators }
   end
   local function polygon()
-    local item = { kind = "polygon", page = page, corners = {}, x1 = math.huge, x2 = -math.huge, y1 = math.huge, y2 = -math.huge }
-    for i, corner in ipairs(path.corners) do
-      local cx, cy = (x + corner[1]) * bp, (y + corner[2]) * bp
-      item.corners[i] = { cx, cy }
-      item.x1, item.x2, item.y1, item.y2 = math.min(item.x1, cx), math.max(item.x2, cx), math.min(item.y1, cy), math.max(item.y2, cy)
+    local function loop(corners)
+      local item = { kind = "polygon", page = page, corners = {}, x1 = math.huge, x2 = -math.huge, y1 = math.huge, y2 = -math.huge }
+      local area = 0
+      for i, corner in ipairs(corners) do
+        local cx, cy = (x + corner[1]) * bp, (y + corner[2]) * bp
+        item.corners[i] = { cx, cy }
+        item.x1, item.x2, item.y1, item.y2 = math.min(item.x1, cx), math.max(item.x2, cx), math.min(item.y1, cy), math.max(item.y2, cy)
+        local after = corners[i + 1] or corners[1]
+        area = area + corner[1] * after[2] - after[1] * corner[2]
+      end
+      return item, area
+    end
+    local item, area = loop(path.corners)
+    if path.hole then
+      local other
+      item.hole, other = loop(path.hole)
+      assert(area * other < 0, "a hole has the direction of its shape, so it would be filled")
     end
     items[#items + 1] = item
   end
@@ -162,7 +181,8 @@ local function read_page(stream, fonts, page)
       elseif token == "w" then line_width = numbers[n]
       elseif token == "m" then
         from = { numbers[n - 1], numbers[n] }
-        path = { operators = "", segments = {}, corners = { from }, last = from }
+        if path and path.operators:find("^m [l ]+h $") then path.hole, path.last = { from }, from
+        else path = { operators = "", segments = {}, corners = { from }, last = from } end
       elseif token == "c" and path then
         local segment = { path.last[1], path.last[2], table.unpack(numbers, n - 5, n) }
         path.segments[#path.segments + 1] = segment
@@ -170,12 +190,15 @@ local function read_page(stream, fonts, page)
       elseif token == "f" and path and #path.segments > 0 then
         curve()
         path = nil
-      elseif token == "f" and path and path.operators:find("^m [l ]+h $") then
+      elseif token == "f" and path and path.operators:find("^m [l ]+h [ml ]*h? ?$") then
         polygon()
         path = nil
       elseif token == "l" then
         to = { numbers[n - 1], numbers[n] }
-        if path then path.last, path.corners[#path.corners + 1] = to, to end
+        if path then
+          local corners = path.hole or path.corners
+          path.last, corners[#corners + 1] = to, to
+        end
       elseif token == "S" and from and to then -- LuaTeX strokes thin rules
         local dx = from[1] == to[1] and line_width / 2 or 0
         local dy = from[2] == to[2] and line_width / 2 or 0
@@ -351,7 +374,7 @@ end
 P.signs = {
   [0xE260] = "accidentalFlat", [0xE261] = "accidentalNatural", [0xE262] = "accidentalSharp",
   [0xE263] = "accidentalDoubleSharp", [0xE264] = "accidentalDoubleFlat",
-  [0xE0A0] = "noteheadDoubleWhole", [0xE0A4] = "noteheadBlack",
+  [0xE0A0] = "noteheadDoubleWhole", [0xE0A1] = "noteheadDoubleWholeSquare", [0xE0A4] = "noteheadBlack",
   [0xE07A] = "gClefChange", [0xE07B] = "cClefChange", [0xE07C] = "fClefChange",
 }
 

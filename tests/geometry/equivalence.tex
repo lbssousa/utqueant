@@ -95,4 +95,13 @@
 \begin{utqueant}\linkedparts\end{utqueant}
 \begin{utqueant}[render=false]\shortparts\end{utqueant}
 \begin{utqueant}[render=false]\linkedparts\end{utqueant}
+% a recitation over several lines, by both ways, with each sign, and one word on every line
+\newcommand\shortrecitation{\psalmpart{tenor}\syl[role=recite]{mmm mmmm mm mmmmm mmm-}{a}\psalmpart{final}\syl{a}{g'}\scorebar{finalis}}
+\newcommand\linkedrecitation{\utqueantnote[id=a, part=tenor, role=recite]{a}\utqueantnote[id=b, part=final]{g'}\utqueantbar[id=c]{finalis}%
+  \utqueantsyllable[note=a]{mmm mmmm mm mmmmm mmm-}\utqueantsyllable[note=b]{a}}
+\newcommand\recitation[1]{\begin{minipage}{30mm}\begin{utqueant}[recite-note=#1]\shortrecitation\end{utqueant}
+  \begin{utqueant}[recite-note=#1]\linkedrecitation\end{utqueant}\end{minipage}\par}
+\recitation{double-whole}
+\recitation{breve}
+\recitation{breve-wide}
 \end{document}

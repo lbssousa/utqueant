@@ -1,6 +1,6 @@
 # Project status and handover
 
-> **Updated:** 2026-12-29, after part 1 of phase 2b. Update this file at the end of every step, and before stopping for any reason.
+> **Updated:** 2026-12-29, after part 2 of phase 2b. Update this file at the end of every step, and before stopping for any reason.
 > It lets another session, with any AI tool, continue the work. The [specification](SPECIFICATION.md) has the rules and decisions; this file only says where the work stands.
 
 ## How to resume
@@ -45,7 +45,8 @@
 | `be302a9` | *Quilisma* as a zigzag sign (A54; part 5 of phase 2a) |
 | `ab1c8f1` | Short form of the *quilisma* in `\syl` (A56); section 2.1 confirmed (A55) |
 | `df314b5` | The other [P] rules confirmed (A58 to A61); no change of code |
-| the two commits after it | Faster test suite (`TEST_JOBS`); parts of a psalm tone (A62, A63; part 1 of phase 2b) |
+| `39e2f17` | Parts of a psalm tone (A62, A63; part 1 of phase 2b), together with a faster test suite (`TEST_JOBS`) |
+| the commit after it | Long recitations and `recite-note` (A64; part 2 of phase 2b) |
 
 ## Review notes
 
@@ -77,6 +78,8 @@ The short form of the *quilisma* (A56) was approved in its first review round. T
 
 Part 1 of phase 2b, the parts of a psalm tone, was approved after two review rounds and a limited check of the last two findings. The five findings, three of them important, were accepted and resolved. In the first version the white after a recited text was smaller than between some words; the maintainer chose the version whose white stretches with the line (A63, `build/review/b1/parts-2-1.png`). Corpus pieces 1 to 14 have the same geometry as before. The faster test suite was approved in the first round. The suite passed with Nix. Not run: the container. Not checked: a printed edition.
 
+Part 2 of phase 2b, long recitations and `recite-note`, was approved in its second review round. The three findings (one blocking, for a hyphenated last word in a shorter stanza; one important, for inconsistent breaking on a line with only the reciting note; and one minor, for direct tests of repeated accidentals and courtesy signs) were accepted and resolved; none was withdrawn or disputed. The suite passed with Nix. Not run: the container. Not checked: a printed edition. The proof is in `build/review/b2/recite-1.png` and `build/review/b2/recite-2.png`.
+
 ## Phase 1 is complete
 
 Every point of its criterion in the [plan](PLAN.md) has a test in the suite; four-line staves left the criterion (A44).
@@ -99,21 +102,15 @@ Decided on 2026-12-29: the short form of the *quilisma* is `\syl{a}{g' a'w b'}` 
 The maintainer approved this division on 2026-12-29, and the names `part`, `function` and `\psalmpart`. Each part goes through the roles and gets its own commit.
 
 1. Parts of a psalm tone: `part=`, `function=`, `\psalmpart`, the space between parts and the preferred breaks. **Done** (A62, A63).
-2. Long recitations: the text of a tenor breaks between words and the reciting note is repeated. **Next.**
-   With it, the sign of the reciting note in the vocal score, decided by the maintainer on 2026-12-29 (to be recorded in the specification as a decision, changing P4 of the design):
-   - `recite-note=double-whole`, the round double whole note, stays the default; `breve` is the square one of the music font; `breve-wide` is a square one as wide as the recited text (option 2b of `build/review/recite/wide-1.png`), drawn by UtQueant, without a maximum width. The names are provisional. There is no whole note.
-   - Condition of the maintainer: **the ledger lines are as long as the wide figure needs.**
-   - It is never narrower than the ordinary breve; the longest text of the stanzas decides; over several lines, each part is as wide as its own text. Slurs, marks and lyrics must clear the whole figure.
-   - Still to be shown to the maintainer: thinner strokes, because in a space of the staff they look like thick staff lines, and the white before the next note.
-   - The sign in organ scores is open; the maintainer will choose it when that phase comes.
-3. Additional notes (epenthesis) in parentheses, optionally smaller; accent signs over a note, or over a brace for a group; optional names of the parts. Asked for by the maintainer on 2026-12-29: section 4.1 of the [design](proposals/psalmody.md).
+2. Long recitations and `recite-note` (`double-whole`, `breve`, `breve-wide` with full-width ledger lines). **Done** (A64).
+   - Still to be confirmed visually by the maintainer (`build/review/b2/recite-1.png` and `recite-2.png`): the stroke thickness of `breve-wide` (0.18 proposed vs 0.25 and 0.12) and the minimum white before the next note (1.0 proposed vs 0 and 2.0), plus the provisional names `recite-note`, `double-whole`, `breve` and `breve-wide`.
+   - The sign in organ scores stays open for phase 4b.
+3. Additional notes (epenthesis) in parentheses, optionally smaller; accent signs over a note, or over a brace for a group; optional names of the parts. Asked for by the maintainer on 2026-12-29: section 4.1 of the [design](proposals/psalmody.md). **Next**, after the small fix for explicit hyphens / `\-` before the vowel (`lua/utqueant/lyrics.lua`) and confirmation of parts 1 and 2.
 4. Formula with verses: the tone once, then the other verses as text.
 5. *Custos*, elisions with `~`, melisma extenders.
 6. GABC: *Ps.* under a bar and other texts after a line break (A57, A61).
 
-**Rules of part 1 still [P]:** the minimums between parts (3.2 and 2.5) and the costs of breaks, until check V5; and the rules marked [P] under "Parts of a psalm tone" in sections 2.3 and 5, to be confirmed by the maintainer.
-
-**Questions to the maintainer, for part 3:** the two marked "to decide" in section 4.1 of the design.
+**Rules of parts 1 and 2 still [P]:** the minimums between parts (3.2 and 2.5) and the costs of breaks (including inside a recited text), until check V5; and the rules marked [P] under "Parts of a psalm tone" (sections 2.3 and 5) and "Reciting notes" (sections 3.1 and 4.1), to be confirmed by the maintainer together with the proof of part 2 (`build/review/b2/recite-1.png` and `recite-2.png`).
 
 ## Remote repository
 
@@ -131,6 +128,7 @@ The work moved again after phase 2a, on 2026-12-29. For another move, the reposi
 
 ## Known limits, not scheduled
 
+- **To be corrected in a small task after part 2 of phase 2b:** an explicit hyphen or `\-` before the vowel displaces the centre of a syllable to the left, by 0.6 spaces in `Ps-al` and 1.7 in `off\-ic[i]a` at 18 pt, because `measure` in `lua/utqueant/lyrics.lua` counts a discretionary as 0. Ordinary syllables are right.
 - A slur is a single arch, so wide leaps inside a long melisma, or a full bar beside high notes, can make it deep or lopsided.
 - With other random seeds, the unit test of single slurs can draw notes closer than the layout ever sets them, and fail.
 - A long melisma without `/` in a narrow column can leave one very loose line (corpus piece 05 at 50 mm).

@@ -47,6 +47,9 @@ M.defaults = {
   part_word_gap = 4, part_word_pad = 2.5, -- and between their texts, which stretches too (decision A63)
   bar_before = 2, bar_after = 2.2, bar_pad = 0.5, -- from ink to ink too
   recite_pad = 1, -- between a bar after a reciting note and the texts on both sides
+  -- recite-note=breve-wide: the width of the strokes on both sides, the thickness of the
+  -- long ones, and the least white between the figure and what follows it on the staff
+  breve_side = 0.13, breve_stroke = 0.18, breve_pad = 1,
   hyphen_pad = 0.12, word_pad = 0.9,
   accidental_gap = 0.2,
   -- The zigzag of a quilisma (decision A54), drawn in the place of the head: the width
@@ -70,6 +73,10 @@ M.defaults = {
   -- a break costs more between two other parts without a bar, and inside a cadence. The
   -- last one is above any badness, so such a break is only there when nothing else fits.
   break_mediant = 0, break_flex = 40, break_part = 300, break_cadence = 1e7,
+  -- Between two words of a recited text, where the note is repeated on the next line. If
+  -- the line up to there has nothing to stretch, the white at its end counts instead: so
+  -- much of it is as bad as a line stretched to twice its natural distances.
+  break_recite = 200, recite_white = 10,
 }
 
 -- What separates two notes: the preferred distance, the minimum one and the
@@ -171,9 +178,15 @@ local function quilisma(d)
   }, { left = -w, right = w, bottom = -h, top = h }
 end
 
+local recite_notes = {
+  ["double-whole"] = "noteheadDoubleWhole", breve = "noteheadDoubleWholeSquare",
+  ["breve-wide"] = "noteheadDoubleWholeSquare", -- its least width, and its height
+}
+
 -- signs: alteration to print before each pitch, from keys.signs
-local function note_column(note, signs, font, clef, d)
-  local head, points, box = note.role == "recite" and "noteheadDoubleWhole" or "noteheadBlack", nil, nil
+local function note_column(note, signs, font, clef, options)
+  local d = options.metrics
+  local head, points, box = note.role == "recite" and recite_notes[options.recite_note or "double-whole"] or "noteheadBlack", nil, nil
   if note.shape == "quilisma" then
     head, points, box = nil, quilisma(d)
   else
@@ -183,6 +196,7 @@ local function note_column(note, signs, font, clef, d)
   local column = {
     kind = "note", event = note, glyph = head, points = points, half = half, box = box, -- a glyph or an outline
     positions = {}, accidentals = {}, lanes = {},
+    ink = half, -- the right edge of the head; that of a wide breve is further away
   }
   local left = half
   for i, p in ipairs(note.pitches) do
@@ -202,8 +216,7 @@ end
 -- vowel; a reciting note is aligned with the beginning of its text instead. A
 -- versicle, response or antiphon sign that opens the text (text.lead is the place
 -- of what follows it) always stays before that.
-local function syllable_extent(syllable, column, options)
-  local text = syllable.text
+local function syllable_extent(syllable, text, column, options)
   if syllable.note.role == "recite" then
     local left = column.half + (text.lead or 0)
     return left, text.width - left
@@ -211,6 +224,134 @@ local function syllable_extent(syllable, column, options)
   local middle = (text.width + (text.lead or 0)) / 2
   local center = options.centering == "syllable" and middle or text.center or middle
   return center, text.width - center
+end
+
+-- The words from first to last of a recited text, which is not typeset again
+local function text_piece(text, first, last)
+  local words = text.words
+  if first == 1 and last == (words and #words or 1) then return text end
+  local source = {}
+  for i = first, last do source[#source + 1] = words[i].source end
+  return {
+    whole = text, first = first, last = last, width = words[last].to - words[first].from,
+    height = text.height, depth = text.depth, source = table.concat(source), sign_font = text.sign_font, rule = text.rule,
+    lead = first == 1 and text.lead or nil, continues = last == #words and text.continues or false,
+  }
+end
+
+-- A square breve as wide as the text (recite-note=breve-wide), around the origin of the
+-- note in x, which is the middle of an ordinary breve, and around its centre in y. The
+-- texts that go on over other notes do not count. texts: those of the note, by stanza
+local function widen(column, texts, d)
+  local box, half, ink = column.font_box, column.half, column.half
+  for stanza, text in pairs(texts) do
+    if column.event.syllables[stanza].last == column.event then ink = math.max(ink, text.width - (text.lead or 0) - half) end
+  end
+  local side, inner = d.breve_side, 0.5 - d.breve_stroke
+  column.glyph, column.ink = nil, ink
+  column.box = { left = -half, right = ink, bottom = box.bottom, top = box.top }
+  column.points = {
+    -half, box.bottom, side - half, box.bottom, side - half, -0.5, ink - side, -0.5, ink - side, box.bottom, ink, box.bottom,
+    ink, box.top, ink - side, box.top, ink - side, 0.5, side - half, 0.5, side - half, box.top, -half, box.top,
+  }
+  column.hole = { side - half, -inner, side - half, inner, ink - side, inner, ink - side, -inner }
+  column.room = ink + d.line_right
+  -- the preferred distances do not change; only this white comes before the next thing
+  local wide, after = ink > half + 1e-6, column.after_wide
+  column.lanes.figure = (wide or after) and {
+    left = after and column.left or 0, first = 0, right = wide and ink or -half, pad = after and d.breve_pad or 0,
+  } or nil
+end
+
+-- What a line has of a reciting note whose text goes on over several lines. from, to: for
+-- each stanza, how many of its words come before the line and before its end; to is nil on
+-- the last line. See parts in breaking.lua.
+local function recite_piece(column, from, to, base, options)
+  local piece = setmetatable({ lanes = {}, repeated = from ~= nil or nil }, { __index = base or column })
+  local texts = {}
+  for lane, extent in pairs(column.lanes) do piece.lanes[lane] = extent end
+  for stanza, syllable in pairs(column.event.syllables) do
+    local count = syllable.text.words and #syllable.text.words or 1
+    local first, last = (from and from[stanza] or 0) + 1, to and to[stanza] or count
+    local recited = "recited " .. stanza -- see follow_bar
+    if first > last then -- this text has ended
+      piece.lanes[stanza], piece.lanes[recited] = nil, nil
+    else
+      local text, whole = text_piece(syllable.text, first, last), column.lanes[stanza]
+      local left, right = syllable_extent(syllable, text, column, options)
+      texts[stanza] = text
+      piece.lanes[stanza] = {
+        left = left, right = right, syllable = syllable, text = text, pad = whole.pad, gap = whole.gap, tail = last == count and whole.tail or 0,
+      }
+      if piece.lanes[recited] then piece.lanes[recited] = { left = 0, right = right, pad = 0 } end
+    end
+  end
+  if options.recite_note == "breve-wide" then widen(piece, texts, options.metrics) end
+  if to then piece.courtesy, piece.ending = false, false end -- they come after the whole text
+  return piece
+end
+
+-- Where the lines can end inside the text of a reciting note; nil if they cannot. Returns
+-- a function that gives, for a line that begins after the words `from`, the places where
+-- it can end, from the narrowest one: for each width of a text up to the end of a word,
+-- the most words that fit in it in every stanza. Texts wider than room are left out, but
+-- not the narrowest place. Every stanza has at least one word, or its text has ended, or
+-- only its hyphenated last word remains. The last word, if it goes on over the next note,
+-- stays with that note.
+local function recite_places(column)
+  local counts, limits, divisible = {}, {}, false
+  for stanza, syllable in pairs(column.event.syllables or {}) do
+    local words = syllable.text.words
+    counts[stanza] = words and #words or 1
+    limits[stanza] = syllable.text.continues and counts[stanza] > 1 and counts[stanza] - 1 or counts[stanza]
+    divisible = divisible or counts[stanza] > 1
+  end
+  if not divisible then return nil end
+  local stanzas = {}
+  for stanza in pairs(counts) do stanzas[#stanzas + 1] = stanza end
+  table.sort(stanzas)
+  return function(from, room)
+    local function done(stanza) return from and from[stanza] or 0 end
+    local function width(stanza, last) -- from the left edge of the note
+      local text = column.event.syllables[stanza].text
+      if not text.words then return text.width - (text.lead or 0) end
+      local first = done(stanza)
+      return text.words[last].to - (first == 0 and (text.lead or 0) or text.words[first + 1].from)
+    end
+    local least, widths, has_more = 0, {}, false
+    for _, stanza in ipairs(stanzas) do
+      local first, max = done(stanza) + 1, limits[stanza]
+      if first <= max then
+        has_more = true
+        least = math.max(least, width(stanza, first))
+      end
+      for last = first, max do
+        local w = width(stanza, last)
+        if w > room then break end
+        widths[#widths + 1] = w
+      end
+    end
+    if not has_more then return {} end
+    widths[#widths + 1] = least
+    table.sort(widths)
+    local places = {}
+    for _, limit in ipairs(widths) do
+      if limit >= least then
+        local place, names, words, rest = {}, {}, 0, false
+        for i, stanza in ipairs(stanzas) do
+          local last, max = done(stanza), limits[stanza]
+          if last < max then
+            last = last + 1
+            while last < max and width(stanza, last + 1) <= limit do last = last + 1 end
+          end
+          place[stanza], names[i], words, rest = last, last, words + last, rest or last < counts[stanza]
+        end
+        place.words, place.name = words, table.concat(names, " ")
+        if rest and (not places[1] or places[#places].words < words) then places[#places + 1] = place end
+      end
+    end
+    return places
+  end
 end
 
 -- One bar with its signs and its marks. change: the clef and key change that it
@@ -449,7 +590,7 @@ local function build_columns(voice, options)
       if #event.pitches > 1 then
         return nil, { origin = event.origin, message = "chords are not supported yet when mode=free" }
       end
-      column = note_column(event, signs[event], font, states[event].clef, d)
+      column = note_column(event, signs[event], font, states[event].clef, options)
       local same_syllable, starts_word = false, true
       for stanza, last in pairs(open) do
         if event.index <= last then same_syllable = true end
@@ -515,7 +656,7 @@ local function build_columns(voice, options)
       end
       column.lanes.staff = { left = column.left, first = own_left, right = column.half, pad = pad }
       for stanza, syllable in pairs(event.syllables or {}) do
-        local left, right = syllable_extent(syllable, column, options)
+        local left, right = syllable_extent(syllable, syllable.text, column, options)
         column.lanes[stanza] = {
           left = left, right = right, syllable = syllable,
           pad = continues[stanza] and hyphen_room(stanza) or link == "part" and d.part_word_pad or d.word_pad,
@@ -537,8 +678,23 @@ local function build_columns(voice, options)
           column.gap = d[column.link.gap]
         end
       end
+      if previous and previous.kind == "note" and previous.ink > previous.half then -- see widen
+        column.after_wide = true
+        column.lanes.figure = { left = column.left, first = 0, right = -column.half, pad = d.breve_pad }
+      end
       column.right = column.half
       column.room = column.half + d.line_right
+      if event.role == "recite" and options.recite_note == "breve-wide" then
+        local texts = {}
+        for stanza, syllable in pairs(event.syllables or {}) do texts[stanza] = syllable.text end
+        column.font_box = column.box
+        widen(column, texts, d)
+      end
+      local places = event.role == "recite" and recite_places(column)
+      if places then
+        column.parts = { places = places, white = d.recite_white, column = function(from, to, base) return recite_piece(column, from, to, base, options) end }
+        column.parts.penalty = d.break_recite + (model.cadences[event.part] and d.break_cadence or 0)
+      end
       column.line_break, wanted = wanted, nil
     else
       local problem
@@ -716,7 +872,7 @@ local function fit_slur(columns, from, to, xs, width, side, cut_left, cut_right,
   local obstacles, highest = {}, -math.huge
   local first, last -- the columns of the first and last notes
   local opening = -math.huge -- the highest end of the bars before the first note
-  local tops = {}
+  local tops, middles = {}, {}
   local courtesy = -math.huge -- the highest courtesy sign after the last note
   for k = from, to do
     local column, x = columns[k], xs[k]
@@ -734,6 +890,7 @@ local function fit_slur(columns, from, to, xs, width, side, cut_left, cut_right,
       local position = column.positions[1]
       local y = side * position
       local top = y + (side > 0 and column.box.top or -column.box.bottom)
+      middles[k] = x + (column.ink - column.half) / 2 -- of the head
       local function add(glyph, at) -- at: origin of the glyph
         for _, step in ipairs(font:outline(glyph, side)) do
           obstacles[#obstacles + 1] = { x1 = at + step.x1, x2 = at + step.x2, top = y + step.top }
@@ -742,11 +899,11 @@ local function fit_slur(columns, from, to, xs, width, side, cut_left, cut_right,
       if column.glyph then
         add(column.glyph, x - column.half - column.box.left)
       else
-        obstacles[#obstacles + 1] = { x1 = x - column.half, x2 = x + column.half, top = top }
+        obstacles[#obstacles + 1] = { x1 = x - column.half, x2 = x + column.ink, top = top }
       end
       if math.abs(y) >= 3 then -- the outermost ledger line
         local ledger = (y > 0 and math.floor(y) or -3) + thickness
-        obstacles[#obstacles + 1] = { x1 = x - column.half - extension, x2 = x + column.half + extension, top = ledger }
+        obstacles[#obstacles + 1] = { x1 = x - column.half - extension, x2 = x + column.ink + extension, top = ledger }
         top = math.max(top, ledger)
       end
       local sign = column.accidentals[1]
@@ -762,8 +919,8 @@ local function fit_slur(columns, from, to, xs, width, side, cut_left, cut_right,
       if not first then opening = math.max(opening, obstacles[#obstacles].top) end
     end
   end
-  local left = { x = xs[first], top = tops[first] }
-  local right = { x = xs[last], top = tops[last] }
+  local left = { x = middles[first], top = tops[first] }
+  local right = { x = middles[last], top = tops[last] }
   if cut_left then
     -- it begins beyond the bars that open the line, instead of diving around them
     left = { x = options.prefix.edge + d.slur_start, top = math.max((tops[first] + highest) / 2 + d.slur_cut, opening), cut = true }
@@ -818,7 +975,7 @@ local function find_slurs(columns, first, last, xs, width, options)
     from = math.max(first, melisma.first)
     local to = math.min(last, melisma.last)
     if from <= to and melisma.groups >= options.melisma_groups then
-      local curve = fit_slur(columns, from, to, xs, width, phrasing, from > melisma.first, to < melisma.last, shape, options)
+      local curve = fit_slur(columns, from, to, xs, width, phrasing, from > melisma.first or from == first and options.line.opened, to < melisma.last, shape, options)
       curve.role, curve.groups = "phrasing-slur", melisma.groups
       found[#found + 1] = curve
     end
@@ -932,11 +1089,12 @@ local function draw_system(columns, first, last, xs, width, options, stanzas)
       for i, y in ipairs(column.positions) do
         local head_top, head_bottom = y + column.box.top, y + column.box.bottom
         top, bottom = math.max(top, head_top), math.min(bottom, head_bottom)
-        local reach, half = column.half + font.defaults.legerLineExtension, font.defaults.legerLineThickness / 2
-        local side = math.abs(y) >= 3 and reach or column.half -- with its ledger lines
-        objects[#objects + 1] = { name = "a note", x1 = x - side, x2 = x + side, top = head_top, bottom = head_bottom }
-        for leger = 3, math.floor(y) do rule(list, x - reach, x + reach, leger - half, leger + half, "leger") end
-        for leger = -3, math.ceil(y), -1 do rule(list, x - reach, x + reach, leger - half, leger + half, "leger") end
+        local extension, half = font.defaults.legerLineExtension, font.defaults.legerLineThickness / 2
+        local x1, x2 = x - column.half - extension, x + column.ink + extension -- as long as the figure needs
+        for leger = 3, math.floor(y) do rule(list, x1, x2, leger - half, leger + half, "leger") end
+        for leger = -3, math.ceil(y), -1 do rule(list, x1, x2, leger - half, leger + half, "leger") end
+        if math.abs(y) < 3 then x1, x2 = x1 + extension, x2 - extension end
+        objects[#objects + 1] = { name = "a note", x1 = x1, x2 = x2, top = head_top, bottom = head_bottom }
         local sign = column.accidentals[i]
         if sign then
           list[#list + 1] = { op = "glyph", name = sign.name, x = x + sign.x, y = y, role = "accidental" }
@@ -951,11 +1109,15 @@ local function draw_system(columns, first, last, xs, width, options, stanzas)
           op = "glyph", name = column.glyph, x = x - column.half - column.box.left, y = y,
           role = "note", id = column.event.id, center = x, shape = column.event.shape,
           neume = column.event.neume and column.event.neume.name,
-          part = column.event.part, ["function"] = column.event["function"],
+          part = column.event.part, ["function"] = column.event["function"], repeated = column.repeated,
         }
         if column.points then
-          note.op, note.x, note.points = "polygon", x - column.half, {}
-          for j, value in ipairs(column.points) do note.points[j] = value + (j % 2 == 1 and x or y) end
+          local function moved(points)
+            local out = {}
+            for j, value in ipairs(points or {}) do out[j] = value + (j % 2 == 1 and x or y) end
+            return points and out
+          end
+          note.op, note.x, note.points, note.hole = "polygon", x - column.half, moved(column.points), moved(column.hole)
         end
         list[#list + 1] = note
       end
@@ -1079,11 +1241,13 @@ local function draw_system(columns, first, last, xs, width, options, stanzas)
           previous = nil
         end
         local bar = column.kind == "bar" and column.event.id or nil
+        local text = lane.text or lane.syllable.text -- of a recitation over several lines, the words on this one
         list[#list + 1] = {
-          op = "text", text = lane.syllable.text, x = x1, y = y, role = "syllable", stanza = stanza,
+          op = "text", text = text, x = x1, y = y, role = "syllable", stanza = stanza,
           note = not bar and column.event.id or nil, bar = bar, center = xs[k], variant = bar and column.bar.variant,
+          repeated = column.repeated,
         }
-        if lane.syllable.text.continues then previous = xs[k] + lane.right end
+        if text.continues then previous = xs[k] + lane.right end
       end
     end
     if previous then -- the word goes on in the next system
@@ -1098,7 +1262,8 @@ local function draw_system(columns, first, last, xs, width, options, stanzas)
   return { ops = list, top = top, bottom = bottom, width = width }
 end
 
--- options: width, font (smufl), hyphens, bar_style, neume_style, melisma_slur
+-- options: width, font (smufl), hyphens, bar_style, neume_style, recite_note
+-- (double-whole by default), melisma_slur
 -- (below by default), melisma_groups (3), centering, ragged_last,
 -- warn(origin, message). Returns a list of systems, or nil and an error.
 function M.score(score, options)
@@ -1147,7 +1312,7 @@ function M.score(score, options)
   for i, line in ipairs(lines) do
     local first, last, row = line[1], line[2], line.columns
     local s, starts = 1, row[first].starts
-    options.prefix, options.line = row[first].prefix, { first = first, last = last }
+    options.prefix, options.line = row[first].prefix, { first = first, last = last, opened = line.opened }
     local xs, width = spacing.place(row, first, last, s, starts)
     local justified = true
     if line.ragged and width <= options.width then

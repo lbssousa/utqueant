@@ -1,6 +1,6 @@
 # Test corpus
 
-Fifteen pieces written by hand, used by the tests and, later, by the editing tests of decision A2.
+Sixteen pieces written by hand, used by the tests and, later, by the editing tests of decision A2.
 
 - **Melodies are not editorial sources.** Piece 01 was written from memory and has not been compared with an edition. The other melodies are test phrases.
 - **Texts** are traditional Latin texts in the public domain.
@@ -10,4 +10,5 @@ Fifteen pieces written by hand, used by the tests and, later, by the editing tes
 - Piece 13 has the three forms of repeat bars, one of them at a clef and key change. Its melody was written for the test too.
 - Piece 14 has notes with the zigzag of the *quilisma*, in groups with slurs and in a long melisma. Its melody was written for the test too.
 - Piece 15 is a complete psalm verse with the parts of a psalm tone. Its melody is only an illustration of these parts: it is no psalm tone and does not come from an edition.
+- Piece 16 has a recitation over several lines, with two stanzas of different lengths. Its melody is only an illustration and does not come from an edition.
 - Pieces 08 to 10 are measured. Phase 0 reads and checks them, but does not engrave them yet.

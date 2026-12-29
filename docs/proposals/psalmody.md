@@ -2,7 +2,7 @@
 
 > **Status:** design approved by the maintainer on 2026-12-27, for phase 2b. The answers in section 6 are decided (A24 in the [specification](../SPECIFICATION.md)), and so are the names `part`, `function` and `\psalmpart` (A62).
 >
-> **Implemented:** section 3, and items 1, 4 and 7 of section 4, with the details in sections 2.3 and 5 of the specification. The preferred distances are decided (A63): 5.0 staff spaces between the notes of two parts and 4.0 between their texts, both stretching with the line. The minimums and the costs of line breaks are initial values. **Not yet:** items 3, 5 and 6 of section 4, the setting for a whole note, and levels 2 and 3 of section 5.
+> **Implemented:** section 3, and items 1 to 4 and 7 of section 4, with the details in sections 2.3, 4.1 and 5 of the specification. The preferred distances are decided (A63): 5.0 staff spaces between the notes of two parts and 4.0 between their texts, both stretching with the line. The minimums and the costs of line breaks are initial values. **Not yet:** items 5 and 6 of section 4, section 4.1, the sign of the reciting note in organ scores, and levels 2 and 3 of section 5.
 
 ## 1. Goal
 
@@ -55,8 +55,8 @@ The melody is only an illustration, of a cadence with two accents. `mi-` is the 
 ## 4. Engraving
 
 1. Notes of the same part stay together, and the space between parts is wider than the space between words. If a part begins inside a word, the space is only that between syllables, so that the word stays readable (P6).
-2. The reciting note keeps the shape of a double whole note. Its text starts at the left edge of the note.
-3. The text of a tenor may be longer than a line. It can then break between words, and the reciting note is repeated on the next line.
+2. The reciting note is a round double whole note by default. In vocal scores the setting `recite-note` can make it a square one, of the usual width or as wide as the text (A64). Its text starts at the left edge of the note.
+3. The text of a tenor may be longer than a line. It can then break between words, and the reciting note is repeated on the next line, as many times as needed. With several stanzas, each one breaks between its own words.
 4. Lines break preferably after the mediant, then after the flex, and never between the notes of a cadence unless nothing else fits.
 5. An `additional` note is drawn in parentheses in a formula, and as a normal note when every stanza sings a syllable on it. If only some stanzas do, it is in parentheses (P7).
 6. Optional signs: names of the parts above the staff, and an accent sign over `accent` notes. Both are off by default.
@@ -64,7 +64,7 @@ The melody is only an illustration, of a cadence with two accents. `mi-` is the 
 
 ### 4.1 Accented notes and epenthesis
 
-Asked for by the maintainer on 2026-12-29, for part 3 of phase 2b. It extends items 5 and 6 above. Nothing here is implemented; the names, the measures and the points marked "to decide" are proposals. The sketch is `build/review/recite/accents-1.png`.
+Asked for by the maintainer on 2026-12-29, for part 3 of phase 2b. It extends items 5 and 6 above. Nothing here is implemented; the names and the measures are proposals. The sketch is `build/review/recite/accents-1.png`.
 
 An **epenthesis** is the extra syllable of a cadence, sung on what this document calls an additional note.
 
@@ -87,8 +87,8 @@ An **epenthesis** is the extra syllable of a cadence, sung on what this document
 - The brace includes the parentheses of an epenthesis at its ends. It takes the place of the accent signs of its notes.
 - The parentheses are ink of the note, for every distance.
 - A group stays inside one part, and no line breaks inside it unless nothing else fits, as in any cadence.
-- **To decide:** whether a note that every stanza sings can still be shown in parentheses. Item 5 and P7 give it an ordinary head.
-- **To decide, for part 6:** how GABC is read. Proposed: `r1` gives `function=accent`, `[ocba:...]` an accent group, and `r` `function=additional`. `r` also has other uses in GABC, so it may need an option.
+- **Decided on 2026-12-29:** a note that every stanza sings has an ordinary head by default, as in item 5 and P7. A setting shows it in parentheses all the same, for example to print the formula of a tone. Provisional name: `additional-notes=auto` (the default) or `parentheses`.
+- **Decided on 2026-12-29, for part 6:** in GABC, `r1` gives `function=accent` and `[ocba:...]` an accent group, without any option. `r` also has other uses there, so it gives `function=additional` only with an option, which is off by default.
 
 ## 5. Several verses
 
@@ -107,7 +107,7 @@ Level 1 needs only sections 3 and 4. Level 2 needs a command to define a tone an
 | P1 | How are parts told apart by default? | By space and by the shape of the reciting note, with names optional |
 | P2 | Is there a sign between parts, such as a thin bar? | No, only space: a line could be mistaken for a *divisio* |
 | P3 | Which levels enter version 1.0? | Levels 1 and 2; level 3 later |
-| P4 | Is the reciting note a double whole note or a whole note? | Double whole note, as now, with a setting for the other |
+| P4 | Is the reciting note a double whole note or a whole note? | Double whole note, as now. Changed on 2026-12-29 (A64): there is no whole note. A setting chooses between the round double whole note, the square one and a square one as wide as the text, for vocal scores. Organ scores are still open |
 | P5 | Is an additional note in parentheses, or hollow as in many chant books? | Parentheses, because a hollow head suggests a duration in modern notation |
 | P6 | How is a part that begins inside a word told apart? | Not by space; the shape of the reciting note and the optional names show it |
 | P7 | With several stanzas on the same notes, how is an additional note shown that only some of them sing? | In parentheses, and the other stanzas leave its place empty |

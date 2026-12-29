@@ -3,6 +3,7 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 
 local smufl = require("utqueant.smufl")
+local lyrics = require("utqueant.lyrics")
 local M = {}
 
 local function kern(width)
@@ -51,11 +52,14 @@ local function shape(outer, inner, x, y, unit)
     points { inner[5], inner[6], inner[3], inner[4], inner[1], inner[2] }))
 end
 
--- The shape with these corners.
-local function polygon(corners, x, y, unit)
-  local out = {}
-  for i = 1, #corners, 2 do out[#out + 1] = coordinates({ corners[i], corners[i + 1] }, x, y, unit) end
-  return literal(out[1] .. " m " .. table.concat(out, " l ", 2) .. " l h f")
+-- The shape with these corners. hole: the corners of one in it, in the other direction
+local function polygon(corners, hole, x, y, unit)
+  local function loop(list)
+    local out = {}
+    for i = 1, #list, 2 do out[#out + 1] = coordinates({ list[i], list[i + 1] }, x, y, unit) end
+    return out[1] .. " m " .. table.concat(out, " l ", 2) .. " l h "
+  end
+  return literal(loop(corners) .. (hole and loop(hole) or "") .. "f")
 end
 
 -- unit: staff space in sp; music_font: font id; small_font: the one for the
@@ -79,10 +83,10 @@ function M.system(system, unit, music_font, small_font)
       content = shape(op.outer, op.inner, op.outer[1], op.outer[2], unit)
       x, y = sp(op.outer[1]), sp(op.outer[2])
     elseif op.op == "polygon" then
-      content = polygon(op.points, op.x, op.y, unit)
+      content = polygon(op.points, op.hole, op.x, op.y, unit)
       x, y = sp(op.x), sp(op.y)
     else
-      content = node.copy_list(op.text.box)
+      content = op.text.whole and lyrics.piece(op.text) or node.copy_list(op.text.box)
       x, y = sp(op.x), sp(op.y)
     end
     local first, last = place(content, x, y)

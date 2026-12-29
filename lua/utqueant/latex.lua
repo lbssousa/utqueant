@@ -289,7 +289,7 @@ function M.finish(width, stray)
       local result, problem = layout.score(score, {
         width = width / settings.unit, font = font, hyphens = hyphens,
         bar_style = settings.bar_style, neume_style = settings.neume_style, centering = settings.centering,
-        melisma_slur = settings.melisma_slur, melisma_groups = settings.melisma_groups,
+        recite_note = settings.recite_note, melisma_slur = settings.melisma_slur, melisma_groups = settings.melisma_groups,
         ragged_last = settings.ragged_last, warn = warn,
       })
       if result then

@@ -32,6 +32,8 @@ In psalmody, `\psalmpart` names the part of the tone that follows: `intonation`,
 \psalmpart{mediant} \syl{Dó-}{bes'} \syl{mino}{a'} \syl{me-}{g'} \syl{o:}{a'} \syl{*}{minor}
 ```
 
+A recited text can be longer than a line: it breaks between words, and the reciting note is repeated. `recite-note` chooses the sign of this note: `double-whole` (the default), `breve`, a square one, or `breve-wide`, a square one as wide as the text.
+
 Signs such as `†`, `*` and `V/.` are drawn with the font of the Gregorio project if the package `gregoriotex` is installed, and with the text font if it is not.
 
 Compile with `lualatex`. No shell escape or external program is needed, and no second run, except in a [tagged document](#accessibility). More examples are in [`examples/corpus`](examples/corpus).
@@ -103,7 +105,7 @@ These are goals, and most of the work is still ahead:
 | Goal | Today | Planned |
 |---|---|---|
 | Neumes | Groups shown by distance, as in the [model edition](docs/references/nova-organi-harmonia.md), and by a slur, several in one syllable; a phrasing slur over long melismas; the zigzag of the *quilisma* | Other note shapes |
-| Psalmody | Reciting notes, signs such as `†` and `*` aligned with the bars, and the parts of the tone, told apart by space | Recitations over several lines, and a tone with several verses, in phase 2b, as [designed](docs/proposals/psalmody.md) |
+| Psalmody | Reciting notes, signs such as `†` and `*` aligned with the bars, recitations over several lines, and the parts of the tone, told apart by space | A tone with several verses, in phase 2b, as [designed](docs/proposals/psalmody.md) |
 | Organ | Read and checked, not engraved | Phase 4b, before version 1.0 |
 | Mixed systems: square notation by GregorioTeX above modern organ staves | Nothing yet | Phase 6, after version 1.0 |
 

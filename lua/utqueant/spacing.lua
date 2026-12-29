@@ -398,17 +398,21 @@ function M.advance(state, column)
   return x, places
 end
 
+local function copy_records(records)
+  local copy = {}
+  for lane, record in pairs(records) do
+    copy[lane] = {}
+    for k, v in pairs(record) do copy[lane][k] = v end
+  end
+  return copy
+end
+
 -- A state that can go on in another way, with the bars that end the line. No note
 -- comes after them, so a row of bars is not needed.
 function M.copy(state)
   local copy = {}
   for k, v in pairs(state) do copy[k] = v end
-  copy.row, copy.last = nil, {}
-  for lane, record in pairs(state.last) do
-    local other = {}
-    for k, v in pairs(record) do other[k] = v end
-    copy.last[lane] = other
-  end
+  copy.row, copy.last = nil, copy_records(state.last)
   return copy
 end
 
@@ -432,6 +436,19 @@ function M.width_with(state, column)
   end
   for _, extent in pairs(column.lanes) do width = math.max(width, x + extent.right + (extent.tail or 0)) end
   return width
+end
+
+-- The same width if the line ended with one more column that is a note, which may come
+-- after a row of bars. The state does not change.
+function M.width_with_note(state, column)
+  local copy = M.copy(state)
+  if state.row then
+    copy.row = {}
+    for k, v in pairs(state.row) do copy.row[k] = v end
+    copy.row.before = copy_records(state.row.before)
+  end
+  M.advance(copy, column)
+  return M.width(copy)
 end
 
 -- xs.placed: the bars that are already in their final places.

@@ -1,6 +1,6 @@
 # UtQueant: specification
 
-> **Status:** draft 23, 2026-12-29. Phases 0, 1 and 2a are implemented; [section 11](#11-what-works-today) lists what works.
+> **Status:** draft 24, 2026-12-29. Phases 0, 1 and 2a are implemented; [section 11](#11-what-works-today) lists what works.
 > **Purpose:** the rules every part of the project follows. If another document disagrees, this one prevails.
 
 It consolidates three design plans, called alfa, beta and gama.
@@ -330,6 +330,7 @@ Validity of accidentals:
 | `lyric-centering` | `vowel`, `syllable` | `vowel` |
 | `bar-style` | `gregorio`, `compact` | `gregorio` |
 | `neume-style` | `slur`, `spacing` (no slurs); see section 5.1 | `slur` |
+| `recite-note` | sign of the reciting note: `double-whole`, `breve`, `breve-wide`; see section 4.1. The name and its values are provisional | `double-whole` |
 | `melisma-slur` | place of the phrasing slur of a long melisma: `below`, `above`, `none`; see section 5.1 | `below` |
 | `melisma-groups` | how many groups make a melisma long: a whole number from 2 | `3` |
 | `bar-text-offset` | `strict`; `flexible` comes in phase 2b | `strict` |
@@ -442,6 +443,7 @@ Measured music uses `single`, `double` and `final`; `invisible` draws nothing. R
   - **[D]** Several bars in a row, and a bar with a clef or a signature beside it, are placed as a whole. A comma followed by a clef alone still stays beside the next note, at least 1.0 after the text.
   - **[D]** If one text is sung on several reciting notes, in any stanza, the end of the text is taken at the least distance between these notes. On a loose line the bar can then be a little to the right of the middle.
   - A recited text that ends a line without a bar does not change.
+  - **[P]** When the text goes on over several lines (section 4.1), the end of the text is that on the line of the bar.
 - **[D]** Near the start of a line, a wide mark above or below can hold the bar to the right of its middle, because no mark starts before the line (section 3.2).
 - **[D]** Elsewhere, the middle is the place that the bar would have between the same two notes without a text:
   - One bar is in the middle of the white between the two heads, together with its repeat dots and with the signs of a change around it.
@@ -627,8 +629,41 @@ UtQueant reads the font directly. It does not load `gregoriosyms`, which defines
 - **[D]** A versicle, response or antiphon sign that opens a syllable does not count for its centre (section 3.4).
 - **[3]** Each stanza has a fixed baseline across the system.
 - **[D]** The lyrics stay at least 0.7 spaces below the notes and other signs of the system, and 0.4 below its slurs. If a slur needs more room, all the lyrics of that system move down together, just enough for it, with their hyphens and the texts under bars. Other systems do not change.
-- **[D]** `role=recite` marks a reciting note, which carries a whole passage of text. **[D]** The text starts at the left edge of the note, which is drawn as a double whole note.
+- **[D]** `role=recite` marks a reciting note, which carries a whole passage of text. **[D]** The text starts at the left edge of the note, which is drawn as a double whole note, unless `recite-note` gives it another sign (A64). A text longer than its line goes on over the next one. Section 4.1 has both rules.
 - **[3]** Elisions with `~`, automatic hyphens and melisma extenders are supported.
+
+### 4.1 Reciting notes
+
+**The sign.** **[D]** `recite-note` chooses it, for vocal scores (A64):
+
+| Value | Sign |
+|---|---|
+| `double-whole` | The round double whole note of the music font. It is the default |
+| `breve` | The square one of the music font, `noteheadDoubleWholeSquare` |
+| `breve-wide` | A square one as wide as the recited text, drawn by UtQueant |
+
+- **[D]** There is no whole note. The sign for organ scores is **still open**: the maintainer will choose it later, and it may be another one.
+- **[D]** `breve-wide` has no greatest width, and is never narrower than the `breve` of the font. With several stanzas, the longest text decides. If the text takes several lines, each piece is as wide as its own text.
+- **[D]** Its ledger lines are as long as the figure, with the usual extension beyond both ends. This holds for every ledger line, above and below the staff.
+- **[P]** Its height is that of the `breve`. The strokes at its ends are 0.13 staff spaces wide, like a staff line, and the long ones 0.18 thick. Thicker ones look like staff lines when the note is in a space.
+- **[D]** The notes stay where they are with `breve`, unless the figure would come too close to the next one. **[P]** The least white between the figure and the next ink, which may be an accidental or the sign of a change, is 1.0. A bar already keeps 1.0 from the text.
+- **[D]** Slurs, marks, lyrics, bars and the warnings about collisions count the whole figure. **[P]** A phrasing slur begins or ends in the middle of it.
+- **[P]** At the end of a line, the figure keeps the 1.0 of any last note (section 5), so its text ends there too.
+- **[P]** The width does not count a sign that opens the text, such as `℣.`, because it stands before the note (section 3.4). A text that is sung on several notes gives none of them its width.
+
+**A long text.** **[D]** A recited text that does not fit on its line breaks between words, and the reciting note is repeated on the next line, as many times as needed. A text that fits is engraved as before.
+
+- **[D]** With several stanzas, each one breaks between its own words, and all go on from the repeated note. A stanza whose text has ended leaves its place empty.
+- **[P]** The width of the line decides: every stanza has as many words on it as fit in the width that the line gives to the text, and at least one. If the next word of a stanza is too wide, the others may still have more.
+- **[P]** The text is typeset once and then divided, so its kerning, ligatures, fonts and colours are those of the whole text. Its word spaces are never stretched. The spaces at the break are left out.
+- **[P]** There is no break at a `~`, inside a box such as `\mbox`, a formula or text from right to left, between PDF literals that belong together, or after a sign that opens the text. A box around the whole text therefore keeps it on one line.
+- **[P]** A last word that goes on with a hyphen stays on the line of the next note, unless it is the only word of the text.
+- **[P]** The accidental of the note is repeated with it. The courtesy signs of a change come only after the end of the text.
+- **[P]** A line that ends inside the text is justified by its notes before the text, if there are any. A line that has only the reciting note cannot be justified, and its text may end before the margin.
+- A single word that is wider than a line is an error, as for any music that does not fit.
+- The costs are in section 5. Copied text and the alternative text have the whole text once.
+
+**JSON report:** a repeated note has the same `id` on every line, and `repeated` with the value `true` on each line after the first. The syllables under it have it too, and `text` with the words of their line. The model has the note and its text once. The figure of `breve-wide` has the role `note`, but is a `polygon` with its corners in `points` and those of its opening in `hole`.
 
 ## 5. Spacing and breaking
 
@@ -687,6 +722,7 @@ UtQueant reads the font directly. It does not load `gregoriosyms`, which defines
 
   - After a flex or a mediant that ends inside a word, without a bar, the third row applies.
   - A break of the user costs nothing here either.
+- **Inside a recited text** (section 4.1). **[P]** A line break between two words of the text costs 200, and 10 000 000 more on a note of a cadence. A line that ends inside the text and has nothing to stretch has another cost, for the white left at its end: 100 for 10 staff spaces, as for a line stretched to twice its distances, and it grows with the square of the white.
 
 ### 5.1 Slurs over neumes
 
@@ -944,6 +980,7 @@ On 2026-12-26, unless the decision has another date.
 | A61 | GABC, phase 6 and verification (2026-12-29) | The rules of sections 6, 7 and 8 are confirmed. The limit for texts after a line break (section 6.1) may be seen again in phase 2b, with A57 |
 | A62 | Names for the parts of a psalm tone (2026-12-29) | The keys `part` and `function`, and the command `\psalmpart` |
 | A63 | Space between the parts of a psalm tone (2026-12-29) | Preferred: 5.0 between the notes and 4.0 between the texts; both stretch with the line. The minimums and the costs of line breaks wait for check V5 |
+| A64 | Long recitations and the sign of the reciting note (2026-12-29) | The text breaks between words and the note is repeated. In vocal scores the sign is the round double whole note by default, the square one, or a square one as wide as the text, without a maximum, whose ledger lines are as long as the figure needs. There is no whole note, which changes P4 of the [design](proposals/psalmody.md). The names `recite-note`, `double-whole`, `breve` and `breve-wide` are provisional. The sign for organ scores is open |
 | S1 | Notes | `{g'4}`: the number is the duration |
 | S2 | Syllables | `\utqueantsyl` is the shorthand, `\utqueantsyllable` the linked element |
 | S3 | Bar type | Mandatory argument: `{minima}` |
@@ -967,7 +1004,7 @@ On 2026-12-26, unless the decision has another date.
 | V2 | Vowel inside a ligature: the font's division or an estimate | Compare `fi` with and without the ligature, blind |
 | V3 | Dominican bars keep the line number from four to five lines | Opinion of chant editors |
 | V4 | Neumes shown by slurs and proximity, with proximity only as an option (A28) | Compare both transcriptions side by side |
-| V5 | Minimum distances, distances around bars, repeat bars included, distances between the parts of a psalm tone, and costs of a line break (section 5). The preferred distances are decided (A33, A63) | Measure tight lines and bars in the model edition; compare printed proofs in narrow columns |
+| V5 | Minimum distances, distances around bars, repeat bars included, distances between the parts of a psalm tone, and costs of a line break, also inside a recited text (section 5). The preferred distances are decided (A33, A63) | Measure tight lines and bars in the model edition; compare printed proofs in narrow columns |
 
 ## 10. Outside 1.0
 
@@ -975,7 +1012,7 @@ Tablature, percussion, chord diagrams, part extraction, MIDI, MusicXML and MEI, 
 
 ## 11. What works today
 
-**Engraved:** one free-rhythm voice on one staff, with its clef and key signature and their changes, neumatic groups with their slurs, phrasing slurs over long melismas, the *quilisma*, all chant divisions, `single`, `double` and `final` bars, repeat bars, marks on bars, texts of the lyrics under bars, liturgical signs from the Gregorio fonts, several stanzas, vowel centring, hyphens, reciting notes, the space between the parts of a psalm tone, justification, global line breaking and line breaks chosen by the user. Every score has an alternative text for screen readers (section 2.5).
+**Engraved:** one free-rhythm voice on one staff, with its clef and key signature and their changes, neumatic groups with their slurs, phrasing slurs over long melismas, the *quilisma*, all chant divisions, `single`, `double` and `final` bars, repeat bars, marks on bars, texts of the lyrics under bars, liturgical signs from the Gregorio fonts, several stanzas, vowel centring, hyphens, reciting notes with their three signs and with texts over several lines, the space between the parts of a psalm tone, justification, global line breaking and line breaks chosen by the user. Every score has an alternative text for screen readers (section 2.5).
 
 **GABC files:** converted with `utqueant check` and `utqueant convert` (section 2.1), or included directly with `\utqueantscore` (section 6). The result has the elements of section 6.1.
 
@@ -987,7 +1024,7 @@ Tablature, percussion, chord diagrams, part extraction, MIDI, MusicXML and MEI, 
 - volta brackets, *segno* and *coda*;
 - `bar-text-offset=flexible`, elisions with `~`, melisma extenders and *custos* (phase 2b);
 - slurs between syllables, liquescence and special note shapes other than the *quilisma*;
-- in psalm tones (phase 2b), the rest of the approved [design](proposals/psalmody.md): recitations over several lines, additional notes in parentheses, names of the parts, accent signs and formulas with verses. `function=` is read, but not engraved;
+- in psalm tones (phase 2b), the rest of the approved [design](proposals/psalmody.md): additional notes in parentheses, names of the parts, accent signs and formulas with verses. `function=` is read, but not engraved;
 - a rare case at the end of a line: a wide mark or text on an earlier bar can decide the width of a line that ends with several bars. The last bar then goes to the margin, further from the signs before it than the 1.0 of section 3.3;
 - the font's own division of ligatures: only the estimate is implemented;
 - `span` is accepted but makes no difference yet, because only one staff is engraved. `affinity` matters only for a `repeat-both` at a line break, and `ink-center` only for repeat bars.

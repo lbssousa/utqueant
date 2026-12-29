@@ -348,6 +348,7 @@ local font = smufl.from_metadata(json.encode {
   glyphBBoxes = {
     noteheadBlack = { bBoxSW = { 0, -0.5 }, bBoxNE = { 1.18, 0.5 } },
     noteheadDoubleWhole = { bBoxSW = { 0, -0.62 }, bBoxNE = { 2.4, 0.62 } },
+    noteheadDoubleWholeSquare = { bBoxSW = { 0, -0.76 }, bBoxNE = { 1.66, 0.79 } },
     gClef = { bBoxSW = { 0, -2.6 }, bBoxNE = { 2.7, 4.4 } },
     gClef8vb = { bBoxSW = { 0, -3.5 }, bBoxNE = { 2.7, 4.4 } },
     gClefChange = { bBoxSW = { 0.1, -1.8 }, bBoxNE = { 1.8, 2.8 } },
@@ -3267,6 +3268,7 @@ end
 assert(loadfile(T.root .. "/tests/unit/breaks.lua"))(T, font)
 assert(loadfile(T.root .. "/tests/unit/quilisma.lua"))(T, font)
 assert(loadfile(T.root .. "/tests/unit/parts.lua"))(T, font)
+assert(loadfile(T.root .. "/tests/unit/recite.lua"))(T, font)
 
 -- GABC
 assert(loadfile(T.root .. "/tests/unit/gabc.lua"))(T)

@@ -8,7 +8,7 @@ local M = {}
 M.codepoints = {
   gClef = 0xE050, gClef8vb = 0xE052, cClef = 0xE05C, fClef = 0xE062,
   gClefChange = 0xE07A, cClefChange = 0xE07B, fClefChange = 0xE07C,
-  noteheadDoubleWhole = 0xE0A0, noteheadBlack = 0xE0A4,
+  noteheadDoubleWhole = 0xE0A0, noteheadDoubleWholeSquare = 0xE0A1, noteheadBlack = 0xE0A4,
   accidentalFlat = 0xE260, accidentalNatural = 0xE261, accidentalSharp = 0xE262,
   accidentalDoubleSharp = 0xE263, accidentalDoubleFlat = 0xE264,
   repeatDot = 0xE044,

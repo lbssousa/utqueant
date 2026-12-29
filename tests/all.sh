@@ -108,6 +108,13 @@ parts() { # font
   texlua tests/geometry/parts.lua "build/$job.pdf" "$1"
 }
 
+recite() { # font
+  job="recite-$1"
+  printf '\\def\\musicfont{%s}\\input{geometry/recite.tex}\n' "$1" >"build/$job.tex"
+  tests/tex.sh "build/$job.tex"
+  texlua tests/geometry/recite.lua "build/$job.pdf" "$1"
+}
+
 ends() { # font
   job="ends-$1"
   printf '\\def\\musicfont{%s}\\input{geometry/ends.tex}\n' "$1" >"build/$job.tex"
@@ -326,6 +333,8 @@ if [ $# -gt 0 ]; then "$@"; exit; fi
   echo "breaks Leland"
   echo "parts Bravura"
   echo "parts Leland"
+  echo "recite Bravura"
+  echo "recite Leland"
   echo "ends Bravura"
   echo "ends Leland"
   echo "alternative untagged"

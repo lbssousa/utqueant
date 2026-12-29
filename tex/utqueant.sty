@@ -30,6 +30,7 @@
 \tl_new:N \l__utqueant_neume_style_tl
 \tl_new:N \l__utqueant_melisma_slur_tl
 \tl_new:N \l__utqueant_melisma_groups_tl
+\tl_new:N \l__utqueant_recite_note_tl
 \tl_new:N \l__utqueant_mode_tl
 \tl_new:N \l__utqueant_offset_tl
 \tl_new:N \l__utqueant_small_size_tl
@@ -78,6 +79,9 @@
     melisma-slur      .initial:n  = below,
     melisma-groups    .tl_set:N   = \l__utqueant_melisma_groups_tl,
     melisma-groups    .initial:n  = 3,
+    recite-note       .choices:nn = { double-whole, breve, breve-wide }
+      { \tl_set_eq:NN \l__utqueant_recite_note_tl \l_keys_choice_tl },
+    recite-note       .initial:n  = double-whole,
     bar-text-offset   .choices:nn = { strict }
       { \tl_set_eq:NN \l__utqueant_offset_tl \l_keys_choice_tl },
     bar-text-offset   .initial:n  = strict,
@@ -670,6 +674,7 @@
           neume_style = \__utqueant_q:N \l__utqueant_neume_style_tl ,
           melisma_slur = \__utqueant_q:N \l__utqueant_melisma_slur_tl ,
           melisma_groups = \__utqueant_q:N \l__utqueant_melisma_groups_tl ,
+          recite_note = \__utqueant_q:N \l__utqueant_recite_note_tl ,
           ragged_last = \__utqueant_b:N \l__utqueant_ragged_last_bool ,
           render = \__utqueant_b:N \l__utqueant_render_bool ,
           geometry = \__utqueant_b:N \l__utqueant_geometry_bool

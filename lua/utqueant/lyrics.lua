@@ -12,12 +12,17 @@
 -- The same callback replaces the liturgical signs, so that they are recognised
 -- after every macro and font change of the text has been carried out. Each sign
 -- becomes a box, which the shaper leaves alone.
+--
+-- A recited text can go on over several lines of music. It is not typeset again: the
+-- callback also marks the spaces between its words, and M.piece copies the nodes from
+-- one marked space to another. So a piece has the glyphs of the whole text.
 
 local vowels = require("utqueant.vowels")
 local signs = require("utqueant.signs")
 local M = {}
 
 local glyph_id, glue_id, kern_id, disc_id = node.id("glyph"), node.id("glue"), node.id("kern"), node.id("disc")
+local penalty_id, whatsit_id = node.id("penalty"), node.id("whatsit")
 local hlist_id, vlist_id, rule_id = node.id("hlist"), node.id("vlist"), node.id("rule")
 local key = node.direct.todirect -- a number for each node, to use in tables
 local attribute
@@ -466,6 +471,64 @@ local function box_before(n)
   return n ~= nil
 end
 
+-- Colours are a stack of the page, and a piece of a text must leave it as it was.
+local colour_type = node.subtype("pdf_colorstack")
+local levels = { -- what else a break may not divide: 1 opens it, -1 closes it
+  [node.subtype("pdf_save")] = 1, [node.subtype("pdf_restore")] = -1,
+  [node.subtype("pdf_start_link")] = 1, [node.subtype("pdf_end_link")] = -1,
+}
+local literal_type = node.subtype("pdf_literal")
+local operators = { BDC = 1, BMC = 1, EMC = -1, q = 1, Q = -1 }
+-- LuaTeX does not tell what the literals of its own primitive contain: their field gives
+-- only its name. Between the first and the last of these there is no break.
+local function hidden(n) return n.id == whatsit_id and n.subtype == literal_type and n.data == "data" end
+local pairs_of_nodes = { [node.id("math")] = true, [node.id("dir")] = true } -- 0 opens, 1 closes
+local function level_change(n)
+  if pairs_of_nodes[n.id] then return n.subtype == 0 and 1 or -1 end
+  if n.id ~= whatsit_id then return 0 end
+  if n.subtype ~= literal_type then return levels[n.subtype] or 0 end
+  local change = 0
+  for token in tostring(n.data):gmatch("%a+") do change = change + (operators[token] or 0) end
+  return change
+end
+
+-- What TeX drops at a line break: spaces, penalties and the kerns of the user
+local function discardable(n)
+  return n.id == glue_id or n.id == penalty_id or n.id == kern_id and n.subtype == 1
+end
+
+-- Mark the spaces where a recited text can go on in another line of music, with the
+-- numbers 1, 2...: those where TeX could end a line, so not a ~, nor one inside a box
+-- such as \mbox. first: the first character after a sign that opens the text; the sign
+-- stays with it. said: the characters of a node. Returns those of each word.
+local function mark_words(head, first, said)
+  local words, ready = { "" }, not first
+  local level, unknown = 0, 0
+  for n in node.traverse(head) do if hidden(n) then unknown = unknown + 1 end end
+  local total = unknown
+  local space, blocked -- since the last thing that is printed
+  local printed = false
+  for n in node.traverse(head) do
+    if n.id == whatsit_id then
+      if hidden(n) then unknown = unknown - 1 else level = level + level_change(n) end
+    elseif discardable(n) then
+      if n.id == penalty_id and n.penalty >= 10000 and not space then blocked = true end
+      if n.id == glue_id and n.width > 0 and printed and ready and level == 0 and (unknown == 0 or unknown == total) and not blocked then space = space or n end
+    elseif n.id ~= kern_id then
+      if space then
+        node.set_attribute(space, attribute, #words)
+        words[#words + 1] = ""
+      end
+      space, blocked, printed = nil, false, true
+      level = level + level_change(n)
+      local number = n.id == glyph_id and node.get_attribute(n, attribute)
+      ready = ready or number and number >= first
+      words[#words] = words[#words] .. (said[key(n)] or "")
+    end
+  end
+  return words
+end
+
 -- Number the glyphs; remove [ ] around a manual centre and a final hyphen,
 -- which only says that the word continues. A hyphen that is the whole text is text.
 local function number_characters(head)
@@ -489,6 +552,7 @@ local function number_characters(head)
       end
     end
   end
+  local said = {}
   -- opening: "sign" after a sign that opens the text, "stop" after its full stop
   local opening
   for i, item in ipairs(items) do
@@ -504,6 +568,7 @@ local function number_characters(head)
       node.free(n)
     else
       source[#source + 1] = sign or utf8.char(char)
+      said[key(n)] = source[#source]
       -- a sign has a number only if the user marked it as the centre
       if not sign or inside then
         list[#list + 1] = { char = char or 0xFFFC, font = n.font }
@@ -522,6 +587,10 @@ local function number_characters(head)
   captured.chars, captured.first, captured.last = list, first, last
   captured.source = table.concat(source)
   captured.plain = plain_text(head)
+  if captured.lyric then
+    local signed = #items > 0 and items[1][2] -- without anything after the sign, no word begins
+    captured.words = mark_words(head, signed and (captured.body or math.huge) or nil, said)
+  end
   return head
 end
 
@@ -637,6 +706,85 @@ local function measure(list, count, first, last)
   return left, right, rule
 end
 
+-- The number of a marked space, see mark_words
+local function mark_of(n) return n.id == glue_id and node.get_attribute(n, attribute) end
+
+-- The words of the shaped list: { from, to, source, mark }, where mark is that of the
+-- space after the word. If the shaper took a space away, two words are one. TeX gives the
+-- places: many nodes, such as a ligature that hyphenation can divide, have no width of
+-- their own.
+local function find_words(list, sources, unit)
+  local words = { { from = 0, source = sources[1] } }
+  local last, inside = 1, false
+  local function place(n) return node.rangedimensions(list, list.head, n) / unit end
+  for n in node.traverse(list.head) do
+    local mark = mark_of(n)
+    if mark then
+      for k = last + 1, mark do words[#words].source = words[#words].source .. sources[k] end
+      words[#words].to, words[#words].mark, last = place(n), mark, mark + 1
+      words[#words + 1], inside = { source = sources[last] }, true
+    elseif inside and n.id ~= whatsit_id and not discardable(n) then
+      words[#words].from, inside = place(n), false
+    end
+  end
+  for k = last + 1, #sources do words[#words].source = words[#words].source .. sources[k] end
+  words[#words].to = list.width / unit
+  return words
+end
+
+-- A new box with the words from text.first to text.last of text.whole
+function M.piece(text)
+  local list, words = text.whole.box, text.whole.words
+  local first, stop = list.head, nil
+  local from = text.first > 1 and words[text.first - 1].mark
+  local to = words[text.last].mark
+  local open = {} -- the colours in force: { stack, data }
+  local function colour(n)
+    if n.id ~= whatsit_id or n.subtype ~= colour_type then return end
+    if n.command == 1 then
+      open[#open + 1] = { n.stack, n.data }
+    else
+      for i = #open, 1, -1 do
+        if open[i][1] == n.stack then
+          if n.command == 2 then table.remove(open, i) elseif n.command == 0 then open[i][2] = n.data end
+          break
+        end
+      end
+    end
+  end
+  for n in node.traverse(list.head) do
+    local mark = mark_of(n)
+    if mark and mark == from then first = n.next break end
+    if from then colour(n) end
+  end
+  local function change(item, command)
+    local n = node.new("whatsit", "pdf_colorstack")
+    n.stack, n.command, n.data = item[1], command, item[2]
+    return n
+  end
+  local before = { table.unpack(open) }
+  for n in node.traverse(first) do
+    if to and mark_of(n) == to then stop = n break end
+    colour(n)
+  end
+  local head = node.copy_list(first, stop)
+  local n = from and head
+  while n and (n.id == whatsit_id or discardable(n)) do
+    local after = n.next
+    if n.id ~= whatsit_id then
+      head = node.remove(head, n)
+      node.free(n)
+    end
+    n = after
+  end
+  for i = #before, 1, -1 do head = node.insert_before(head, head, change(before[i], 1)) end
+  for i = #open, 1, -1 do head = node.insert_after(head, node.tail(head), change({ open[i][1], "" }, 2)) end
+  local box = node.new("hlist")
+  box.dir, box.head = "TLT", head
+  box.width, box.height, box.depth = node.dimensions(head), list.height, list.depth
+  return box
+end
+
 -- Take over the box and describe it. unit is the staff space in sp.
 function M.finish(register, unit, language)
   local box = node.copy_list(tex.box[register])
@@ -672,6 +820,7 @@ function M.finish(register, unit, language)
       end
     end
     text.rule = text.center and text.rule or "syllable"
+    if #captured.words > 1 then text.words = find_words(box, captured.words, unit) end
     if captured.body then
       local left = measure(box, #source, captured.body, captured.body)
       text.lead = left and left / unit

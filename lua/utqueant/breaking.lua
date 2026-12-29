@@ -21,8 +21,30 @@ local samples = { 0, 1, 2 }
 -- signs at the end of a line, that bar has keep = true. The next line begins with
 -- the columns of `opening`: the bar itself, under its own index, and what follows
 -- it at other distances.
-local function line_view(columns, before, after)
-  local opened, closed = columns[before] and columns[before].split, after and columns[after].split
+--
+-- A reciting note whose text can go on over several lines has
+--   parts = { places = function(from, room), column = function(from, to, base), penalty, white }.
+-- places gives the places inside the text where the line can end, from the narrowest one,
+-- if it begins after the place `from`; nil is the beginning of the text. Each has a name
+-- and a number of words. column gives what a line has of the note, up to the place `to`, or
+-- to the end if it is nil; base: the column of the note on this line, if it is another. A
+-- line that ends or begins inside the text has the note, under the same index. white: how
+-- much white at the end of a line that nothing stretches is as bad as twice the natural
+-- distances.
+--
+-- The line has the columns after `before` up to `after`. from: it begins at this place in
+-- the text of the column before + 1; to: it ends at this one in that of the column after.
+local function line_view(columns, before, after, from, to)
+  local opened, closed = not from and columns[before] and columns[before].split, after and columns[after].split
+  if from or to then
+    local view = {}
+    for k, column in pairs(opened and opened.opening or {}) do view[k] = column end
+    if from then view[before + 1] = columns[before + 1].parts.column(from, after == before + 1 and to or nil) end
+    if to and not (from and after == before + 1) then view[after] = columns[after].parts.column(nil, to, view[after]) end
+    local closing = closed and closed.closing
+    if closing then for k = closing.first, closing.last do view[k] = closing[k] end end
+    return opened and before or before + 1, closed and (closing and closing.last or after - 1) or after, setmetatable(view, { __index = columns })
+  end
   local first = opened and before or before + 1
   local closing = closed and closed.closing
   local last = closed and (closing and closing.last or after - 1) or after
@@ -66,9 +88,10 @@ end
 -- columns[k].penalty is the cost of breaking after column k; nil forbids it,
 -- and columns[k].forced makes it mandatory; with ragged too, the line that ends
 -- there is not stretched, as the last one.
--- Returns a list of { first, last, columns = those of the line, ragged }, with its
--- total cost, or nil, k, width when column k starts a piece that cannot fit. Two lines
--- share the index of a divided bar, each with its own part of it.
+-- Returns a list of { first, last, columns = those of the line, ragged, opened }, with
+-- its total cost, or nil, k, width when column k starts a piece that cannot fit. Two lines
+-- share the index of a divided bar, each with its own part of it, and so do lines
+-- with the text of one reciting note: opened says that a line begins inside such a text.
 function M.choose(columns, options)
   local n = #columns
   local target, starts = options.target, options.starts
@@ -76,66 +99,113 @@ function M.choose(columns, options)
     if k == n then return options.ragged_last ~= false end
     return columns[k].forced and columns[k].ragged or false
   end
-  local best = { [0] = { cost = 0 } }
-  local farthest = 0
-  local too_wide
-  for start = 0, n - 1 do
-    local origin = best[start]
-    if origin then
-      local states, kept = {}, {}
-      local first, _, line = line_view(columns, start)
-      for i, s in ipairs(samples) do states[i] = spacing.start(s, line[first].starts or starts) end
-      for k = first, n do
-        local column = line[k]
-        local split = column.split
-        local w0, w1, w2 -- with only the part of a divided bar that ends the line
-        if split then
-          local closing = split.closing
-          w0, w1, w2 = closed_width(states[1], kept[1], closing), closed_width(states[2], kept[2], closing), closed_width(states[3], kept[3], closing)
-          kept = {}
-        elseif column.keep then
-          for i = 1, 3 do kept[i] = spacing.copy(states[i]) end
-        end
-        for i = 1, 3 do spacing.advance(states[i], column) end
-        local final = k == n
-        if final or columns[k].penalty and k > start then
-          w0 = w0 or spacing.width(states[1])
-          if w0 > target + 1e-6 then
-            too_wide = too_wide or {}
-            too_wide[start] = too_wide[start] or w0
-            -- what only ends this line, such as a courtesy sign, is not in a longer one
-            local passed = split and spacing.width(states[1]) or w0
-            if passed - (columns[k].ending or 0) > target + 1e-6 or columns[k].forced then break end
-            goto continue
-          end
-          w1, w2 = w1 or spacing.width(states[2]), w2 or spacing.width(states[3])
-          local bad
-          if ragged(k) and w1 <= target then
-            bad = 0
-          else
-            bad = badness(stretch_for(target, w0, w1, w2))
-          end
-          local penalty = final and 0 or columns[k].forced and 0 or columns[k].penalty
-          local cost = origin.cost + (10 + bad + penalty) ^ 2
-          if not best[k] or cost < best[k].cost then
-            best[k] = { cost = cost, previous = start }
-            if k > farthest then farthest = k end
-          end
-          if columns[k].forced then break end
-        end
-        ::continue::
+  -- The best way to every place where a line can begin: { cost, start, at, previous }, after
+  -- the column `start` or, with `at`, at this place in the text of the column after it.
+  local best = { [0] = { cost = 0, start = 0 } }
+  local inside = {} -- the places in the text of a column: by name, and as a list
+  local last -- the last one from which lines were tried
+  local function reach(found, name, cost, start, at, previous)
+    local state = found[name]
+    if not state then
+      state = { cost = math.huge }
+      found[name] = state
+      if at then found[#found + 1] = state end
+    end
+    if cost < state.cost then state.cost, state.start, state.at, state.previous = cost, start, at, previous end
+  end
+
+  -- The lines that end inside the text of the column k. from: they begin in it too.
+  -- only: no other column comes before k on this line.
+  local function end_inside(origin, k, column, states, from, only)
+    local parts = column.parts
+    local places = parts.places(from, target)
+    inside[k] = inside[k] or {}
+    -- When only the text is on the line, more words are always better.
+    local first, final, step = 1, #places, 1
+    if only then first, final, step = #places, 1, -1 end
+    for i = first, final, step do
+      local piece = parts.column(from, places[i], not from and column or nil)
+      local w0 = spacing.width_with_note(states[1], piece)
+      if w0 > target + 1e-6 then
+        if i == 1 then origin.needed = origin.needed or w0 end
+        if not only then break end
+      else
+        local w1, w2 = spacing.width_with_note(states[2], piece), spacing.width_with_note(states[3], piece)
+        local bad
+        if w2 - w0 <= 1e-9 then bad = math.min(100 * ((target - w0) / parts.white) ^ 2, 1e6)
+        else bad = badness(stretch_for(target, w0, w1, w2)) end
+        reach(inside[k], places[i].name, origin.cost + (10 + bad + parts.penalty) ^ 2, k - 1, places[i], origin)
+        if only then break end
       end
     end
   end
-  if not best[n] then
-    return nil, farthest + 1, too_wide and too_wide[farthest] or nil
+
+  local function try(origin)
+    last = origin
+    local start = origin.start
+    local states, kept = {}, {}
+    local first, _, line = line_view(columns, start, nil, origin.at)
+    for i, s in ipairs(samples) do states[i] = spacing.start(s, line[first].starts or starts) end
+    for k = first, n do
+      local column = line[k]
+      local split = column.split
+      if column.parts then end_inside(origin, k, column, states, k == start + 1 and origin.at or nil, k == first) end
+      local w0, w1, w2 -- with only the part of a divided bar that ends the line
+      if split then
+        local closing = split.closing
+        w0, w1, w2 = closed_width(states[1], kept[1], closing), closed_width(states[2], kept[2], closing), closed_width(states[3], kept[3], closing)
+        kept = {}
+      elseif column.keep then
+        for i = 1, 3 do kept[i] = spacing.copy(states[i]) end
+      end
+      for i = 1, 3 do spacing.advance(states[i], column) end
+      local final = k == n
+      if final or columns[k].penalty and k > start then
+        w0 = w0 or spacing.width(states[1])
+        if w0 > target + 1e-6 then
+          origin.needed = origin.needed or w0
+          -- what only ends this line, such as a courtesy sign, is not in a longer one
+          local passed = split and spacing.width(states[1]) or w0
+          if passed - (columns[k].ending or 0) > target + 1e-6 or columns[k].forced then break end
+          goto continue
+        end
+        w1, w2 = w1 or spacing.width(states[2]), w2 or spacing.width(states[3])
+        local bad
+        if ragged(k) and w1 <= target then
+          bad = 0
+        else
+          bad = badness(stretch_for(target, w0, w1, w2))
+        end
+        local penalty = final and 0 or columns[k].forced and 0 or columns[k].penalty
+        reach(best, k, origin.cost + (10 + bad + penalty) ^ 2, k, nil, origin)
+        if columns[k].forced then break end
+      end
+      ::continue::
+    end
   end
-  local lines, k = { cost = best[n].cost }, n
-  while k > 0 do
-    local previous = best[k].previous
-    local first, last, line = line_view(columns, previous, k)
-    table.insert(lines, 1, { first, last, columns = line, ragged = ragged(k) })
-    k = previous
+
+  for start = 0, n - 1 do
+    if best[start] then try(best[start]) end
+    local waiting = inside[start + 1] or {}
+    while #waiting > 0 do -- a line goes from fewer words to more
+      local fewest = 1
+      for i, state in ipairs(waiting) do
+        if state.at.words < waiting[fewest].at.words then fewest = i end
+      end
+      try(table.remove(waiting, fewest))
+    end
+  end
+  if not best[n] then return nil, last.start + 1, last.needed end
+
+  local lines, state = { cost = best[n].cost }, best[n]
+  while state.previous do
+    local previous = state.previous
+    local ending = state.at and state.start + 1 or state.start
+    local first, final, line = line_view(columns, previous.start, ending, previous.at, state.at)
+    table.insert(lines, 1, {
+      first, final, columns = line, ragged = not state.at and ragged(ending), opened = previous.at and true,
+    })
+    state = previous
   end
   return lines
 end
