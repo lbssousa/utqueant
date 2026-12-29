@@ -660,21 +660,29 @@ end
 -- Edges of the characters first..last in the shaped list, in sp.
 local function measure(list, count, first, last)
   local glyphs, x = {}, 0
-  for n in node.traverse(list.head) do
-    local width
-    local index = node.get_attribute(n, attribute)
-    if index and (n.id == glyph_id or n.id == hlist_id) then
-      width = n.width
-      glyphs[#glyphs + 1] = { x = x, width = width, index = index }
-    elseif n.id == kern_id then
-      width = n.kern
-    elseif n.id == glue_id then
-      width = node.effective_glue(n, list)
-    else
-      width = n.width or 0
+  -- The box never breaks at a discretionary. Its replacement can contain
+  -- the hyphen itself or a ligature that includes the vowel.
+  local function scan(head)
+    for n in node.traverse(head) do
+      local width
+      local index = node.get_attribute(n, attribute)
+      if n.id == disc_id then
+        if n.replace then scan(n.replace) end
+        width = 0
+      elseif index and (n.id == glyph_id or n.id == hlist_id) then
+        width = n.width
+        glyphs[#glyphs + 1] = { x = x, width = width, index = index }
+      elseif n.id == kern_id then
+        width = n.kern
+      elseif n.id == glue_id then
+        width = node.effective_glue(n, list)
+      else
+        width = n.width or 0
+      end
+      x = x + math.floor(width + 0.5)
     end
-    x = x + math.floor(width + 0.5)
   end
+  scan(list.head)
   local left, right
   local rule = "glyphs"
   for i, g in ipairs(glyphs) do

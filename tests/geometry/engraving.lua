@@ -145,10 +145,11 @@ end
 T.check(#systems >= 11, "systems: " .. #systems)
 
 local s = systems[1]
-local n = check_notes("vowels", s, { -1, -0.5, 0, -0.5, 0.5, -1, -0.5, -1 })
+local n = check_notes("vowels", s, { -1, -0.5, 0, -0.5, 0.5, -1, -0.5, -1, -1, -0.5, -1 })
 check_line("vowels", lines(s)[1], {
   { "Glo", middle(n[1]), 3 }, "-", { "ri", middle(n[2]), 2 }, "-", { "a", middle(n[4]) },
   { "fun", middle(n[5]), 2 }, { "fi", middle(n[6]), 2 }, { "quam", middle(n[7]), 3 }, { "stra", middle(n[8]), 3 },
+  { "Ps-al", middle(n[9]), 4 }, { "officia", middle(n[10]), 6 }, { "fi", middle(n[11]), 2 },
 })
 
 s = systems[2]
