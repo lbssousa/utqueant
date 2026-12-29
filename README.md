@@ -6,7 +6,7 @@
 
 Modern music engraving inside LuaLaTeX, with the care GregorioTeX gives to square notation: syllables centred on their vowels, bars of any size, and symbols aligned with them.
 
-> **Experimental.** UtQueant is in phase 2a. It engraves one voice of free-rhythm chant; commands may still change. See [what works today](docs/SPECIFICATION.md#11-what-works-today).
+> **Experimental.** UtQueant is in phase 2b. It engraves one voice of free-rhythm chant; commands may still change. See [what works today](docs/SPECIFICATION.md#11-what-works-today).
 
 ```latex
 \documentclass{article}
@@ -24,6 +24,13 @@ Modern music engraving inside LuaLaTeX, with the care GregorioTeX gives to squar
 ```
 
 The letter `w` after a note in `\syl` gives the zigzag of a *quilisma*, as in `\syl{a}{g' a'w b'}`.
+
+In psalmody, `\psalmpart` names the part of the tone that follows: `intonation`, `tenor`, `flex`, `mediant` or `final`. The parts are set apart by space, and lines end preferably after the mediant or the flex:
+
+```latex
+\psalmpart{tenor}   \syl[role=recite]{Dixit Dóminus}{a'}
+\psalmpart{mediant} \syl{Dó-}{bes'} \syl{mino}{a'} \syl{me-}{g'} \syl{o:}{a'} \syl{*}{minor}
+```
 
 Signs such as `†`, `*` and `V/.` are drawn with the font of the Gregorio project if the package `gregoriotex` is installed, and with the text font if it is not.
 
@@ -96,7 +103,7 @@ These are goals, and most of the work is still ahead:
 | Goal | Today | Planned |
 |---|---|---|
 | Neumes | Groups shown by distance, as in the [model edition](docs/references/nova-organi-harmonia.md), and by a slur, several in one syllable; a phrasing slur over long melismas; the zigzag of the *quilisma* | Other note shapes |
-| Psalmody | Reciting notes, and signs such as `†` and `*` aligned with the bars | The parts of the tone, in phase 2b, as [designed](docs/proposals/psalmody.md) |
+| Psalmody | Reciting notes, signs such as `†` and `*` aligned with the bars, and the parts of the tone, told apart by space | Recitations over several lines, and a tone with several verses, in phase 2b, as [designed](docs/proposals/psalmody.md) |
 | Organ | Read and checked, not engraved | Phase 4b, before version 1.0 |
 | Mixed systems: square notation by GregorioTeX above modern organ staves | Nothing yet | Phase 6, after version 1.0 |
 

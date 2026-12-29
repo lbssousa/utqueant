@@ -1,6 +1,6 @@
 #!/bin/sh
 # Runs every test, the independent ones side by side. Meant for the
-# development shell: just test
+# development shell: just test. TEST_JOBS is the number at a time, 4 by default.
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 export UTQUEANT_ROOT="$root"
@@ -99,6 +99,13 @@ breaks() { # font
   printf '\\def\\musicfont{%s}\\input{geometry/breaks.tex}\n' "$1" >"build/$job.tex"
   tests/tex.sh "build/$job.tex"
   texlua tests/geometry/breaks.lua "build/$job.pdf" "$1"
+}
+
+parts() { # font
+  job="parts-$1"
+  printf '\\def\\musicfont{%s}\\input{geometry/parts.tex}\n' "$1" >"build/$job.tex"
+  tests/tex.sh "build/$job.tex"
+  texlua tests/geometry/parts.lua "build/$job.pdf" "$1"
 }
 
 ends() { # font
@@ -245,7 +252,7 @@ benchmark() { # the document of `just benchmark`, in a short version
   echo "benchmark: compiles, with one verse"
 }
 
-errors() { tests/integration/errors.sh; }
+errors() { tests/integration/errors.sh "$@"; } # part, parts
 
 direct() { tests/integration/direct.sh; }
 
@@ -296,6 +303,9 @@ converted() { # converted files, their sources, and the same elements given to t
 if [ $# -gt 0 ]; then "$@"; exit; fi
 
 {
+  # the longest first, so that none is left alone at the end
+  printf '%s\n' unit direct converted
+  for part in 1 2 3 4 5; do echo "errors $part 5"; done
   for font in Bravura Leland; do
     for size in 14 18 22; do echo "bars $font $size gregorio"; echo "quilisma $font $size"; done
   done
@@ -314,6 +324,8 @@ if [ $# -gt 0 ]; then "$@"; exit; fi
   echo "repeats Leland"
   echo "breaks Bravura"
   echo "breaks Leland"
+  echo "parts Bravura"
+  echo "parts Leland"
   echo "ends Bravura"
   echo "ends Leland"
   echo "alternative untagged"
@@ -329,8 +341,8 @@ if [ $# -gt 0 ]; then "$@"; exit; fi
   echo lyric_line
   echo "above Bravura"
   echo "above Leland"
-  printf '%s\n' unit widths engraving equivalence determinism places titles slides report benchmark errors command_line converted direct
-} | xargs -P 4 -I{} sh -c '
+  printf '%s\n' widths engraving equivalence determinism places titles slides report benchmark command_line
+} | xargs -P "${TEST_JOBS:-4}" -I{} sh -c '
   name=$(echo "{}" | tr " " -)
   if "$0" {} >"build/results/$name" 2>&1; then cat "build/results/$name"
   else echo "FAILED: {}"; cat "build/results/$name"; exit 1; fi' "$0" \

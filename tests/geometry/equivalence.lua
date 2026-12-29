@@ -32,7 +32,7 @@ local function normalize(score)
   visit(score)
   return json.encode(score)
 end
-T.equal(#report.scores, 40, "forty scores")
+T.equal(#report.scores, 44, "scores")
 local a, b, c = normalize(report.scores[1]), normalize(report.scores[2]), normalize(report.scores[3])
 T.check(a == b, "linked elements and shorthand agree")
 T.check(a == c, "a second inclusion agrees with the first")
@@ -119,5 +119,22 @@ for i = 29, 38, 3 do
     end
   end
   T.equal(drawn, i < 38 and 5 or 0, "engraved quilismas, score " .. i)
+end
+-- the parts of a psalm tone, in the model and in the engraved notes
+do
+  local wanted = "intonation -, intonation -, tenor -, mediant accent, mediant accent, mediant additional, final preparatory, - -"
+  local function listed(objects, field)
+    local out = {}
+    for _, object in ipairs(objects) do
+      if object[field] == "note" then out[#out + 1] = (object.part or "-") .. " " .. (object["function"] or "-") end
+    end
+    return table.concat(out, ", ")
+  end
+  for i = 41, 43, 2 do
+    T.check(normalize(report.scores[i]) == normalize(report.scores[i + 1]), "\\psalmpart and part= agree, score " .. i)
+    T.equal(listed(report.scores[i].model.voices[1].events, "kind"), wanted, "parts in the model, score " .. i)
+  end
+  T.equal(#report.scores[41].systems, 1, "lines of the score with parts")
+  T.equal(listed(report.scores[41].systems[1].objects, "role"), wanted, "parts of the engraved notes")
 end
 T.finish("equivalence")

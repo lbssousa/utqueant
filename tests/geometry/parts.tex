@@ -1,0 +1,67 @@
+% The parts of a psalm tone: the space between them and the line breaks. parts.lua measures
+% the PDF and has the expected values, in the same order.
+\documentclass{article}
+\pdfvariable compresslevel=0 \pdfvariable objcompresslevel=0
+\usepackage[paperwidth=300mm,paperheight=400mm,margin=15mm]{geometry}
+\usepackage{fontspec}\setmainfont{EB Garamond}
+\ifdefined\musicfont\else\def\musicfont{Bravura}\fi
+\usepackage{utqueant}
+\edef\setup{\noexpand\utqueantsetup{music-font=\musicfont}}\setup
+\pagestyle{empty}\parindent0pt
+% The syllables are narrow, so that they push no notes apart. The flex begins inside a word.
+\newcommand\psalm{%
+  \psalmpart{intonation}\syl{a-}{f'}\syl{a}{g'}%
+  \psalmpart{tenor}\syl{a}{a'}\syl{a-}{a'}%
+  \psalmpart{flex}\syl{a}{g' f'}\syl{†}{minima}%
+  \psalmpart{tenor}\syl{a}{a'}\syl{a}{a'}%
+  \psalmpart{mediant}\syl{a}{c''}\syl{a}{b'}\syl{a}{a'}\syl{*}{minor}%
+  \psalmpart{tenor}\syl{a}{a'}%
+  \psalmpart{final}\syl{a}{g'}\syl{a}{a'}\syl{a-}{g'}\syl{a}{f'}\scorebar{finalis}}
+% the same music without parts
+\newcommand\plain{\def\psalmpart##1{}\psalm}
+% #1: width, #2: settings, #3: music
+\newcommand\column[3]{\begin{minipage}{#1}\begin{utqueant}[#2]#3\end{utqueant}\end{minipage}\par}
+\newcommand\s{\syl{a}{g'}}
+\begin{document}
+% 1. on one line: natural distances, stretched, tighter, without parts, and with hardly any
+% room to spare
+\column{260mm}{}{\psalm}
+\column{200mm}{justify-last}{\psalm}
+\column{104mm}{justify-last}{\psalm}
+\column{260mm}{}{\plain}
+\newcommand\short{\psalmpart{intonation}\s\s\psalmpart{tenor}\s\syl{a-}{g'}\psalmpart{final}\s}
+\def\leland{Leland} % parts.lua has the same widths
+\column{\ifx\musicfont\leland 34.6mm\else 33.7mm\fi}{justify-last}{\short}
+% 2. two and three lines: after the mediant, and then after the flex too
+\column{90mm}{}{\psalm}
+\column{60mm}{}{\psalm}
+% 3. a cadence stays whole, and without parts the line goes on
+\column{50mm}{}{\s\s\s\s\s\s\s\s\s}
+\column{50mm}{}{\psalmpart{tenor}\s\s\s\psalmpart{final}\s\s\s\s\s\s}
+% 4. a cadence that does not fit on a line
+\column{30mm}{}{\psalmpart{final}\s\s\s\s\s\s}
+% 5. The parts decide the breaks: with the usual costs of these bars, each first line would
+% have the sixth note too. After a mediant and after a flex, and after a mediant and not
+% after the flex that follows it; this order serves only for the test.
+\newcommand\choice[1]{\column{54mm}{}{\psalmpart{tenor}\s#1\s\s\psalmpart{final}\s\s\s}}
+\choice{\s\psalmpart{mediant}\s\s\s\scorebar{minima}\psalmpart{tenor}\s\scorebar{minor}}
+\choice{\s\psalmpart{flex}\s\s\s\scorebar{minima}\psalmpart{tenor}\s\scorebar{minima}}
+\choice{\psalmpart{mediant}\s\s\s\s\scorebar{minor}\psalmpart{flex}\s\scorebar{minor}\psalmpart{tenor}}
+% 6. after a recited text: with and without parts, and inside a word
+\newcommand\recited[2]{\psalmpart{tenor}\syl[role=recite]{aaaaaaaaaaaa#1}{a'}\psalmpart{#2}\s}
+\column{100mm}{}{\recited{}{mediant}\syl{*}{minor}}
+\column{100mm}{}{\recited{}{tenor}\syl{*}{minor}}
+\column{100mm}{}{\recited{-}{mediant}\syl{*}{minor}}
+% and with one text held over two notes, natural and stretched; and with hardly any room to
+% spare, where the white is the least one
+\newcommand\held{\utqueantnote[id=a,part=tenor,role=recite]{a'}\utqueantnote[id=b,part=tenor,role=recite]{a'}%
+  \utqueantnote[id=c,part=mediant]{g'}\utqueantsyllable[note=a,last=b]{aaaaaaaaaaaaaaaaaaaaaaaa}\utqueantsyllable[note=c]{a}\syl{*}{minor}}
+\column{100mm}{}{\held}
+\column{70mm}{justify-last}{\held}
+\column{33.2mm}{justify-last}{\recited{}{mediant}\syl{*}{minor}}
+% 7. a complete verse on one line, natural and stretched, and on two
+\newcommand\example[2]{\begin{minipage}{#1}\utqueantscore[#2]{corpus/15-psalm-verse.utq.tex}\end{minipage}\par}
+\example{260mm}{}
+\example{260mm}{justify-last}
+\example{150mm}{}
+\end{document}

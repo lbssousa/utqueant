@@ -1,6 +1,8 @@
 # Psalmody
 
-> **Status:** design approved by the maintainer on 2026-12-27, for phase 2b. Nothing here is implemented yet. The answers in section 6 are decided (A24 in the [specification](../SPECIFICATION.md)); the names of commands and keys are still provisional.
+> **Status:** design approved by the maintainer on 2026-12-27, for phase 2b. The answers in section 6 are decided (A24 in the [specification](../SPECIFICATION.md)), and so are the names `part`, `function` and `\psalmpart` (A62).
+>
+> **Implemented:** section 3, and items 1, 4 and 7 of section 4, with the details in sections 2.3 and 5 of the specification. The preferred distances are decided (A63): 5.0 staff spaces between the notes of two parts and 4.0 between their texts, both stretching with the line. The minimums and the costs of line breaks are initial values. **Not yet:** items 3, 5 and 6 of section 4, the setting for a whole note, and levels 2 and 3 of section 5.
 
 ## 1. Goal
 
@@ -59,6 +61,34 @@ The melody is only an illustration, of a cadence with two accents. `mi-` is the 
 5. An `additional` note is drawn in parentheses in a formula, and as a normal note when every stanza sings a syllable on it. If only some stanzas do, it is in parentheses (P7).
 6. Optional signs: names of the parts above the staff, and an accent sign over `accent` notes. Both are off by default.
 7. `†` and `*` are syllables linked to bars (A41), not marks. The engine does not add them, but warns if a `flex` or a `mediant` is not followed by a bar.
+
+### 4.1 Accented notes and epenthesis
+
+Asked for by the maintainer on 2026-12-29, for part 3 of phase 2b. It extends items 5 and 6 above. Nothing here is implemented; the names, the measures and the points marked "to decide" are proposals. The sketch is `build/review/recite/accents-1.png`.
+
+An **epenthesis** is the extra syllable of a cadence, sung on what this document calls an additional note.
+
+| Sign | Drawing | Like, in GABC | Written |
+|---|---|---|---|
+| Accented note | An acute accent above the staff, over the note | `r1` | `function=accent`, with `accent-signs=true` |
+| Accented group | A curly brace above the staff, from the first note to the last, with an acute accent over its middle | `[ocba:1{]` to `[ocba:0}]` | The same `accent-group=` on neighbouring notes, as with `neume=` |
+| Epenthesis | An ordinary black note in parentheses | `r` (*punctum cavum*) | `function=additional` |
+| Small epenthesis | The same, note and parentheses, at about 0.75 of the size | | `additional-size=small`; `normal` is the default |
+
+```latex
+\psalmpart{mediant}
+\utqueantnote[id=n1, function=accent, accent-group=x]{bes'}
+\utqueantnote[id=n2, function=additional, accent-group=x]{a'}
+\utqueantnote[id=n3]{a'}
+```
+
+- The note of an epenthesis is not hollow, as in GABC, but in parentheses (P5).
+- The accents and the braces of a line share one height above the staff and move up together, like the marks on bars. They clear notes, slurs and marks.
+- The brace includes the parentheses of an epenthesis at its ends. It takes the place of the accent signs of its notes.
+- The parentheses are ink of the note, for every distance.
+- A group stays inside one part, and no line breaks inside it unless nothing else fits, as in any cadence.
+- **To decide:** whether a note that every stanza sings can still be shown in parentheses. Item 5 and P7 give it an ordinary head.
+- **To decide, for part 6:** how GABC is read. Proposed: `r1` gives `function=accent`, `[ocba:...]` an accent group, and `r` `function=additional`. `r` also has other uses in GABC, so it may need an option.
 
 ## 5. Several verses
 

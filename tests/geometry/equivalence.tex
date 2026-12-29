@@ -81,4 +81,18 @@
 \three{}{-1}
 \three{}{2}
 \three{render=false}{-1}
+% the parts of a psalm tone, by both ways, engraved and only read
+\newcommand\shortparts{\psalmpart{intonation}\syl{a-}{f'}\syl{a}{g'}\psalmpart{tenor}\syl[role=recite]{aaaa}{a'}%
+  \psalmpart{mediant}\syl[function=accent]{a-}{bes' a'}\syl[function=additional]{a}{a'}\syl{*}{minor}%
+  \utqueantpsalmpart{final}\syl[function=preparatory]{a}{g'}\psalmpart{}\syl{a}{f'}}
+\newcommand\linkedparts{\utqueantnote[id=a, part=intonation]{f'}\utqueantnote[id=b, part=intonation]{g'}%
+  \utqueantnote[id=c, part=tenor, role=recite]{a'}\utqueantnote[id=d, part=mediant, function=accent]{bes'}%
+  \utqueantnote[id=e, part=mediant, function=accent]{a'}\utqueantnote[id=f, part=mediant, function=additional]{a'}%
+  \utqueantbar[id=g]{minor}\utqueantnote[id=h, part=final, function=preparatory]{g'}\utqueantnote[id=i]{f'}%
+  \utqueantsyllable[note=a]{a-}\utqueantsyllable[note=b]{a}\utqueantsyllable[note=c]{aaaa}\utqueantsyllable[note=d, last=e]{a-}%
+  \utqueantsyllable[note=f]{a}\utqueantsyllable[bar=g]{*}\utqueantsyllable[note=h]{a}\utqueantsyllable[note=i]{a}}
+\begin{utqueant}\shortparts\end{utqueant}
+\begin{utqueant}\linkedparts\end{utqueant}
+\begin{utqueant}[render=false]\shortparts\end{utqueant}
+\begin{utqueant}[render=false]\linkedparts\end{utqueant}
 \end{document}

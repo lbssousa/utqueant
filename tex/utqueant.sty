@@ -140,7 +140,7 @@
 % ---- keys of the commands -----------------------------------------------
 
 \clist_map_inline:nn
-  { id, clef, key, staff, voice, role, shape, stanza, note, last, neume, type, span, bar, side, align, place, affinity,
+  { id, clef, key, staff, voice, role, part, function, shape, stanza, note, last, neume, type, span, bar, side, align, place, affinity,
     from, to, strokes, style, base, justify, origin, format, sha256 }
   { \tl_new:c { l__utqueant_key_ #1 _tl } }
 
@@ -162,12 +162,13 @@
 
 \__utqueant_command_keys:nn { staff }    { id, clef, key, origin }
 \__utqueant_command_keys:nn { voice }    { id, staff, origin }
-\__utqueant_command_keys:nn { note }     { id, voice, role, shape, neume, origin }
+\__utqueant_command_keys:nn { note }     { id, voice, role, part, function, shape, neume, origin }
 \__utqueant_command_keys:nn { syllable } { stanza, note, last, bar, origin }
 \__utqueant_command_keys:nn { clef }     { id, voice, origin }
 \__utqueant_command_keys:nn { key }      { id, voice, origin }
 \__utqueant_command_keys:nn { break }    { id, voice, justify, origin }
-\__utqueant_command_keys:nn { syl }      { id, voice, role }
+\__utqueant_command_keys:nn { syl }      { id, voice, role, function }
+\__utqueant_command_keys:nn { psalmpart } { voice }
 \__utqueant_command_keys:nn { bar }      { id, voice, span, origin }
 \__utqueant_command_keys:nn { mark }     { id, bar, side, align, place, affinity, origin }
 \__utqueant_command_keys:nn { scorebar } { id, voice, span, align, place, affinity }
@@ -324,6 +325,16 @@
       {
         \__utqueant_read_break:n {#1}
         \lua_now:e { utqueant.line_break { \__utqueant_table_break: } }
+      }
+  }
+
+% The part of a psalm tone, for the notes that follow in the voice
+\NewDocumentCommand \utqueantpsalmpart { O{} m }
+  {
+    \__utqueant_inside:Nn \utqueantpsalmpart
+      {
+        \__utqueant_read_psalmpart:n {#1}
+        \lua_now:e { utqueant.psalm_part( { \__utqueant_table_psalmpart: } , \__utqueant_q:n {#2} ) }
       }
   }
 
@@ -671,6 +682,7 @@
     \cs_set_eq:NN \clef \utqueantclef
     \cs_set_eq:NN \key \utqueantkey
     \cs_set_eq:NN \syl \utqueantsyl
+    \cs_set_eq:NN \psalmpart \utqueantpsalmpart
     \cs_set_eq:NN \scorebar \utqueantscorebar
     \cs_set_eq:NN \scorebreak \utqueantbreak
     \hbox_set:Nw \l__utqueant_body_box

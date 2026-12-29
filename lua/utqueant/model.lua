@@ -20,6 +20,9 @@ local spans = { voice = true, staff = true, group = true, mensurstrich = true }
 local affinities = { ["end"] = true, start = true, both = true }
 local roles = { note = true, recite = true }
 local shapes = { quilisma = true } -- a note without a shape has an ordinary head
+local parts = { intonation = true, tenor = true, flex = true, mediant = true, final = true } -- of a psalm tone
+local functions = { preparatory = true, accent = true, additional = true } -- of a note in such a part
+M.cadences = { flex = true, mediant = true, final = true }
 
 function M.new(options)
   options = options or {}
@@ -91,6 +94,7 @@ function Score:add_voice(t)
   staff = staff or self.current_staff or self:add_staff { origin = t.origin }
   local voice = self:register({ staff = staff, events = {}, origin = t.origin }, "voice", t.id)
   if voice then
+    voice.part, self.next_part = self.next_part, nil
     self.voices[#self.voices + 1] = voice
     self.current_voice = voice
   end
@@ -168,6 +172,26 @@ function Score:join_neume(note, neume, previous)
   neume.voice, neume.last, note.neume = note.voice, note, neume
 end
 
+function Score:check_part(part, origin)
+  if not part or parts[part] then return true end
+  self:fail(origin, "unknown part of a psalm tone '%s'; it is intonation, tenor, flex, mediant or final", part)
+end
+
+-- \psalmpart: the part of the notes that follow in the voice, if they have none of
+-- their own; an empty one ends it. Before a voice is declared, it is for the next one,
+-- as \key is.
+function Score:set_part(part, t)
+  t = t or {}
+  if part == "" then part = nil end
+  if not self:check_part(part, t.origin) then return end
+  if not t.voice and not self.current_voice then
+    self.next_part = part
+    return
+  end
+  local voice = self:voice_for(t.voice, t.origin)
+  if voice then voice.part = part end
+end
+
 -- t.neume: the name of a group; t.group: a group made by the shorthand.
 -- parsed.written: how the shorthand writes a note with a shape
 function Score:append_note(parsed, t)
@@ -176,6 +200,11 @@ function Score:append_note(parsed, t)
   local role = t.role or "note"
   if not roles[role] then
     return self:fail(t.origin, "unknown note role '%s'", role)
+  end
+  local part = t.part or voice.part
+  if not self:check_part(part, t.origin) then return end
+  if t["function"] and not functions[t["function"]] then
+    return self:fail(t.origin, "unknown note function '%s'; it is preparatory, accent or additional", t["function"])
   end
   if t.shape then
     if not shapes[t.shape] then return self:fail(t.origin, "unknown note shape '%s'", t.shape) end
@@ -195,6 +224,7 @@ function Score:append_note(parsed, t)
   local note = self:register({
     voice = voice, role = role, shape = t.shape, pitches = parsed.pitches, rest = parsed.rest,
     duration = parsed.duration, head = parsed.head, dots = parsed.dots, origin = t.origin,
+    part = part, ["function"] = t["function"],
   }, "note", t.id)
   if note then
     local neume = t.group or t.neume and (self.neumes["=" .. t.neume] or self:add_neume(t.neume))
@@ -304,6 +334,7 @@ function Score:add_shorthand(t)
   local bar_type = M.bar_type(t.notes)
   if bar_type then
     if t.role then return self:fail(t.origin, "role= is for notes, not for the bar '%s'", bar_type) end
+    if t["function"] then return self:fail(t.origin, "function= is for notes, not for the bar '%s'", bar_type) end
     local bar = self:add_bar { type = bar_type, id = t.id, voice = t.voice, origin = t.origin }
     return bar and self:add_syllable { bar = bar.id, stanza = 1, text = t.text, origin = t.origin }
   end
@@ -316,7 +347,7 @@ function Score:add_shorthand(t)
   local groups = {}
   for _, item in ipairs(parsed) do
     if item.group and not groups[item.group] then groups[item.group] = self:add_neume() end
-    local note = self:append_note(item, { voice = t.voice, role = t.role, shape = item.shape, group = groups[item.group], origin = t.origin })
+    local note = self:append_note(item, { voice = t.voice, role = t.role, ["function"] = t["function"], shape = item.shape, group = groups[item.group], origin = t.origin })
     if not note then return end
     first, last = first or note, note
   end
@@ -490,6 +521,27 @@ function Score:check_breaks()
   end
 end
 
+-- The sign of a flex or a mediant stands under a bar after it.
+function Score:check_cadences()
+  for _, voice in ipairs(self.voices) do
+    local open -- the last note, if it belongs to such a cadence
+    local function warn()
+      self.warnings[#self.warnings + 1] = { origin = open.origin,
+        message = ("the %s that ends at the note '%s' is not followed by a bar; write one with its sign, as in \\syl{%s}{%s}")
+          :format(open.part, open.id, open.part == "flex" and "†" or "*", open.part == "flex" and "minima" or "minor") }
+    end
+    for _, event in ipairs(voice.events) do
+      if event.kind == "bar" then
+        open = nil
+      elseif event.kind == "note" then
+        if open and event.part ~= open.part then warn() end
+        open = (event.part == "flex" or event.part == "mediant") and event or nil
+      end
+    end
+    if open then warn() end
+  end
+end
+
 -- Final checks, once every element is known.
 function Score:finish()
   local count = 0
@@ -504,6 +556,7 @@ function Score:finish()
   self:check_neumes()
   self:check_repeats()
   self:check_breaks()
+  self:check_cadences()
   self:check_bar_syllables()
   -- such a key would be lost: another staff was declared for the music
   local sung = {}
@@ -558,6 +611,7 @@ function Score:describe()
       local item = { id = event.id, kind = event.kind, time = event.time and tostring(event.time) }
       if event.kind == "note" then
         item.role, item.rest, item.shape = event.role, event.rest, event.shape
+        item.part, item["function"] = event.part, event["function"]
         item.neume = event.neume and event.neume.name
         item.duration = event.duration and tostring(event.duration)
         item.steps, item.alter = {}, {}

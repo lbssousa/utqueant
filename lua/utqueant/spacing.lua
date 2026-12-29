@@ -7,15 +7,18 @@
 -- Between two columns there are
 --   * a preferred distance, which stretches with the factor s;
 --   * rods, minimum distances between consecutive occupants of the same lane,
---     even when other columns lie between them.
+--     even when other columns lie between them. Between the texts of two parts of a
+--     psalm tone they stretch too: max(pad, gap * s).
 -- x[k] = max(x[k-1] + body[k] + gap[k] * s, rods). It grows with s, so one
 -- factor per line is enough to justify it. s = 1 is the natural spacing.
 --
 -- column = {
---   lanes = { [lane] = { left, right, tail, pad } },
+--   lanes = { [lane] = { left, right, tail, pad, gap } },
 --     left, right: extents from the origin; first: the one to the left for the
 --     first occupant of a line, if it is another; tail: extra room after the last
---     occupant of a line (a hyphen); pad: minimum gap to the previous occupant
+--     occupant of a line (a hyphen); pad: minimum gap to the previous occupant;
+--     gap: the preferred one at s = 1, only in a stanza of a note that directly follows
+--     another note
 --   body: distance from the previous origin that never stretches
 --   gap: preferred gap at s = 1
 --   lead, reach: how far the marks above and below the staff extend to the left
@@ -370,7 +373,7 @@ function M.advance(state, column)
       local minimum
       if record then
         local rod = record.right + extent.pad + extent.left
-        minimum = record.x + rod
+        minimum = record.x + rod + math.max(0, (extent.gap or 0) * state.s - extent.pad)
         if record.column == previous and rod > tight then tight = rod end
       else
         minimum = (state.starts[lane] or 0) + (extent.first or extent.left)

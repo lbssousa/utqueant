@@ -13,6 +13,7 @@ local changes = require("utqueant.changes")
 local spacing = require("utqueant.spacing")
 local breaking = require("utqueant.breaking")
 local slur = require("utqueant.slur")
+local model = require("utqueant.model")
 
 local M = {}
 
@@ -36,12 +37,14 @@ M.defaults = {
   -- Distances between notes, from ink to ink, accidentals included. The gaps
   -- are those of the model edition (decision A33); the pads and the room around
   -- bars are initial values. Gaps and pads must both grow from the inside of a
-  -- group (neume) to groups, syllables and words: a distance is
+  -- group (neume) to groups, syllables, words and the parts of a psalm tone: a distance is
   -- max(gap * s, pad), so the order then holds for every stretch s.
   neume_gap = 0.7, neume_pad = 0.35,
   group_gap = 2.7, group_pad = 1.5, -- more than two ledger line extensions
   syllable_gap = 3, syllable_pad = 1.8,
   word_gap = 3.3, new_word_pad = 2.1, -- word_pad is the one between texts
+  part_gap = 5, part_pad = 3.2, -- between the notes of two parts of a psalm tone
+  part_word_gap = 4, part_word_pad = 2.5, -- and between their texts, which stretches too (decision A63)
   bar_before = 2, bar_after = 2.2, bar_pad = 0.5, -- from ink to ink too
   recite_pad = 1, -- between a bar after a reciting note and the texts on both sides
   hyphen_pad = 0.12, word_pad = 0.9,
@@ -63,6 +66,10 @@ M.defaults = {
   -- A loose line is better than a group cut in two; only a line with next to
   -- nothing in it is worse.
   break_word = 120, break_syllable = 200, break_group = 600, break_neume = 2000,
+  -- In a psalm tone: after a mediant and after a flex, whatever bar they have; and what
+  -- a break costs more between two other parts without a bar, and inside a cadence. The
+  -- last one is above any badness, so such a break is only there when nothing else fits.
+  break_mediant = 0, break_flex = 40, break_part = 300, break_cadence = 1e7,
 }
 
 -- What separates two notes: the preferred distance, the minimum one and the
@@ -72,6 +79,7 @@ local links = {
   group = { gap = "group_gap", pad = "group_pad", penalty = "break_group" },
   syllable = { gap = "syllable_gap", pad = "syllable_pad", penalty = "break_syllable" },
   word = { gap = "word_gap", pad = "new_word_pad", penalty = "break_word" },
+  part = { gap = "part_gap", pad = "part_pad", penalty = "break_word" }, -- the parts of a psalm tone
 }
 
 local accidentals = {
@@ -385,6 +393,22 @@ local function bar_penalty(columns, k, d)
   return column.bar.penalty
 end
 
+-- The cost of a line break after the column k, the only place for one between two notes.
+-- usual: without the parts of a psalm tone. They are those of the notes on both sides.
+local function break_penalty(columns, k, usual, d)
+  local before, after = k, k + 1
+  while before > 0 and columns[before].kind == "bar" do before = before - 1 end
+  while columns[after].kind == "bar" do after = after + 1 end
+  local part, link = before > 0 and columns[before].event.part, columns[after].link
+  local following, direct = columns[after].event.part, after == before + 1
+  if not part then return usual end
+  if part == following then return model.cadences[part] and usual + d.break_cadence or usual end
+  if not direct or link == links.part or link == links.word then -- not inside a word
+    if part == "mediant" then return d.break_mediant elseif part == "flex" then return d.break_flex end
+  end
+  return direct and following and usual + d.break_part or usual
+end
+
 -- Returns the columns and the melismas: for each stretch of notes without a new
 -- syllable in any stanza, { first, last = columns, groups = how many, named }.
 -- Without separators or names the notes are one group, whatever bars divide them.
@@ -451,6 +475,16 @@ local function build_columns(voice, options)
       elseif neume and before and not event.syllables then -- groups without lyrics
         link = neume == before and "neume" or "group"
       end
+      -- a part of a psalm tone has more space before it, but not inside a word (P6)
+      local part, part_before = event.part, previous and previous.kind == "note" and previous.event.part
+      if part and part_before and part ~= part_before and (link == "word" or link == "group" and not same_syllable) then
+        local inside = false
+        for stanza, last in pairs(open) do
+          local sung = event.index <= last and not (event.syllables and event.syllables[stanza])
+          if sung or continues[stanza] then inside = true end
+        end
+        if not inside then link = "part" end
+      end
       column.link = links[link]
       local index = #columns + 1
       if not same_syllable then
@@ -484,7 +518,8 @@ local function build_columns(voice, options)
         local left, right = syllable_extent(syllable, column, options)
         column.lanes[stanza] = {
           left = left, right = right, syllable = syllable,
-          pad = continues[stanza] and hyphen_room(stanza) or d.word_pad,
+          pad = continues[stanza] and hyphen_room(stanza) or link == "part" and d.part_word_pad or d.word_pad,
+          gap = link == "part" and d.part_word_gap or nil,
           tail = syllable.text.continues and hyphen_room(stanza) - d.hyphen_pad or 0,
         }
         continues[stanza] = syllable.text.continues
@@ -549,9 +584,9 @@ local function build_columns(voice, options)
       local at = k -- the only place between two notes where a line may end
       if column.kind == "bar" then
         if column.break_at ~= nil then at = column.break_at end
-        if at then columns[at].penalty = bar_penalty(columns, at, d) end
+        if at then columns[at].penalty = break_penalty(columns, at, bar_penalty(columns, at, d), d) end
       else
-        column.penalty = d[next_column.link.penalty]
+        column.penalty = break_penalty(columns, k, d[next_column.link.penalty], d)
       end
       local line_break = next_column.line_break
       if at and line_break then columns[at].forced, columns[at].ragged = true, line_break.ragged end
@@ -916,6 +951,7 @@ local function draw_system(columns, first, last, xs, width, options, stanzas)
           op = "glyph", name = column.glyph, x = x - column.half - column.box.left, y = y,
           role = "note", id = column.event.id, center = x, shape = column.event.shape,
           neume = column.event.neume and column.event.neume.name,
+          part = column.event.part, ["function"] = column.event["function"],
         }
         if column.points then
           note.op, note.x, note.points = "polygon", x - column.half, {}

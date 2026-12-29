@@ -1,9 +1,17 @@
 #!/bin/sh
 # Wrong input must stop the score with a clear message and its line.
+# Usage: errors.sh [part parts]. With parts, only every nth case runs; the parts can
+# run side by side, because each case has a name and files of its own.
 set -eu
 root=$(cd "$(dirname "$0")/../.." && pwd)
-failures=0
+part=${1:-1} parts=${2:-1}
+failures=0 errors=0 warnings=0 run=0
+mine() { # whether the next case belongs to this part
+  [ $(((errors + warnings) % parts + 1)) = "$part" ] || return 1
+  run=$((run + 1))
+}
 expect() { # name, message, body
+  errors=$((errors + 1)); mine || return 0
   file="$root/build/error-$1.tex"
   printf '%s\n' '\documentclass{article}\usepackage{utqueant}\begin{document}' "$3" '\end{document}' >"$file"
   if output=$("$root/tests/tex.sh" "$file" 2>&1); then
@@ -14,6 +22,7 @@ expect() { # name, message, body
 }
 # input that compiles, but with a warning; an empty message means no warning
 warns() { # name, message, body
+  warnings=$((warnings + 1)); mine || return 0
   file="$root/build/warning-$1.tex"
   printf '%s\n' '\documentclass{article}\usepackage{utqueant}\begin{document}' "$3" '\end{document}' >"$file"
   if ! output=$("$root/tests/tex.sh" "$file" 2>&1); then
@@ -42,6 +51,19 @@ expect sylrest "a rest cannot have shape=quilisma, written with the letter w in 
 expect sylchord "a chord cannot have shape=quilisma, written with the letter w in '<g' b'>w' ($root/build/error-sylchord.tex:3)" "$(env "\\utqueantsyl{a}{<g' b'>w}" '[render=false]')"
 expect sylmeasured "a note with mode=measured cannot have shape=quilisma, written with the letter w in 'g'4w' ($root/build/error-sylmeasured.tex:3)" "$(env "\\syl{a}{g'4w}" '[render=false,mode=measured]')"
 expect notew "cannot read the note 'g'w'" "$(env "\\utqueantnote{g'w}")"
+known="is intonation, tenor, flex, mediant or final"
+expect part "unknown part of a psalm tone 'cadence'; it $known ($root/build/error-part.tex:3)" "$(env "\\utqueantnote[part=cadence]{g'}" '[render=false]')"
+expect psalmpart "unknown part of a psalm tone 'Tenor'; it $known ($root/build/error-psalmpart.tex:3)" "$(env "\\psalmpart{Tenor}\\syl{a}{g'}" '[render=false]')"
+expect psalmpartlong "unknown part of a psalm tone 'mediation'; it $known" "$(env "\\syl{a}{g'}\\utqueantpsalmpart{mediation}")"
+function="is preparatory, accent or additional"
+expect function "unknown note function 'accented'; it $function ($root/build/error-function.tex:3)" "$(env "\\utqueantnote[function=accented]{g'}" '[render=false]')"
+expect functionsyl "unknown note function 'x'; it $function ($root/build/error-functionsyl.tex:3)" "$(env "\\syl[function=x]{a}{g' a'}")"
+expect functionbar "function= is for notes, not for the bar 'minima'" "$(env "\\syl{a}{g'}\\syl[function=accent]{†}{minima}")"
+expect partoutside "only works inside" '\utqueantpsalmpart{tenor}'
+expect partvoice "there is no voice with the identifier 'x'" "$(env "\\psalmpart[voice=x]{tenor}\\syl{a}{g'}")"
+warns flex "the flex that ends at the note 'n' is not followed by a bar; write one with its sign, as in \\syl{†}{minima} ($root/build/warning-flex.tex:3)" "$(env "\\utqueantnote[part=flex]{a'}\\utqueantnote[id=n,part=flex]{g'}\\utqueantnote[part=tenor]{a'}\\scorebar{maior}" '[render=false]')"
+warns mediant "the mediant that ends at the note 'n' is not followed by a bar; write one with its sign, as in \\syl{*}{minor}" "$(env "\\psalmpart{mediant}\\utqueantnote[id=n]{a'}")"
+warns cadences "" "$(env "\\psalmpart{flex}\\syl{a}{a' g'}\\key{1}\\scorebreak\\syl{†}{minima}\\psalmpart{mediant}\\syl{a}{a'}\\scorebar{minor}\\psalmpart{final}\\syl{a}{g'}")"
 expect stray "text outside the UtQueant commands" "$(env "\\syl{a}{g'} oops")"
 expect bar "unknown bar type 'minim'" "$(env "\\syl{a}{g'}\\scorebar{minim}")"
 expect stanza "points to stanza 3" "$(env "\\utqueantnote[id=n]{g'}\\utqueantsyllable[note=n]{a}\\utqueantbar[id=b]{maior}\\utqueantsyllable[bar=b,stanza=3]{*}")"
@@ -166,5 +188,5 @@ expect sourceoutside "only works inside" '\utqueantsource{a.gabc}'
 expect sourcename "there is no bar with the identifier 'x' (\\a%b#c  d.gabc:1:2, in " "$(env "\\utqueantsource{\\\\a\\%b\\#c \\ d.gabc}\\syl{a}{g'}\\utqueantmark[bar=x,origin=1:2]{a}")"
 expect sourceat "(a@b_c:d.gabc:1:2, in " "\\makeatletter$(env "\\utqueantsource{a\\@b_c\\:d.gabc}\\syl{a}{g'}\\utqueantmark[bar=x,origin=1:2]{a}")"
 warns originnosource "" "$(env "\\utqueantnote[id=n,origin=5:10]{g'}\\utqueantsource[format=1,sha256=0]{no such file.gabc}")"
-[ "$failures" = 0 ] && echo "errors: 101 errors and 26 warnings, 0 failures"
+[ "$failures" = 0 ] && echo "errors: part $part of $parts, $run of $errors errors and $warnings warnings, 0 failures"
 exit "$failures"

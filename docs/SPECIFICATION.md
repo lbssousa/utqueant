@@ -158,7 +158,7 @@ utqueant convert kyrie.gabc -o kyrie.utq.tex --report kyrie.json
 |---|---|---|
 | `\utqueantstaff[...]` | `id`, `clef`, `key`, `origin` | |
 | `\utqueantvoice[...]` | `id`, `staff`, `origin` | |
-| `\utqueantnote[...]{g'}` | `id`, `voice`, `role`, `shape`, `neume`, `origin` | |
+| `\utqueantnote[...]{g'}` | `id`, `voice`, `role`, `part`, `function`, `shape`, `neume`, `origin` | |
 | `\utqueantsyllable[...]{Glo-}` | `note`, `last`, `stanza`, `origin` | |
 | `\utqueantsyllable[...]{†}` | `bar`, `stanza`, `origin` | |
 | `\utqueantbar[...]{minima}` | `id`, `voice`, `span`, `origin` | |
@@ -166,7 +166,8 @@ utqueant convert kyrie.gabc -o kyrie.utq.tex --report kyrie.json
 | `\utqueantclef[...]{treble}` | `id`, `voice`, `origin` | `\clef` |
 | `\utqueantkey[...]{-1}` | `id`, `voice`, `origin` | `\key` |
 | `\utqueantbreak[...]` | `id`, `voice`, `justify`, `origin` | `\scorebreak` |
-| `\utqueantsyl[...]{Glo-}{g' a'}` | `voice`, `role` | `\syl` |
+| `\utqueantpsalmpart[...]{tenor}` | `voice` | `\psalmpart` |
+| `\utqueantsyl[...]{Glo-}{g' a'}` | `voice`, `role`, `function` | `\syl` |
 | `\utqueantsyl[...]{†}{minima}` | `id`, `voice` | `\syl` |
 | `\utqueantscorebar[...]{minima}` | `id`, `voice`, `span`, `above`, `below`, `align`, `place`, `affinity` | `\scorebar` |
 | `\utqueantnewbar{name}{...}` | `from`, `to`, `strokes`, `style`, `base` | |
@@ -187,10 +188,11 @@ Rules:
 - **Texts under bars.** **[D]** `\syl{†}{minima}` creates the bar and its text in the first stanza; `\utqueantsyllable[bar=b1, stanza=2]{*}` attaches a text to a bar that exists, in any stanza. Section 3.4 has the rules for `†` and `*`.
   - **[D]** The second argument of `\syl` is a bar if it is the name of a bar type, built in or created. `\utqueantnewbar` therefore refuses a name that can be read as notes, such as `fis` or, with the *quilisma*, `aw`.
   - **[D]** `\syl[id=b1]{†}{minima}` names the bar, so that other stanzas and marks can point to it. With notes, `id=` is an error.
-  - **[D]** `bar=` together with `note=` or `last=` is an error, and so are `role=` with a bar, two texts on the same bar in one stanza, and a stanza that the score does not have.
+  - **[D]** `bar=` together with `note=` or `last=` is an error, and so are `role=` and `function=` with a bar, two texts on the same bar in one stanza, and a stanza that the score does not have.
   - **[D]** Such a text has no vowel to centre: brackets and a final hyphen are printed as they are written.
 - **[D] Neumatic groups:** in `\syl`, a `/` between notes separates groups, as in GABC; in `\utqueantnote`, `neume=` names the group of the note. Section 2.3 has the details.
 - **[D] Quilisma:** in `\syl`, the letter `w` after a note, as in GABC (A56); in `\utqueantnote`, `shape=quilisma`. Section 2.3 has the details.
+- **[D] Parts of a psalm tone:** `\psalmpart` names the part of the notes that follow; in `\utqueantnote`, `part=` names that of the note. Section 2.3 has the details.
 - **[D] Errors:** a repeated identifier, a missing reference or a link to the wrong kind of element stops the score and reports the line.
 - **[D] Converted scores:** `\utqueantsource` and `origin=` say where the elements come from (section 2.1). `origin=` is a line and a column, as in `5:10`; anything else is an error. Without `\utqueantsource` it has no effect. Neither is meant for scores written by hand.
 - Handwritten lyrics accept the user's macros. Text from music files stays literal.
@@ -242,6 +244,28 @@ Rules:
 - In everything else it is a note like any other. Its ink takes the place of that of the head for the distances, the ends of the lines, the ledger lines, the accidental, the centring of the vowel, bars, marks, lyrics and slurs.
 - **[D]** The JSON report has `shape` with the value `quilisma`, in the model and in the engraved object. This object keeps the role `note`, but is a `polygon` with its corners in `points`, and not a `glyph`. Other notes have no such field.
 - The alternative text does not mention it.
+
+**Parts of a psalm tone.** **[D]** Two optional keys say what a note does in a psalm tone (A24, A62). These two forms give the same geometry:
+
+```latex
+\psalmpart{tenor} \syl[role=recite]{Dixit}{a'}
+\psalmpart{mediant} \syl[function=accent]{me-}{g'} \syl{o:}{a'} \syl{*}{minor}
+
+\utqueantnote[id=n1, part=tenor, role=recite]{a'}
+\utqueantnote[id=n2, part=mediant, function=accent]{g'} \utqueantnote[id=n3, part=mediant]{a'}
+\utqueantbar[id=b1]{minor}
+\utqueantsyllable[note=n1]{Dixit} \utqueantsyllable[note=n2]{me-} \utqueantsyllable[note=n3]{o:}
+\utqueantsyllable[bar=b1]{*}
+```
+
+- **[D]** `part=` is `intonation`, `tenor`, `flex`, `mediant` or `final`. `function=` is `preparatory`, `accent` or `additional`. Any other value is an error, also with `render=false`.
+- **[D]** Both are independent of `role=recite` and of each other. The order of the parts is not checked. Notes without `part` are engraved as if the keys did not exist.
+- **[D]** `\psalmpart` applies to the notes that follow in its voice, up to the next `\psalmpart`. **[P]** Before that voice is declared, it is for the voice declared next, as `\key` is. **[D]** In `\syl`, `function=` applies to all notes of the syllable.
+- **[P]** `part=` in a note prevails over `\psalmpart`. An empty `\psalmpart{}` ends the part: the notes that follow have none.
+- **[P]** A part goes on while the notes of the voice have the same value. Bars, changes and line breaks do not divide it.
+- **[D]** There is a warning if the last note of a `flex` or a `mediant` is not followed by a bar, also with `render=false`. **[P]** Any bar will do, and a change or a line break may come before it.
+- The space between the parts and the line breaks around them are in section 5. `function=` changes nothing in the engraving yet: it is only read, checked and reported.
+- The JSON report has `part` and `function` in the notes that have them, in the model and in the engraved objects. The alternative text does not mention them.
 
 **[D]** Key signatures:
 
@@ -610,7 +634,7 @@ UtQueant reads the font directly. It does not load `gregoriosyms`, which defines
 
 - **[3]** Free chant is spaced by function: same neume, different neumes, syllables, words.
 - **[D]** In every free-rhythm score, with or without neumatic groups, these distances go from ink to ink, up to the accidental if there is one. The zigzag of a *quilisma* is ink like a head. A syllable without `/` counts as one group.
-- **[D]** The preferred distances are those of the [model edition](references/nova-organi-harmonia.md) (A33). **[P]** The minimums and the costs are initial values (check V5). Everything is in staff spaces, and ledger lines are not counted:
+- **[D]** The preferred distances are those of the [model edition](references/nova-organi-harmonia.md) (A33), except those between the parts of a psalm tone (A63). **[P]** The minimums and the costs are initial values (check V5). Everything is in staff spaces, and ledger lines are not counted:
 
   | Between | Preferred | Minimum | Cost of a line break |
   |---|---|---|---|
@@ -618,12 +642,20 @@ UtQueant reads the font directly. It does not load `gregoriosyms`, which defines
   | Groups of a syllable | 2.7 | 1.5 | 600 |
   | Syllables | 3.0 | 1.8 | 200 |
   | Words | 3.3 | 2.1 | 120 |
+  | Parts of a psalm tone | 5.0 | 3.2 | 420, see below |
+  | The texts of two parts | 4.0 | 2.5 | |
 
   - A line is justified by multiplying the preferred distances by one factor, never below the minimum. Both columns grow downwards, so the order holds on every line, at any width.
   - Inside a group, the preferred distance goes from head to head, and an accidental only needs the minimum before it. The group stays tight, but the heads around an accidental are further apart than the others.
   - The minimum between groups keeps their ledger lines apart. Inside a group, ledger lines may join.
   - **Limit:** a wide text pushes its syllable away from its neighbours, so two syllables can be further apart than two words elsewhere on the line. The text never separates the notes or the groups of a syllable.
   - A line only breaks inside a group that does not fit on one line, or when keeping it whole would leave a line almost empty. With the present costs, a line may be stretched up to about 5.5 times before that happens, and the notes of a group are then nearly 4 spaces apart. This needs a long group in a narrow column, such as a long melisma without `/`. In columns of about 35 to 45 mm at the default size, even a group of three or four notes that would fit on a line is cut now and then, when the alternative is a very loose line. The cost is one of the values to calibrate.
+- **Parts of a psalm tone** (section 2.3). **[D]** The space between two parts is wider than between two words, and there is no sign between them (P1, P2). A part that begins inside a word has only the space between syllables (P6).
+  - **[D]** The preferred distance is 5.0 between the notes of two parts, and 4.0 between their texts. Both stretch with the line, and the larger one decides (A63). After a recited text it is that between the texts. **[P]** The minimums are 3.2 and 2.5.
+  - **[P]** The white between the texts begins where the text before it ends, whichever note that text belongs to, as before a bar (section 3.1). So a recited text that is sung on several notes is measured from the note that has it. With several stanzas, the one that needs the most room decides.
+  - **[P]** With several stanzas, a part that begins inside a word or a syllable of one of them begins inside a word. If it begins inside a syllable, the distance is that between notes or groups, as without parts.
+  - **[P]** Both notes need a part, and different ones. Around a bar, the distances are those of the bar, also between two parts.
+  - **Limit:** the texts of two words have no preferred white of their own: it follows from their notes, and at natural distances is 3.3 and the width of a head, less half of each text. Between very narrow syllables, such as *i* and *a*, it can come near the 4.0 of two parts, and on a tight line, where the parts go down to 2.5, it can be larger. The notes themselves keep the order, unless a wide text pushes those of two words apart.
 - **[D]** Around a bar the distances also go from ink to ink, so an accidental after it adds its own room. **[D]** The preferred ones are 2.0 before the bar and 2.2 after it, up to the next ink. **[P]** The minimum is 0.5 on each side, an initial value too. **[D]** The bar is then centred between the neighbouring heads, not counting the accidental, but always keeps the minimum from its ink. A text under it does not change this, but a reciting note before it does (section 3.1).
 - **[D]** The ends of a line keep some room, measured on the ink (A36):
   - The white between the clef, or the signature if there is one, and the first ink of the music, accidentals included, is 2.0. **[D]** It is larger when a wide first syllable, or a wide mark on the first bar, would start before the line.
@@ -644,6 +676,17 @@ UtQueant reads the font directly. It does not load `gregoriosyms`, which defines
 - **[3]** In chant the order of preference is *finalis* and *maior*, then *minor*, *minima* and *minimis*, then a syllable boundary. The inside of a melisma is the last resort.
 - **[D]** A line break after an invisible bar that holds a text of the lyrics costs the same as one between two words, 120, because such a bar is no division (A52). An invisible bar without a text keeps its cost, 0. A break of the user costs nothing here too.
   - **[D]** With a visible bar in the same row, that bar decides: the last bar if it is visible, or else the last visible one before it.
+- **[D]** In a psalm tone, lines break preferably after the mediant, then after the flex, and never between the notes of a cadence (flex, mediant or final) unless nothing else fits. **[P]** The costs:
+
+  | Place | Cost |
+  |---|---|
+  | After a mediant | 0, whatever bar follows, or none |
+  | After a flex | 40, in the same way |
+  | Between two other parts without a bar | The usual cost and 300 more: 420 between words, 500 between syllables |
+  | Inside a cadence, also at a bar | The usual cost and 10 000 000 more. This is more than the worst line can cost, so a very loose line comes first |
+
+  - After a flex or a mediant that ends inside a word, without a bar, the third row applies.
+  - A break of the user costs nothing here either.
 
 ### 5.1 Slurs over neumes
 
@@ -899,6 +942,8 @@ On 2026-12-26, unless the decision has another date.
 | A59 | Settings, alternative text, bars and signs (2026-12-29) | The rules of sections 2.4, 2.5 and 3 are confirmed, those of repeat bars after a proof of the cases that no image had shown |
 | A60 | Lyrics, spacing, slurs and changes (2026-12-29) | The rules of sections 4 and 5 are confirmed, except three points: the minimum distances and the costs of line breaks, and the minimum around a bar, until they are calibrated (check V5); and slurs with organ accompaniment, until it is engraved |
 | A61 | GABC, phase 6 and verification (2026-12-29) | The rules of sections 6, 7 and 8 are confirmed. The limit for texts after a line break (section 6.1) may be seen again in phase 2b, with A57 |
+| A62 | Names for the parts of a psalm tone (2026-12-29) | The keys `part` and `function`, and the command `\psalmpart` |
+| A63 | Space between the parts of a psalm tone (2026-12-29) | Preferred: 5.0 between the notes and 4.0 between the texts; both stretch with the line. The minimums and the costs of line breaks wait for check V5 |
 | S1 | Notes | `{g'4}`: the number is the duration |
 | S2 | Syllables | `\utqueantsyl` is the shorthand, `\utqueantsyllable` the linked element |
 | S3 | Bar type | Mandatory argument: `{minima}` |
@@ -922,7 +967,7 @@ On 2026-12-26, unless the decision has another date.
 | V2 | Vowel inside a ligature: the font's division or an estimate | Compare `fi` with and without the ligature, blind |
 | V3 | Dominican bars keep the line number from four to five lines | Opinion of chant editors |
 | V4 | Neumes shown by slurs and proximity, with proximity only as an option (A28) | Compare both transcriptions side by side |
-| V5 | Minimum distances, distances around bars, repeat bars included, and costs of a line break (section 5). The preferred distances between notes are decided (A33) | Measure tight lines and bars in the model edition; compare printed proofs in narrow columns |
+| V5 | Minimum distances, distances around bars, repeat bars included, distances between the parts of a psalm tone, and costs of a line break (section 5). The preferred distances are decided (A33, A63) | Measure tight lines and bars in the model edition; compare printed proofs in narrow columns |
 
 ## 10. Outside 1.0
 
@@ -930,7 +975,7 @@ Tablature, percussion, chord diagrams, part extraction, MIDI, MusicXML and MEI, 
 
 ## 11. What works today
 
-**Engraved:** one free-rhythm voice on one staff, with its clef and key signature and their changes, neumatic groups with their slurs, phrasing slurs over long melismas, the *quilisma*, all chant divisions, `single`, `double` and `final` bars, repeat bars, marks on bars, texts of the lyrics under bars, liturgical signs from the Gregorio fonts, several stanzas, vowel centring, hyphens, reciting notes, justification, global line breaking and line breaks chosen by the user. Every score has an alternative text for screen readers (section 2.5).
+**Engraved:** one free-rhythm voice on one staff, with its clef and key signature and their changes, neumatic groups with their slurs, phrasing slurs over long melismas, the *quilisma*, all chant divisions, `single`, `double` and `final` bars, repeat bars, marks on bars, texts of the lyrics under bars, liturgical signs from the Gregorio fonts, several stanzas, vowel centring, hyphens, reciting notes, the space between the parts of a psalm tone, justification, global line breaking and line breaks chosen by the user. Every score has an alternative text for screen readers (section 2.5).
 
 **GABC files:** converted with `utqueant check` and `utqueant convert` (section 2.1), or included directly with `\utqueantscore` (section 6). The result has the elements of section 6.1.
 
@@ -942,7 +987,7 @@ Tablature, percussion, chord diagrams, part extraction, MIDI, MusicXML and MEI, 
 - volta brackets, *segno* and *coda*;
 - `bar-text-offset=flexible`, elisions with `~`, melisma extenders and *custos* (phase 2b);
 - slurs between syllables, liquescence and special note shapes other than the *quilisma*;
-- the parts of a psalm tone (phase 2b), for which there is an approved [design](proposals/psalmody.md);
+- in psalm tones (phase 2b), the rest of the approved [design](proposals/psalmody.md): recitations over several lines, additional notes in parentheses, names of the parts, accent signs and formulas with verses. `function=` is read, but not engraved;
 - a rare case at the end of a line: a wide mark or text on an earlier bar can decide the width of a line that ends with several bars. The last bar then goes to the margin, further from the signs before it than the 1.0 of section 3.3;
 - the font's own division of ligatures: only the estimate is implemented;
 - `span` is accepted but makes no difference yet, because only one staff is engraved. `affinity` matters only for a `repeat-both` at a line break, and `ink-center` only for repeat bars.
