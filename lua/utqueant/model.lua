@@ -20,9 +20,9 @@ local spans = { voice = true, staff = true, group = true, mensurstrich = true }
 local affinities = { ["end"] = true, start = true, both = true }
 local roles = { note = true, recite = true }
 local shapes = { quilisma = true } -- a note without a shape has an ordinary head
-local parts = { intonation = true, tenor = true, flex = true, mediant = true, final = true } -- of a psalm tone
+local parts = { intonatio = true, tenor = true, flexa = true, mediatio = true, terminatio = true } -- of a psalm tone
 local functions = { preparatory = true, accent = true, additional = true } -- of a note in such a part
-M.cadences = { flex = true, mediant = true, final = true }
+M.cadences = { flexa = true, mediatio = true, terminatio = true }
 
 function M.new(options)
   options = options or {}
@@ -212,7 +212,7 @@ end
 
 function Score:check_part(part, origin)
   if not part or parts[part] then return true end
-  self:fail(origin, "unknown part of a psalm tone '%s'; it is intonation, tenor, flex, mediant or final", part)
+  self:fail(origin, "unknown part of a psalm tone '%s'; it is intonatio, tenor, flexa, mediatio or terminatio", part)
 end
 
 -- \psalmpart: the part of the notes that follow in the voice, if they have none of
@@ -324,7 +324,7 @@ function Score:add_syllable(t)
   local stanza = self:stanza_number(t)
   if not stanza then return end
   if t.text and t.text.sign then
-    return self:fail(t.origin, "the sign '%s' cannot be in the syllable of a note: it belongs to a bar; write \\syl{%s}{minima} or \\utqueantsyllable[bar=...]{%s}",
+    return self:fail(t.origin, "the sign '%s' cannot be in the syllable of a note: it belongs to a bar; write \\syl{%s}{minima} or \\utqsyllable[bar=...]{%s}",
       t.text.sign, t.text.sign, t.text.sign)
   end
   if first.rest then return self:fail(t.origin, "a syllable cannot be sung on the rest '%s'", first.id) end
@@ -384,7 +384,7 @@ function Score:add_shorthand(t)
     return bar and self:add_syllable { bar = bar.id, stanza = 1, text = t.text, origin = t.origin }
   end
   if t.id then
-    return self:fail(t.origin, "id= in \\syl names a bar, and '%s' is not a bar type; to name a note, use \\utqueantnote", t.notes)
+    return self:fail(t.origin, "id= in \\syl names a bar, and '%s' is not a bar type; to name a note, use \\utqnote", t.notes)
   end
   local parsed, message = pitch.parse_list(t.notes)
   if not parsed then return self:fail(t.origin, "%s, and '%s' is not a bar type", message, t.notes) end
@@ -426,13 +426,13 @@ function Score:add_mark(t)
   if not bar then return end
   local side = t.side or "above"
   if side:match("^lyrics") then
-    return self:fail(t.origin, "a mark is above or below the staff, not at '%s'; a text of the lyrics is written as \\syl{...}{%s} or \\utqueantsyllable[bar=...]{...}",
+    return self:fail(t.origin, "a mark is above or below the staff, not at '%s'; a text of the lyrics is written as \\syl{...}{%s} or \\utqsyllable[bar=...]{...}",
       side, bar.type)
   end
   if not sides[side] then return self:fail(t.origin, "unknown side '%s'", side) end
   if t.text and t.text.sign then
     local text = t.text.source == t.text.sign and t.text.sign or "..."
-    return self:fail(t.origin, "the sign '%s' cannot be in a mark: it belongs to the lyrics, below the staff; write \\syl{%s}{%s} or \\utqueantsyllable[bar=...]{%s}",
+    return self:fail(t.origin, "the sign '%s' cannot be in a mark: it belongs to the lyrics, below the staff; write \\syl{%s}{%s} or \\utqsyllable[bar=...]{%s}",
       t.text.sign, text, bar.type, text)
   end
   local align = t.align or "center"
@@ -569,21 +569,21 @@ function Score:check_breaks()
   end
 end
 
--- The sign of a flex or a mediant stands under a bar after it.
+-- The sign of a flexa or a mediatio stands under a bar after it.
 function Score:check_cadences()
   for _, voice in ipairs(self.voices) do
     local open -- the last note, if it belongs to such a cadence
     local function warn()
       self.warnings[#self.warnings + 1] = { origin = open.origin,
         message = ("the %s that ends at the note '%s' is not followed by a bar; write one with its sign, as in \\syl{%s}{%s}")
-          :format(open.part, open.id, open.part == "flex" and "†" or "*", open.part == "flex" and "minima" or "minor") }
+          :format(open.part, open.id, open.part == "flexa" and "†" or "*", open.part == "flexa" and "minima" or "minor") }
     end
     for _, event in ipairs(voice.events) do
       if event.kind == "bar" then
         open = nil
       elseif event.kind == "note" then
         if open and event.part ~= open.part then warn() end
-        open = (event.part == "flex" or event.part == "mediant") and event or nil
+        open = (event.part == "flexa" or event.part == "mediatio") and event or nil
       end
     end
     if open then warn() end

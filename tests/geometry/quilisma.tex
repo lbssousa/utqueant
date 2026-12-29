@@ -7,10 +7,10 @@
 \ifdefined\musicfont\else\def\musicfont{Bravura}\fi
 \ifdefined\staffsize\else\def\staffsize{18pt}\fi
 \usepackage{utqueant}
-\edef\setup{\noexpand\utqueantsetup{music-font=\musicfont, staff-size=\staffsize}}\setup
+\edef\setup{\noexpand\utqsetup{music-font=\musicfont, staff-size=\staffsize}}\setup
 \pagestyle{empty}\parindent0pt
-\newcommand\N[2][]{\utqueantnote[#1]{#2}}
-\newcommand\Q[2][]{\utqueantnote[shape=quilisma, #1]{#2}}
+\newcommand\N[2][]{\utqnote[#1]{#2}}
+\newcommand\Q[2][]{\utqnote[shape=quilisma, #1]{#2}}
 \begin{document}
 % 1. alone: on lines and in spaces, inside and outside the staff
 \begin{utqueant}\Q{b'}\Q{c''}\Q{f''}\Q{e'}\Q{d'}\Q{c'}\Q{b}\Q{a}\Q{a''}\Q{c'''}\end{utqueant}
@@ -28,15 +28,15 @@
 % 6 and 7. a phrasing slur below the notes, and one above them; the first quilisma has the syllable
 \newcommand\melisma{%
   \Q[id=n, neume=a]{b'}\N[neume=a]{c''}\Q[neume=b]{f'}\N[neume=b]{g'}\N[neume=c]{a'}\Q[neume=c]{e'}\N[neume=c]{a'}%
-  \N[neume=d]{b'}\Q[id=m, neume=d]{c''}\utqueantsyllable[note=n, last=m]{a}}
+  \N[neume=d]{b'}\Q[id=m, neume=d]{c''}\utqsyllable[note=n, last=m]{a}}
 \begin{utqueant}\melisma\end{utqueant}
 \begin{utqueant}[melisma-slur=above]\melisma\end{utqueant}
 % 8. beside bars
-\begin{utqueant}\Q{g'}\utqueantbar{maior}\N{g'}\utqueantbar{maior}\Q{g'}\utqueantbar{maior}\Q{g'}\utqueantbar{finalis}\end{utqueant}
+\begin{utqueant}\Q{g'}\utqbar{maior}\N{g'}\utqbar{maior}\Q{g'}\utqbar{maior}\Q{g'}\utqbar{finalis}\end{utqueant}
 % 9. a mark over a high one
-\begin{utqueant}\N{g'}\utqueantbar[id=b]{maior}\Q{c'''}\utqueantmark[bar=b]{mmmmmmmmmmmmm}\end{utqueant}
+\begin{utqueant}\N{g'}\utqbar[id=b]{maior}\Q{c'''}\utqmark[bar=b]{mmmmmmmmmmmmm}\end{utqueant}
 % 10. a justified line
 \begin{minipage}{120mm}\begin{utqueant}[justify-last]\N{g'}\Q{a'}\N{b'}\Q{a'}\N{g'}\Q{a'}\end{utqueant}\end{minipage}\par
 % 11. lyrics under a low one
-\begin{utqueant}\Q[id=n]{f}\utqueantsyllable[note=n]{l}\end{utqueant}
+\begin{utqueant}\Q[id=n]{f}\utqsyllable[note=n]{l}\end{utqueant}
 \end{document}

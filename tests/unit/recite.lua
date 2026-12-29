@@ -88,10 +88,10 @@ do
     local function tone(widths)
       local score = model.new()
       score:add_note { id = "r", text = "a'", role = "recite", part = "tenor" }
-      score:add_note { id = "m", text = "g'", part = "mediant" }
+      score:add_note { id = "m", text = "g'", part = "mediatio" }
       score:add_bar { id = "b", type = "minor" }
       score:add_break {}
-      score:add_note { id = "f", text = "f'", part = "final" }
+      score:add_note { id = "f", text = "f'", part = "terminatio" }
       score:add_syllable { note = "r", text = text(widths) }
       score:add_syllable { note = "m", text = T.text(1) }
       score:add_syllable { note = "f", text = T.text(1) }
@@ -180,7 +180,7 @@ local function random_score(options)
   score.kinds = {}
   for i = 1, math.random(1, 7) do
     local recite = math.random() < 0.5
-    local part = options.parts and ({ "tenor", "mediant", "final", "flex" })[math.random(4)] or nil
+    local part = options.parts and ({ "tenor", "mediatio", "terminatio", "flexa" })[math.random(4)] or nil
     score:add_note { id = "n" .. i, part = part, role = recite and "recite" or nil,
       text = ({ "g'", "g'", "ges'", "c'", "a", "b''", "e'''" })[math.random(7)] }
     for stanza = 1, stanzas do
@@ -451,7 +451,7 @@ do
     local score = model.new()
     local stanzas = math.random(2)
     for i = 1, math.random(5) do
-      score:add_note { id = "n" .. i, text = "g'", role = math.random() < 0.6 and "recite" or nil, part = math.random() < 0.3 and "final" or nil }
+      score:add_note { id = "n" .. i, text = "g'", role = math.random() < 0.6 and "recite" or nil, part = math.random() < 0.3 and "terminatio" or nil }
       for stanza = 1, stanzas do
         local widths = {}
         for k = 1, score.ids["n" .. i].role == "recite" and math.random(8) or 1 do widths[k] = 0.5 + math.random() * 4 end
@@ -481,7 +481,7 @@ do
     "a line ends first between two words, then inside a recitation, and then between a tenor and a cadence")
   local score = model.new()
   score:add_note { id = "r", text = "a'", role = "recite", part = "tenor" }
-  score:add_note { id = "s", text = "a'", role = "recite", part = "final" }
+  score:add_note { id = "s", text = "a'", role = "recite", part = "terminatio" }
   score:add_note { id = "t", text = "a'", role = "recite" }
   score:add_syllable { note = "r", text = text { 1, 1 } }
   score:add_syllable { note = "s", text = text { 1, 1 } }

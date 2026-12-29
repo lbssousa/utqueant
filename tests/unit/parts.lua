@@ -3,7 +3,7 @@ local T, font = ...
 local model = require("utqueant.model")
 local layout = require("utqueant.layout")
 local d = layout.defaults
-local names = { i = "intonation", t = "tenor", f = "flex", m = "mediant", e = "final" }
+local names = { i = "intonatio", t = "tenor", f = "flexa", m = "mediatio", e = "terminatio" }
 
 -- "t" is a note of the tenor with a syllable that ends a word, "t-" one whose word goes on,
 -- "t+" a note of the syllable before it, "n" a note without part, "|name" a bar
@@ -32,13 +32,13 @@ for _, case in ipairs {
   { "i t", d.part_gap, d.break_word + d.break_part }, { "t t", d.word_gap, d.break_word }, { "n n", d.word_gap, d.break_word },
   { "n t", d.word_gap, d.break_word }, { "t n", d.word_gap, d.break_word },
   { "t- m", d.syllable_gap, d.break_syllable + d.break_part }, { "t m+", d.neume_gap, d.break_neume + d.break_part },
-  { "m t", d.part_gap, d.break_mediant }, { "f t", d.part_gap, d.break_flex }, { "e i", d.part_gap, d.break_word + d.break_part },
-  { "m n", d.word_gap, d.break_mediant }, { "m- t", d.syllable_gap, d.break_syllable + d.break_part },
+  { "m t", d.part_gap, d.break_mediatio }, { "f t", d.part_gap, d.break_flexa }, { "e i", d.part_gap, d.break_word + d.break_part },
+  { "m n", d.word_gap, d.break_mediatio }, { "m- t", d.syllable_gap, d.break_syllable + d.break_part },
   { "m m", d.word_gap, d.break_word + d.break_cadence }, { "f- f", d.syllable_gap, d.break_syllable + d.break_cadence },
   { "e e+", d.neume_gap, d.break_neume + d.break_cadence },
-  { "m |minor t", d.bar_after, d.break_mediant }, { "f |minima t", d.bar_after, d.break_flex }, { "f |maior t", d.bar_after, d.break_flex },
+  { "m |minor t", d.bar_after, d.break_mediatio }, { "f |minima t", d.bar_after, d.break_flexa }, { "f |maior t", d.bar_after, d.break_flexa },
   { "m |virgula m", d.bar_after, 60 + d.break_cadence }, { "e |finalis i", d.bar_after, 0 }, { "t |minima t", d.bar_after, 60 },
-  { "m |minor |repeat-start t", d.bar_after, d.break_mediant },
+  { "m |minor |repeat-start t", d.bar_after, d.break_mediatio },
 } do
   local _, _, columns = engrave(case[1])
   T.equal(columns[#columns].gap, case[2], case[1] .. ": space")
@@ -47,15 +47,15 @@ for _, case in ipairs {
   T.equal(cost, case[3], case[1] .. ": cost of a break")
 end
 T.equal(select(3, engrave("t m", nil, false))[2].gap, d.part_gap, "parts without lyrics")
-T.check(d.break_mediant < d.break_flex and d.break_flex < 60 and d.break_flex < d.break_word and d.break_part > 0,
-  "a line ends first after a mediant, then after a flex, and then at a minima or a word")
+T.check(d.break_mediatio < d.break_flexa and d.break_flexa < 60 and d.break_flexa < d.break_word and d.break_part > 0,
+  "a line ends first after a mediatio, then after a flexa, and then at a minima or a word")
 T.check(d.break_cadence > 1e6, "a break in a cadence costs more than the worst line")
 
 -- With several stanzas, a part has no more space if it begins inside a word of any of them
 for _, case in ipairs { { false, d.part_gap, d.part_word_pad }, { true, d.syllable_gap, d.word_pad } } do
   local score = model.new()
   score:add_note { id = "a", text = "g'", part = "tenor" }
-  score:add_note { id = "b", text = "g'", part = "final" }
+  score:add_note { id = "b", text = "g'", part = "terminatio" }
   for stanza = 1, 2 do
     score:add_syllable { note = "a", stanza = stanza, text = T.text(1, { continues = stanza == 2 and case[1] }) }
     score:add_syllable { note = "b", stanza = stanza, text = T.text(1) }
@@ -68,7 +68,7 @@ end
 do -- nor inside a syllable that another stanza goes on singing
   local score = model.new()
   score:add_note { id = "a", text = "g'", part = "tenor" }
-  score:add_note { id = "b", text = "g'", part = "final" }
+  score:add_note { id = "b", text = "g'", part = "terminatio" }
   score:add_syllable { note = "a", text = T.text(1) }
   score:add_syllable { note = "b", text = T.text(1) }
   score:add_syllable { note = "a", last = "b", stanza = 2, text = T.text(1) }
@@ -154,9 +154,9 @@ do
   end
   for name, count in pairs(seen) do T.check(count > 20, ("texts of parts: only %d %s"):format(count, name)) end
 end
-do -- the white itself, at any stretch: a recited text of 10 on two notes, and the flex after it
+do -- the white itself, at any stretch: a recited text of 10 on two notes, and the flexa after it
   local score = model.new()
-  for i, part in ipairs { "tenor", "tenor", "flex" } do score:add_note { id = "n" .. i, text = "g'", part = part, role = i < 3 and "recite" or nil } end
+  for i, part in ipairs { "tenor", "tenor", "flexa" } do score:add_note { id = "n" .. i, text = "g'", part = part, role = i < 3 and "recite" or nil } end
   score:add_syllable { note = "n1", last = "n2", text = T.text(10) }
   score:add_syllable { note = "n3", text = T.text(1) }
   score:finish()
@@ -206,11 +206,11 @@ do
   score:add_voice { id = "v" }
   score:set_part("tenor")
   score:add_shorthand { notes = "g' a'", ["function"] = "accent", text = T.text(1) }
-  score:add_note { text = "g'", part = "final" }
+  score:add_note { text = "g'", part = "terminatio" }
   score:add_note { text = "g'" }
   score:add_voice { id = "w" }
   score:add_note { text = "g'" }
-  score:set_part("flex", { voice = "v" })
+  score:set_part("flexa", { voice = "v" })
   score:add_note { text = "g'" }
   score:add_note { voice = "v", text = "g'" }
   score:set_part("", { voice = "v" })
@@ -221,7 +221,7 @@ do
     for j, event in ipairs(voice.events) do out[i][j] = (event.part or "-") .. (event["function"] and "!" or "") end
     out[i] = table.concat(out[i], " ")
   end
-  T.equal(table.concat(out, " / "), "tenor! tenor! final tenor flex - / - -", "\\psalmpart in two voices")
+  T.equal(table.concat(out, " / "), "tenor! tenor! terminatio tenor flexa - / - -", "\\psalmpart in two voices")
 end
 
 -- Before the first voice, or the next one, is declared, it is for that voice
@@ -231,24 +231,24 @@ do
   score:add_voice { id = "v" }
   score:add_note { text = "g'" }
   score:add_staff { id = "s" }
-  score:set_part("flex")
+  score:set_part("flexa")
   score:add_voice { id = "w" }
   score:add_note { text = "g'" }
   score:add_voice { id = "x" }
   score:add_note { text = "g'" }
   T.check(score:finish(), "\\psalmpart before a voice")
   T.equal(#score.voices .. " " .. #score.staves, "3 2", "\\psalmpart makes no voice and no staff")
-  T.equal(score.voices[1].events[1].part .. " " .. score.voices[2].events[1].part .. " " .. tostring(score.voices[3].events[1].part), "tenor flex nil", "\\psalmpart before a voice")
+  T.equal(score.voices[1].events[1].part .. " " .. score.voices[2].events[1].part .. " " .. tostring(score.voices[3].events[1].part), "tenor flexa nil", "\\psalmpart before a voice")
   score = model.new() -- the voice that the first note makes
-  score:set_part("final")
+  score:set_part("terminatio")
   T.equal(#score.voices, 0, "\\psalmpart alone")
-  T.equal(score:add_note { text = "g'" }.part, "final", "\\psalmpart before the first note")
+  T.equal(score:add_note { text = "g'" }.part, "terminatio", "\\psalmpart before the first note")
 end
 
--- the warning about a flex or a mediant without a bar
+-- the warning about a flexa or a mediatio without a bar
 for music, wanted in pairs {
-  ["t f f |minima t m |minor e"] = "", ["f"] = "flex", ["m t"] = "mediant", ["f t |minima m m"] = "flex mediant",
-  ["m |minor m t"] = "mediant", ["f m |minor"] = "flex", ["m n |minor"] = "mediant", ["i t e"] = "",
+  ["t f f |minima t m |minor e"] = "", ["f"] = "flexa", ["m t"] = "mediatio", ["f t |minima m m"] = "flexa mediatio",
+  ["m |minor m t"] = "mediatio", ["f m |minor"] = "flexa", ["m n |minor"] = "mediatio", ["i t e"] = "",
 } do
   local score, found = read(music), {}
   for i, warning in ipairs(score.warnings) do found[i] = warning.message:match("^the (%a+) that ends at the note .* is not followed by a bar") end

@@ -1,17 +1,17 @@
 % SATB on two staves with two voices each: the model must hold it.
 \begin{utqueant}[mode=measured]
-  \utqueantstaff[id=upper, clef=treble]
-  \utqueantstaff[id=lower, clef=bass]
-  \utqueantvoice[id=soprano, staff=upper]
-  \utqueantvoice[id=alto, staff=upper]
-  \utqueantvoice[id=tenor, staff=lower]
-  \utqueantvoice[id=bass, staff=lower]
-  \utqueantnote[id=s1, voice=soprano]{g'4} \utqueantnote[id=s2, voice=soprano]{a'4} \utqueantnote[id=s3, voice=soprano]{b'2}
-  \utqueantnote[id=a1, voice=alto]{d'4} \utqueantnote[id=a2, voice=alto]{fis'8} \utqueantnote[id=a3, voice=alto]{e'8} \utqueantnote[id=a4, voice=alto]{d'2}
-  \utqueantnote[id=t1, voice=tenor]{b4} \utqueantnote[id=t2, voice=tenor]{a4} \utqueantnote[id=t3, voice=tenor]{g2}
-  \utqueantnote[id=b1, voice=bass]{g,4} \utqueantnote[id=b2, voice=bass]{d4} \utqueantnote[id=b3, voice=bass]{g,2}
-  \utqueantbar[id=end, voice=soprano, span=group]{final}
-  \utqueantsyllable[stanza=1, note=s1]{A-}
-  \utqueantsyllable[stanza=1, note=s2]{men,}
-  \utqueantsyllable[stanza=1, note=s3]{men.}
+  \utqstaff[id=upper, clef=treble]
+  \utqstaff[id=lower, clef=bass]
+  \utqvoice[id=soprano, staff=upper]
+  \utqvoice[id=alto, staff=upper]
+  \utqvoice[id=tenor, staff=lower]
+  \utqvoice[id=bass, staff=lower]
+  \utqnote[id=s1, voice=soprano]{g'4} \utqnote[id=s2, voice=soprano]{a'4} \utqnote[id=s3, voice=soprano]{b'2}
+  \utqnote[id=a1, voice=alto]{d'4} \utqnote[id=a2, voice=alto]{fis'8} \utqnote[id=a3, voice=alto]{e'8} \utqnote[id=a4, voice=alto]{d'2}
+  \utqnote[id=t1, voice=tenor]{b4} \utqnote[id=t2, voice=tenor]{a4} \utqnote[id=t3, voice=tenor]{g2}
+  \utqnote[id=b1, voice=bass]{g,4} \utqnote[id=b2, voice=bass]{d4} \utqnote[id=b3, voice=bass]{g,2}
+  \utqbar[id=end, voice=soprano, span=group]{final}
+  \utqsyllable[stanza=1, note=s1]{A-}
+  \utqsyllable[stanza=1, note=s2]{men,}
+  \utqsyllable[stanza=1, note=s3]{men.}
 \end{utqueant}

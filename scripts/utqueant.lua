@@ -38,7 +38,7 @@ Usage: utqueant check FILE [options]
        utqueant convert FILE [-o OUTPUT] [options]
 
 check    reads a music file and says what is wrong or not supported in it
-convert  writes it as LaTeX code, for \utqueantscore of the package utqueant
+convert  writes it as LaTeX code, for \utqscore of the package utqueant
 
 FILE is a GABC file (.gabc).
 

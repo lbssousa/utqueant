@@ -1,8 +1,8 @@
 # Psalmody
 
-> **Status:** design approved by the maintainer on 2026-12-27, for phase 2b. The answers in section 6 are decided (A24 in the [specification](../SPECIFICATION.md)), and so are the names `part`, `function` and `\psalmpart` (A62).
+> **Status:** design approved by the maintainer on 2026-12-27, for phase 2b. The answers in section 6 are decided (A24 in the [specification](../SPECIFICATION.md)), and so are the names `part`, `function` and `\psalmpart` (A62), revised with Latin psalmody names and the `\utq` prefix in A69.
 >
-> **Implemented:** section 3, section 4 (all items), section 4.1, and section 5 level 2 (reusable tones and pointed verses), with the details in sections 2.2, 2.3, 2.4, 4.1, 4.2 and 5 of the specification. The preferred distances (A63), the names and measures of section 4.1 (A67), and the commands and defaults of section 4.2 (A68) are decided; the minimums and the costs of line breaks await check V5. **Not yet:** the sign of the reciting note in organ scores, and level 3 of section 5 (after version 1.0).
+> **Implemented:** section 3, section 4 (all items), section 4.1, and section 5 level 2 (reusable tones and pointed verses), with the details in sections 2.2, 2.3, 2.4, 4.1, 4.2 and 5 of the specification. The preferred distances (A63), the names and measures of section 4.1 (A67), the commands and defaults of section 4.2 (A68), and the Latin naming revision (A69) are decided; the minimums and the costs of line breaks await check V5. **Not yet:** the sign of the reciting note in organ scores, and level 3 of section 5 (after version 1.0).
 
 ## 1. Goal
 
@@ -12,11 +12,11 @@ A psalm verse should show its structure at a glance: where the intonation ends, 
 
 | Part | Value | Function |
 |---|---|---|
-| Intonation | `intonation` | Leads to the reciting tone. Usually only in the first verse; in the Gospel canticles, in every verse |
+| Intonation | `intonatio` | Leads to the reciting tone. Usually only in the first verse; in the Gospel canticles, in every verse |
 | Reciting tone | `tenor` | Carries most of the text |
-| Flex | `flex` | A small fall within a long first half, marked `†` |
-| Mediant cadence | `mediant` | Ends the first half, marked `*` |
-| Final cadence | `final` | Ends the verse. A tone may have several, chosen to suit the antiphon |
+| Flex | `flexa` | A small fall within a long first half, marked `†` |
+| Mediant cadence | `mediatio` | Ends the first half, marked `*` |
+| Final cadence | `terminatio` | Ends the verse. A tone may have several, chosen to suit the antiphon |
 
 Common order: intonation, tenor, [flex, tenor], mediant, tenor, final. The order is not enforced. The *tonus peregrinus*, for example, has a different reciting tone in each half, so each tenor has its own pitch.
 
@@ -28,13 +28,13 @@ Two optional keys on notes. They are independent of `role=recite`, which is alre
 
 | Key | Values |
 |---|---|
-| `part` | `intonation`, `tenor`, `flex`, `mediant`, `final` |
+| `part` | `intonatio`, `tenor`, `flexa`, `mediatio`, `terminatio` |
 | `function` | `preparatory`, `accent`, `additional` |
 
 ```latex
-\utqueantnote[id=n1, part=intonation]{f'}
-\utqueantnote[id=n2, part=tenor, role=recite]{a'}
-\utqueantnote[id=n3, part=mediant, function=accent]{bes'}
+\utqnote[id=n1, part=intonatio]{f'}
+\utqnote[id=n2, part=tenor, role=recite]{a'}
+\utqnote[id=n3, part=mediatio, function=accent]{bes'}
 ```
 
 Short form, in which `\psalmpart` applies to the notes that follow, in the current voice:
@@ -42,10 +42,10 @@ Short form, in which `\psalmpart` applies to the notes that follow, in the curre
 ```latex
 \begin{utqueant}
   \key{-1}
-  \psalmpart{intonation} \syl{Di-}{f'} \syl{xit}{g'}
-  \psalmpart{tenor}      \syl[role=recite]{Dóminus}{a'}
-  \psalmpart{mediant}    \syl[function=accent]{Dó-}{bes'} \syl[function=additional]{mi-}{a'} \syl{no}{a'}
-                         \syl[function=accent]{me-}{g'} \syl{o:}{a'}
+  \psalmpart{intonatio} \syl{Di-}{f'} \syl{xit}{g'}
+  \psalmpart{tenor}     \syl[role=recite]{Dóminus}{a'}
+  \psalmpart{mediatio}  \syl[function=accent]{Dó-}{bes'} \syl[function=additional]{mi-}{a'} \syl{no}{a'}
+                        \syl[function=accent]{me-}{g'} \syl{o:}{a'}
   \syl{*}{minor}
 \end{utqueant}
 ```
@@ -60,7 +60,7 @@ The melody is only an illustration, of a cadence with two accents. `mi-` is the 
 4. Lines break preferably after the mediant, then after the flex, and never between the notes of a cadence unless nothing else fits.
 5. An `additional` note is drawn in parentheses in a formula, and as a normal note when every stanza sings a syllable on it. If only some stanzas do, it is in parentheses (P7).
 6. Optional signs: names of the parts above the staff, and an accent sign over `accent` notes. Both are off by default.
-7. `†` and `*` are syllables linked to bars (A41), not marks. The engine does not add them, but warns if a `flex` or a `mediant` is not followed by a bar.
+7. `†` and `*` are syllables linked to bars (A41), not marks. The engine does not add them, but warns if a `flexa` or a `mediatio` is not followed by a bar.
 
 ### 4.1 Accented notes and epenthesis
 
@@ -76,10 +76,10 @@ An **epenthesis** is the extra syllable of a cadence, sung on what this document
 | Small epenthesis | The same, note and parentheses, at about 0.75 of the size | | `additional-size=small`; `normal` is the default |
 
 ```latex
-\psalmpart{mediant}
-\utqueantnote[id=n1, function=accent, accent-group=x]{bes'}
-\utqueantnote[id=n2, function=additional, accent-group=x]{a'}
-\utqueantnote[id=n3]{a'}
+\psalmpart{mediatio}
+\utqnote[id=n1, function=accent, accent-group=x]{bes'}
+\utqnote[id=n2, function=additional, accent-group=x]{a'}
+\utqnote[id=n3]{a'}
 ```
 
 - The note of an epenthesis is not hollow, as in GABC, but in parentheses (P5).
@@ -98,7 +98,7 @@ An **epenthesis** is the extra syllable of a cadence, sung on what this document
 | **2. Formula** | The tone once, then verses with accents marked | The formula, followed by the other verses as text, with accents in bold and preparatory syllables in italics |
 | **3. Automatic** | The tone and plain text | The program places the syllables by itself |
 
-Level 1 needs only sections 3 and 4. Level 2 is implemented (provisional **[P]**) with `\utqueantdefinetone`, `\utqueanttone` and the `utqueantverses` environment (section 4.2 of the specification). Level 3 depends on language rules, and difficult endings would still need an editor.
+Level 1 needs only sections 3 and 4. Level 2 is implemented (A68, A69) with `\utqdefinetonus`, `\utqtonus` and the `utqverses` environment (section 4.2 of the specification). Level 3 depends on language rules, and difficult endings would still need an editor.
 
 ## 6. Decisions of the maintainer
 

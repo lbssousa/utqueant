@@ -6,7 +6,7 @@
 \ifdefined\staffsize\else\def\staffsize{18pt}\fi
 \ifdefined\barstyle\else\def\barstyle{gregorio}\fi
 \usepackage{utqueant}
-\edef\setup{\noexpand\utqueantsetup{geometry, music-font=\musicfont, staff-size=\staffsize, bar-style=\barstyle}}\setup
+\edef\setup{\noexpand\utqsetup{geometry, music-font=\musicfont, staff-size=\staffsize, bar-style=\barstyle}}\setup
 \pagestyle{empty}\parindent0pt
 \newcommand\one[1]{\begin{utqueant}
   \syl{a}{g'} \syl{†}{#1} \syl{a}{g'}\end{utqueant}}

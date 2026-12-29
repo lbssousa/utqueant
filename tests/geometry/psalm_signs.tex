@@ -6,32 +6,32 @@
 \usepackage{fontspec}\setmainfont{EB Garamond}
 \ifdefined\musicfont\else\def\musicfont{Bravura}\fi
 \usepackage{utqueant}
-\edef\setup{\noexpand\utqueantsetup{music-font=\musicfont}}\setup
+\edef\setup{\noexpand\utqsetup{music-font=\musicfont}}\setup
 \pagestyle{empty}\parindent0pt
 \begin{document}
 % 1. Two stanzas: first additional note sung by stanza 1 only (parenthesized in auto),
 % second additional note sung by both stanzas (ordinary in auto, parenthesized with additional-notes=parentheses).
 \newcommand\twostanzas{%
-  \utqueantnote[id=a]{g'}
-  \utqueantnote[id=b, function=additional]{a'}
-  \utqueantnote[id=c, function=additional]{b'}
-  \utqueantnote[id=d]{a'}
-  \utqueantsyllable[note=a, stanza=1]{a}
-  \utqueantsyllable[note=b, stanza=1]{a}
-  \utqueantsyllable[note=c, stanza=1]{a}
-  \utqueantsyllable[note=d, stanza=1]{a}
-  \utqueantsyllable[note=a, stanza=2]{a}
-  \utqueantsyllable[note=c, stanza=2]{a}
-  \utqueantsyllable[note=d, stanza=2]{a}}
+  \utqnote[id=a]{g'}
+  \utqnote[id=b, function=additional]{a'}
+  \utqnote[id=c, function=additional]{b'}
+  \utqnote[id=d]{a'}
+  \utqsyllable[note=a, stanza=1]{a}
+  \utqsyllable[note=b, stanza=1]{a}
+  \utqsyllable[note=c, stanza=1]{a}
+  \utqsyllable[note=d, stanza=1]{a}
+  \utqsyllable[note=a, stanza=2]{a}
+  \utqsyllable[note=c, stanza=2]{a}
+  \utqsyllable[note=d, stanza=2]{a}}
 \begin{utqueant}[additional-notes=auto, additional-size=normal]\twostanzas\end{utqueant}
 \begin{utqueant}[additional-notes=auto, additional-size=small]\twostanzas\end{utqueant}
 \begin{utqueant}[additional-notes=parentheses, additional-size=small]\twostanzas\end{utqueant}
 
 % 2. Parentheses ink spacing: first note, accidental before left paren, gap between notes, last note
 \begin{utqueant}[additional-notes=parentheses, additional-size=normal]
-  \utqueantnote[function=additional]{g'}
-  \utqueantnote[function=additional]{fis'}
-  \utqueantnote[function=additional]{a'}
+  \utqnote[function=additional]{g'}
+  \utqnote[function=additional]{fis'}
+  \utqnote[function=additional]{a'}
 \end{utqueant}
 
 % 3. Ledger lines above and below on normal and small parenthesized notes
@@ -62,18 +62,18 @@
 
 % 7. Accents clearing a neume slur above and a phrasing slur above
 \begin{utqueant}[accent-signs=true, melisma-slur=below]
-  \utqueantnote[id=n1, neume=x, accent-group=g]{f''}
-  \utqueantnote[id=n2, neume=x, accent-group=g]{g''}
-  \utqueantnote[id=n3, neume=y]{f''}
-  \utqueantnote[id=n4, neume=z]{e''}
-  \utqueantsyllable[note=n1, last=n4]{a}
+  \utqnote[id=n1, neume=x, accent-group=g]{f''}
+  \utqnote[id=n2, neume=x, accent-group=g]{g''}
+  \utqnote[id=n3, neume=y]{f''}
+  \utqnote[id=n4, neume=z]{e''}
+  \utqsyllable[note=n1, last=n4]{a}
 \end{utqueant}
 \begin{utqueant}[accent-signs=true, melisma-slur=above]
-  \utqueantnote[id=n1, neume=x, accent-group=g]{f''}
-  \utqueantnote[id=n2, neume=x, accent-group=g]{g''}
-  \utqueantnote[id=n3, neume=y]{f''}
-  \utqueantnote[id=n4, neume=z]{e''}
-  \utqueantsyllable[note=n1, last=n4]{a}
+  \utqnote[id=n1, neume=x, accent-group=g]{f''}
+  \utqnote[id=n2, neume=x, accent-group=g]{g''}
+  \utqnote[id=n3, neume=y]{f''}
+  \utqnote[id=n4, neume=z]{e''}
+  \utqsyllable[note=n1, last=n4]{a}
 \end{utqueant}
 
 % 8. Accents clearing a wide mark on a bar
@@ -88,33 +88,33 @@
 
 % 10. Part names: all five parts with accents, braces, and marks on bars; shared baseline and clearance
 \begin{utqueant}[accent-signs=true, part-names=true, additional-notes=parentheses]
-  \psalmpart{intonation} \syl{a}{f'} \syl{a}{g'}
+  \psalmpart{intonatio}  \syl{a}{f'} \syl{a}{g'}
   \psalmpart{tenor}      \syl[role=recite]{Dóminus}{a'}
-  \psalmpart{flex}       \syl[function=accent]{a}{a'} \syl{a}{g'} \syl{†}{minima}
-  \psalmpart{mediant}    \syl[function=accent, accent-group=m]{a}{bes'} \syl[function=additional, accent-group=m]{a}{a'} \syl{*}{minor}
-  \psalmpart{final}      \syl[function=additional]{a}{g'} \syl{a}{f'} \scorebar{finalis}
+  \psalmpart{flexa}      \syl[function=accent]{a}{a'} \syl{a}{g'} \syl{†}{minima}
+  \psalmpart{mediatio}   \syl[function=accent, accent-group=m]{a}{bes'} \syl[function=additional, accent-group=m]{a}{a'} \syl{*}{minor}
+  \psalmpart{terminatio} \syl[function=additional]{a}{g'} \syl{a}{f'} \scorebar{finalis}
 \end{utqueant}
 
 % 11. Part continuing across a line break is not repeated; new part on line 2 gets its label
 \begin{utqueant}[part-names=true]
-  \psalmpart{tenor} \syl{a}{a'} \scorebreak \syl{a}{a'} \psalmpart{final} \syl{a}{g'} \syl{a}{f'}
+  \psalmpart{tenor} \syl{a}{a'} \scorebreak \syl{a}{a'} \psalmpart{terminatio} \syl{a}{g'} \syl{a}{f'}
 \end{utqueant}
 
 % 12. Overlapping part names stack cleanly, and right-edge part name is clamped inside the margin
 \begin{minipage}{55mm}
 \begin{utqueant}[part-names=true, justify-last=true]
-  \psalmpart{intonation} \syl{a-}{f'}
+  \psalmpart{intonatio}  \syl{a-}{f'}
   \psalmpart{tenor}      \syl{a-}{g'}
-  \psalmpart{flex}       \syl{a}{a'}
-  \psalmpart{mediant}    \syl{a}{b'}
-  \psalmpart{final}      \syl{a}{g'}
+  \psalmpart{flexa}      \syl{a}{a'}
+  \psalmpart{mediatio}   \syl{a}{b'}
+  \psalmpart{terminatio} \syl{a}{g'}
 \end{utqueant}
 \end{minipage}
 
 % 13. Part names clear the entire accent/brace layer: preparatory note before accent-group,
 % and wide 4-note accent-group whose midpoint lies to the right of the part name
 \begin{utqueant}[accent-signs=true, part-names=true, additional-notes=parentheses]
-  \psalmpart{final}
+  \psalmpart{terminatio}
     \syl[function=preparatory]{lu-}{g'}
     \syl[function=accent, accent-group=fg]{cí-}{a'}
     \syl[function=additional, accent-group=fg]{fe-}{g'}
@@ -122,7 +122,7 @@
   \scorebar{finalis}
 \end{utqueant}
 \begin{utqueant}[accent-signs=true, part-names=true]
-  \psalmpart{mediant}
+  \psalmpart{mediatio}
     \syl[accent-group=wg]{Dó-}{bes'}
     \syl[accent-group=wg]{mi-}{a'}
     \syl[accent-group=wg]{no}{a'}

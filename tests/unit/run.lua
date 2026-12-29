@@ -572,11 +572,11 @@ do
     end
   end
   for _, side in ipairs { "above", "below" } do
-    fails("the sign '†' cannot be in a mark: it belongs to the lyrics, below the staff; write \\syl{†}{minor} or \\utqueantsyllable[bar=...]{†}",
+    fails("the sign '†' cannot be in a mark: it belongs to the lyrics, below the staff; write \\syl{†}{minor} or \\utqsyllable[bar=...]{†}",
       "n", mark { side = side, text = T.text(1, { source = "†", sign = "†" }) })
     fails("write \\syl{...}{minor}", "n", mark { side = side, text = T.text(1, { source = "*ij.", sign = "*" }) })
   end
-  fails("not at 'lyrics-line(2)'; a text of the lyrics is written as \\syl{...}{minor} or \\utqueantsyllable[bar=...]{...}", "n", mark { side = "lyrics-line(2)", text = T.text(1) })
+  fails("not at 'lyrics-line(2)'; a text of the lyrics is written as \\syl{...}{minor} or \\utqsyllable[bar=...]{...}", "n", mark { side = "lyrics-line(2)", text = T.text(1) })
   fails("unknown side 'left'", "n", mark { side = "left", text = T.text(1) })
   local _, plain = sung("n", mark { text = T.text(1) })
   T.equal(#plain.errors .. " " .. plain.marks[1].side, "0 above", "the default side")

@@ -6,12 +6,12 @@
 \usepackage{fontspec}\setmainfont{EB Garamond}
 \ifdefined\musicfont\else\def\musicfont{Bravura}\fi
 \usepackage{utqueant}
-\edef\setup{\noexpand\utqueantsetup{music-font=\musicfont}}\setup
+\edef\setup{\noexpand\utqsetup{music-font=\musicfont}}\setup
 \pagestyle{empty}\parindent0pt
 % #1: width, #2: settings, #3: music
 \newcommand\column[3]{\begin{minipage}{#1}\begin{utqueant}[#2]#3\end{utqueant}\end{minipage}\par}
 \newcommand\s{\syl{a}{g'}}
-\newcommand\g[1]{\utqueantnote[neume=#1]{g'}}
+\newcommand\g[1]{\utqnote[neume=#1]{g'}}
 \begin{document}
 % 1. the lines are justified, but not the last one, nor one with justify=false
 \column{100mm}{}{\s\s\s\scorebreak\s\s\s\s\scorebreak[justify=false]\s\s\s}
@@ -23,7 +23,7 @@
 % 4. courtesy signs before the end of the line
 \column{60mm}{}{\s\s\key{1}\scorebreak\s\s\scorebreak\clef{bass}\s\s}
 % 5. a break inside a group and a melisma: the slurs have a part on each line
-\column{60mm}{}{\utqueantnote[id=a,neume=p]{g'}\g{p}\g{q}\scorebreak\g{q}\g{r}\utqueantnote[id=z,neume=r]{g'}\utqueantsyllable[note=a,last=z]{a}}
+\column{60mm}{}{\utqnote[id=a,neume=p]{g'}\g{p}\g{q}\scorebreak\g{q}\g{r}\utqnote[id=z,neume=r]{g'}\utqsyllable[note=a,last=z]{a}}
 % 6. a break changes nothing where a line ends by itself: both have the same lines
 \newcommand\four{\s\s\s\s}
 \column{30mm}{}{\four\four}

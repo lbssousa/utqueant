@@ -6,14 +6,14 @@
 \usepackage{fontspec}\setmainfont{EB Garamond}
 \ifdefined\musicfont\else\def\musicfont{Bravura}\fi
 \usepackage{utqueant}
-\edef\setup{\noexpand\utqueantsetup{music-font=\musicfont}}\setup
+\edef\setup{\noexpand\utqsetup{music-font=\musicfont}}\setup
 \pagestyle{empty}\parindent0pt
 % #1: width, #2: settings, #3: music
 \newcommand\column[3]{\begin{minipage}{#1}\begin{utqueant}[#2]#3\end{utqueant}\end{minipage}\par}
 \newcommand\s[1]{\syl{a}{#1}}
-\utqueantnewbar{comma}{base=virgula}
-\utqueantnewbar{shortbar}{base=minima}
-\utqueantnewbar{shortest}{base=minimis}
+\utqnewbar{comma}{base=virgula}
+\utqnewbar{shortbar}{base=minima}
+\utqnewbar{shortest}{base=minimis}
 \begin{document}
 % 1. every clef as a change, without a bar
 \column{170mm}{}{\s{g'}\s{b'}\clef{bass}\s{c}\s{fis}\clef{treble_8}\s{g}\clef{alto}\s{c'}\clef{tenor}\s{a}\s{bes}\clef{treble}\s{g'}}
@@ -37,12 +37,12 @@
 \column{170mm}{}{\key{-1}\s{g'}\clef{bass}\key{0}}
 \column{170mm}{}{\s{g'}\scorebar{finalis}\clef{bass}\key{-2}}
 % 13. inside a group and inside a melisma
-\column{170mm}{}{\utqueantnote[id=a,neume=p]{g'}\utqueantnote[neume=p]{a'}\clef{bass}\utqueantnote[neume=p]{c}\utqueantnote[neume=q]{d}\utqueantnote[neume=q]{e}%
-  \key{-2}\utqueantnote[neume=r]{d}\utqueantnote[neume=r]{es}\clef{treble}\utqueantnote[neume=s]{g'}\utqueantnote[id=z,neume=s]{a'}\utqueantsyllable[note=a,last=z]{a}\s{g'}}
-\column{40mm}{}{\utqueantnote[id=a,neume=p]{d''}\utqueantnote[neume=p]{c''}\utqueantnote[neume=q]{b'}\clef{bass}\utqueantnote[neume=q]{d}\utqueantnote[neume=r]{c}\utqueantnote[neume=r]{d}%
-  \key{-2}\utqueantnote[neume=r]{d}\utqueantnote[neume=r]{es}\clef{treble}\utqueantnote[neume=s]{g'}\utqueantnote[id=z,neume=s]{a'}\utqueantsyllable[note=a,last=z]{a}\s{g'}}
+\column{170mm}{}{\utqnote[id=a,neume=p]{g'}\utqnote[neume=p]{a'}\clef{bass}\utqnote[neume=p]{c}\utqnote[neume=q]{d}\utqnote[neume=q]{e}%
+  \key{-2}\utqnote[neume=r]{d}\utqnote[neume=r]{es}\clef{treble}\utqnote[neume=s]{g'}\utqnote[id=z,neume=s]{a'}\utqsyllable[note=a,last=z]{a}\s{g'}}
+\column{40mm}{}{\utqnote[id=a,neume=p]{d''}\utqnote[neume=p]{c''}\utqnote[neume=q]{b'}\clef{bass}\utqnote[neume=q]{d}\utqnote[neume=r]{c}\utqnote[neume=r]{d}%
+  \key{-2}\utqnote[neume=r]{d}\utqnote[neume=r]{es}\clef{treble}\utqnote[neume=s]{g'}\utqnote[id=z,neume=s]{a'}\utqsyllable[note=a,last=z]{a}\s{g'}}
 % 15 and 16. a group cut at a change
-\newcommand\g[1]{\utqueantnote[neume=p]{#1}}
+\newcommand\g[1]{\utqnote[neume=p]{#1}}
 \column{42mm}{justify-last}{\g{g'}\g{a'}\g{g'}\g{a'}\g{g'}\g{f'}\g{g'}\g{a'}\key{4}\g{a'}\g{b'}\g{a'}\g{b'}\g{a'}\g{b'}\g{a'}\g{b'}\g{a'}}
 \column{38mm}{justify-last,melisma-slur=above}{\g{e''}\g{d''}\g{e''}\g{d''}\g{e''}\g{d''}\g{e''}\g{d''}\clef{treble_8}\g{e'}\g{d'}\g{e'}\g{d'}\g{e'}\g{d'}\g{e'}\g{d'}\g{e'}}
 % 17. marks and lyrics near the signs

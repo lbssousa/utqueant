@@ -1,4 +1,4 @@
--- Checks psalm tone definition/reuse and utqueantverses in the PDF and in pdftotext.
+-- Checks psalm tone definition/reuse and utqverses in the PDF and in pdftotext.
 -- Usage: texlua tests/integration/verses.lua build/verses-untagged untagged|tagged|hidden
 local P = dofile((os.getenv("UTQUEANT_ROOT") or ".") .. "/tests/pdf.lua")
 local T = dofile(P.root .. "/tests/lib.lua")
@@ -20,7 +20,7 @@ else
 end
 
 -- 1. Tone reuse: full-width Bravura 18pt (system 1), narrow 90mm Leland 14pt (systems 2-3),
---    and tone=formula inside utqueantverses with breve-wide + small epentheses (system 4).
+--    and tonus=formula inside utqverses with breve-wide + small epentheses (system 4).
 T.check(#systems >= 7, "at least 7 systems across the document")
 local s1, s2, s3, s4 = systems[1], systems[2], systems[3], systems[4]
 T.near(s1.space, 18 / 4, 0.05, "full-width tone staff space (18pt)")
@@ -43,17 +43,17 @@ end
 T.equal(#narrow_lpar, 2, "narrow reused tone has two left parentheses")
 T.near(narrow_lpar[1].size, 14 * 0.75, 0.1, "narrow reused tone parentheses are 0.75 scale")
 
-T.near(s4.space, 18 / 4, 0.05, "utqueantverses tone staff space (18pt)")
-T.equal(s4.music[1].font, "Bravura", "utqueantverses tone uses Bravura")
+T.near(s4.space, 18 / 4, 0.05, "utqverses tonus staff space (18pt)")
+T.equal(s4.music[1].font, "Bravura", "utqverses tonus uses Bravura")
 local s4_lpar = P.symbols(s4, 0xE0F5)
-T.equal(#s4_lpar, 2, "utqueantverses tone has two left parentheses")
-T.near(s4_lpar[1].size, 18 * 0.75, 0.1, "utqueantverses tone-options additional-size=small applied")
+T.equal(#s4_lpar, 2, "utqverses tonus has two left parentheses")
+T.near(s4_lpar[1].size, 18 * 0.75, 0.1, "utqverses tonus-options additional-size=small applied")
 local wide_breves = 0
 for _, poly in ipairs(s4.polygons) do
   if poly.hole then wide_breves = wide_breves + 1 end
 end
-T.equal(wide_breves, 3, "utqueantverses tone-options recite-note=breve-wide drew 3 hollow wide breves")
-T.check(#s4.polygons >= 3 + 5, "utqueantverses tone-options accent-signs=true drew accents and braces")
+T.equal(wide_breves, 3, "utqverses tonus-options recite-note=breve-wide drew 3 hollow wide breves")
+T.check(#s4.polygons >= 3 + 5, "utqverses tonus-options accent-signs=true drew accents and braces")
 
 -- Helper: find the first line on a page matching a plain pattern (ignoring space glyphs added by tagging).
 local function compact(s) return (s:gsub(" ", "")) end
@@ -100,22 +100,22 @@ T.check(v1_acc[3].font:find("Regular", 1, true) ~= nil, "verse 1 rest of word is
 T.check(v1_prep[1].font:find("Italic", 1, true) ~= nil, "verse 1 \\prep{de} is Italic: " .. v1_prep[1].font)
 T.check(v1_prep[3].font:find("Bold", 1, true) ~= nil, "verse 1 \\acc{xtris} is Bold: " .. v1_prep[3].font)
 if use_greextra then
-  T.equal(v1_star.font, "greextra", "verse 1 \\mediant uses greextra")
-  T.equal(v1_star.name, "StarSix", "verse 1 \\mediant glyph is StarSix")
-  T.equal(v1_star.sign, true, "verse 1 \\mediant has ActualText")
+  T.equal(v1_star.font, "greextra", "verse 1 \\mediatio uses greextra")
+  T.equal(v1_star.name, "StarSix", "verse 1 \\mediatio glyph is StarSix")
+  T.equal(v1_star.sign, true, "verse 1 \\mediatio has ActualText")
 else
-  T.check(v1_star.font ~= "greextra", "hidden greextra falls back to text font for \\mediant")
+  T.check(v1_star.font ~= "greextra", "hidden greextra falls back to text font for \\mediatio")
 end
 
 local v2_first, v2_idx = find_line(p1, "2.Donecponam", "verse 2 line 1")
 local v2_cont = find_line(p1, "virtútistuæemíttet", "verse 2 continuation")
-local v2_dag = substring_glyphs(v2_first, "†", "verse 2 flex")[1]
+local v2_dag = substring_glyphs(v2_first, "†", "verse 2 flexa")[1]
 if use_greextra then
-  T.equal(v2_dag.font, "greextra", "verse 2 \\flex uses greextra")
-  T.equal(v2_dag.name, "Dagger", "verse 2 \\flex glyph is Dagger")
-  T.equal(v2_dag.sign, true, "verse 2 \\flex has ActualText")
+  T.equal(v2_dag.font, "greextra", "verse 2 \\flexa uses greextra")
+  T.equal(v2_dag.name, "Dagger", "verse 2 \\flexa glyph is Dagger")
+  T.equal(v2_dag.sign, true, "verse 2 \\flexa has ActualText")
 else
-  T.check(v2_dag.font ~= "greextra", "hidden greextra falls back to text font for \\flex")
+  T.check(v2_dag.font ~= "greextra", "hidden greextra falls back to text font for \\flexa")
 end
 -- Default hanging indent is 1.5em in the active verse font.
 T.near(v2_cont.glyphs[1].x - v2_first.glyphs[1].x, 1.5 * v2_first.glyphs[1].size, 0.05,
@@ -131,16 +131,16 @@ T.check(compact(custom10.text):sub(1, #"10Sicut") == "10Sicut", "number={ 10 } t
 local v3 = find_line(p1, "3.Tecumprincípium", "verse 3 after custom numbers")
 T.check(compact(v3.text):sub(1, #"3.Tecum") == "3.Tecum", "number={}, number={   } and number={ 10 } do not increment auto counter")
 local v_vers = find_line(p1, "℣.Cantátecánticumčárum", "versicle label and \\v{c}")
-T.check(v_vers ~= nil, "\\v{c} works inside utqueantverses")
+T.check(v_vers ~= nil, "\\v{c} works inside utqverses")
 
 -- 3. Page 2: sign-font=text, start=2, custom styles + verse-indent=24pt + verse-skip=12pt + verse-font,
---    and \utqueantsetup inheritance.
+--    and \utqsetup inheritance.
 local p2 = P.lines(pages[2])
 local ts = find_line(p2, "1.Textsignflex†andmediant*final.", "sign-font=text verse")
 local ts_dag = substring_glyphs(ts, "†", "sign-font=text dagger")[1]
 local ts_star = substring_glyphs(ts, "*", "sign-font=text star")[1]
-T.check(ts_dag.font ~= "greextra", "sign-font=text draws \\flex with text font, not greextra")
-T.check(ts_star.font ~= "greextra", "sign-font=text draws \\mediant with text font, not greextra")
+T.check(ts_dag.font ~= "greextra", "sign-font=text draws \\flexa with text font, not greextra")
+T.check(ts_star.font ~= "greextra", "sign-font=text draws \\mediatio with text font, not greextra")
 
 find_line(p2, "2.Secondverseaftermusic*ending.", "start=2 verse 2")
 find_line(p2, "3.Thirdverseaftermusic*ending.", "start=2 verse 3")
@@ -162,13 +162,13 @@ T.near(verse_gap - baselineskip, 12.0, 0.1, "verse-skip=12pt between consecutive
 
 local setup1 = find_line(p2, "1.Setupinheritedverse", "setup inherited verse line 1")
 local setup2 = find_line(p2, "fontaremeasuredwithitalicandbold†and*.", "setup inherited verse line 2")
-T.near(setup2.glyphs[1].x - setup1.glyphs[1].x, 18.0, 0.05, "utqueantsetup verse-indent=18pt")
+T.near(setup2.glyphs[1].x - setup1.glyphs[1].x, 18.0, 0.05, "utqsetup verse-indent=18pt")
 T.check(setup1.glyphs[1].size < v1_reg.size - 0.5 and setup1.glyphs[1].size > cust1.glyphs[1].size + 0.5,
   "verse-font inherits lyric-font=\\small when unset")
 local setup_acc = substring_glyphs(setup2, "italic", "setup accent-style")[1]
 local setup_prep = substring_glyphs(setup2, "bold", "setup preparatory-style")[1]
-T.check(setup_acc.font:find("Italic", 1, true) ~= nil, "utqueantsetup accent-style=\\itshape: " .. setup_acc.font)
-T.check(setup_prep.font:find("Bold", 1, true) ~= nil, "utqueantsetup preparatory-style=\\bfseries: " .. setup_prep.font)
+T.check(setup_acc.font:find("Italic", 1, true) ~= nil, "utqsetup accent-style=\\itshape: " .. setup_acc.font)
+T.check(setup_prep.font:find("Bold", 1, true) ~= nil, "utqsetup preparatory-style=\\bfseries: " .. setup_prep.font)
 
 -- 4. Page 3: minipage, multicols, quote, and itemize.
 local p3 = P.lines(pages[3])

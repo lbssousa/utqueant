@@ -6,7 +6,7 @@
 \usepackage{fontspec}\setmainfont{EB Garamond}
 \ifdefined\musicfont\else\def\musicfont{Bravura}\fi
 \usepackage{utqueant}
-\edef\setup{\noexpand\utqueantsetup{music-font=\musicfont}}\setup
+\edef\setup{\noexpand\utqsetup{music-font=\musicfont}}\setup
 \pagestyle{empty}\parindent0pt
 % groups of one to three notes, some beginning with an accidental, others with
 % ledger lines; the syllables are narrow, so that they push no notes apart
@@ -14,15 +14,15 @@
   \syl{a-}{g' a' / b' a' g' / bes' a'} \syl{a-}{bes' g'} \syl{a}{g' / a'}
   \syl{a}{bes' a' / g' fis'} \syl{a}{c' b / c' b}}
 \newcommand\linked{%
-  \utqueantnote[id=a, neume=p]{g'} \utqueantnote[id=b, neume=p]{a'}
-  \utqueantnote[id=c, neume=q]{b'} \utqueantnote[id=d, neume=q]{a'} \utqueantnote[id=e, neume=q]{g'}
-  \utqueantnote[id=f, neume=r]{bes'} \utqueantnote[id=g, neume=r]{a'}
-  \utqueantnote[id=h]{bes'} \utqueantnote[id=i]{g'}
-  \utqueantnote[id=j, neume=s]{g'} \utqueantnote[id=k, neume=t]{a'}
-  \utqueantnote[id=l, neume=u]{bes'} \utqueantnote[id=m, neume=u]{a'} \utqueantnote[id=n, neume=v]{g'} \utqueantnote[id=o, neume=v]{fis'}
-  \utqueantnote[id=p, neume=w]{c'} \utqueantnote[id=q, neume=w]{b} \utqueantnote[id=r, neume=x]{c'} \utqueantnote[id=s, neume=x]{b}
-  \utqueantsyllable[note=a, last=g]{a-} \utqueantsyllable[note=h, last=i]{a-} \utqueantsyllable[note=j, last=k]{a}
-  \utqueantsyllable[note=l, last=o]{a} \utqueantsyllable[note=p, last=s]{a}}
+  \utqnote[id=a, neume=p]{g'} \utqnote[id=b, neume=p]{a'}
+  \utqnote[id=c, neume=q]{b'} \utqnote[id=d, neume=q]{a'} \utqnote[id=e, neume=q]{g'}
+  \utqnote[id=f, neume=r]{bes'} \utqnote[id=g, neume=r]{a'}
+  \utqnote[id=h]{bes'} \utqnote[id=i]{g'}
+  \utqnote[id=j, neume=s]{g'} \utqnote[id=k, neume=t]{a'}
+  \utqnote[id=l, neume=u]{bes'} \utqnote[id=m, neume=u]{a'} \utqnote[id=n, neume=v]{g'} \utqnote[id=o, neume=v]{fis'}
+  \utqnote[id=p, neume=w]{c'} \utqnote[id=q, neume=w]{b} \utqnote[id=r, neume=x]{c'} \utqnote[id=s, neume=x]{b}
+  \utqsyllable[note=a, last=g]{a-} \utqsyllable[note=h, last=i]{a-} \utqsyllable[note=j, last=k]{a}
+  \utqsyllable[note=l, last=o]{a} \utqsyllable[note=p, last=s]{a}}
 \newcommand\melisma{%
   \syl{a}{g' / a' b' c'' d'' / bes' a' / c'' b' a' / bes' / a' g' f' e' / g' a' / fis' g' a' / bes' a' g' / a' / g' f' e' d' / f' g' / a' g'} \syl{a}{g'}}
 % a score without groups

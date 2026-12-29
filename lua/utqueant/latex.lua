@@ -114,7 +114,7 @@ local function located(name) return lfs.isfile(name) and name or kpse.find_file(
 
 function M.is_gabc(name) tex.sprint(-2, tostring(located(name):lower():find("%.gabc$") ~= nil)) end
 
--- A source without conversion: \utqueantscore{kyrie.gabc}. name: as LaTeX has found it.
+-- A source without conversion: \utqscore{kyrie.gabc}. name: as LaTeX has found it.
 -- TeX gets the same commands as in a converted file, but not as a file: they have the
 -- category codes of plain LaTeX, whatever those of the document are.
 function M.include(name, breaks)

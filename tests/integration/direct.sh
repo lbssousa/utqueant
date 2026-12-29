@@ -1,5 +1,5 @@
 #!/bin/sh
-# \utqueantscore with a GABC file: names, messages and places. That its scores are those of
+# \utqscore with a GABC file: names, messages and places. That its scores are those of
 # converted files is in convert.tex.
 set -eu
 root=$(cd "$(dirname "$0")/../.." && pwd)
@@ -47,7 +47,7 @@ printf 'name: A;\n%%%%\n(c4) Strengths(g) (::)\n' >"$work/wide.gabc"
 cp "$work/a.gabc" "$work/outside.gabc"
 
 # warnings: one line on the terminal, all places in the log, once for each file
-document warnings article '\utqueantscore{direct-test/a.gabc}\utqueantscore{direct-test/a.gabc}'
+document warnings article '\utqscore{direct-test/a.gabc}\utqscore{direct-test/a.gabc}'
 good warnings
 scores warnings 2 4
 says warnings "Package utqueant Warning: 'direct-test/a.gabc' has 0 errors, 3 warnings, 1 info; the log has the places of the warnings ("
@@ -59,22 +59,22 @@ silent warnings "info: "
 says warnings "Package utqueant Info: 'direct-test/a.gabc' has 0 errors, 3 warnings, 1 info ("
 # the same without info entries
 printf 'name: A;\n%%%%\n(c4) A(g)men(h.) (::)\n' >"$work/warned.gabc"
-document again article '\utqueantscore{direct-test/warned.gabc}\utqueantscore{direct-test/warned.gabc}'
+document again article '\utqscore{direct-test/warned.gabc}\utqscore{direct-test/warned.gabc}'
 good again
 says again "Package utqueant Warning: 'direct-test/warned.gabc' has 0 errors, 1 warning, 0 info; "
 says again "Package utqueant Info: 'direct-test/warned.gabc' has 0 errors, 1 warning, 0 info ("
 # only info, and nothing at all
-document info article '\utqueantscore{direct-test/info.gabc}'
+document info article '\utqscore{direct-test/info.gabc}'
 good info
 says info "Package utqueant Info: 'direct-test/info.gabc' has 0 errors, 0 warnings, 1 info ("
 silent info "utqueant Warning"
-document clean article '\utqueantscore{direct-test/clean.gabc}'
+document clean article '\utqscore{direct-test/clean.gabc}'
 good clean
 silent clean "Package utqueant Warning"
 silent clean "Package utqueant Info: 'direct"
 
 # errors: all are shown, nothing is engraved
-document bad article '\utqueantscore{direct-test/bad.gabc}'
+document bad article '\utqscore{direct-test/bad.gabc}'
 [ "$status" != 0 ] || fail "a file with errors was accepted"
 says bad "direct-test/bad.gabc:3:14: error: "
 says bad "direct-test/bad.gabc:3:25: error: "
@@ -83,28 +83,28 @@ says bad "  the mora is not engraved, at"
 silent bad "Inserting \`utqueant.number_characters'"
 # without -halt-on-error the document goes on, without that score
 printf '%s\n' '\documentclass{article}\usepackage[geometry]{utqueant}\begin{document}' \
-  '\utqueantscore{direct-test/a.gabc}\utqueantscore{direct-test/bad.gabc}\utqueantscore{direct-test/info.gabc}\end{document}' >"$work/goes-on.tex"
+  '\utqscore{direct-test/a.gabc}\utqscore{direct-test/bad.gabc}\utqscore{direct-test/info.gabc}\end{document}' >"$work/goes-on.tex"
 plain_run direct-test/goes-on.tex
 cp "$work/goes-on.utqgeom.json" "$root/build/direct-goes-on.utqgeom.json"
 scores goes-on 1 "4 2"
-document empty article '\utqueantscore{direct-test/empty.gabc}'
+document empty article '\utqscore{direct-test/empty.gabc}'
 says empty "direct-test/empty.gabc:1:1: error: the file is empty"
-document missing article '\utqueantscore{direct-test/none.gabc}'
+document missing article '\utqscore{direct-test/none.gabc}'
 [ "$status" != 0 ] || fail "a missing file was accepted"
 says missing "direct-test/none.gabc' not found"
 # an error of the engine has the place in the source, too
-document wide article '\begin{minipage}{5mm}\utqueantscore{direct-test/wide.gabc}\end{minipage}'
+document wide article '\begin{minipage}{5mm}\utqscore{direct-test/wide.gabc}\end{minipage}'
 says wide "(direct-test/wide.gabc:3:"
-document breaks article '\utqueantscore[breaks=never]{direct-test/a.gabc}'
+document breaks article '\utqscore[breaks=never]{direct-test/a.gabc}'
 says breaks "Key 'utqueant/breaks' accepts only a fixed set of choices"
 
 # names: spaces, special characters, capitals, a macro, and a file that only TeX finds
-document names article '\utqueantscore{direct-test/with space/a \string_\string&b.x.GABC}
-{\catcode`\%=12 \catcode`\#=12 \catcode`\~=12 \catcode`\^=12 \catcode`\$=12 \utqueantscore{direct-test/100% #1 ~^^41 $é.gabc}}
-\newcommand\name{direct-test/a}\utqueantscore{\name.gabc}'
+document names article '\utqscore{direct-test/with space/a \string_\string&b.x.GABC}
+{\catcode`\%=12 \catcode`\#=12 \catcode`\~=12 \catcode`\^=12 \catcode`\$=12 \utqscore{direct-test/100% #1 ~^^41 $é.gabc}}
+\newcommand\name{direct-test/a}\utqscore{\name.gabc}'
 good names
 scores names 3 4
-document names2 article '\utqueantscore{chant/populus-sion.gabc}\makeatletter\def\input@path{{direct-test/}}\makeatother\utqueantscore{outside.gabc}'
+document names2 article '\utqscore{chant/populus-sion.gabc}\makeatletter\def\input@path{{direct-test/}}\makeatother\utqscore{outside.gabc}'
 good names2
 says names2 "examples/chant/populus-sion.gabc' has 0 errors"
 
@@ -112,14 +112,14 @@ says names2 "examples/chant/populus-sion.gabc' has 0 errors"
 # that the document names, and in one of \input@path
 mkdir -p "$work/path"
 for folder in direct-test direct-test/path; do
-  printf '%s\n' '\begin{utqueant}\utqueantstaff[id=s,clef=treble]\utqueantvoice[id=v,staff=s]\utqueantnote[id=n]{g}\end{utqueant}' >"$root/build/$folder/code.gabc.tex"
+  printf '%s\n' '\begin{utqueant}\utqstaff[id=s,clef=treble]\utqvoice[id=v,staff=s]\utqnote[id=n]{g}\end{utqueant}' >"$root/build/$folder/code.gabc.tex"
   cp "$root/build/$folder/code.gabc.tex" "$root/build/$folder/both.gabc.tex"
   cp "$work/a.gabc" "$root/build/$folder/both.gabc"
 done
-document found article '\utqueantscore{direct-test/code.gabc}\utqueantscore{direct-test/both.gabc}'
+document found article '\utqscore{direct-test/code.gabc}\utqscore{direct-test/both.gabc}'
 good found
 scores found 1 "1 4"
-document found2 article '\makeatletter\def\input@path{{direct-test/path/}}\makeatother\utqueantscore{code.gabc}\utqueantscore{both.gabc}'
+document found2 article '\makeatletter\def\input@path{{direct-test/path/}}\makeatother\utqscore{code.gabc}\utqscore{both.gabc}'
 good found2
 scores found2 1 "1 4"
 
@@ -128,9 +128,9 @@ plain_run direct-warnings.tex
 grep -q '^INPUT direct-test/a.gabc' "$work/direct-warnings.fls" || fail "the source is not in the .fls file"
 
 # places: an argument, boxes, a list, columns, a float
-places='\newcommand\phrase{\utqueantscore{direct-test/a.gabc}}
+places='\newcommand\phrase{\utqscore{direct-test/a.gabc}}
 \phrase In a footnote.\footnote{The same: \phrase}
-\begin{minipage}{.45\textwidth}\phrase\end{minipage} \parbox{.45\textwidth}{\utqueantscore{direct-test/a.gabc}}
+\begin{minipage}{.45\textwidth}\phrase\end{minipage} \parbox{.45\textwidth}{\utqscore{direct-test/a.gabc}}
 \begin{multicols}{2}\phrase\phrase\end{multicols}
 \begin{itemize}\item A list.\phrase\end{itemize}
 \begin{figure}\phrase\end{figure}
@@ -145,21 +145,21 @@ document tagged article "$places" '\usepackage{multicol}' '\DocumentMetadata{tag
 good tagged
 scores tagged 9 4
 [ "$(grep -a -c '/S /Figure' "$root/build/direct-tagged.pdf")" = 9 ] || fail "figures in a tagged document"
-document beamer beamer '\begin{frame}{A slide}\utqueantscore{direct-test/a.gabc}\end{frame}'
+document beamer beamer '\begin{frame}{A slide}\utqscore{direct-test/a.gabc}\end{frame}'
 good beamer
 scores beamer 1 4
 
 # settings: those of the score win; render=false checks and reports too
-document settings article '\utqueantsetup{breaks=auto,staff-size=12pt}\utqueantscore[alt={My text}]{direct-test/a.gabc}
-\utqueantscore[artifact,render=false]{direct-test/a.gabc}\utqueantscore[render=false]{direct-test/bad.gabc}' '' '\DocumentMetadata{uncompress}'
+document settings article '\utqsetup{breaks=auto,staff-size=12pt}\utqscore[alt={My text}]{direct-test/a.gabc}
+\utqscore[artifact,render=false]{direct-test/a.gabc}\utqscore[render=false]{direct-test/bad.gabc}' '' '\DocumentMetadata{uncompress}'
 [ "$status" != 0 ] || fail "render=false accepted a file with errors"
-document alt article '\utqueantscore[alt={My text}]{direct-test/a.gabc}\utqueantscore{direct-test/a.gabc}\utqueantscore[artifact]{direct-test/a.gabc}
-\utqueantscore[render=false]{direct-test/a.gabc}' '\pdfvariable compresslevel=0 \pdfvariable objcompresslevel=0'
+document alt article '\utqscore[alt={My text}]{direct-test/a.gabc}\utqscore{direct-test/a.gabc}\utqscore[artifact]{direct-test/a.gabc}
+\utqscore[render=false]{direct-test/a.gabc}' '\pdfvariable compresslevel=0 \pdfvariable objcompresslevel=0'
 good alt
 scores alt 4 4
 [ "$(grep -a -c '/Span <</Alt' "$root/build/direct-alt.pdf")" = 2 ] || fail "alternative texts"
 # other files as before, also in the same document
-document both article '\utqueantscore{direct-test/a.gabc}\utqueantscore{corpus/01-ut-queant-laxis.utq.tex}\utqueantscore{direct-test/a.gabc}'
+document both article '\utqscore{direct-test/a.gabc}\utqscore{corpus/01-ut-queant-laxis.utq.tex}\utqscore{direct-test/a.gabc}'
 good both
 
 echo "direct inclusion: $count documents, $failures failures"

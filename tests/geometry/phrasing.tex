@@ -6,7 +6,7 @@
 \usepackage{fontspec}\setmainfont{EB Garamond}
 \ifdefined\musicfont\else\def\musicfont{Bravura}\fi
 \usepackage{utqueant}
-\edef\setup{\noexpand\utqueantsetup{music-font=\musicfont}}\setup
+\edef\setup{\noexpand\utqsetup{music-font=\musicfont}}\setup
 \pagestyle{empty}\parindent0pt
 % one, two, three and four groups, and one that is not divided
 \newcommand\counts{\syl{aa}{g' a' b' a'} \syl{aa}{g' a' / b' a'} \syl{aa}{a' / g' bes' / a'} \syl{aa}{d' f' / g' / a' g' / f' e'}}
@@ -15,13 +15,13 @@
 \newcommand\high{\syl{aa}{c''' a'' / c''' b'' / a'' c'''} \syl{aa}{c'' b' / d'' / c'' b' / c''} \syl{aa}{a' / a' / a' / a'}}
 % bars, marks and reciting notes inside a melisma; two stanzas
 \newcommand\barred{%
-  \utqueantnote[id=a, neume=a]{a'}\utqueantnote[id=b, neume=a]{c''}\utqueantnote[id=c, neume=b]{b'}\utqueantnote[id=d, neume=b]{g'}%
-  \utqueantbar[id=x]{maior}\utqueantmark[bar=x, side=below]{below}\utqueantmark[bar=x]{above}%
-  \utqueantnote[id=e, neume=c, role=recite]{a'}\utqueantnote[id=f, neume=d]{a'}\utqueantnote[id=g, neume=d]{f'}%
-  \utqueantbar[id=y]{minima}%
-  \utqueantnote[id=h, neume=e]{g'}\utqueantnote[id=i, neume=e]{e'}\utqueantnote[id=j]{d'}%
-  \utqueantsyllable[note=a, last=i]{aa-}\utqueantsyllable[note=j]{aa}%
-  \utqueantsyllable[stanza=2, note=a, last=i]{aa-}\utqueantsyllable[stanza=2, note=j]{aa}}
+  \utqnote[id=a, neume=a]{a'}\utqnote[id=b, neume=a]{c''}\utqnote[id=c, neume=b]{b'}\utqnote[id=d, neume=b]{g'}%
+  \utqbar[id=x]{maior}\utqmark[bar=x, side=below]{below}\utqmark[bar=x]{above}%
+  \utqnote[id=e, neume=c, role=recite]{a'}\utqnote[id=f, neume=d]{a'}\utqnote[id=g, neume=d]{f'}%
+  \utqbar[id=y]{minima}%
+  \utqnote[id=h, neume=e]{g'}\utqnote[id=i, neume=e]{e'}\utqnote[id=j]{d'}%
+  \utqsyllable[note=a, last=i]{aa-}\utqsyllable[note=j]{aa}%
+  \utqsyllable[stanza=2, note=a, last=i]{aa-}\utqsyllable[stanza=2, note=j]{aa}}
 \newcommand\wide{\syl{aa-}{c'' / b' c'' d'' / c'' a' / bes' a' g' / a' g' f' / g' a' / f' e' d' c' / d' f' / g' f' / f' g' a' / c'' b' a' / g' f' / g' a' b' a' / g' f' / e' f' g' / a' g' / f'}\syl{aa}{f' g'}}
 \newcommand\column[2]{\begin{minipage}{#1}#2\end{minipage}\par}
 \begin{document}
@@ -43,8 +43,8 @@
 \begin{utqueant}[melisma-slur=above]\barred\end{utqueant}
 \begin{utqueant}[melisma-slur=none]\barred\end{utqueant}
 % 16. a wide mark under a short, deep slur
-\begin{utqueant}\syl{a}{g'}\utqueantnote[id=a, neume=a]{g'}\utqueantbar[id=x]{maior}\utqueantmark[bar=x, side=below]{a wide mark below}%
-  \utqueantnote[neume=b]{c'}\utqueantnote[id=c, neume=c]{g'}\utqueantsyllable[note=a, last=c]{aa}\syl{aa}{g'}\syl{aa}{g'}\end{utqueant}
+\begin{utqueant}\syl{a}{g'}\utqnote[id=a, neume=a]{g'}\utqbar[id=x]{maior}\utqmark[bar=x, side=below]{a wide mark below}%
+  \utqnote[neume=b]{c'}\utqnote[id=c, neume=c]{g'}\utqsyllable[note=a, last=c]{aa}\syl{aa}{g'}\syl{aa}{g'}\end{utqueant}
 \pagebreak
 % 17 and later. line breaks
 \column{80mm}{\begin{utqueant}\wide\end{utqueant}}

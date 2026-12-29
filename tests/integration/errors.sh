@@ -35,121 +35,125 @@ warns() { # name, message, body
   fi
 }
 env() { printf '\\begin{utqueant}%s\n%s\n\\end{utqueant}' "${2:-}" "$1"; }
-expect repeated "identifier 'n' is already used" "$(env "\\utqueantnote[id=n]{g'}\\utqueantnote[id=n]{a'}")"
-expect missing "no note with the identifier 'x'" "$(env '\utqueantsyllable[note=x]{a}')"
-expect kind "is a note, not a bar" "$(env "\\utqueantnote[id=n]{g'}\\utqueantmark[bar=n]{x}")"
+expect repeated "identifier 'n' is already used" "$(env "\\utqnote[id=n]{g'}\\utqnote[id=n]{a'}")"
+expect missing "no note with the identifier 'x'" "$(env '\utqsyllable[note=x]{a}')"
+expect kind "is a note, not a bar" "$(env "\\utqnote[id=n]{g'}\\utqmark[bar=n]{x}")"
 expect duration "no duration when mode=free" "$(env "\\syl{a}{g'4}")"
 expect noduration "need a duration when mode=measured" "$(env "\\syl{a}{g'}" '[mode=measured]')"
-expect shape "unknown note shape 'zigzag'" "$(env "\\utqueantnote[shape=zigzag]{g'}")"
-expect shaperecite "a reciting note cannot have shape=quilisma" "$(env "\\utqueantnote[role=recite,shape=quilisma]{g'}")"
-expect shaperest "a rest cannot have shape=quilisma" "$(env "\\utqueantnote[shape=quilisma]{r}")"
-expect shapechord "a chord cannot have shape=quilisma" "$(env "\\utqueantnote[shape=quilisma]{<g' b'>}")"
-expect shapemeasured "a note with mode=measured cannot have shape=quilisma" "$(env "\\utqueantnote[shape=quilisma]{g'4}" '[mode=measured]')"
+expect shape "unknown note shape 'zigzag'" "$(env "\\utqnote[shape=zigzag]{g'}")"
+expect shaperecite "a reciting note cannot have shape=quilisma" "$(env "\\utqnote[role=recite,shape=quilisma]{g'}")"
+expect shaperest "a rest cannot have shape=quilisma" "$(env "\\utqnote[shape=quilisma]{r}")"
+expect shapechord "a chord cannot have shape=quilisma" "$(env "\\utqnote[shape=quilisma]{<g' b'>}")"
+expect shapemeasured "a note with mode=measured cannot have shape=quilisma" "$(env "\\utqnote[shape=quilisma]{g'4}" '[mode=measured]')"
 expect shapesyl "utqueant/syl/shape' is unknown" "$(env "\\syl[shape=quilisma]{a}{g'}")"
 expect sylrecite "a reciting note cannot have shape=quilisma, written with the letter w in 'a'w' ($root/build/error-sylrecite.tex:3)" "$(env "\\syl[role=recite]{a}{g' a'w}" '[render=false]')"
 expect sylrest "a rest cannot have shape=quilisma, written with the letter w in 'rw' ($root/build/error-sylrest.tex:3)" "$(env "\\syl{a}{g' rw}" '[render=false]')"
-expect sylchord "a chord cannot have shape=quilisma, written with the letter w in '<g' b'>w' ($root/build/error-sylchord.tex:3)" "$(env "\\utqueantsyl{a}{<g' b'>w}" '[render=false]')"
+expect sylchord "a chord cannot have shape=quilisma, written with the letter w in '<g' b'>w' ($root/build/error-sylchord.tex:3)" "$(env "\\utqsyl{a}{<g' b'>w}" '[render=false]')"
 expect sylmeasured "a note with mode=measured cannot have shape=quilisma, written with the letter w in 'g'4w' ($root/build/error-sylmeasured.tex:3)" "$(env "\\syl{a}{g'4w}" '[render=false,mode=measured]')"
-expect notew "cannot read the note 'g'w'" "$(env "\\utqueantnote{g'w}")"
-known="is intonation, tenor, flex, mediant or final"
-expect part "unknown part of a psalm tone 'cadence'; it $known ($root/build/error-part.tex:3)" "$(env "\\utqueantnote[part=cadence]{g'}" '[render=false]')"
+expect notew "cannot read the note 'g'w'" "$(env "\\utqnote{g'w}")"
+known="is intonatio, tenor, flexa, mediatio or terminatio"
+expect part "unknown part of a psalm tone 'cadence'; it $known ($root/build/error-part.tex:3)" "$(env "\\utqnote[part=cadence]{g'}" '[render=false]')"
+expect partoldintonation "unknown part of a psalm tone 'intonation'; it $known" "$(env "\\utqnote[part=intonation]{g'}" '[render=false]')"
+expect partoldflex "unknown part of a psalm tone 'flex'; it $known" "$(env "\\psalmpart{flex}\\syl{a}{g'}" '[render=false]')"
+expect partoldmediant "unknown part of a psalm tone 'mediant'; it $known" "$(env "\\utqnote[part=mediant]{g'}" '[render=false]')"
+expect partoldfinal "unknown part of a psalm tone 'final'; it $known" "$(env "\\psalmpart{final}\\syl{a}{g'}" '[render=false]')"
 expect psalmpart "unknown part of a psalm tone 'Tenor'; it $known ($root/build/error-psalmpart.tex:3)" "$(env "\\psalmpart{Tenor}\\syl{a}{g'}" '[render=false]')"
-expect psalmpartlong "unknown part of a psalm tone 'mediation'; it $known" "$(env "\\syl{a}{g'}\\utqueantpsalmpart{mediation}")"
+expect psalmpartlong "unknown part of a psalm tone 'mediation'; it $known" "$(env "\\syl{a}{g'}\\utqpsalmpart{mediation}")"
 function="is preparatory, accent or additional"
-expect function "unknown note function 'accented'; it $function ($root/build/error-function.tex:3)" "$(env "\\utqueantnote[function=accented]{g'}" '[render=false]')"
+expect function "unknown note function 'accented'; it $function ($root/build/error-function.tex:3)" "$(env "\\utqnote[function=accented]{g'}" '[render=false]')"
 expect functionsyl "unknown note function 'x'; it $function ($root/build/error-functionsyl.tex:3)" "$(env "\\syl[function=x]{a}{g' a'}")"
 expect functionbar "function= is for notes, not for the bar 'minima'" "$(env "\\syl{a}{g'}\\syl[function=accent]{†}{minima}")"
-expect partoutside "only works inside" '\utqueantpsalmpart{tenor}'
+expect partoutside "only works inside" '\utqpsalmpart{tenor}'
 expect partvoice "there is no voice with the identifier 'x'" "$(env "\\psalmpart[voice=x]{tenor}\\syl{a}{g'}")"
-warns flex "the flex that ends at the note 'n' is not followed by a bar; write one with its sign, as in \\syl{†}{minima} ($root/build/warning-flex.tex:3)" "$(env "\\utqueantnote[part=flex]{a'}\\utqueantnote[id=n,part=flex]{g'}\\utqueantnote[part=tenor]{a'}\\scorebar{maior}" '[render=false]')"
-warns mediant "the mediant that ends at the note 'n' is not followed by a bar; write one with its sign, as in \\syl{*}{minor}" "$(env "\\psalmpart{mediant}\\utqueantnote[id=n]{a'}")"
-warns cadences "" "$(env "\\psalmpart{flex}\\syl{a}{a' g'}\\key{1}\\scorebreak\\syl{†}{minima}\\psalmpart{mediant}\\syl{a}{a'}\\scorebar{minor}\\psalmpart{final}\\syl{a}{g'}")"
+warns flex "the flexa that ends at the note 'n' is not followed by a bar; write one with its sign, as in \\syl{†}{minima} ($root/build/warning-flex.tex:3)" "$(env "\\utqnote[part=flexa]{a'}\\utqnote[id=n,part=flexa]{g'}\\utqnote[part=tenor]{a'}\\scorebar{maior}" '[render=false]')"
+warns mediant "the mediatio that ends at the note 'n' is not followed by a bar; write one with its sign, as in \\syl{*}{minor}" "$(env "\\psalmpart{mediatio}\\utqnote[id=n]{a'}")"
+warns cadences "" "$(env "\\psalmpart{flexa}\\syl{a}{a' g'}\\key{1}\\scorebreak\\syl{†}{minima}\\psalmpart{mediatio}\\syl{a}{a'}\\scorebar{minor}\\psalmpart{terminatio}\\syl{a}{g'}")"
 expect stray "text outside the UtQueant commands" "$(env "\\syl{a}{g'} oops")"
 expect bar "unknown bar type 'minim'" "$(env "\\syl{a}{g'}\\scorebar{minim}")"
-expect stanza "points to stanza 3" "$(env "\\utqueantnote[id=n]{g'}\\utqueantsyllable[note=n]{a}\\utqueantbar[id=b]{maior}\\utqueantsyllable[bar=b,stanza=3]{*}")"
+expect stanza "points to stanza 3" "$(env "\\utqnote[id=n]{g'}\\utqsyllable[note=n]{a}\\utqbar[id=b]{maior}\\utqsyllable[bar=b,stanza=3]{*}")"
 expect measured "not engraved yet" "$(env "\\syl{a}{g'4}" '[mode=measured]')"
-expect outside "only works inside" "\\utqueantnote{g'}"
+expect outside "only works inside" "\\utqnote{g'}"
 expect wide "needs" "\\begin{minipage}{5mm}$(env "\\syl{a}{g'}")\\end{minipage}"
 # the first line has a note, and not only the bar that begins the score
 expect firstbar "staff spaces, but the line has" "\\begin{minipage}{19mm}$(env "\\scorebar{maior}\\syl{strengths}{g'}\\syl{a}{g'}")\\end{minipage}"
 expect barkey "utqueant/scorebar/lyric' is unknown" "$(env "\\syl{a}{g'}\\scorebar[lyric=x]{maior}")"
-expect stanzazero "'0' is not a stanza number" "$(env "\\syl{a}{g'}\\utqueantbar[id=b]{maior}\\utqueantsyllable[bar=b,stanza=0]{*}")"
+expect stanzazero "'0' is not a stanza number" "$(env "\\syl{a}{g'}\\utqbar[id=b]{maior}\\utqsyllable[bar=b,stanza=0]{*}")"
 # the forms before the signs were syllables: the message has the new form
 expect lyricskey "its bar as \\syl{...}{bar type}" "$(env "\\syl{a}{g'}\\scorebar[lyrics=*]{maior}")"
 expect stanzakey "its bar as \\syl{...}{bar type}" "$(env "\\syl{a}{g'}\\scorebar[lyrics-2=*]{maior}")"
-expect lyricsline "is written as \\syl{...}{maior} or \\utqueantsyllable[bar=...]{...}" "$(env "\\syl{a}{g'}\\utqueantbar[id=b]{maior}\\utqueantmark[bar=b,side=lyrics-line(1)]{x}")"
+expect lyricsline "is written as \\syl{...}{maior} or \\utqsyllable[bar=...]{...}" "$(env "\\syl{a}{g'}\\utqbar[id=b]{maior}\\utqmark[bar=b,side=lyrics-line(1)]{x}")"
 # a dagger or a star in a mark, whatever draws it, and also with render=false
 sign="cannot be in a mark: it belongs to the lyrics, below the staff; write \\syl{"
 expect signabove "the sign '†' $sign†}{minima}" "$(env "\\syl{a}{g'}\\scorebar[above=†]{minima}")"
 expect signbelow "the sign '*' $sign*}{minima}" "$(env "\\syl{a}{g'}\\scorebar[below=*]{minima}" '[sign-font=text,render=false]')"
-expect signmark "the sign '*' $sign...}{maior}" "$(env "\\syl{a}{g'}\\utqueantbar[id=b]{maior}\\utqueantmark[bar=b]{* ij.}")"
-expect signcommand "the sign '†' $sign†}{maior}" "$(env "\\syl{a}{g'}\\scorebar[above=\\utqueantsign{dagger}]{maior}")"
-expect signcommandtext "the sign '*' $sign...}{maior}" "$(env "\\syl{a}{g'}\\scorebar[below={Fine \\textit{\\utqueantsign{star}}}]{maior}" '[sign-font=text]')"
-expect signcommandbeside "the sign '*' $sign...}{maior}" "$(env "\\syl{a}{g'}\\scorebar[above={\\utqueantsign{star} ij.}]{maior}")"
+expect signmark "the sign '*' $sign...}{maior}" "$(env "\\syl{a}{g'}\\utqbar[id=b]{maior}\\utqmark[bar=b]{* ij.}")"
+expect signcommand "the sign '†' $sign†}{maior}" "$(env "\\syl{a}{g'}\\scorebar[above=\\utqsign{dagger}]{maior}")"
+expect signcommandtext "the sign '*' $sign...}{maior}" "$(env "\\syl{a}{g'}\\scorebar[below={Fine \\textit{\\utqsign{star}}}]{maior}" '[sign-font=text]')"
+expect signcommandbeside "the sign '*' $sign...}{maior}" "$(env "\\syl{a}{g'}\\scorebar[above={\\utqsign{star} ij.}]{maior}")"
 # such a sign ends the word before it
 expect signword "the sign '†' ends a word, but the syllable 'mi-' before it in stanza 1 ends with a hyphen" "$(env "\\syl{mi-}{a'}\\syl{†}{minima}\\syl{ne}{g'}" '[render=false]')"
-expect signwordtext "the sign '*' ends a word, but the syllable 'mi-' before it in stanza 1 ends with a hyphen" "$(env "\\syl{mi-}{a'}\\syl{\\utqueantsign{star} ij.}{minima}\\syl{ne}{g'}" '[sign-font=text]')"
-expect signmelisma "the syllable 'a' before it in stanza 1 goes on after the bar, to the note 'm'" "$(env "\\utqueantnote[id=n]{g'}\\syl{†}{minima}\\utqueantnote[id=m]{g'}\\utqueantsyllable[note=n,last=m]{a}")"
+expect signwordtext "the sign '*' ends a word, but the syllable 'mi-' before it in stanza 1 ends with a hyphen" "$(env "\\syl{mi-}{a'}\\syl{\\utqsign{star} ij.}{minima}\\syl{ne}{g'}" '[sign-font=text]')"
+expect signmelisma "the syllable 'a' before it in stanza 1 goes on after the bar, to the note 'm'" "$(env "\\utqnote[id=n]{g'}\\syl{†}{minima}\\utqnote[id=m]{g'}\\utqsyllable[note=n,last=m]{a}")"
 # under a note, and inside a word under a bar
 sign="cannot be in the syllable of a note: it belongs to a bar; write \\syl{"
 expect signnote "the sign '*' $sign*}{minima}" "$(env "\\syl{* Tecum}{a'}")"
 expect signnotehyphen "the sign '†' $sign†}{minima}" "$(env "\\syl{Dó†-}{g'}\\syl{mi}{g'}" '[render=false]')"
-expect signnotelinked "the sign '†' $sign†}{minima}" "$(env "\\utqueantnote[id=n]{g'}\\utqueantsyllable[note=n]{Dó\\textit{†}mi}" '[sign-font=text]')"
+expect signnotelinked "the sign '†' $sign†}{minima}" "$(env "\\utqnote[id=n]{g'}\\utqsyllable[note=n]{Dó\\textit{†}mi}" '[sign-font=text]')"
 sign="is inside a word in the text under the bar"
 expect signinside "the sign '†' $sign" "$(env "\\syl{a}{g'}\\syl{Dó†mi}{minima}")"
-expect signinsidecommand "the sign '*' $sign" "$(env "\\syl{a}{g'}\\syl{a † b\\utqueantsign{star}c}{maior}")"
+expect signinsidecommand "the sign '*' $sign" "$(env "\\syl{a}{g'}\\syl{a † b\\utqsign{star}c}{maior}")"
 expect signinsideletters "the sign '*' $sign" "$(env "\\syl{a}{g'}\\syl{effi*ffo}{minima}")"
 expect signinsidehyphen "the sign '†' $sign" "$(env "\\syl{a}{g'}\\syl{Dó-†}{minima}" '[sign-font=text]')"
 warns signoutside "" "$(env "\\syl{\\mbox{*} a}{g'}\\syl{ij.†}{minima}\\syl{a}{g'}\\syl{a† b †c (*) *†}{maior}\\syl{a}{g'}\\syl{a\\mbox{†}b}{minor}")"
 warns boxedword "" "$(env "\\syl{mi-}{a'}\\syl{\\mbox{†}}{minima}\\syl{ne}{g'}\\scorebar[above=\\mbox{*},below=x \\mbox{†}]{maior}")"
 warns crossword "" "$(env "\\syl{mi-}{a'}\\syl{✠}{minima}\\syl{ne}{g'}\\scorebar[above=✠ a]{maior}")"
 # texts under bars
-expect bothlinks "has both note= and bar=" "$(env "\\utqueantnote[id=n]{g'}\\utqueantbar[id=b]{maior}\\utqueantsyllable[note=n,bar=b]{*}")"
-expect barlast "last= is for a syllable with note=" "$(env "\\utqueantnote[id=n]{g'}\\utqueantbar[id=b]{maior}\\utqueantsyllable[bar=b,last=n]{*}")"
-expect bartwice "already has a text in stanza 1" "$(env "\\syl{a}{g'}\\syl[id=b]{†}{maior}\\utqueantsyllable[bar=b]{*}")"
+expect bothlinks "has both note= and bar=" "$(env "\\utqnote[id=n]{g'}\\utqbar[id=b]{maior}\\utqsyllable[note=n,bar=b]{*}")"
+expect barlast "last= is for a syllable with note=" "$(env "\\utqnote[id=n]{g'}\\utqbar[id=b]{maior}\\utqsyllable[bar=b,last=n]{*}")"
+expect bartwice "already has a text in stanza 1" "$(env "\\syl{a}{g'}\\syl[id=b]{†}{maior}\\utqsyllable[bar=b]{*}")"
 expect barrole "role= is for notes, not for the bar 'maior'" "$(env "\\syl{a}{g'}\\syl[role=recite]{†}{maior}")"
 expect sylid "names a bar, and 'g'' is not a bar type" "$(env "\\syl[id=x]{a}{g'}")"
 expect syltype "and 'minma' is not a bar type" "$(env "\\syl{a}{g'}\\syl{†}{minma}")"
-expect newbarnotes "cannot be called 'fis', because that can be read as notes" '\utqueantnewbar{fis}{base=maior}'
-expect newbarquilisma "cannot be called 'aw', because that can be read as notes" '\utqueantnewbar{aw}{base=maior}'
+expect newbarnotes "cannot be called 'fis', because that can be read as notes" '\utqnewbar{fis}{base=maior}'
+expect newbarquilisma "cannot be called 'aw', because that can be read as notes" '\utqnewbar{aw}{base=maior}'
 expect chord "chords are not supported yet" "$(env "\\syl{a}{<g' a'>}")"
-expect nonote "the syllable needs note=" "$(env "\\utqueantnote{g'}\\utqueantsyllable{a}")"
-expect nobar "the mark needs bar=" "$(env "\\syl{a}{g'}\\scorebar{maior}\\utqueantmark{x}")"
+expect nonote "the syllable needs note=" "$(env "\\utqnote{g'}\\utqsyllable{a}")"
+expect nobar "the mark needs bar=" "$(env "\\syl{a}{g'}\\scorebar{maior}\\utqmark{x}")"
 expect empty "the score has no notes" "$(env '')"
 # render=false checks the same values
 expect align "unknown alignment 'centre'" "$(env "\\syl{a}{g'}\\scorebar[above=x,align=centre]{maior}" '[render=false]')"
 expect dominican "dominican(9) does not exist" "$(env "\\syl{a}{g'}\\scorebar{dominican(9)}" '[render=false]')"
 expect stroke "has no stroke 2" "$(env "\\syl{a}{g'4}\\scorebar[above=x,align=stroke(2)]{single}" '[render=false,mode=measured]')"
-expect strokes "needs a number in 'strokes', not 'two'" '\utqueantnewbar{odd}{strokes=two}'
-expect style "unknown style 'dashed'" '\utqueantnewbar{odd}{style=dashed}'
-expect silent "the score has no notes" "$(env '\utqueantstaff[id=a]\utqueantvoice[id=v]')"
-expect repeatstrokes "cannot change the strokes of a repeat bar" '\utqueantnewbar{odd}{base=repeat-both,strokes=1}'
+expect strokes "needs a number in 'strokes', not 'two'" '\utqnewbar{odd}{strokes=two}'
+expect style "unknown style 'dashed'" '\utqnewbar{odd}{style=dashed}'
+expect silent "the score has no notes" "$(env '\utqstaff[id=a]\utqvoice[id=v]')"
+expect repeatstrokes "cannot change the strokes of a repeat bar" '\utqnewbar{odd}{base=repeat-both,strokes=1}'
 keyrange="the key must be a whole number from -7 (seven flats) to 7 (seven sharps), not"
 expect keyhigh "$keyrange '8'" "$(env "\\key{8}\\syl{a}{g'}")"
-expect keyword "$keyrange 'd-major'" "$(env "\\utqueantstaff[key=d-major]\\syl{a}{g'}" '[render=false]')"
-expect keyhalf "$keyrange '1.5'" "$(env "\\utqueantkey{1.5}\\syl{a}{g'}" '[render=false]')"
+expect keyword "$keyrange 'd-major'" "$(env "\\utqstaff[key=d-major]\\syl{a}{g'}" '[render=false]')"
+expect keyhalf "$keyrange '1.5'" "$(env "\\utqkey{1.5}\\syl{a}{g'}" '[render=false]')"
 expect changekey "$keyrange '9'" "$(env "\\syl{a}{g'}\\key{9}\\syl{a}{g'}" '[render=false]')"
 expect changeclef "unknown clef 'soprano'" "$(env "\\syl{a}{g'}\\clef{soprano}\\syl{a}{g'}" '[render=false]')"
-expect changeid "identifier 'n' is already used" "$(env "\\utqueantnote[id=n]{g'}\\utqueantclef[id=n]{bass}\\utqueantnote{g}")"
-expect changevoice "there is no voice with the identifier 'x'" "$(env "\\syl{a}{g'}\\utqueantkey[voice=x]{1}\\syl{a}{g'}")"
-expect changestaff "already has notes in the voice 'v'" "$(env "\\utqueantstaff[id=s]\\utqueantvoice[id=v,staff=s]\\syl{a}{g'}\\utqueantvoice[id=w,staff=s]\\clef{bass}\\syl{a}{g'}" '[render=false]')"
-expect changeoutside "only works inside" '\utqueantclef[id=x]{bass}'
+expect changeid "identifier 'n' is already used" "$(env "\\utqnote[id=n]{g'}\\utqclef[id=n]{bass}\\utqnote{g}")"
+expect changevoice "there is no voice with the identifier 'x'" "$(env "\\syl{a}{g'}\\utqkey[voice=x]{1}\\syl{a}{g'}")"
+expect changestaff "already has notes in the voice 'v'" "$(env "\\utqstaff[id=s]\\utqvoice[id=v,staff=s]\\syl{a}{g'}\\utqvoice[id=w,staff=s]\\clef{bass}\\syl{a}{g'}" '[render=false]')"
+expect changeoutside "only works inside" '\utqclef[id=x]{bass}'
 expect changewide "needs" "\\begin{minipage}{24mm}$(env "\\syl{a}{g'}\\key{7}\\syl{a}{gis'}")\\end{minipage}"
-expect keystaff "has a key signature, but no voice uses it" "$(env "\\syl{a}{g'}\\utqueantstaff[key=2]")"
-expect keyoutside "only works inside" '\utqueantkey{2}'
+expect keystaff "has a key signature, but no voice uses it" "$(env "\\syl{a}{g'}\\utqstaff[key=2]")"
+expect keyoutside "only works inside" '\utqkey{2}'
 expect keywide "needs" "\\begin{minipage}{20mm}$(env "\\key{7}\\syl{a}{gis'}")\\end{minipage}"
 expect breakjustify "justify= must be true or false in a line break, not 'maybe'" "$(env "\\syl{a}{g'}\\scorebreak[justify=maybe]\\syl{a}{g'}" '[render=false]')"
 expect breakkey "The key 'utqueant/break/note' is unknown" "$(env "\\syl{a}{g'}\\scorebreak[note=x]\\syl{a}{g'}")"
-expect breakoutside "only works inside" '\utqueantbreak'
+expect breakoutside "only works inside" '\utqbreak'
 expect breakwide "needs" "\\begin{minipage}{20mm}$(env "\\syl{a}{g'}\\scorebreak\\syl{aaaaaaaaaaaaaaaa}{g'}")\\end{minipage}"
 expect neumestart "the separator '/' needs a note before it" "$(env "\\syl{a}{/ g'}")"
 expect neumeend "the separator '/' needs a note after it" "$(env "\\syl{a}{g' /}" '[render=false]')"
 expect neumedouble "two separators '/' without a note between them" "$(env "\\syl{a}{g' // a'}" '[render=false]')"
 expect neumechord "cannot be inside the chord '<g' / b'>'" "$(env "\\syl{a}{<g' / b'>}" '[render=false]')"
-expect neumeapart "the notes of the neume 'x' are not consecutive" "$(env "\\utqueantnote[neume=x]{g'}\\utqueantnote{g'}\\utqueantnote[neume=x]{g'}" '[render=false]')"
-expect neumevoice "the neume 'x' belongs to the voice 'v', not to 'w'" "$(env "\\utqueantvoice[id=v]\\utqueantnote[neume=x]{g'}\\utqueantvoice[id=w]\\utqueantnote[neume=x]{g'}" '[render=false]')"
-expect neumesyllable "the neume 'x' crosses a syllable" "$(env "\\utqueantnote[id=a,neume=x]{g'}\\utqueantnote[id=b,neume=x]{g'}\\utqueantsyllable[note=a]{a}\\utqueantsyllable[note=b]{a}" '[render=false]')"
-expect neumelast "comes after the last note of the syllable in stanza 1" "$(env "\\utqueantnote[id=a,neume=x]{g'}\\utqueantnote[neume=x]{g'}\\utqueantsyllable[note=a]{a}")"
+expect neumeapart "the notes of the neume 'x' are not consecutive" "$(env "\\utqnote[neume=x]{g'}\\utqnote{g'}\\utqnote[neume=x]{g'}" '[render=false]')"
+expect neumevoice "the neume 'x' belongs to the voice 'v', not to 'w'" "$(env "\\utqvoice[id=v]\\utqnote[neume=x]{g'}\\utqvoice[id=w]\\utqnote[neume=x]{g'}" '[render=false]')"
+expect neumesyllable "the neume 'x' crosses a syllable" "$(env "\\utqnote[id=a,neume=x]{g'}\\utqnote[id=b,neume=x]{g'}\\utqsyllable[note=a]{a}\\utqsyllable[note=b]{a}" '[render=false]')"
+expect neumelast "comes after the last note of the syllable in stanza 1" "$(env "\\utqnote[id=a,neume=x]{g'}\\utqnote[neume=x]{g'}\\utqsyllable[note=a]{a}")"
 expect melismagroups "melisma-groups must be a whole number from 2, not '1'" "$(env "\\syl{a}{g'}" '[melisma-groups=1,render=false]')"
 expect melismaword "melisma-groups must be a whole number from 2, not 'three'" "$(env "\\syl{a}{g'}" '[melisma-groups=three]')"
 expect melismaslur "Key 'utqueant/melisma-slur' accepts only a fixed set" "$(env "\\syl{a}{g'}" '[melisma-slur=left]')"
@@ -163,22 +167,22 @@ warns left "" "$(env "\\syl{a}{g'}\\scorebar[above=A mark much wider than this]{
 warns pitch "at the fixed place pitch(3) touches" "$(env "\\syl{a}{g'}\\syl{a}{g'}\\scorebar[above=wide mark,place=pitch(3)]{maior}\\syl{a}{bes''}")"
 warns slur "at the fixed place pitch(3) touches a slur" "$(env "\\syl{a}{g'}\\syl{a}{g'}\\scorebar[above=wide mark,place=pitch(3)]{maior}\\syl{a}{d'' f''}")"
 warns noslur "" "$(env "\\syl{a}{g'}\\syl{a}{g'}\\scorebar[above=wide mark,place=pitch(3)]{maior}\\syl{a}{d'' f''}" '[neume-style=spacing]')"
-phrase="\\utqueantnote[id=a,neume=a]{d'}\\utqueantnote[neume=b]{d'}\\utqueantbar[id=x]{maior}\\utqueantmark[bar=x,side=below,place=pitch(-5)]{wide mark}\\utqueantnote[id=c,neume=c]{d'}\\utqueantsyllable[note=a,last=c]{a}"
-expect sign "there is no sign called 'flex'" '\utqueantsign{flex}'
-expect signfont "accepts only a fixed set of choices" '\utqueantsetup{sign-font=gregorian}'
+phrase="\\utqnote[id=a,neume=a]{d'}\\utqnote[neume=b]{d'}\\utqbar[id=x]{maior}\\utqmark[bar=x,side=below,place=pitch(-5)]{wide mark}\\utqnote[id=c,neume=c]{d'}\\utqsyllable[note=a,last=c]{a}"
+expect sign "there is no sign called 'flex'" '\utqsign{flex}'
+expect signfont "accepts only a fixed set of choices" '\utqsetup{sign-font=gregorian}'
 warns phrase "at the fixed place pitch(-5) touches a phrasing slur" "$(env "$phrase")"
 warns nophrase "" "$(env "$phrase" '[melisma-slur=none]')"
 warns stafftop "" "$(env "\\syl{a}{g' a'}\\scorebar[above=x,place=staff-top]{minima}\\syl{a}{g'}")"
 warns stafftopslur "at the fixed place staff-top touches a slur" "$(env "\\syl{a}{g'}\\syl{a}{g'}\\scorebar[above=wide mark,place=staff-top]{maior}\\syl{a}{d'' f''}")"
 warns none "" "$(env "\\syl{a}{g'}\\syl{a}{g'}\\scorebar[above=wide mark]{maior}\\syl{a}{bes''}")"
-warns base "" "\\utqueantnewbar{mine}{base=dominican(1)}$(env "\\syl{a}{g'}\\scorebar{mine}")"
+warns base "" "\\utqnewbar{mine}{base=dominican(1)}$(env "\\syl{a}{g'}\\scorebar{mine}")"
 warns breaks "" "$(env "\\syl{a}{g'}\\scorebreak\\scorebar{maior}\\scorebreak\\syl{a}{g'}")"
 warns breakfirst "the line break 'b' has no effect: there is no note before it" "$(env "\\scorebreak[id=b]\\syl{a}{g'}")"
 warns breaklast "the line break 'b' has no effect: there is no note after it" "$(env "\\syl{a}{g'}\\scorebar{maior}\\scorebreak[id=b]" '[render=false]')"
 warns repeats "" "$(env "\\syl{a}{g'}\\scorebar{repeat-end}\\syl{a}{g'}\\scorebar{repeat-both}\\syl{a}{g'}\\scorebar[above=x,affinity=start]{repeat-end}")"
 warns repeatopen "the repeat that starts at the bar 'b' has no end" "$(env "\\scorebar[id=b]{repeat-start}\\syl{a}{g'}" '[render=false]')"
 warns repeatempty "the bar 'b' ends a repeat without any notes" "$(env "\\scorebar[id=b]{repeat-both}\\syl{a}{g'}\\scorebar{repeat-end}")"
-warns repeatdots "at the fixed place pitch(-0.2) touches a repeat dot" "$(env "\\utqueantnewbar{low}{base=repeat-end,from=-2,to=-1}\\syl{a}{g'}\\scorebar[above=wide mark,place=pitch(-0.2)]{low}")"
+warns repeatdots "at the fixed place pitch(-0.2) touches a repeat dot" "$(env "\\utqnewbar{low}{base=repeat-end,from=-2,to=-1}\\syl{a}{g'}\\scorebar[above=wide mark,place=pitch(-0.2)]{low}")"
 # reciting notes
 expect recitenote "Key 'utqueant/recite-note' accepts only a fixed set" "$(env "\\syl{a}{g'}" '[recite-note=whole]')"
 expect recitewide "needs" "\\begin{minipage}{40mm}$(env "\\syl[role=recite]{a mmmmmmmmmmmmmmmmmmmmmmmmmmmmm a}{g'}")\\end{minipage}"
@@ -194,44 +198,48 @@ expect addnotes "Key 'utqueant/additional-notes' accepts only a fixed set" "$(en
 expect addsize "Key 'utqueant/additional-size' accepts only a fixed set" "$(env "\\syl{a}{g'}" '[additional-size=tiny]')"
 expect accentsigns "Key 'utqueant/accent-signs' accepts boolean values only" "$(env "\\syl{a}{g'}" '[accent-signs=yes]')"
 expect partnames "Key 'utqueant/part-names' accepts boolean values only" "$(env "\\syl{a}{g'}" '[part-names=maybe]')"
-expect agapart "the notes of the accent-group 'x' are not consecutive" "$(env "\\utqueantnote[accent-group=x]{g'}\\utqueantnote{a'}\\utqueantnote[accent-group=x]{b'}" '[render=false]')"
-expect agbar "the notes of the accent-group 'x' are not consecutive" "$(env "\\utqueantnote[accent-group=x]{g'}\\scorebar{minima}\\utqueantnote[accent-group=x]{a'}" '[render=false]')"
-expect agvoice "the accent-group 'x' belongs to the voice 'v', not to 'w'" "$(env "\\utqueantvoice[id=v]\\utqueantnote[accent-group=x]{g'}\\utqueantvoice[id=w]\\utqueantnote[accent-group=x]{a'}" '[render=false]')"
-expect agpart "the notes of the accent-group 'x' must belong to the same part" "$(env "\\utqueantnote[part=tenor,accent-group=x]{g'}\\utqueantnote[part=mediant,accent-group=x]{a'}" '[render=false]')"
-expect agpartnone "the notes of the accent-group 'x' must belong to the same part" "$(env "\\utqueantnote[part=mediant,accent-group=x]{g'}\\utqueantnote[accent-group=x]{a'}" '[render=false]')"
-expect agsingle "the accent-group 'solo' has only one note" "$(env "\\utqueantnote[accent-group=solo]{g'}" '[render=false]')"
-expect agrest "a rest cannot belong to an accent-group" "$(env "\\utqueantnote[accent-group=x]{r4}" '[mode=measured,render=false]')"
+expect agapart "the notes of the accent-group 'x' are not consecutive" "$(env "\\utqnote[accent-group=x]{g'}\\utqnote{a'}\\utqnote[accent-group=x]{b'}" '[render=false]')"
+expect agbar "the notes of the accent-group 'x' are not consecutive" "$(env "\\utqnote[accent-group=x]{g'}\\scorebar{minima}\\utqnote[accent-group=x]{a'}" '[render=false]')"
+expect agvoice "the accent-group 'x' belongs to the voice 'v', not to 'w'" "$(env "\\utqvoice[id=v]\\utqnote[accent-group=x]{g'}\\utqvoice[id=w]\\utqnote[accent-group=x]{a'}" '[render=false]')"
+expect agpart "the notes of the accent-group 'x' must belong to the same part" "$(env "\\utqnote[part=tenor,accent-group=x]{g'}\\utqnote[part=mediatio,accent-group=x]{a'}" '[render=false]')"
+expect agpartnone "the notes of the accent-group 'x' must belong to the same part" "$(env "\\utqnote[part=mediatio,accent-group=x]{g'}\\utqnote[accent-group=x]{a'}" '[render=false]')"
+expect agsingle "the accent-group 'solo' has only one note" "$(env "\\utqnote[accent-group=solo]{g'}" '[render=false]')"
+expect agrest "a rest cannot belong to an accent-group" "$(env "\\utqnote[accent-group=x]{r4}" '[mode=measured,render=false]')"
 expect agbarshorthand "accent-group= is for notes, not for the bar 'minima'" "$(env "\\syl{a}{g'}\\syl[accent-group=x]{†}{minima}" '[render=false]')"
 # psalm tones and pointed verses
-expect toneempty "A psalm tone name cannot be empty" '\utqueantdefinetone{}{\syl{a}{g'\''}}'
-expect toneblank "A psalm tone name cannot be empty" '\utqueantdefinetone{   }{\syl{a}{g'\''}}'
-expect tonecallblank "A psalm tone name cannot be empty" '\utqueanttone{  }'
-expect toneduplicate "The psalm tone 'dup' already exists" '\utqueantdefinetone{dup}{\syl{a}{g'\''}}\utqueantdefinetone{dup}{\syl{b}{a'\''}}'
-expect toneunknown "There is no psalm tone called 'nope'" '\utqueanttone{nope}'
-expect versestoneunknown "There is no psalm tone called 'nope'" '\begin{utqueantverses}[tone=nope]\end{utqueantverses}'
-expect verseoutside "utqueantverses environment." '\utqueantverse{a}'
-expect accentoutside "utqueantverses environment." '\utqueantaccent{a}'
-expect prepoutside "utqueantverses environment." '\utqueantprep{a}'
-expect flexoutside "utqueantverses environment." '\utqueantflex'
-expect mediantoutside "utqueantverses environment." '\utqueantmediant'
-expect versestartzero "start= must be a whole number from 1, not '0'" '\begin{utqueantverses}[start=0]\end{utqueantverses}'
-expect versestartneg "start= must be a whole number from 1, not '-2'" '\begin{utqueantverses}[start=-2]\end{utqueantverses}'
-expect versestartword "start= must be a whole number from 1, not 'abc'" '\begin{utqueantverses}[start=abc]\end{utqueantverses}'
-expect versestartfloat "start= must be a whole number from 1, not '1.5'" '\begin{utqueantverses}[start=1.5]\end{utqueantverses}'
-expect versenumbers "Key 'utqueant/verses/numbers' accepts boolean values only" '\begin{utqueantverses}[numbers=maybe]\end{utqueantverses}'
-expect verseskey "The key 'utqueant/verses/bogus' is unknown" '\begin{utqueantverses}[bogus=1]\end{utqueantverses}'
-expect versekey "The key 'utqueant/verse/bogus' is unknown" '\begin{utqueantverses}\psalmverse[bogus=1]{a}\end{utqueantverses}'
-expect versesignfont "Key 'utqueant/verses/sign-font' accepts only a fixed set" '\begin{utqueantverses}[sign-font=gregorian]\end{utqueantverses}'
-expect versesnested "utqueantverses environment cannot contain another" '\begin{utqueantverses}\begin{utqueantverses}\end{utqueantverses}\end{utqueantverses}'
-expect versesinscore "utqueantverses environment cannot be used inside" "$(env '\begin{utqueantverses}\end{utqueantverses}')"
+expect toneempty "A psalm tone name cannot be empty" '\utqdefinetonus{}{\syl{a}{g'\''}}'
+expect toneblank "A psalm tone name cannot be empty" '\utqdefinetonus{   }{\syl{a}{g'\''}}'
+expect tonecallblank "A psalm tone name cannot be empty" '\utqtonus{  }'
+expect toneduplicate "The psalm tone 'dup' already exists" '\utqdefinetonus{dup}{\syl{a}{g'\''}}\utqdefinetonus{dup}{\syl{b}{a'\''}}'
+expect toneunknown "There is no psalm tone called 'nope'" '\utqtonus{nope}'
+expect versestoneunknown "There is no psalm tone called 'nope'" '\begin{utqverses}[tonus=nope]\end{utqverses}'
+expect versesoldtone "The key 'utqueant/verses/tone' is unknown" '\begin{utqverses}[tone=nope]\end{utqverses}'
+expect versesoldtoneopts "The key 'utqueant/verses/tone-options' is unknown" '\begin{utqverses}[tone-options={}]\end{utqverses}'
+expect oldmacro "Undefined control sequence" '\utqueantsetup{}'
+expect oldverses "Environment utqueantverses undefined" '\begin{utqueantverses}\end{utqueantverses}'
+expect verseoutside "utqverses environment." '\utqverse{a}'
+expect accentoutside "utqverses environment." '\utqaccent{a}'
+expect prepoutside "utqverses environment." '\utqprep{a}'
+expect flexoutside "utqverses environment." '\utqflexa'
+expect mediantoutside "utqverses environment." '\utqmediatio'
+expect versestartzero "start= must be a whole number from 1, not '0'" '\begin{utqverses}[start=0]\end{utqverses}'
+expect versestartneg "start= must be a whole number from 1, not '-2'" '\begin{utqverses}[start=-2]\end{utqverses}'
+expect versestartword "start= must be a whole number from 1, not 'abc'" '\begin{utqverses}[start=abc]\end{utqverses}'
+expect versestartfloat "start= must be a whole number from 1, not '1.5'" '\begin{utqverses}[start=1.5]\end{utqverses}'
+expect versenumbers "Key 'utqueant/verses/numbers' accepts boolean values only" '\begin{utqverses}[numbers=maybe]\end{utqverses}'
+expect verseskey "The key 'utqueant/verses/bogus' is unknown" '\begin{utqverses}[bogus=1]\end{utqverses}'
+expect versekey "The key 'utqueant/verse/bogus' is unknown" '\begin{utqverses}\psalmverse[bogus=1]{a}\end{utqverses}'
+expect versesignfont "Key 'utqueant/verses/sign-font' accepts only a fixed set" '\begin{utqverses}[sign-font=gregorian]\end{utqverses}'
+expect versesnested "utqverses environment cannot contain another" '\begin{utqverses}\begin{utqverses}\end{utqverses}\end{utqverses}'
+expect versesinscore "utqverses environment cannot be used inside" "$(env '\begin{utqverses}\end{utqverses}')"
 # what converted files have
-expect origin "origin= must be the line and the column in the source, as in 5:10, not '5'" "$(env "\\utqueantnote[id=n,origin=5]{g'}")"
-expect originplace "'x' is a note, not a bar (a b.gabc:5:10, in " "$(env "\\utqueantsource{a b.gabc}\\utqueantnote[id=x]{g'}\\utqueantsyllable[bar=x,origin=5:10]{a}")"
-expect originwide "but the line has 0.0 (a.gabc:5:10, in " "\\begin{minipage}{1sp}$(env "\\utqueantsource{a.gabc}\\utqueantnote[origin=5:10]{g'}")\\end{minipage}"
-expect sourceformat "this score has the format 2, and this version of UtQueant reads only format 1" "$(env "\\utqueantsource[format=2]{a.gabc}\\syl{a}{g'}")"
-expect sourceoutside "only works inside" '\utqueantsource{a.gabc}'
-expect sourcename "there is no bar with the identifier 'x' (\\a%b#c  d.gabc:1:2, in " "$(env "\\utqueantsource{\\\\a\\%b\\#c \\ d.gabc}\\syl{a}{g'}\\utqueantmark[bar=x,origin=1:2]{a}")"
-expect sourceat "(a@b_c:d.gabc:1:2, in " "\\makeatletter$(env "\\utqueantsource{a\\@b_c\\:d.gabc}\\syl{a}{g'}\\utqueantmark[bar=x,origin=1:2]{a}")"
-warns originnosource "" "$(env "\\utqueantnote[id=n,origin=5:10]{g'}\\utqueantsource[format=1,sha256=0]{no such file.gabc}")"
+expect origin "origin= must be the line and the column in the source, as in 5:10, not '5'" "$(env "\\utqnote[id=n,origin=5]{g'}")"
+expect originplace "'x' is a note, not a bar (a b.gabc:5:10, in " "$(env "\\utqsource{a b.gabc}\\utqnote[id=x]{g'}\\utqsyllable[bar=x,origin=5:10]{a}")"
+expect originwide "but the line has 0.0 (a.gabc:5:10, in " "\\begin{minipage}{1sp}$(env "\\utqsource{a.gabc}\\utqnote[origin=5:10]{g'}")\\end{minipage}"
+expect sourceformat "this score has the format 2, and this version of UtQueant reads only format 1" "$(env "\\utqsource[format=2]{a.gabc}\\syl{a}{g'}")"
+expect sourceoutside "only works inside" '\utqsource{a.gabc}'
+expect sourcename "there is no bar with the identifier 'x' (\\a%b#c  d.gabc:1:2, in " "$(env "\\utqsource{\\\\a\\%b\\#c \\ d.gabc}\\syl{a}{g'}\\utqmark[bar=x,origin=1:2]{a}")"
+expect sourceat "(a@b_c:d.gabc:1:2, in " "\\makeatletter$(env "\\utqsource{a\\@b_c\\:d.gabc}\\syl{a}{g'}\\utqmark[bar=x,origin=1:2]{a}")"
+warns originnosource "" "$(env "\\utqnote[id=n,origin=5:10]{g'}\\utqsource[format=1,sha256=0]{no such file.gabc}")"
 [ "$failures" = 0 ] && echo "errors: part $part of $parts, $run of $errors errors and $warnings warnings, 0 failures"
 exit "$failures"

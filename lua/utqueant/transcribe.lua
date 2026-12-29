@@ -46,7 +46,7 @@
 --     than its syllable, as a versicle sign after a line break does;
 --   * puts one pair of brackets around the runs with `centre`, which are consecutive.
 --     They are the forced centre, and all other brackets are boxed;
---   * writes \utqueantsign{sign} for a run with `sign`;
+--   * writes \utqsign{sign} for a run with `sign`;
 --   * adds a "-" at the end if the syllable `continues`.
 
 local gabc = require("utqueant.gabc")

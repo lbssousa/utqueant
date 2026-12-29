@@ -1,6 +1,6 @@
 # Project status and handover
 
-> **Updated:** 2026-12-29, after confirming part 4 of phase 2b (A68). Update this file at the end of every step, and before stopping for any reason.
+> **Updated:** 2026-12-29, after the naming revision to `\utq...` and Latin psalmody terms (A69). Update this file at the end of every step, and before stopping for any reason.
 > It lets another session, with any AI tool, continue the work. The [specification](SPECIFICATION.md) has the rules and decisions; this file only says where the work stands.
 
 ## How to resume
@@ -54,7 +54,8 @@
 | `adebe0f` | Additional notes in parentheses, accent signs and braces, and part names (part 3 of phase 2b) |
 | `a05538c` | Confirm the names, measures and rules of part 3 of phase 2b (A67); no change of code |
 | `ea59704` | Reusable psalm tones and pointed verses (part 4 of phase 2b) |
-| the commit after it | Confirm the commands, options and rules of part 4 of phase 2b (A68); no change of code |
+| `ef8dc48` | Confirm the commands, options and rules of part 4 of phase 2b (A68); no change of code |
+| the commit after it | Rename public macros to `\utq...`, `utqverses` and Latin psalmody terms (A69) |
 
 ## Review notes
 
@@ -97,6 +98,8 @@ The refinement of the vertical proportions of `breve-wide` and `breve-wide-fille
 Part 3 of phase 2b (additional notes in parentheses, optional smaller size, accent signs and curly braces for accented groups, and optional names of the parts) was approved in its second review round. The three findings (two important — part names not clearing the accent/brace band across the line, and parenthesized wide reciting breves before bars intruding into `recite_pad`; and one minor — an outdated status sentence in `docs/proposals/psalmody.md`) were accepted and resolved; none was withdrawn or disputed. The suite passed with Nix, and the reviewer checked additional edge cases and rendered PNGs in Bravura and Leland. Not run: the container. Not checked: a printed edition. The proof is in `build/review/b3/psalm-signs-1.png` and `build/review/b3/psalm-signs-2.png`.
 
 Part 4 of phase 2b (reusable psalm tones with `\utqueantdefinetone`/`\utqueanttone` and pointed verses in `utqueantverses`, Level 2 of `docs/proposals/psalmody.md`) was approved in its second review round. The three findings (two important — hanging indentation lost inside LaTeX list environments such as `quote`/`itemize` due to `\hangindent` + `\parshape`, and corpus piece 18 failing on repeated inclusion due to an unguarded global tone definition; and one minor — whitespace-only `number={   }` printing spaces) were accepted and resolved; none was withdrawn or disputed. The suite passed with Nix across untagged, hidden (without `greextra`), `memoir`, and tagged PDF variants (zero `tagpdf` warnings), and the reviewer verified additional edge cases (`beamer`, `multicols`, direct `\item`, custom labels, `microtype` + `gregoriotex`) and rendered PNGs. Not run: the container, and `babel` `french`/`ngerman` (not installed in Nix). Not checked: a printed edition. The proof is in `build/review/b4/psalm-formula-1.png` and `build/review/b4/psalm-formula-2.png`.
+
+The naming revision (A69: all public macros prefixed with `\utq`, `utqverses` environment, Latin psalmody macros `\utqdefinetonus`/`\utqtonus`/`\utqflexa`/`\flexa`/`\utqmediatio`/`\mediatio`, `tonus=`/`tonus-options=` keys, Latin `part=` values `intonatio`/`tenor`/`flexa`/`mediatio`/`terminatio` and Latin part-name labels, with no legacy aliases) was approved in its first review round with no findings. The reviewer verified all 24 removed names are undefined, confirmed `examples/chant/populus-sion.utq.tex` matches fresh `convert` output byte for byte with valid SHA-256 hashes, checked `hyperref` bookmarks and `/Alt` with `\utqsign`, visually inspected Latin part names, and ran the full suite with Nix. Not run: the container.
 
 ## Phase 1 is complete
 

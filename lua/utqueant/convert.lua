@@ -13,14 +13,14 @@ local sha256 = require("utqueant.sha256")
 local M = {}
 
 M.version = "0.0.1" -- that of utqueant.sty
-M.format = 1        -- see \utqueantsource there
+M.format = 1        -- see \utqsource there
 
 ---------------------------------------------------------------------------
 -- Texts
 --
 -- A text of a source is literal. These characters are special for TeX, or the TeX
 -- ligatures of a font would change them. All others mean themselves, because
--- \utqueantsource gives them the category codes of plain LaTeX.
+-- \utqsource gives them the category codes of plain LaTeX.
 local escapes = {
   ["\\"] = "\\textbackslash{}", ["{"] = "\\{", ["}"] = "\\}", ["$"] = "\\$", ["&"] = "\\&", ["#"] = "\\#",
   ["^"] = "\\textasciicircum{}", ["_"] = "\\_", ["~"] = "\\textasciitilde{}", ["%"] = "\\%",
@@ -33,7 +33,7 @@ for _, pair in ipairs { "--", ",,", "<<", ">>", "''", "``", "!`", "?`" } do join
 
 local styles = { { "italic", "\\textit{" }, { "bold", "\\textbf{" }, { "smallcaps", "\\textsc{" }, { "typewriter", "\\texttt{" } }
 
--- The argument of \utqueantsyllable. A style that goes on is opened only once, so that
+-- The argument of \utqsyllable. A style that goes on is opened only once, so that
 -- the centre and the boxes in it do not divide it. The brackets of the centre are outside
 -- a style that begins or ends there, because LaTeX looks at the last letter in it.
 function M.text(element)
@@ -59,7 +59,7 @@ function M.text(element)
       opened, closing = wanted, ("}"):rep(count)
     end
     if run.sign then
-      out[#out + 1] = "\\utqueantsign{" .. run.sign .. "}"
+      out[#out + 1] = "\\utqsign{" .. run.sign .. "}"
       before = nil
     else
       if run.boxed then out[#out + 1] = "\\mbox{" end
@@ -78,7 +78,7 @@ function M.text(element)
   return table.concat(out)
 end
 
--- The name of a file, for \utqueantsource: a \ before every character that is not a
+-- The name of a file, for \utqsource: a \ before every character that is not a
 -- letter, a digit or harmless, and before a space that TeX would leave out.
 function M.file_name(name)
   name = name:gsub("%c", "?"):gsub("[^%w%-./_ \x80-\xff]", "\\%0")
@@ -104,7 +104,7 @@ local function command(element)
   if element.justify == false then add("justify", "false") end
   add("origin", element.line .. ":" .. element.column)
   local argument = element.kind == "syllable" and M.text(element) or element[arguments[element.kind]]
-  return ("  \\utqueant%s[%s]%s"):format(element.kind, table.concat(list, ", "), argument and "{" .. argument .. "}" or "")
+  return ("  \\utq%s[%s]%s"):format(element.kind, table.concat(list, ", "), argument and "{" .. argument .. "}" or "")
 end
 
 -- The elements as commands, one in each line. They are for the category codes of plain
@@ -138,7 +138,7 @@ function M.write(result, options)
     body[#body + 1] = ("%% header %s: %s"):format(one_line(header.name), one_line(header.value))
   end
   body[#body + 1] = "\\begin{utqueant}" .. (options.language and "[lyric-language=" .. options.language .. "]" or "")
-  body[#body + 1] = ("  \\utqueantsource[format=%d, sha256=%s]{%s}"):format(M.format, options.sha256, M.file_name(options.source))
+  body[#body + 1] = ("  \\utqsource[format=%d, sha256=%s]{%s}"):format(M.format, options.sha256, M.file_name(options.source))
   table.move(M.commands(result.elements), 1, #result.elements, #body + 1, body)
   body[#body + 1] = "\\end{utqueant}\n"
   local before, after = table.concat(head, "\n") .. "\n", table.concat(body, "\n")

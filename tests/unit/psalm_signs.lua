@@ -8,11 +8,11 @@ local d = layout.defaults
 local function part_labels(w)
   w = w or 4
   return {
-    intonation = T.text(w, { height = 1.1, depth = 0.2, source = "Intonation" }),
+    intonatio = T.text(w, { height = 1.1, depth = 0.2, source = "Intonatio" }),
     tenor = T.text(w * 0.7, { height = 1.1, depth = 0.2, source = "Tenor" }),
-    flex = T.text(w * 0.6, { height = 1.1, depth = 0.25, source = "Flex" }),
-    mediant = T.text(w * 0.9, { height = 1.1, depth = 0.2, source = "Mediant" }),
-    final = T.text(w * 0.6, { height = 1.1, depth = 0.2, source = "Final" }),
+    flexa = T.text(w * 0.6, { height = 1.1, depth = 0.25, source = "Flexa" }),
+    mediatio = T.text(w * 0.9, { height = 1.1, depth = 0.2, source = "Mediatio" }),
+    terminatio = T.text(w * 0.6, { height = 1.1, depth = 0.2, source = "Terminatio" }),
   }
 end
 
@@ -38,11 +38,11 @@ do
   -- valid: consecutive notes in one voice and same part (or no part), even across clef/key/break,
   -- and independent from neume= namespace
   local m = model.new()
-  m:add_note { id = "a", text = "g'", part = "mediant", ["function"] = "accent", accent_group = "x", neume = "x" }
+  m:add_note { id = "a", text = "g'", part = "mediatio", ["function"] = "accent", accent_group = "x", neume = "x" }
   m:set_clef("alto")
   m:set_key("1")
   m:add_break {}
-  m:add_note { id = "b", text = "a'", part = "mediant", ["function"] = "additional", accent_group = "x", neume = "x" }
+  m:add_note { id = "b", text = "a'", part = "mediatio", ["function"] = "additional", accent_group = "x", neume = "x" }
   m:add_note { id = "c", text = "b'", accent_group = "y" }
   m:add_note { id = "d", text = "a'", accent_group = "y" }
   T.check(m:finish(), "valid accent-groups: " .. tostring(m.errors[1] and m.errors[1].message))
@@ -90,15 +90,15 @@ do
   end, "belongs to the voice 'v', not to 'w'")
   fail_case("cross-part different parts", function(s)
     s:add_note { id = "a", text = "g'", part = "tenor", accent_group = "x" }
-    s:add_note { id = "b", text = "a'", part = "mediant", accent_group = "x" }
+    s:add_note { id = "b", text = "a'", part = "mediatio", accent_group = "x" }
   end, "must belong to the same part")
   fail_case("cross-part part vs none", function(s)
-    s:add_note { id = "a", text = "g'", part = "mediant", accent_group = "x" }
+    s:add_note { id = "a", text = "g'", part = "mediatio", accent_group = "x" }
     s:add_note { id = "b", text = "a'", accent_group = "x" }
   end, "must belong to the same part")
   fail_case("cross-part none vs part", function(s)
     s:add_note { id = "a", text = "g'", accent_group = "x" }
-    s:add_note { id = "b", text = "a'", part = "final", accent_group = "x" }
+    s:add_note { id = "b", text = "a'", part = "terminatio", accent_group = "x" }
   end, "must belong to the same part")
   fail_case("single note accent-group", function(s)
     s:add_note { id = "a", text = "g'", accent_group = "solo" }
@@ -384,25 +384,25 @@ end
 do
   local labels = part_labels(4)
   local m = model.new()
-  m:add_note { id = "n1", text = "f'", part = "intonation" }
-  m:add_note { id = "n2", text = "g'", part = "intonation" }
+  m:add_note { id = "n1", text = "f'", part = "intonatio" }
+  m:add_note { id = "n2", text = "g'", part = "intonatio" }
   m:add_note { id = "n3", text = "a'", part = "tenor", role = "recite" }
   m:add_break {}
   m:add_note { id = "n4", text = "a'", part = "tenor" }
-  m:add_note { id = "n5", text = "bes'", part = "mediant", ["function"] = "accent" }
-  m:add_note { id = "n6", text = "a'", part = "mediant" }
+  m:add_note { id = "n5", text = "bes'", part = "mediatio", ["function"] = "accent" }
+  m:add_note { id = "n6", text = "a'", part = "mediatio" }
   m:add_bar { type = "minor" }
-  m:add_note { id = "n7", text = "g'", part = "final" }
+  m:add_note { id = "n7", text = "g'", part = "terminatio" }
   m:finish()
   local systems = assert(layout.score(m, { width = 60, font = font, accent_signs = true, part_names = labels }))
   T.equal(#systems, 2, "part names score has 2 lines")
   local p1, p2 = by_role(systems[1], "part-name"), by_role(systems[2], "part-name")
-  T.equal(#p1, 2, "line 1 has Intonation and Tenor")
-  T.equal(p1[1].part .. " " .. p1[2].part, "intonation tenor", "line 1 part names")
+  T.equal(#p1, 2, "line 1 has Intonatio and Tenor")
+  T.equal(p1[1].part .. " " .. p1[2].part, "intonatio tenor", "line 1 part names")
   T.equal(p1[1].note .. " " .. p1[2].note, "n1 n3", "line 1 part name note ids")
   T.near(p1[1].y, p1[2].y, 1e-6, "line 1 part names share one baseline")
-  T.equal(#p2, 2, "line 2 has Mediant and Final (no repeated Tenor)")
-  T.equal(p2[1].part .. " " .. p2[2].part, "mediant final", "line 2 part names")
+  T.equal(#p2, 2, "line 2 has Mediatio and Terminatio (no repeated Tenor)")
+  T.equal(p2[1].part .. " " .. p2[2].part, "mediatio terminatio", "line 2 part names")
   T.equal(p2[1].note .. " " .. p2[2].note, "n5 n7", "line 2 part name note ids")
   T.near(p2[1].y, p2[2].y, 1e-6, "line 2 part names share one baseline")
   -- line 2 part names clear the acute accent on n5
@@ -413,9 +413,9 @@ do
 
   -- clamping to right margin and stacking when two part names overlap horizontally
   local m_ov = model.new()
-  m_ov:add_note { id = "n1", text = "g'", part = "intonation" }
+  m_ov:add_note { id = "n1", text = "g'", part = "intonatio" }
   m_ov:add_note { id = "n2", text = "a'", part = "tenor" }
-  m_ov:add_note { id = "n3", text = "g'", part = "final" }
+  m_ov:add_note { id = "n3", text = "g'", part = "terminatio" }
   m_ov:add_syllable { note = "n1", text = T.text(1, { continues = true }) }
   m_ov:add_syllable { note = "n2", text = T.text(1, { continues = true }) }
   m_ov:add_syllable { note = "n3", text = T.text(1) }
@@ -434,7 +434,7 @@ do
   -- warning when a part name is wider than the whole line
   local warned = 0
   local m_huge = model.new()
-  m_huge:add_note { id = "n1", text = "g'", part = "intonation" }
+  m_huge:add_note { id = "n1", text = "g'", part = "intonatio" }
   m_huge:finish()
   assert(layout.score(m_huge, {
     width = 15, font = font, part_names = part_labels(20),
@@ -444,8 +444,8 @@ do
 
   -- part name left-aligned with left parenthesis when first note of part is parenthesized
   local m_lp = model.new()
-  m_lp:add_note { id = "n1", text = "g'", part = "mediant", ["function"] = "additional" }
-  m_lp:add_note { id = "n2", text = "a'", part = "mediant" }
+  m_lp:add_note { id = "n1", text = "g'", part = "mediatio", ["function"] = "additional" }
+  m_lp:add_note { id = "n2", text = "a'", part = "mediatio" }
   m_lp:finish()
   local s_lp = assert(layout.score(m_lp, { width = 60, font = font, additional_notes = "parentheses", part_names = labels }))[1]
   local lp = by_role(s_lp, "parenthesis")[1]
@@ -468,9 +468,9 @@ do
   -- part name clears the entire accent/brace layer even when horizontally beside a brace
   -- (preparatory note before accent-group) or left of a wide 4-note brace's midpoint
   local m_prep = model.new()
-  m_prep:add_note { id = "p1", text = "g'", part = "final", ["function"] = "preparatory" }
-  m_prep:add_note { id = "p2", text = "a'", part = "final", ["function"] = "accent", accent_group = "fg" }
-  m_prep:add_note { id = "p3", text = "g'", part = "final", ["function"] = "additional", accent_group = "fg" }
+  m_prep:add_note { id = "p1", text = "g'", part = "terminatio", ["function"] = "preparatory" }
+  m_prep:add_note { id = "p2", text = "a'", part = "terminatio", ["function"] = "accent", accent_group = "fg" }
+  m_prep:add_note { id = "p3", text = "g'", part = "terminatio", ["function"] = "additional", accent_group = "fg" }
   m_prep:finish()
   local s_prep = assert(layout.score(m_prep, { width = 80, font = font, accent_signs = true, part_names = labels }))[1]
   local pn_prep = by_role(s_prep, "part-name")[1]
@@ -481,7 +481,7 @@ do
 
   local m_wide_ag = model.new()
   for i = 1, 4 do
-    m_wide_ag:add_note { id = "w" .. i, text = "a'", part = "mediant", accent_group = "wg" }
+    m_wide_ag:add_note { id = "w" .. i, text = "a'", part = "mediatio", accent_group = "wg" }
     m_wide_ag:add_syllable { note = "w" .. i, text = T.text(1) }
   end
   m_wide_ag:finish()

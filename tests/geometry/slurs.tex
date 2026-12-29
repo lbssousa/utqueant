@@ -6,17 +6,17 @@
 \usepackage{fontspec}\setmainfont{EB Garamond}
 \ifdefined\musicfont\else\def\musicfont{Bravura}\fi
 \usepackage{utqueant}
-\edef\setup{\noexpand\utqueantsetup{music-font=\musicfont, melisma-slur=none}}\setup
+\edef\setup{\noexpand\utqsetup{music-font=\musicfont, melisma-slur=none}}\setup
 \pagestyle{empty}\parindent0pt
 \newcommand\separated{\syl{a-}{g' a' / bes' a' g' / a'} \syl{a}{g'} \syl{a}{c' d'} \scorebar{minima} \syl{a}{g' fis' / g' b'}}
 \newcommand\named{%
-  \utqueantnote[id=a, neume=p]{g'} \utqueantnote[id=b, neume=p]{a'}
-  \utqueantnote[id=c, neume=q]{bes'} \utqueantnote[id=d, neume=q]{a'} \utqueantnote[id=e, neume=q]{g'}
-  \utqueantnote[id=f, neume=r]{a'} \utqueantnote[id=g]{g'} \utqueantnote[id=h]{c'} \utqueantnote[id=i]{d'}
-  \utqueantbar{minima}
-  \utqueantnote[id=j, neume=s]{g'} \utqueantnote[id=k, neume=s]{fis'} \utqueantnote[id=l, neume=t]{g'} \utqueantnote[id=m, neume=t]{b'}
-  \utqueantsyllable[note=a, last=f]{a-} \utqueantsyllable[note=g]{a} \utqueantsyllable[note=h, last=i]{a}
-  \utqueantsyllable[note=j, last=m]{a}}
+  \utqnote[id=a, neume=p]{g'} \utqnote[id=b, neume=p]{a'}
+  \utqnote[id=c, neume=q]{bes'} \utqnote[id=d, neume=q]{a'} \utqnote[id=e, neume=q]{g'}
+  \utqnote[id=f, neume=r]{a'} \utqnote[id=g]{g'} \utqnote[id=h]{c'} \utqnote[id=i]{d'}
+  \utqbar{minima}
+  \utqnote[id=j, neume=s]{g'} \utqnote[id=k, neume=s]{fis'} \utqnote[id=l, neume=t]{g'} \utqnote[id=m, neume=t]{b'}
+  \utqsyllable[note=a, last=f]{a-} \utqsyllable[note=g]{a} \utqsyllable[note=h, last=i]{a}
+  \utqsyllable[note=j, last=m]{a}}
 \begin{document}
 % 1 to 3. the same music with separators, with names, and without slurs
 \begin{utqueant}\separated\end{utqueant}

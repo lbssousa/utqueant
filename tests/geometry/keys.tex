@@ -6,11 +6,11 @@
 \usepackage{fontspec}\setmainfont{EB Garamond}
 \ifdefined\musicfont\else\def\musicfont{Bravura}\fi
 \usepackage{utqueant}
-\edef\setup{\noexpand\utqueantsetup{music-font=\musicfont}}\setup
+\edef\setup{\noexpand\utqsetup{music-font=\musicfont}}\setup
 \pagestyle{empty}\parindent0pt
 % #1: clef, #2: key, #3: note, eight times in a narrow column
 \newcommand\narrow[3]{\begin{minipage}{36mm}\begin{utqueant}
-  \utqueantstaff[clef=#1, key=#2]
+  \utqstaff[clef=#1, key=#2]
   \syl{a}{#3} \syl{a}{#3} \syl{a}{#3} \syl{a}{#3} \syl{a}{#3} \syl{a}{#3} \syl{a}{#3} \syl{a}{#3}
 \end{utqueant}\end{minipage}\par}
 \begin{document}

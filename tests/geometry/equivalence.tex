@@ -2,78 +2,78 @@
 \usepackage{fontspec,xcolor}\setmainfont{EB Garamond}
 \usepackage[geometry]{utqueant}
 \begin{document}
-\utqueantscore{corpus/02-linked-elements.utq.tex}
-\utqueantscore{corpus/02-shorthand.utq.tex}
-\utqueantscore{corpus/02-linked-elements.utq.tex}
+\utqscore{corpus/02-linked-elements.utq.tex}
+\utqscore{corpus/02-shorthand.utq.tex}
+\utqscore{corpus/02-linked-elements.utq.tex}
 % the key of the staff, by both ways
-\begin{utqueant}\utqueantstaff[id=s, clef=bass, key=-3]\utqueantvoice[id=v, staff=s]\syl{a}{ees}\syl{a}{e}\end{utqueant}
+\begin{utqueant}\utqstaff[id=s, clef=bass, key=-3]\utqvoice[id=v, staff=s]\syl{a}{ees}\syl{a}{e}\end{utqueant}
 \begin{utqueant}\clef{bass}\key{-3}\syl{a}{ees}\syl{a}{e}\end{utqueant}
 % neumatic groups, by both ways, engraved and only read
 \newcommand\separated{\syl{a-}{g' a' / bes' a' / g'}\syl{a}{g' / a'}}
-\newcommand\named{\utqueantnote[id=a, neume=x]{g'}\utqueantnote[id=b, neume=x]{a'}%
-  \utqueantnote[id=c, neume=y]{bes'}\utqueantnote[id=d, neume=y]{a'}\utqueantnote[id=e, neume=z]{g'}%
-  \utqueantnote[id=f, neume=auto-1]{g'}\utqueantnote[id=g, neume=w]{a'}%
-  \utqueantsyllable[note=a, last=e]{a-}\utqueantsyllable[note=f, last=g]{a}}
+\newcommand\named{\utqnote[id=a, neume=x]{g'}\utqnote[id=b, neume=x]{a'}%
+  \utqnote[id=c, neume=y]{bes'}\utqnote[id=d, neume=y]{a'}\utqnote[id=e, neume=z]{g'}%
+  \utqnote[id=f, neume=auto-1]{g'}\utqnote[id=g, neume=w]{a'}%
+  \utqsyllable[note=a, last=e]{a-}\utqsyllable[note=f, last=g]{a}}
 \begin{utqueant}\separated\end{utqueant}
 \begin{utqueant}\named\end{utqueant}
 \begin{utqueant}[render=false]\separated\end{utqueant}
 \begin{utqueant}[render=false]\named\end{utqueant}
 % short and long names of the same notes
-\begin{utqueant}\key{-1}\syl{a}{es' as'/eses' ases' es''}\utqueantnote{as'}\end{utqueant}
-\begin{utqueant}\key{-1}\syl{a}{ees' aes'/eeses' aeses' ees''}\utqueantnote{aes'}\end{utqueant}
+\begin{utqueant}\key{-1}\syl{a}{es' as'/eses' ases' es''}\utqnote{as'}\end{utqueant}
+\begin{utqueant}\key{-1}\syl{a}{ees' aes'/eeses' aeses' ees''}\utqnote{aes'}\end{utqueant}
 % changes, by both ways
 \begin{utqueant}\syl{a}{g'}\clef{bass}\scorebar{maior}\key{2}\syl{a}{f}\clef{treble_8}\syl{a}{f}\end{utqueant}
 \begin{utqueant}
-  \utqueantvoice[id=v]
-  \utqueantnote[id=n1]{g'} \utqueantclef[id=c, voice=v]{bass}
-  \utqueantbar[id=b]{maior} \utqueantkey[id=k]{2} \utqueantnote[id=n2]{f}
-  \utqueantclef[id=d]{treble_8} \utqueantnote[id=n3]{f}
-  \utqueantsyllable[note=n1]{a} \utqueantsyllable[note=n2]{a} \utqueantsyllable[note=n3]{a}
+  \utqvoice[id=v]
+  \utqnote[id=n1]{g'} \utqclef[id=c, voice=v]{bass}
+  \utqbar[id=b]{maior} \utqkey[id=k]{2} \utqnote[id=n2]{f}
+  \utqclef[id=d]{treble_8} \utqnote[id=n3]{f}
+  \utqsyllable[note=n1]{a} \utqsyllable[note=n2]{a} \utqsyllable[note=n3]{a}
 \end{utqueant}
 % the signs, by both ways
 \begin{utqueant}\syl{V/. a}{g'}\scorebar[above=✠, below=℟]{minima}\syl{℟. a}{g'}\scorebar[above=A/. a]{maior}\end{utqueant}
 \begin{utqueant}
-  \utqueantnote[id=n1]{g'} \utqueantbar[id=b]{minima} \utqueantmark[bar=b, side=above]{✠} \utqueantmark[bar=b, side=below]{℟}
-  \utqueantnote[id=n2]{g'} \utqueantbar[id=c]{maior} \utqueantmark[bar=c, side=above]{A/. a}
-  \utqueantsyllable[note=n1]{V/. a} \utqueantsyllable[note=n2]{℟. a}
+  \utqnote[id=n1]{g'} \utqbar[id=b]{minima} \utqmark[bar=b, side=above]{✠} \utqmark[bar=b, side=below]{℟}
+  \utqnote[id=n2]{g'} \utqbar[id=c]{maior} \utqmark[bar=c, side=above]{A/. a}
+  \utqsyllable[note=n1]{V/. a} \utqsyllable[note=n2]{℟. a}
 \end{utqueant}
 % texts under bars
 \begin{utqueant}\syl{a}{g'}\syl{†}{minima}\syl{a}{g'}\syl{* ij.}{maior}\end{utqueant}
 \begin{utqueant}
-  \utqueantnote[id=n1]{g'} \utqueantbar[id=b]{minima} \utqueantsyllable[bar=b]{†}
-  \utqueantnote[id=n2]{g'} \utqueantbar[id=c]{maior} \utqueantsyllable[bar=c, stanza=1]{* ij.}
-  \utqueantsyllable[note=n1]{a} \utqueantsyllable[note=n2]{a}
+  \utqnote[id=n1]{g'} \utqbar[id=b]{minima} \utqsyllable[bar=b]{†}
+  \utqnote[id=n2]{g'} \utqbar[id=c]{maior} \utqsyllable[bar=c, stanza=1]{* ij.}
+  \utqsyllable[note=n1]{a} \utqsyllable[note=n2]{a}
 \end{utqueant}
 % on the lines of other stanzas, with a name for the bar in the shorthand
-\newcommand\two{\utqueantsyllable[note=n1]{a}\utqueantsyllable[note=n1,stanza=2]{a}}
-\begin{utqueant}\utqueantnote[id=n1]{g'}\syl[id=b]{†}{minima}\utqueantsyllable[bar=b, stanza=2]{*}\two\end{utqueant}
-\begin{utqueant}\utqueantnote[id=n1]{g'}\utqueantbar[id=b]{minima}\utqueantsyllable[bar=b]{†}\utqueantsyllable[bar=b, stanza=2]{*}\two\end{utqueant}
-% a sign written as a character and with \utqueantsign, on small and large staves
+\newcommand\two{\utqsyllable[note=n1]{a}\utqsyllable[note=n1,stanza=2]{a}}
+\begin{utqueant}\utqnote[id=n1]{g'}\syl[id=b]{†}{minima}\utqsyllable[bar=b, stanza=2]{*}\two\end{utqueant}
+\begin{utqueant}\utqnote[id=n1]{g'}\utqbar[id=b]{minima}\utqsyllable[bar=b]{†}\utqsyllable[bar=b, stanza=2]{*}\two\end{utqueant}
+% a sign written as a character and with \utqsign, on small and large staves
 \newcommand\forms[4]{\begin{utqueant}[staff-size=#1]\syl{strengths}{g'}\scorebar[above=#4, below=#4 ij.]{minima}\syl{#4}{g'}\syl{#2}{maior}\syl{strengths}{g'}\syl{#3}{minor}\syl{a}{g'}\syl{#3 ij.}{minor}\syl{#2 a}{minor}\syl{a}{g'}\syl{m #4}{minor}\syl{a}{g'}\scorebar[above={\large\textcolor{red}{#4}}]{maior}\end{utqueant}}
 \forms{30pt}{†}{*}{✠}
-\forms{30pt}{\utqueantsign{dagger}}{\utqueantsign{star}}{\utqueantsign{cross}}
+\forms{30pt}{\utqsign{dagger}}{\utqsign{star}}{\utqsign{cross}}
 \forms{14pt}{†}{*}{✠}
-\forms{14pt}{\utqueantsign{dagger}}{\utqueantsign{star}}{\utqueantsign{cross}}
+\forms{14pt}{\utqsign{dagger}}{\utqsign{star}}{\utqsign{cross}}
 % spaces around a sign alone
-\begin{utqueant}\syl{a}{g'}\syl{ \utqueantsign{star} }{ minima }\syl{a}{g'}\end{utqueant}
+\begin{utqueant}\syl{a}{g'}\syl{ \utqsign{star} }{ minima }\syl{a}{g'}\end{utqueant}
 \begin{utqueant}\syl{a}{g'}\syl{*}{minima}\syl{a}{g'}\end{utqueant}
 % line breaks, by both ways
 \begin{utqueant}\syl{a}{g'}\scorebreak\syl{a}{g'}\scorebar{maior}\scorebreak[justify=false]\syl{a}{g'}\end{utqueant}
 \begin{utqueant}
-  \utqueantvoice[id=v]
-  \utqueantnote[id=n1]{g'} \utqueantbreak[id=x, voice=v, justify=true] \utqueantnote[id=n2]{g'}
-  \utqueantbar[id=b]{maior} \utqueantbreak[justify=false] \utqueantnote[id=n3]{g'}
-  \utqueantsyllable[note=n1]{a} \utqueantsyllable[note=n2]{a} \utqueantsyllable[note=n3]{a}
+  \utqvoice[id=v]
+  \utqnote[id=n1]{g'} \utqbreak[id=x, voice=v, justify=true] \utqnote[id=n2]{g'}
+  \utqbar[id=b]{maior} \utqbreak[justify=false] \utqnote[id=n3]{g'}
+  \utqsyllable[note=n1]{a} \utqsyllable[note=n2]{a} \utqsyllable[note=n3]{a}
 \end{utqueant}
 % a final hyphen after a box, and a hyphen that is the whole text
 \begin{utqueant}\syl{\mbox{-}-}{g'}\syl{\mbox{*}-}{g'}\syl{\mbox{[}-}{g'}\syl{a-}{g'}\syl{a}{g'}\syl{-}{g'}\end{utqueant}
 % the quilisma, by both ways and with the long name of \syl, engraved and only read
 \newcommand\shortquilisma{\syl{a-}{g' a'w b'}\syl{a-}{a' bes'w / b'w fis'w/f'}\syl{a}{c'''w}}
-\newcommand\longquilisma{\utqueantsyl{a-}{g' a'w b'}\utqueantsyl{a-}{a' bes'w / b'w fis'w/f'}\utqueantsyl{a}{c'''w}}
-\newcommand\Q[2][]{\utqueantnote[shape=quilisma, #1]{#2}}
-\newcommand\linkedquilisma{\utqueantnote[id=a]{g'}\Q{a'}\utqueantnote[id=b]{b'}%
-  \utqueantnote[id=c, neume=x]{a'}\Q[neume=x]{bes'}\Q[neume=y]{b'}\Q[neume=y]{fis'}\utqueantnote[id=d, neume=z]{f'}\Q[id=e]{c'''}%
-  \utqueantsyllable[note=a, last=b]{a-}\utqueantsyllable[note=c, last=d]{a-}\utqueantsyllable[note=e]{a}}
+\newcommand\longquilisma{\utqsyl{a-}{g' a'w b'}\utqsyl{a-}{a' bes'w / b'w fis'w/f'}\utqsyl{a}{c'''w}}
+\newcommand\Q[2][]{\utqnote[shape=quilisma, #1]{#2}}
+\newcommand\linkedquilisma{\utqnote[id=a]{g'}\Q{a'}\utqnote[id=b]{b'}%
+  \utqnote[id=c, neume=x]{a'}\Q[neume=x]{bes'}\Q[neume=y]{b'}\Q[neume=y]{fis'}\utqnote[id=d, neume=z]{f'}\Q[id=e]{c'''}%
+  \utqsyllable[note=a, last=b]{a-}\utqsyllable[note=c, last=d]{a-}\utqsyllable[note=e]{a}}
 \newcommand\three[2]{\begin{utqueant}[#1]\key{#2}\shortquilisma\end{utqueant}
   \begin{utqueant}[#1]\key{#2}\longquilisma\end{utqueant}
   \begin{utqueant}[#1]\key{#2}\linkedquilisma\end{utqueant}}
@@ -82,23 +82,23 @@
 \three{}{2}
 \three{render=false}{-1}
 % the parts of a psalm tone, by both ways, engraved and only read
-\newcommand\shortparts{\psalmpart{intonation}\syl{a-}{f'}\syl{a}{g'}\psalmpart{tenor}\syl[role=recite]{aaaa}{a'}%
-  \psalmpart{mediant}\syl[function=accent]{a-}{bes' a'}\syl[function=additional]{a}{a'}\syl{*}{minor}%
-  \utqueantpsalmpart{final}\syl[function=preparatory]{a}{g'}\psalmpart{}\syl{a}{f'}}
-\newcommand\linkedparts{\utqueantnote[id=a, part=intonation]{f'}\utqueantnote[id=b, part=intonation]{g'}%
-  \utqueantnote[id=c, part=tenor, role=recite]{a'}\utqueantnote[id=d, part=mediant, function=accent]{bes'}%
-  \utqueantnote[id=e, part=mediant, function=accent]{a'}\utqueantnote[id=f, part=mediant, function=additional]{a'}%
-  \utqueantbar[id=g]{minor}\utqueantnote[id=h, part=final, function=preparatory]{g'}\utqueantnote[id=i]{f'}%
-  \utqueantsyllable[note=a]{a-}\utqueantsyllable[note=b]{a}\utqueantsyllable[note=c]{aaaa}\utqueantsyllable[note=d, last=e]{a-}%
-  \utqueantsyllable[note=f]{a}\utqueantsyllable[bar=g]{*}\utqueantsyllable[note=h]{a}\utqueantsyllable[note=i]{a}}
+\newcommand\shortparts{\psalmpart{intonatio}\syl{a-}{f'}\syl{a}{g'}\psalmpart{tenor}\syl[role=recite]{aaaa}{a'}%
+  \psalmpart{mediatio}\syl[function=accent]{a-}{bes' a'}\syl[function=additional]{a}{a'}\syl{*}{minor}%
+  \utqpsalmpart{terminatio}\syl[function=preparatory]{a}{g'}\psalmpart{}\syl{a}{f'}}
+\newcommand\linkedparts{\utqnote[id=a, part=intonatio]{f'}\utqnote[id=b, part=intonatio]{g'}%
+  \utqnote[id=c, part=tenor, role=recite]{a'}\utqnote[id=d, part=mediatio, function=accent]{bes'}%
+  \utqnote[id=e, part=mediatio, function=accent]{a'}\utqnote[id=f, part=mediatio, function=additional]{a'}%
+  \utqbar[id=g]{minor}\utqnote[id=h, part=terminatio, function=preparatory]{g'}\utqnote[id=i]{f'}%
+  \utqsyllable[note=a]{a-}\utqsyllable[note=b]{a}\utqsyllable[note=c]{aaaa}\utqsyllable[note=d, last=e]{a-}%
+  \utqsyllable[note=f]{a}\utqsyllable[bar=g]{*}\utqsyllable[note=h]{a}\utqsyllable[note=i]{a}}
 \begin{utqueant}\shortparts\end{utqueant}
 \begin{utqueant}\linkedparts\end{utqueant}
 \begin{utqueant}[render=false]\shortparts\end{utqueant}
 \begin{utqueant}[render=false]\linkedparts\end{utqueant}
 % a recitation over several lines, by both ways, with each sign, and one word on every line
-\newcommand\shortrecitation{\psalmpart{tenor}\syl[role=recite]{mmm mmmm mm mmmmm mmm-}{a}\psalmpart{final}\syl{a}{g'}\scorebar{finalis}}
-\newcommand\linkedrecitation{\utqueantnote[id=a, part=tenor, role=recite]{a}\utqueantnote[id=b, part=final]{g'}\utqueantbar[id=c]{finalis}%
-  \utqueantsyllable[note=a]{mmm mmmm mm mmmmm mmm-}\utqueantsyllable[note=b]{a}}
+\newcommand\shortrecitation{\psalmpart{tenor}\syl[role=recite]{mmm mmmm mm mmmmm mmm-}{a}\psalmpart{terminatio}\syl{a}{g'}\scorebar{finalis}}
+\newcommand\linkedrecitation{\utqnote[id=a, part=tenor, role=recite]{a}\utqnote[id=b, part=terminatio]{g'}\utqbar[id=c]{finalis}%
+  \utqsyllable[note=a]{mmm mmmm mm mmmmm mmm-}\utqsyllable[note=b]{a}}
 \newcommand\recitation[1]{\begin{minipage}{30mm}\begin{utqueant}[recite-note=#1]\shortrecitation\end{utqueant}
   \begin{utqueant}[recite-note=#1]\linkedrecitation\end{utqueant}\end{minipage}\par}
 \recitation{double-whole}
@@ -107,14 +107,14 @@
 \recitation{breve-wide-filled}
 % additional notes, accent signs, accented groups and part names, by both ways, engraved and only read
 \newcommand\shortpsalmsigns{\psalmpart{tenor}\syl[role=recite]{aaaa}{a'}%
-  \psalmpart{mediant}\syl[function=accent, accent-group=g]{a-}{bes'}\syl[function=additional, accent-group=g]{a}{a'}%
+  \psalmpart{mediatio}\syl[function=accent, accent-group=g]{a-}{bes'}\syl[function=additional, accent-group=g]{a}{a'}%
   \syl[function=accent]{a}{g'}\syl{*}{minor}}
-\newcommand\linkedpsalmsigns{\utqueantnote[id=a, part=tenor, role=recite]{a'}%
-  \utqueantnote[id=b, part=mediant, function=accent, accent-group=g]{bes'}%
-  \utqueantnote[id=c, part=mediant, function=additional, accent-group=g]{a'}%
-  \utqueantnote[id=d, part=mediant, function=accent]{g'}\utqueantbar[id=e]{minor}%
-  \utqueantsyllable[note=a]{aaaa}\utqueantsyllable[note=b]{a-}\utqueantsyllable[note=c]{a}%
-  \utqueantsyllable[note=d]{a}\utqueantsyllable[bar=e]{*}}
+\newcommand\linkedpsalmsigns{\utqnote[id=a, part=tenor, role=recite]{a'}%
+  \utqnote[id=b, part=mediatio, function=accent, accent-group=g]{bes'}%
+  \utqnote[id=c, part=mediatio, function=additional, accent-group=g]{a'}%
+  \utqnote[id=d, part=mediatio, function=accent]{g'}\utqbar[id=e]{minor}%
+  \utqsyllable[note=a]{aaaa}\utqsyllable[note=b]{a-}\utqsyllable[note=c]{a}%
+  \utqsyllable[note=d]{a}\utqsyllable[bar=e]{*}}
 \begin{utqueant}[additional-notes=parentheses, additional-size=small, accent-signs=true, part-names=true]\shortpsalmsigns\end{utqueant}
 \begin{utqueant}[additional-notes=parentheses, additional-size=small, accent-signs=true, part-names=true]\linkedpsalmsigns\end{utqueant}
 \begin{utqueant}[render=false]\shortpsalmsigns\end{utqueant}

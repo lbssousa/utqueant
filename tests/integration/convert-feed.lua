@@ -28,7 +28,7 @@ local function typeset(element)
       centre = run.centre
       for _, style in ipairs(styles) do if run[style[1]] then code("\\" .. style[2] .. "{") end end
       if run.boxed then code("\\hbox{") end
-      if run.sign then code("\\utqueantsign{" .. run.sign .. "}") end
+      if run.sign then code("\\utqsign{" .. run.sign .. "}") end
       for _, c in utf8.codes(run.sign and "" or run.text) do
         if c == before and ("-,<>"):find(utf8.char(c), 1, true) then code("\\hbox{}") end -- no ligature
         if c == 34 or c == 39 or c == 96 then -- " ' `

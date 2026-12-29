@@ -6,7 +6,7 @@
 \usepackage{fontspec,xcolor}\setmainfont{EB Garamond}
 \ifdefined\musicfont\else\def\musicfont{Bravura}\fi
 \usepackage{utqueant}
-\edef\setup{\noexpand\utqueantsetup{music-font=\musicfont}}\setup
+\edef\setup{\noexpand\utqsetup{music-font=\musicfont}}\setup
 \pagestyle{empty}\parindent0pt
 \newcommand\column[3]{\begin{minipage}{#1}\begin{utqueant}[#2]#3\end{utqueant}\end{minipage}\par}
 % #1: before, #2: the recited text, #3: after
@@ -30,11 +30,11 @@
 \narrow{mm mm}\narrow{mm~mm}\narrow{\mbox{mm mm}}\narrow{\marked{mm mm}}\newcommand\literal[1]{\directlua{local n = node.new("whatsit", "pdf_literal") n.mode, n.data = 1, "#1" node.write(n)}}
 \narrow{\literal{/Span BMC}mm mm\literal{EMC}}\narrow{$\hbox{mm}\ \hbox{mm}$}\narrow{{\textdir TRT mm mm}}\narrow{mm \hspace{1em}\kern3pt mm}
 % nor after a sign that opens the text: only the sign would fit beside the notes
-\column{31mm}{}{\psalmpart{intonation}\s\s\psalmpart{tenor}\syl[role=recite]{V/. mmmm m}{a'}\s}
+\column{31mm}{}{\psalmpart{intonatio}\s\s\psalmpart{tenor}\syl[role=recite]{V/. mmmm m}{a'}\s}
 % 3. the four signs, on one line and on two, with two stanzas and a bar after the text
-\newcommand\two{\utqueantnote[id=i]{g'}\utqueantnote[id=r,role=recite]{a'}\utqueantbar[id=b]{minor}\utqueantnote[id=z]{g'}%
-  \utqueantsyllable[note=i]{a}\utqueantsyllable[note=r]{mmmm mmm mmmmm mmm mmmm mmmmm mmmm}\utqueantsyllable[bar=b]{*}\utqueantsyllable[note=z]{a}%
-  \utqueantsyllable[stanza=2,note=i]{a}\utqueantsyllable[stanza=2,note=r]{mmm mmmm mm}\utqueantsyllable[stanza=2,note=z]{a}}
+\newcommand\two{\utqnote[id=i]{g'}\utqnote[id=r,role=recite]{a'}\utqbar[id=b]{minor}\utqnote[id=z]{g'}%
+  \utqsyllable[note=i]{a}\utqsyllable[note=r]{mmmm mmm mmmmm mmm mmmm mmmmm mmmm}\utqsyllable[bar=b]{*}\utqsyllable[note=z]{a}%
+  \utqsyllable[stanza=2,note=i]{a}\utqsyllable[stanza=2,note=r]{mmm mmmm mm}\utqsyllable[stanza=2,note=z]{a}}
 \newcommand\signs[1]{\column{260mm}{recite-note=#1}{\two}\column{70mm}{recite-note=#1}{\two}}
 \signs{double-whole}\signs{breve}\signs{breve-wide}\signs{breve-wide-filled}
 % 4. breve-wide and breve-wide-filled in a space, on a line, on ledger lines above and below,
@@ -55,8 +55,8 @@
 \newcommand\high[1]{\column{100mm}{recite-note=#1}{\syl[role=recite]{mmmm mmm}{e'''}\scorebar[above=mmmmmmm]{minor}\s}}
 \high{breve}\high{breve-wide}\high{breve-wide-filled}
 % 7. a phrasing slur from the middle of the figure
-\newcommand\phrasingwide[1]{\column{100mm}{recite-note=#1}{\utqueantnote[id=a,role=recite,neume=a]{g'}\utqueantnote[id=b,neume=b]{a'}\utqueantnote[id=c,neume=c]{g'}%
-  \utqueantsyllable[note=a,last=c]{a}\utqueantsyllable[stanza=2,note=a]{mmmm mmm}}}
+\newcommand\phrasingwide[1]{\column{100mm}{recite-note=#1}{\utqnote[id=a,role=recite,neume=a]{g'}\utqnote[id=b,neume=b]{a'}\utqnote[id=c,neume=c]{g'}%
+  \utqsyllable[note=a,last=c]{a}\utqsyllable[stanza=2,note=a]{mmmm mmm}}}
 \phrasingwide{breve-wide}\phrasingwide{breve-wide-filled}
 % 8. words with divisions: a ligature and a word that hyphenation can divide, a hyphen and \-.
 % With breve-wide, after a note that can stretch and before one with a narrow syllable
@@ -70,7 +70,7 @@
 % 10. a shorter stanza whose last word ends with a hyphen waits across empty intermediate
 % lines so that it stays on the line of the next note
 \column{45mm}{}{%
-  \utqueantnote[id=r,role=recite]{a'}\utqueantnote[id=z]{g'}%
-  \utqueantsyllable[stanza=1,note=r]{sepa rán-}\utqueantsyllable[stanza=1,note=z]{tes.}%
-  \utqueantsyllable[stanza=2,note=r]{mmmm mmm mmmm mmm mmmm mmm mmmm mmm mmmm mmm}\utqueantsyllable[stanza=2,note=z]{a}}
+  \utqnote[id=r,role=recite]{a'}\utqnote[id=z]{g'}%
+  \utqsyllable[stanza=1,note=r]{sepa rán-}\utqsyllable[stanza=1,note=z]{tes.}%
+  \utqsyllable[stanza=2,note=r]{mmmm mmm mmmm mmm mmmm mmm mmmm mmm mmmm mmm}\utqsyllable[stanza=2,note=z]{a}}
 \end{document}

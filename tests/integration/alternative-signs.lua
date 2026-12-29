@@ -31,7 +31,7 @@ local drawn = pdf:find("greextra", 1, true) ~= nil
 T.equal(drawn, variant == "gregorio" or variant == "tagged", "the font greextra is used")
 
 local probe = T.read(job .. ".log"):match("PROBE ([^\n]*)")
-T.equal(probe, "before ℣. and A/ after", "plain text around \\utqueantsign")
+T.equal(probe, "before ℣. and A/ after", "plain text around \\utqsign")
 
 -- the marked contents of each page: well nested, and a sign has none inside
 local outside = {}

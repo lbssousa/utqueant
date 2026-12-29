@@ -26,9 +26,9 @@
 \makeatletter
 \@for\music:=\fonts\do{\@for\length:=\widths\do{\@for\name:=\sources\do{%
   \begingroup\linewidth=\length
-  \edef\call{\noexpand\utqueantsetup{music-font=\music}}\call
-  \feed\name{respect}\utqueantscore{convert/\name.utq.tex}\utqueantscore{convert/\name.gabc}%
-  \edef\call{\noexpand\utqueantscore{convert/\name-auto.utq.tex}\noexpand\utqueantscore[breaks=auto]{convert/\name.gabc}}%
+  \edef\call{\noexpand\utqsetup{music-font=\music}}\call
+  \feed\name{respect}\utqscore{convert/\name.utq.tex}\utqscore{convert/\name.gabc}%
+  \edef\call{\noexpand\utqscore{convert/\name-auto.utq.tex}\noexpand\utqscore[breaks=auto]{convert/\name.gabc}}%
   \feed\name{auto}\hostile\call
   \endgroup}}}
 \end{document}

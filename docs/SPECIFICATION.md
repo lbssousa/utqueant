@@ -1,6 +1,6 @@
 # UtQueant: specification
 
-> **Status:** draft 24, 2026-12-29. Phases 0, 1 and 2a are implemented; [section 11](#11-what-works-today) lists what works.
+> **Status:** draft 25, 2026-12-29. Phases 0, 1 and 2a are implemented; [section 11](#11-what-works-today) lists what works.
 > **Purpose:** the rules every part of the project follows. If another document disagrees, this one prevails.
 
 It consolidates three design plans, called alfa, beta and gama.
@@ -19,7 +19,7 @@ It consolidates three design plans, called alfa, beta and gama.
 - **[D]** A command-line preprocessor turns music files into LaTeX code.
 - **[D]** A notation of our own is optional. It will only be considered after the editing tests (section 9.2) and, if it exists, goes through the preprocessor.
 - **[D]** Version 1.0 covers chant, SATB and organ accompaniment, in that order.
-- **[D]** Everything in the project is written in English: names, comments, messages and documentation.
+- **[D]** Everything in the project is written in English: names, comments, messages and documentation (except established Latin chant and psalmody terms decided in the specification, such as `minima`, `finalis`, and the psalmody names of A69).
 - **[D]** Two development environments are kept side by side: a Nix flake and a devcontainer.
 - **[3]** LuaLaTeX (LuaHBTeX) in PDF mode is the only engine. Others get a clear error.
 - **[3]** The code is GPL-3.0-or-later; the music fonts are under the OFL.
@@ -53,7 +53,7 @@ A `.gabc` file can also go straight to the package, which then makes the same La
 
 - **Format:** a readable UTF-8 fragment with the extension `.utq.tex` **[D]**, with no preamble and no Lua code. It compiles without the tool and without the source file.
 - **Content:** events, lyrics, bars, marks, editorial settings and a format version. No font measurements, coordinates or automatic breaks.
-- **Origin:** each event records file, line and column, so errors point to the `.gabc` or `.utq` file. **[D]** The key `origin=5:10` has the line and the column, and `\utqueantsource` the file, once for the whole score. A message gives both places: `kyrie.gabc:5:10, in kyrie.utq.tex:33`.
+- **Origin:** each event records file, line and column, so errors point to the `.gabc` or `.utq` file. **[D]** The key `origin=5:10` has the line and the column, and `\utqsource` the file, once for the whole score. A message gives both places: `kyrie.gabc:5:10, in kyrie.utq.tex:33`.
 - **Text:** always literal. No TeX command from a music file is ever executed.
 - **Reproducibility:** the same input, options and version give the same bytes, with no dates or absolute paths.
 - **Errors:** if a conversion fails, the last valid output is kept.
@@ -69,11 +69,11 @@ A `.gabc` file can also go straight to the package, which then makes the same La
 % options: breaks=respect
 % header name: Kyrie
 \begin{utqueant}
-  \utqueantsource[format=1, sha256=87d934c3...]{kyrie.gabc}
-  \utqueantstaff[id=s1, clef=treble, origin=3:2]
-  \utqueantvoice[id=v1, staff=s1, origin=3:2]
-  \utqueantnote[id=n1, origin=3:9]{g'}
-  \utqueantsyllable[note=n1, origin=3:6]{Ky-}
+  \utqsource[format=1, sha256=87d934c3...]{kyrie.gabc}
+  \utqstaff[id=s1, clef=treble, origin=3:2]
+  \utqvoice[id=v1, staff=s1, origin=3:2]
+  \utqnote[id=n1, origin=3:9]{g'}
+  \utqsyllable[note=n1, origin=3:6]{Ky-}
   ...
 \end{utqueant}
 ```
@@ -81,10 +81,10 @@ A `.gabc` file can also go straight to the package, which then makes the same La
 - The body, for its hash, is the whole file without the line of the hash itself, so any change is noticed.
 - Both hashes take every end of a line as LF. A program that changes only them, as Git can do, changes nothing. For a source with LF, the hash is that of the file itself.
 - The headers of the source are comments, one line each, as they are in the source. Those with TeX code that Gregorio gives to TeX are left out.
-- `\utqueantsource` has the format version, the SHA-256 of the source and its name. A package that does not know the format stops the score. **[D]** The number changes only when an older package would misread a file without an error. A new key, such as `shape=quilisma`, does not change it: an older package reports the key as an error and, if LaTeX goes on, engraves the note without it. The hash of the source is only here, and not also in a comment.
-- The name of the source is its path from the generated file, or only the file name if both have nothing in common but the root of the file system: an absolute path is never written. In `\utqueantsource`, a `\` comes before every character that could mean something to TeX.
+- `\utqsource` has the format version, the SHA-256 of the source and its name. A package that does not know the format stops the score. **[D]** The number changes only when an older package would misread a file without an error. A new key, such as `shape=quilisma`, does not change it: an older package reports the key as an error and, if LaTeX goes on, engraves the note without it. The hash of the source is only here, and not also in a comment.
+- The name of the source is its path from the generated file, or only the file name if both have nothing in common but the root of the file system: an absolute path is never written. In `\utqsource`, a `\` comes before every character that could mean something to TeX.
 - The package looks for the source from the place of the generated file, without shell escape. If it is there and has another SHA-256, there is a warning; if it is not there, there is no message.
-- After `\utqueantsource`, the rest of the environment is read with the category codes of plain LaTeX, whatever `babel` or the document has made active. A user who edits the file can use macros there, but not shorthands such as `"a`.
+- After `\utqsource`, the rest of the environment is read with the category codes of plain LaTeX, whatever `babel` or the document has made active. A user who edits the file can use macros there, but not shorthands such as `"a`.
 - Defaults are not written: `stanza=1`, `justify=true`, `key=0`, and `voice=`, because there is only one. Each element has a line of its own.
 
 **[D]** The preprocessor has two subcommands: `check` validates the input and writes nothing; `convert` writes the file. Both recognise the input type.
@@ -134,17 +134,17 @@ utqueant convert kyrie.gabc -o kyrie.utq.tex --report kyrie.json
 
 ```latex
 \begin{utqueant}
-  \utqueantstaff[id=st, clef=treble]
-  \utqueantvoice[id=v1, staff=st]
-  \utqueantnote[id=n1, voice=v1]{g'}
-  \utqueantbar[id=b1]{minima}
-  \utqueantsyllable[stanza=1, note=n1]{Est}
-  \utqueantsyllable[stanza=2, note=n1]{Et}
-  \utqueantsyllable[stanza=1, bar=b1]{†}
+  \utqstaff[id=st, clef=treble]
+  \utqvoice[id=v1, staff=st]
+  \utqnote[id=n1, voice=v1]{g'}
+  \utqbar[id=b1]{minima}
+  \utqsyllable[stanza=1, note=n1]{Est}
+  \utqsyllable[stanza=2, note=n1]{Et}
+  \utqsyllable[stanza=1, bar=b1]{†}
 \end{utqueant}
 ```
 
-**[D]** Commands have long names with a prefix and short names that exist only inside the environment. The preprocessor writes the long ones. The shorthands create the same linked elements, with automatic identifiers:
+**[D]** Commands have long names with the `\utq` prefix (A69) and short names that exist only inside the environment. The preprocessor writes the long ones. The shorthands create the same linked elements, with automatic identifiers:
 
 ```latex
 \begin{utqueant}
@@ -156,32 +156,32 @@ utqueant convert kyrie.gabc -o kyrie.utq.tex --report kyrie.json
 
 | Command | Keys | Short name |
 |---|---|---|
-| `\utqueantstaff[...]` | `id`, `clef`, `key`, `origin` | |
-| `\utqueantvoice[...]` | `id`, `staff`, `origin` | |
-| `\utqueantnote[...]{g'}` | `id`, `voice`, `role`, `part`, `function`, `accent-group`, `shape`, `neume`, `origin` | |
-| `\utqueantsyllable[...]{Glo-}` | `note`, `last`, `stanza`, `origin` | |
-| `\utqueantsyllable[...]{†}` | `bar`, `stanza`, `origin` | |
-| `\utqueantbar[...]{minima}` | `id`, `voice`, `span`, `origin` | |
-| `\utqueantmark[...]{℣}` | `id`, `bar`, `side`, `align`, `place`, `affinity`, `origin` | |
-| `\utqueantclef[...]{treble}` | `id`, `voice`, `origin` | `\clef` |
-| `\utqueantkey[...]{-1}` | `id`, `voice`, `origin` | `\key` |
-| `\utqueantbreak[...]` | `id`, `voice`, `justify`, `origin` | `\scorebreak` |
-| `\utqueantpsalmpart[...]{tenor}` | `voice` | `\psalmpart` |
-| `\utqueantsyl[...]{Glo-}{g' a'}` | `voice`, `role`, `function`, `accent-group` | `\syl` |
-| `\utqueantsyl[...]{†}{minima}` | `id`, `voice` | `\syl` |
-| `\utqueantscorebar[...]{minima}` | `id`, `voice`, `span`, `above`, `below`, `align`, `place`, `affinity` | `\scorebar` |
-| `\utqueantnewbar{name}{...}` | `from`, `to`, `strokes`, `style`, `base` | |
-| `\utqueantsource[...]{kyrie.gabc}` | `format`, `sha256` | |
-| `\utqueantscore[...]{file}` | the settings below; the file is LaTeX code or, with the extension `.gabc`, a GABC source (section 6) | |
-| `\utqueantsetup{...}` | the settings below | |
-| `\utqueantsign{versicle}` | none; one of the signs of section 3.4 | |
-| `\utqueantdefinetone{name}{body}` **[D]** | none; stores a reusable psalm tone globally (section 4.2) | |
-| `\utqueanttone[...]{name}` **[D]** | the settings of section 2.4; engraves a defined tone (section 4.2) | |
-| `\utqueantverse[...]{text}` **[D]** | `number`; one pointed verse inside `utqueantverses` (section 4.2) | `\psalmverse` |
-| `\utqueantaccent{text}` **[D]** | none; accented syllable inside `utqueantverses` | `\acc` |
-| `\utqueantprep{text}` **[D]** | none; preparatory syllable inside `utqueantverses` | `\prep` |
-| `\utqueantflex` **[D]** | none; flex sign (`†`) inside `utqueantverses` | `\flex` |
-| `\utqueantmediant` **[D]** | none; mediant sign (`*`) inside `utqueantverses` | `\mediant` |
+| `\utqstaff[...]` | `id`, `clef`, `key`, `origin` | |
+| `\utqvoice[...]` | `id`, `staff`, `origin` | |
+| `\utqnote[...]{g'}` | `id`, `voice`, `role`, `part`, `function`, `accent-group`, `shape`, `neume`, `origin` | |
+| `\utqsyllable[...]{Glo-}` | `note`, `last`, `stanza`, `origin` | |
+| `\utqsyllable[...]{†}` | `bar`, `stanza`, `origin` | |
+| `\utqbar[...]{minima}` | `id`, `voice`, `span`, `origin` | |
+| `\utqmark[...]{℣}` | `id`, `bar`, `side`, `align`, `place`, `affinity`, `origin` | |
+| `\utqclef[...]{treble}` | `id`, `voice`, `origin` | `\clef` |
+| `\utqkey[...]{-1}` | `id`, `voice`, `origin` | `\key` |
+| `\utqbreak[...]` | `id`, `voice`, `justify`, `origin` | `\scorebreak` |
+| `\utqpsalmpart[...]{tenor}` | `voice` | `\psalmpart` |
+| `\utqsyl[...]{Glo-}{g' a'}` | `voice`, `role`, `function`, `accent-group` | `\syl` |
+| `\utqsyl[...]{†}{minima}` | `id`, `voice` | `\syl` |
+| `\utqscorebar[...]{minima}` | `id`, `voice`, `span`, `above`, `below`, `align`, `place`, `affinity` | `\scorebar` |
+| `\utqnewbar{name}{...}` | `from`, `to`, `strokes`, `style`, `base` | |
+| `\utqsource[...]{kyrie.gabc}` | `format`, `sha256` | |
+| `\utqscore[...]{file}` | the settings below; the file is LaTeX code or, with the extension `.gabc`, a GABC source (section 6) | |
+| `\utqsetup{...}` | the settings below | |
+| `\utqsign{versicle}` | none; one of the signs of section 3.4 | |
+| `\utqdefinetonus{name}{body}` **[D]** | none; stores a reusable psalm tone globally (section 4.2) | |
+| `\utqtonus[...]{name}` **[D]** | the settings of section 2.4; engraves a defined tone (section 4.2) | |
+| `\utqverse[...]{text}` **[D]** | `number`; one pointed verse inside `utqverses` (section 4.2) | `\psalmverse` |
+| `\utqaccent{text}` **[D]** | none; accented syllable inside `utqverses` | `\acc` |
+| `\utqprep{text}` **[D]** | none; preparatory syllable inside `utqverses` | `\prep` |
+| `\utqflexa` **[D]** | none; flex sign (`†`) inside `utqverses` | `\flexa` |
+| `\utqmediatio` **[D]** | none; mediant sign (`*`) inside `utqverses` | `\mediatio` |
 
 Rules:
 
@@ -189,19 +189,19 @@ Rules:
 - **[D] `\clef`** applies to the staff of the last voice declared, or to a staff declared after that voice.
 - **[D] `\key`** follows the same rule and does the same as `key=`. Section 2.3 explains the value.
 - **[D] Changes:** after the first note of the voice, `\clef` and `\key` change the clef or the signature from that point on. Section 2.3 has the details.
-- **[D] Line breaks:** `\utqueantbreak` ends the line of music. `justify=false` leaves that line with its natural distances; the default is `true`. Section 2.3 has the details.
+- **[D] Line breaks:** `\utqbreak` ends the line of music. `justify=false` leaves that line with its natural distances; the default is `true`. Section 2.3 has the details.
 - **[D] Syllables arrive already divided.** A final hyphen, as in `Glo-`, says that the word continues, also after a box, as in `\mbox{*}-`; the engine draws the hyphens itself, after justification. A hyphen that is the whole text is text, and is printed.
 - **[D] Melismas:** the syllable points to its first note and `last=` gives the final one. `\syl` does this by itself.
-- **Texts under bars.** **[D]** `\syl{†}{minima}` creates the bar and its text in the first stanza; `\utqueantsyllable[bar=b1, stanza=2]{*}` attaches a text to a bar that exists, in any stanza. Section 3.4 has the rules for `†` and `*`.
-  - **[D]** The second argument of `\syl` is a bar if it is the name of a bar type, built in or created. `\utqueantnewbar` therefore refuses a name that can be read as notes, such as `fis` or, with the *quilisma*, `aw`.
+- **Texts under bars.** **[D]** `\syl{†}{minima}` creates the bar and its text in the first stanza; `\utqsyllable[bar=b1, stanza=2]{*}` attaches a text to a bar that exists, in any stanza. Section 3.4 has the rules for `†` and `*`.
+  - **[D]** The second argument of `\syl` is a bar if it is the name of a bar type, built in or created. `\utqnewbar` therefore refuses a name that can be read as notes, such as `fis` or, with the *quilisma*, `aw`.
   - **[D]** `\syl[id=b1]{†}{minima}` names the bar, so that other stanzas and marks can point to it. With notes, `id=` is an error.
   - **[D]** `bar=` together with `note=` or `last=` is an error, and so are `role=`, `function=` and `accent-group=` with a bar, two texts on the same bar in one stanza, and a stanza that the score does not have.
   - **[D]** Such a text has no vowel to centre: brackets and a final hyphen are printed as they are written.
-- **[D] Neumatic groups:** in `\syl`, a `/` between notes separates groups, as in GABC; in `\utqueantnote`, `neume=` names the group of the note. Section 2.3 has the details.
-- **[D] Quilisma:** in `\syl`, the letter `w` after a note, as in GABC (A56); in `\utqueantnote`, `shape=quilisma`. Section 2.3 has the details.
-- **[D] Parts of a psalm tone:** `\psalmpart` names the part of the notes that follow; in `\utqueantnote`, `part=` names that of the note. Section 2.3 has the details.
+- **[D] Neumatic groups:** in `\syl`, a `/` between notes separates groups, as in GABC; in `\utqnote`, `neume=` names the group of the note. Section 2.3 has the details.
+- **[D] Quilisma:** in `\syl`, the letter `w` after a note, as in GABC (A56); in `\utqnote`, `shape=quilisma`. Section 2.3 has the details.
+- **[D] Parts of a psalm tone:** `\psalmpart` names the part of the notes that follow; in `\utqnote`, `part=` names that of the note. Section 2.3 has the details.
 - **[D] Errors:** a repeated identifier, a missing reference or a link to the wrong kind of element stops the score and reports the line.
-- **[D] Converted scores:** `\utqueantsource` and `origin=` say where the elements come from (section 2.1). `origin=` is a line and a column, as in `5:10`; anything else is an error. Without `\utqueantsource` it has no effect. Neither is meant for scores written by hand.
+- **[D] Converted scores:** `\utqsource` and `origin=` say where the elements come from (section 2.1). `origin=` is a line and a column, as in `5:10`; anything else is an error. Without `\utqsource` it has no effect. Neither is meant for scores written by hand.
 - Handwritten lyrics accept the user's macros. Text from music files stays literal.
 
 ### 2.3 Notes
@@ -221,9 +221,9 @@ Rules:
 ```latex
 \syl{a}{g' a' / b' a' g'}
 
-\utqueantnote[id=n1, neume=x]{g'} \utqueantnote[id=n2, neume=x]{a'}
-\utqueantnote[id=n3, neume=y]{b'} \utqueantnote[id=n4, neume=y]{a'} \utqueantnote[id=n5, neume=y]{g'}
-\utqueantsyllable[note=n1, last=n5]{a}
+\utqnote[id=n1, neume=x]{g'} \utqnote[id=n2, neume=x]{a'}
+\utqnote[id=n3, neume=y]{b'} \utqnote[id=n4, neume=y]{a'} \utqnote[id=n5, neume=y]{g'}
+\utqsyllable[note=n1, last=n5]{a}
 ```
 
 - Consecutive notes of one voice with the same name form a group. In a syllable, neighbouring notes without a name also count as one group.
@@ -239,42 +239,42 @@ Rules:
 ```latex
 \syl{a}{g' a'w b'}
 
-\utqueantnote[id=n1]{g'} \utqueantnote[id=n2, shape=quilisma]{a'} \utqueantnote[id=n3]{b'}
-\utqueantsyllable[note=n1, last=n3]{a}
+\utqnote[id=n1]{g'} \utqnote[id=n2, shape=quilisma]{a'} \utqnote[id=n3]{b'}
+\utqsyllable[note=n1, last=n3]{a}
 ```
 
 - **[D]** `shape=` says how the note is drawn. `quilisma` is the only value; without the key the note has an ordinary head. Any other value is an error.
 - **[D]** It is an error on a reciting note, a rest or a chord, and in measured music, also with `render=false`. The same holds for the short form.
 - **[D]** The `w` comes directly after the whole note, with its accidental and octave, as in `bes'w`. It applies only to that note. A `w` alone, doubled, before the octave or inside a chord is an error.
-- **[D]** The `w` is only for `\syl` and its long name `\utqueantsyl`. In the argument of `\utqueantnote` it is an error.
+- **[D]** The `w` is only for `\syl` and its long name `\utqsyl`. In the argument of `\utqnote` it is an error.
 - **[D]** The zigzag has four strokes: down, up, down and up. It ends with the stroke that goes up. **[P]** It is 1.75 staff spaces wide and 0.84 high, and each stroke measures 0.34 along the staff. Its middle is at the height of the note.
 - In everything else it is a note like any other. Its ink takes the place of that of the head for the distances, the ends of the lines, the ledger lines, the accidental, the centring of the vowel, bars, marks, lyrics and slurs.
 - **[D]** The JSON report has `shape` with the value `quilisma`, in the model and in the engraved object. This object keeps the role `note`, but is a `polygon` with its corners in `points`, and not a `glyph`. Other notes have no such field.
 - The alternative text does not mention it.
 
-**Parts of a psalm tone.** **[D]** Two optional keys say what a note does in a psalm tone (A24, A62). These two forms give the same geometry:
+**Parts of a psalm tone.** **[D]** Two optional keys say what a note does in a psalm tone (A24, A62, A69). These two forms give the same geometry:
 
 ```latex
 \psalmpart{tenor} \syl[role=recite]{Dixit}{a'}
-\psalmpart{mediant} \syl[function=accent]{me-}{g'} \syl{o:}{a'} \syl{*}{minor}
+\psalmpart{mediatio} \syl[function=accent]{me-}{g'} \syl{o:}{a'} \syl{*}{minor}
 
-\utqueantnote[id=n1, part=tenor, role=recite]{a'}
-\utqueantnote[id=n2, part=mediant, function=accent]{g'} \utqueantnote[id=n3, part=mediant]{a'}
-\utqueantbar[id=b1]{minor}
-\utqueantsyllable[note=n1]{Dixit} \utqueantsyllable[note=n2]{me-} \utqueantsyllable[note=n3]{o:}
-\utqueantsyllable[bar=b1]{*}
+\utqnote[id=n1, part=tenor, role=recite]{a'}
+\utqnote[id=n2, part=mediatio, function=accent]{g'} \utqnote[id=n3, part=mediatio]{a'}
+\utqbar[id=b1]{minor}
+\utqsyllable[note=n1]{Dixit} \utqsyllable[note=n2]{me-} \utqsyllable[note=n3]{o:}
+\utqsyllable[bar=b1]{*}
 ```
 
-- **[D]** `part=` is `intonation`, `tenor`, `flex`, `mediant` or `final`. `function=` is `preparatory`, `accent` or `additional`. Any other value is an error, also with `render=false`.
+- **[D]** `part=` is `intonatio`, `tenor`, `flexa`, `mediatio` or `terminatio` (A69). `function=` is `preparatory`, `accent` or `additional`. Any other value is an error, also with `render=false`.
 - **[D]** Both are independent of `role=recite` and of each other. The order of the parts is not checked. Notes without `part` are engraved as if the keys did not exist.
 - **[D]** `\psalmpart` applies to the notes that follow in its voice, up to the next `\psalmpart`. **[D]** Before that voice is declared, it is for the voice declared next, as `\key` is. **[D]** In `\syl`, `function=` applies to all notes of the syllable.
 - **[D]** `part=` in a note prevails over `\psalmpart`. An empty `\psalmpart{}` ends the part: the notes that follow have none.
 - **[D]** A part goes on while the notes of the voice have the same value. Bars, changes and line breaks do not divide it.
-- **[D]** There is a warning if the last note of a `flex` or a `mediant` is not followed by a bar, also with `render=false`. **[D]** Any bar will do, and a change or a line break may come before it.
+- **[D]** There is a warning if the last note of a `flexa` or a `mediatio` is not followed by a bar, also with `render=false`. **[D]** Any bar will do, and a change or a line break may come before it.
 - The space between the parts and the line breaks around them are in section 5.
 - **Additional notes (epenthesis).** **[D]** A note with `function=additional` is drawn as an ordinary black notehead (never hollow, P5) in parentheses (`noteheadParenthesisLeft` and `noteheadParenthesisRight`) when the score has no lyrics, when the note has no syllable in any stanza, or when only some stanzas sing a syllable on it (P7), and as an ordinary note when every stanza sings a syllable on it (starting on it or covering it via `last=`). **[D]** A setting shows it in parentheses all the same (`additional-notes=auto` by default, or `parentheses`, A67). **[D]** `additional-size=small` draws the notehead and its parentheses at `0.75` scale when parenthesized (`normal` is the default, A67). **[D]** Parentheses are ink of the note for every horizontal and vertical distance (spacing, accidentals, ends of lines, bars, slurs, marks, lyrics and accent braces), separated from the head by `0.08` spaces (scaled when small); ledger lines stay centred on the notehead (A67).
 - **Accent signs and accented groups.** **[D]** Consecutive notes of one voice with the same `accent-group=` name form a group; reusing a name after another note or a bar, or in another voice, or on a rest is an error (clef/key changes and line breaks have no sound and do not divide a group, as with `neume=`). All notes of an `accent-group` must belong to the same `part`, and a group must have at least two notes (checked also with `render=false`, A67). **[D]** With `accent-signs=true` (`false` by default), a single `function=accent` note outside an `accent-group` gets an acute accent polygon centred above the staff; an `accent-group` gets a horizontal curly brace polygon spanning from the left ink edge of its first note to the right ink edge of its last note (parentheses included), with an acute accent centred over its middle tip, taking the place of individual accent signs of its notes. All accent signs and braces on a line share one height above the staff (at least `0.6` spaces above the staff and above overlapping notes, ledger lines, accidentals, slurs, bars and marks on bars, A67).
-- **Names of the parts.** **[D]** With `part-names=true` (`false` by default), each part's name (`Intonation`, `Tenor`, `Flex`, `Mediant`, `Final`) is placed above the staff at the first note of each consecutive run of that part (not repeated when a part continues across a line break), left-aligned with the first note's ink (head or left parenthesis) and clamped inside the margins. All part names on a line share one baseline above notes, slurs, marks on bars and accent signs/braces; if two would overlap horizontally, the second stacks above the first (A67).
+- **Names of the parts.** **[D]** With `part-names=true` (`false` by default), each part's name (`Intonatio`, `Tenor`, `Flexa`, `Mediatio`, `Terminatio`) is placed above the staff at the first note of each consecutive run of that part (not repeated when a part continues across a line break), left-aligned with the first note's ink (head or left parenthesis) and clamped inside the margins. All part names on a line share one baseline above notes, slurs, marks on bars and accent signs/braces; if two would overlap horizontally, the second stacks above the first (A67, A69).
 - The JSON report has `part`, `function` and `accent_group` in the notes that have them, in the model and in the engraved objects; engraved parenthesized notes add `parenthesized` and `scale` (when small), parentheses have `role="parenthesis"` with `note` and optional `scale`, accents have `role="accent"` (`op="polygon"`, `note`, optional `accent_group`), braces have `role="accent-brace"` (`op="polygon"`, `note`, `last`, `accent_group`), and part names have `role="part-name"` with `part` and `note`. None of these annotations change the automatic alternative text (section 2.5).
 
 **[D]** Key signatures:
@@ -291,9 +291,9 @@ Rules:
 ```latex
 \syl{a}{g'} \clef{bass} \scorebar{maior} \key{2} \syl{a}{fis}
 
-\utqueantnote[id=n1]{g'} \utqueantclef[id=c1]{bass}
-\utqueantbar[id=b1]{maior} \utqueantkey[id=k1]{2} \utqueantnote[id=n2]{fis}
-\utqueantsyllable[note=n1]{a} \utqueantsyllable[note=n2]{a}
+\utqnote[id=n1]{g'} \utqclef[id=c1]{bass}
+\utqbar[id=b1]{maior} \utqkey[id=k1]{2} \utqnote[id=n2]{fis}
+\utqsyllable[note=n1]{a} \utqsyllable[note=n2]{a}
 ```
 
 - A change is an element of a voice, like a bar, and stands where it is written. Without `voice=` it belongs to the last voice declared, as in A18, and it is valid for the staff of that voice.
@@ -310,8 +310,8 @@ Rules:
 ```latex
 \syl{a}{g'} \scorebar{maior} \scorebreak \syl{a}{a'}
 
-\utqueantnote[id=n1]{g'} \utqueantbar[id=b1]{maior} \utqueantbreak[id=z1] \utqueantnote[id=n2]{a'}
-\utqueantsyllable[note=n1]{a} \utqueantsyllable[note=n2]{a}
+\utqnote[id=n1]{g'} \utqbar[id=b1]{maior} \utqbreak[id=z1] \utqnote[id=n2]{a'}
+\utqsyllable[note=n1]{a} \utqsyllable[note=n2]{a}
 ```
 
 - A line break is an element of a voice, like a bar, and stands between two notes. It has no sound and divides no syllable, melisma or neumatic group. Without `voice=` it belongs to the last voice declared.
@@ -348,7 +348,7 @@ Validity of accidentals:
 | `melisma-slur` | place of the phrasing slur of a long melisma: `below`, `above`, `none`; see section 5.1 | `below` |
 | `melisma-groups` | how many groups make a melisma long: a whole number from 2 | `3` |
 | `bar-text-offset` | `strict`; `flexible` comes in phase 2b | `strict` |
-| `breaks` **[D]** | `respect`, `auto`: the line breaks of a GABC source that `\utqueantscore` reads directly; see section 6. It has no effect on other scores | `respect` |
+| `breaks` **[D]** | `respect`, `auto`: the line breaks of a GABC source that `\utqscore` reads directly; see section 6. It has no effect on other scores | `respect` |
 | `system-skip` | space between systems | `10pt plus 4pt minus 2pt` |
 | `justify-last` | `true`, `false` | `false` |
 | `geometry` | writes `.utqgeom.json`, next to the other output files, with the scores that ask for it | `false` |
@@ -356,13 +356,13 @@ Validity of accidentals:
 | `alt` | the alternative text of the score; empty for an automatic one. See section 2.5 | empty |
 | `alt-prefix` | how the automatic text begins | `Musical score` |
 | `artifact` | `true` leaves the score without alternative text | `false` |
-| `accent-style` **[D]** | font commands for accented syllables in `utqueantverses` (section 4.2) | `\bfseries` |
-| `preparatory-style` **[D]** | font commands for preparatory syllables in `utqueantverses` (section 4.2) | `\itshape` |
-| `verse-font` **[D]** | base text font for `utqueantverses`; empty inherits `lyric-font` (section 4.2) | empty |
-| `verse-skip` **[D]** | vertical skip between verses in `utqueantverses` (section 4.2) | `3pt plus 1pt minus 1pt` |
-| `verse-indent` **[D]** | hanging indentation of continuation lines in `utqueantverses` (section 4.2) | `1.5em` |
+| `accent-style` **[D]** | font commands for accented syllables in `utqverses` (section 4.2) | `\bfseries` |
+| `preparatory-style` **[D]** | font commands for preparatory syllables in `utqverses` (section 4.2) | `\itshape` |
+| `verse-font` **[D]** | base text font for `utqverses`; empty inherits `lyric-font` (section 4.2) | empty |
+| `verse-skip` **[D]** | vertical skip between verses in `utqverses` (section 4.2) | `3pt plus 1pt minus 1pt` |
+| `verse-indent` **[D]** | hanging indentation of continuation lines in `utqverses` (section 4.2) | `1.5em` |
 
-They can be given to the package, to `\utqueantsetup`, to `\utqueantscore` or to one environment. The most local one wins. `utqueantverses` also accepts its own keys (`tone`, `tone-options`, `start`, `numbers`) together with the verse settings above and `sign-font` (section 4.2).
+They can be given to the package, to `\utqsetup`, to `\utqscore` or to one environment. The most local one wins. `utqverses` also accepts its own keys (`tonus`, `tonus-options`, `start`, `numbers`) together with the verse settings above and `sign-font` (section 4.2).
 
 ### 2.5 Alternative text
 
@@ -374,7 +374,7 @@ They can be given to the package, to `\utqueantsetup`, to `\utqueantscore` or to
 
 **Settings**
 
-- **[D]** `alt` and `artifact` are the names that LaTeX uses in `\includegraphics`. A text with a comma or a bracket goes in braces. It is for one score: given to `\utqueantsetup`, it would be the same for all.
+- **[D]** `alt` and `artifact` are the names that LaTeX uses in `\includegraphics`. A text with a comma or a bracket goes in braces. It is for one score: given to `\utqsetup`, it would be the same for all.
 - **[D]** `artifact` says that the score is decoration, or that the text around it already describes it. It has no text, and a tagged document leaves it out of its structure. It wins over `alt`: a score with both has no text.
 
 **Automatic text**
@@ -382,7 +382,7 @@ They can be given to the package, to `\utqueantsetup`, to `\utqueantscore` or to
 - **[D]** Without `alt`, a score has an automatic text by default: a prefix and the lyrics, as in `Musical score: Gloria Patri`. **[D]** The syllables of each word are joined. Several stanzas are numbered, unless the lyrics begin with a number: `Musical score: 1. Tu es 2. Petrus`.
 - **[D]** `†` and `*` are left out, as a reader would say "dagger" and "asterisk". **[D]** So is a word that has only punctuation besides them: `* ij.` under a bar gives `ij.`, and `(*)` gives nothing. The text looks at the characters and not at how they are typeset, so the star of `\mbox{*}` is left out too. The notes and the marks above and below the staff (section 3.2) are not in the text either.
 - **[D]** The other texts of the lyrics under bars, such as `℣.` or *ij.*, are read at their place among the syllables: `a ℣. b`. If a word goes on over the bar, it stays whole and the text of the bar comes after it: `Al-`, *ij.*, `le-`, `lu` gives `Allelu ij.`.
-- **[D]** The liturgical signs of section 3.4 give the text that they have when copied, whatever font draws them: `V/.` gives `℣.`, `R/.` gives `℟.`, `✠` gives `✠` and `A/.` gives `A/.`, because Unicode has no such character. `\utqueantsign` and `[℣]` do the same. `†` and `*` are left out in all their forms, as above, and the word before one ends there. This includes the rare star that is no sign for the engraving, such as `\mbox{*}` under a bar inside a word: `Al-`, `\mbox{*}`, `lelu` gives `Al lelu`. In another stanza, a word that crosses the bar stays whole.
+- **[D]** The liturgical signs of section 3.4 give the text that they have when copied, whatever font draws them: `V/.` gives `℣.`, `R/.` gives `℟.`, `✠` gives `✠` and `A/.` gives `A/.`, because Unicode has no such character. `\utqsign` and `[℣]` do the same. `†` and `*` are left out in all their forms, as above, and the word before one ends there. This includes the rare star that is no sign for the engraving, such as `\mbox{*}` under a bar inside a word: `Al-`, `\mbox{*}`, `lelu` gives `Al lelu`. In another stanza, a word that crosses the bar stays whole.
 - **[D]** A score without lyrics has only `Musical score`, without a warning.
 - **[D]** `alt-prefix` changes the first words, as in `alt-prefix=Partitura`. They do not follow the language of the document. **[D]** An empty prefix, or one with only punctuation, gives the default one. A colon follows the prefix, unless it ends with punctuation of its own: `alt-prefix={Partition :}`.
 - **[D]** Only the punctuation of ASCII counts in these rules: `alt-prefix=Part…` gives `Part…: a`, and `«*»` leaves `«»`.
@@ -391,7 +391,7 @@ They can be given to the package, to `\utqueantsetup`, to `\utqueantscore` or to
 **[D]** **Commands in `alt` and `alt-prefix`** are reduced to plain characters, in the same way with and without `\DocumentMetadata`:
 
 - Accents, the text symbols of LaTeX (`\textdagger`, `\dag`, `\S`, `\textemdash`, `\guillemotleft`...), `\MakeUppercase` and `\MakeLowercase` give their characters. One case command inside another has no effect: `\MakeUppercase{caps \MakeLowercase{LOW}}` gives `CAPS LOW`.
-- **[D]** `\utqueantsign` gives the text of the sign, also `†` and `*`, because here the user asked for them.
+- **[D]** `\utqsign` gives the text of the sign, also `†` and `*`, because here the user asked for them.
 - The font commands, `\color` and `\textcolor` leave only their text. Footnotes and `\index` are dropped.
 - Any other command may leave its arguments in the text, vanish or be an error. Type the characters themselves when in doubt.
 - A score leaves the meaning of all these commands as it was, in the text and in other alternative texts. For this reason it does not use the command that LaTeX has for `\includegraphics`, `\pdf_purify:nN`, which changes `\MakeUppercase` for the rest of the document. **Limit:** after an image with `alt` in a tagged document, a `\MakeUppercase` inside a command of the user no longer changes the letters in the `alt` of a score. Written directly in the `alt`, it does.
@@ -433,7 +433,7 @@ Measured music uses `single`, `double` and `final`; `invisible` draws nothing. R
 - **[3]** The defaults follow Gregorio's fonts for five lines, rounded. They still have to be compared with modern editions.
 - **[D]** The *minima* follows the model edition instead: 0.8 to each side of the top line, on four lines too. It crosses the line, while the *minimis* is shorter and, in the default style, stays above it.
 - **[3]** `dominican(n)` bars are 1.5 spaces long. Odd ones, 2k−1, rise from line *k*; even ones, 2k, hang from line *k*+1. Lines are counted from the bottom. The limit, 2 × (lines − 1), applies to the source staff, and the line number is kept when going from four to five lines.
-- **[3]** `\utqueantnewbar` creates new types, which can inherit from another one with `base=`, Dominican bars included. `strokes` is a whole number and `style` is `solid` or `dotted`.
+- **[3]** `\utqnewbar` creates new types, which can inherit from another one with `base=`, Dominican bars included. `strokes` is a whole number and `style` is `solid` or `dotted`.
 - **[3]** A chant division does not count measures. It has no effect on accidentals, which in chant apply only to their own note (A22).
 - **[3]** `span` sets the reach: `voice`, `staff`, `group` or `mensurstrich` (only between staves).
 - **[D]** In organ accompaniment, the divisions appear only on the vocal staff by default. The two organ staves have single and double bars instead, drawn through both: a double bar for a *finalis*, and a single one for every other division, from the *maior* to the smallest.
@@ -521,7 +521,7 @@ All the rules of this section are **[D]** (A40 and A59). The distances are in st
 - **Measures** come from the music font: `thickBarlineThickness`, `thinBarlineThickness`, `thinThickBarlineSeparation` and `repeatBarlineDotSeparation`. The strokes are drawn; each dot is the glyph `repeatDot`.
 - **[D] One thick stroke in `repeat-both`**, shared by the two repeats. The bar is narrower, its centre is a stroke, and Bravura's own glyph `repeatRightLeft` has the width of this form.
 - **Dots** are in the middle of the two spaces next to the centre, so they never touch a line: at ±0.5 on five lines. On four lines the centre is itself a space, which stays empty, and they are at ±1.
-- The strokes go from −2 to +2 in both values of `bar-style`. `\utqueantnewbar` accepts `from`, `to` and `style` with a repeat bar as `base=`, and the new bar divides like its base. With `style=dotted`, the thick stroke looks solid, because its squares are higher than the space between them; the same happens with `final` as the base. The single bar that a `repeat-start` leaves before a line break has the same ends and style. The dots do not move. `strokes` is an error, because the strokes are what tells the three forms apart.
+- The strokes go from −2 to +2 in both values of `bar-style`. `\utqnewbar` accepts `from`, `to` and `style` with a repeat bar as `base=`, and the new bar divides like its base. With `style=dotted`, the thick stroke looks solid, because its squares are higher than the space between them; the same happens with `final` as the base. The single bar that a `repeat-start` leaves before a line break has the same ends and style. The dots do not move. `strokes` is an error, because the strokes are what tells the three forms apart.
 - `span` changes nothing yet. With several staves, the strokes may go through all of them, but each staff has its own dots.
 
 **Distances.** The dots are part of the ink of the bar.
@@ -577,7 +577,7 @@ At a line break:
 
 All the rules of this section are **[D]** (A41 and A59).
 
-| Sign | Written | Name in `\utqueantsign` | Drawing |
+| Sign | Written | Name in `\utqsign` | Drawing |
 |---|---|---|---|
 | Dagger | `†` | `dagger` | `Dagger` of `greextra` |
 | Star | `*` | `star` | `StarSix` of `greextra` |
@@ -592,7 +592,7 @@ All the rules of this section are **[D]** (A41 and A59).
 **Where `†` and `*` go.**
 
 - **[D]** They are elements of the lyrics: always below the staff, on the baseline of their stanza and centred on a bar. They can never be above the staff.
-- **[D]** Such a sign is attached to its bar as a syllable is to its note: `\syl{†}{minima}`, or `\utqueantsyllable[bar=b1, stanza=2]{*}` for a bar that exists. Section 2.2 has these forms.
+- **[D]** Such a sign is attached to its bar as a syllable is to its note: `\syl{†}{minima}`, or `\utqsyllable[bar=b1, stanza=2]{*}` for a bar that exists. Section 2.2 has these forms.
 - **[D]** With several stanzas, a sign may be written on the line of any of them, whatever the others have. A line without a sign leaves no room for one.
 - **[D]** A sign never stands inside a word: it ends the word before it.
   - **[D]** This holds for each stanza by itself. A word of another stanza may cross the same bar, with its hyphen as usual.
@@ -610,7 +610,7 @@ All the rules of this section are **[D]** (A41 and A59).
 - **[D]** `†`, `*` and `✠` anywhere, alone or next to other text, as in `* ij.` or `✠ pax`. `\mbox{*}` and `\mbox{✠}` stay in the text font.
 - `V/.`, `R/.` and `A/.` only at the start of the text. `℣` and `℟` anywhere.
 - The signs are looked for after TeX has carried out the commands of the text, so `\textcolor{red}{V/.} Dómine` works. A sign inside a box, such as `\mbox{†}`, stays as it is and is no sign for any rule of this section.
-- **[D]** `\utqueantsign` prints one sign, anywhere. Next to other text or outside a score, it has the size and the font of the text around it, and it also works in section titles and in running heads, also in capitals. In the bookmarks of `hyperref` it gives the text of the sign, such as `℣` or `A/`.
+- **[D]** `\utqsign` prints one sign, anywhere. Next to other text or outside a score, it has the size and the font of the text around it, and it also works in section titles and in running heads, also in capitals. In the bookmarks of `hyperref` it gives the text of the sign, such as `℣` or `A/`.
 
 **Size and place.**
 
@@ -618,10 +618,10 @@ All the rules of this section are **[D]** (A41 and A59).
 - **[D]** Above the staff, all marks are at one safe height, with the *minima* as its reference. Section 3.2 has the details.
 - **[D]** In the lyrics, and next to other text, a sign has the size of the text.
 - A sign that is the whole text is as wide as its ink, so its centre is exactly on the bar. Next to other text, and outside a score, it keeps the advance width of its font.
-- A dagger, star or cross written with `\utqueantsign` is the same as its character, in size, width and distances, alone or next to other text.
+- A dagger, star or cross written with `\utqsign` is the same as its character, in size, width and distances, alone or next to other text.
 - **[D]** At the start of a syllable, the versicle, response or antiphon sign, its full stop and the space after it stay before the note. The vowel, the whole syllable (`lyric-centering=syllable`) or the start of the text (`role=recite`) is aligned with the note as if there were no sign. Gregorio also leaves the sign out when it looks for the vowel. **[D]** The same holds for a `✠` that opens a syllable with other text.
 - The stroke is placed by the width of the letter: its middle is at 0.39 of the ink of V, 0.84 of R and 0.64 of A, and its size follows the height of the capitals. This gives Gregorio's places for Libertine, to within 0.05 em, and fits other fonts too. Italic and slanted fonts use the slanted strokes of `greextra`.
-- The full stop after such a sign is as far away as after the plain letter: the kerning of the text font is kept, in scores and after `\utqueantsign`.
+- The full stop after such a sign is as far away as after the plain letter: the kerning of the text font is kept, in scores and after `\utqsign`.
 - **[D]** The drawings of `greextra` take the colour of the text, both that of `\textcolor` and that of the option `Color` of `fontspec`.
 - **[D]** `[℣]` centres the sign itself on the note, and the brackets are not printed. **[D]** The written forms are not recognised after a bracket.
 - **[D]** Ordinary spaces around a sign that is the whole text are left out. `\hspace` and `\kern` stay, so that a mark can be moved: `above=\hspace{1em}✠` moves the cross by half of 1 em, because the text is centred.
@@ -636,7 +636,7 @@ All the rules of this section are **[D]** (A41 and A59).
 
 **Copied text** has `†`, `*`, `✠`, `℣` and `℟`. **[D]** The antiphon sign gives `A/`, which is how it is written, also in bookmarks.
 
-**JSON report:** a text with a sign has `sign_font`, with the value `greextra` or `text`. For `\utqueantsign{versicle}`, `{response}` and `{antiphon}` it is not given.
+**JSON report:** a text with a sign has `sign_font`, with the value `greextra` or `text`. For `\utqsign{versicle}`, `{response}` and `{antiphon}` it is not given.
 
 UtQueant reads the font directly. It does not load `gregoriosyms`, which defines short names such as `\Vbar` for the whole document and needs other packages; the document may load it or `gregoriotex` itself, before or after `utqueant`.
 
@@ -687,43 +687,43 @@ UtQueant reads the font directly. It does not load `gregoriosyms`, which defines
 
 ### 4.2 Psalm tones and pointed verses
 
-**[D]** All command names, key names, styles and default measures in this section are confirmed (A68; level 2 of the [psalmody design](proposals/psalmody.md)).
+**[D]** All command names, key names, styles and default measures in this section are confirmed (A68, revised to Latin names and the `\utq` prefix in A69; level 2 of the [psalmody design](proposals/psalmody.md)).
 
 **Defining and engraving a psalm tone.**
 
-- **[D]** `\utqueantdefinetone{name}{body}` stores `body` (ordinary `utqueant` commands, including blank lines) globally under `name`, without executing it until the tone is engraved. It works in the preamble and in the document body. Leading and trailing spaces in `name` are trimmed; an empty or whitespace-only `name`, or a `name` that already exists, is an error.
-- **[D]** `\utqueanttone[score-options]{name}` engraves the stored tone inside a `utqueant` environment with `[score-options]`. Every setting of section 2.4 works (`recite-note`, `accent-signs`, `additional-notes`, `additional-size`, `part-names`, `music-font`, `staff-size`, `alt`, `artifact`, `geometry`, `render=false`...). The same tone can be engraved several times in one document with different widths, fonts or settings. An empty or unknown `name` is an error.
+- **[D]** `\utqdefinetonus{name}{body}` stores `body` (ordinary `utqueant` commands, including blank lines) globally under `name`, without executing it until the tone is engraved. It works in the preamble and in the document body. Leading and trailing spaces in `name` are trimmed; an empty or whitespace-only `name`, or a `name` that already exists, is an error.
+- **[D]** `\utqtonus[score-options]{name}` engraves the stored tone inside a `utqueant` environment with `[score-options]`. Every setting of section 2.4 works (`recite-note`, `accent-signs`, `additional-notes`, `additional-size`, `part-names`, `music-font`, `staff-size`, `alt`, `artifact`, `geometry`, `render=false`...). The same tone can be engraved several times in one document with different widths, fonts or settings. An empty or unknown `name` is an error.
 - A tone defined without note lyrics automatically draws its `function=additional` notes in parentheses under `additional-notes=auto` (section 2.3). A tone may also include verse 1 lyrics if desired.
 
-**Pointed verses (`utqueantverses`).**
+**Pointed verses (`utqverses`).**
 
 ```latex
-\begin{utqueantverses}[tone=mode-1g, tone-options={accent-signs=true, additional-size=small}]
-  \psalmverse{Dixit Dóminus \acc{Dó}mino \acc{me}o: \mediant\ Sede a \prep{de}\acc{xtris} \acc{me}is.}
-  \psalmverse[number={}]{Glória Patri, et \acc{Fí}lio, \mediant\ et Spirí\prep{tu}i \acc{Sanc}to.}
-\end{utqueantverses}
+\begin{utqverses}[tonus=mode-1g, tonus-options={accent-signs=true, additional-size=small}]
+  \psalmverse{Dixit Dóminus \acc{Dó}mino \acc{me}o: \mediatio\ Sede a \prep{de}\acc{xtris} \acc{me}is.}
+  \psalmverse[number={}]{Glória Patri, et \acc{Fí}lio, \mediatio\ et Spirí\prep{tu}i \acc{Sanc}to.}
+\end{utqverses}
 ```
 
 - **[D]** Environment options (also accepting `accent-style`, `preparatory-style`, `verse-font`, `verse-skip`, `verse-indent` and `sign-font` from section 2.4):
 
   | Key | Effect | Default |
   |---|---|---|
-  | `tone` | optional name of a defined tone; when non-empty, engraves `\utqueanttone[<tone-options>]{<name>}` before the verses. An unknown name is an error | empty |
-  | `tone-options` | score settings forwarded to `\utqueanttone` when `tone=` is given | empty |
+  | `tonus` | optional name of a defined tone; when non-empty, engraves `\utqtonus[<tonus-options>]{<name>}` before the verses. An unknown name is an error | empty |
+  | `tonus-options` | score settings forwarded to `\utqtonus` when `tonus=` is given | empty |
   | `start` | starting verse number, a whole number from 1; anything else is an error | `1` |
   | `numbers` | `true` or `false`: whether verses are numbered automatically | `true` |
 
-- **[D]** Commands inside `utqueantverses` (short names exist only inside the environment and restore any prior meaning on exit; global LaTeX commands such as `\verse` and `\v` are never redefined; using the long commands outside `utqueantverses` is an error):
-  - `\utqueantverse[number=<text>]{<verse>}` (short: `\psalmverse`): typesets one verse as a real LaTeX paragraph with hanging indentation (`verse-indent`, evaluated in the active verse font, preserved also inside list environments such as `quote` and `itemize`), separated from neighbouring verses by `verse-skip`.
+- **[D]** Commands inside `utqverses` (short names exist only inside the environment and restore any prior meaning on exit; global LaTeX commands such as `\verse` and `\v` are never redefined; using the long commands outside `utqverses` is an error):
+  - `\utqverse[number=<text>]{<verse>}` (short: `\psalmverse`): typesets one verse as a real LaTeX paragraph with hanging indentation (`verse-indent`, evaluated in the active verse font, preserved also inside list environments such as `quote` and `itemize`), separated from neighbouring verses by `verse-skip`.
     - Without `number=`: when `numbers=true`, prints `<n>.` followed by a non-breaking space and increments the automatic counter; when `numbers=false`, prints no number.
     - With `number={}` (empty or whitespace-only): prints no number and does not increment the automatic counter (for *Gloria Patri* or unnumbered verses).
     - With non-empty `number=<label>`: trims outer spaces, prints `<label>` as given (without appending a full stop) followed by a non-breaking space, and does not alter the automatic counter.
-  - `\utqueantaccent{<text>}` (short: `\acc`): typesets `<text>` in a group with `accent-style` (default `\bfseries`).
-  - `\utqueantprep{<text>}` (short: `\prep`): typesets `<text>` in a group with `preparatory-style` (default `\itshape`).
-  - `\utqueantflex` (short: `\flex`): prints `\utqueantsign{dagger}` (`†`, respecting `sign-font` and copying as `†`).
-  - `\utqueantmediant` (short: `\mediant`): prints `\utqueantsign{star}` (`*`, respecting `sign-font` and copying as `*`).
-- **[D]** `verse-font` defaults to empty, in which case `utqueantverses` inherits the current `lyric-font` so the verses match the score's lyrics. Setting `verse-font` affects only the verses and not a tone engraved by `tone=`.
-- **[D]** Verses are ordinary LaTeX paragraphs: they break across lines and pages, work in `article`, `memoir`, `multicols`, `minipage`, list environments (`quote`, `itemize`, `enumerate`) and tagged documents (`\DocumentMetadata{tagging=on}`), where the tone score is a `Figure` with its alternative text and the verses stay real text paragraphs. Nesting `utqueantverses` inside `utqueant` or inside another `utqueantverses` is an error.
+  - `\utqaccent{<text>}` (short: `\acc`): typesets `<text>` in a group with `accent-style` (default `\bfseries`).
+  - `\utqprep{<text>}` (short: `\prep`): typesets `<text>` in a group with `preparatory-style` (default `\itshape`).
+  - `\utqflexa` (short: `\flexa`): prints `\utqsign{dagger}` (`†`, respecting `sign-font` and copying as `†`).
+  - `\utqmediatio` (short: `\mediatio`): prints `\utqsign{star}` (`*`, respecting `sign-font` and copying as `*`).
+- **[D]** `verse-font` defaults to empty, in which case `utqverses` inherits the current `lyric-font` so the verses match the score's lyrics. Setting `verse-font` affects only the verses and not a tone engraved by `tonus=`.
+- **[D]** Verses are ordinary LaTeX paragraphs: they break across lines and pages, work in `article`, `memoir`, `multicols`, `minipage`, list environments (`quote`, `itemize`, `enumerate`) and tagged documents (`\DocumentMetadata{tagging=on}`), where the tone score is a `Figure` with its alternative text and the verses stay real text paragraphs. Nesting `utqverses` inside `utqueant` or inside another `utqverses` is an error.
 
 ## 5. Spacing and breaking
 
@@ -771,16 +771,16 @@ UtQueant reads the font directly. It does not load `gregoriosyms`, which defines
 - **[3]** In chant the order of preference is *finalis* and *maior*, then *minor*, *minima* and *minimis*, then a syllable boundary. The inside of a melisma is the last resort.
 - **[D]** A line break after an invisible bar that holds a text of the lyrics costs the same as one between two words, 120, because such a bar is no division (A52). An invisible bar without a text keeps its cost, 0. A break of the user costs nothing here too.
   - **[D]** With a visible bar in the same row, that bar decides: the last bar if it is visible, or else the last visible one before it.
-- **[D]** In a psalm tone, lines break preferably after the mediant, then after the flex, and never between the notes of a cadence (flex, mediant or final) unless nothing else fits. **[P]** The costs:
+- **[D]** In a psalm tone, lines break preferably after the `mediatio`, then after the `flexa`, and never between the notes of a cadence (`flexa`, `mediatio` or `terminatio`) unless nothing else fits. **[P]** The costs:
 
   | Place | Cost |
   |---|---|
-  | After a mediant | 0, whatever bar follows, or none |
-  | After a flex | 40, in the same way |
+  | After a `mediatio` | 0, whatever bar follows, or none |
+  | After a `flexa` | 40, in the same way |
   | Between two other parts without a bar | The usual cost and 300 more: 420 between words, 500 between syllables |
   | Inside a cadence, also at a bar | The usual cost and 10 000 000 more. This is more than the worst line can cost, so a very loose line comes first |
 
-  - After a flex or a mediant that ends inside a word, without a bar, the third row applies.
+  - After a `flexa` or a `mediatio` that ends inside a word, without a bar, the third row applies.
   - **[D]** Inside an `accent-group`, a line break has the same extra cost as inside a cadence, even on notes without `part` (A67; the numeric value awaits check V5).
   - A break of the user costs nothing here either.
 - **Inside a recited text** (section 4.1). **[P]** A line break between two words of the text costs 200, and 10 000 000 more on a note of a cadence. A line that ends inside the text and has nothing to stretch has another cost, for the white left at its end: 100 for 10 staff spaces, as for a line stretched to twice its distances, and it grows with the square of the white.
@@ -863,7 +863,7 @@ UtQueant reads the font directly. It does not load `gregoriosyms`, which defines
 - **[D]** Each entry of the report has a stable code and a severity. An `error` means that the source is malformed and its reading is a guess; a `warning`, that the reading is certain but something in it is ignored or suspicious; an `info`, that nothing sung is lost, because the source only chooses between forms that modern notation does not tell apart, such as a *virga*, or helps the layout of square notation.
 - **[D]** `convert` shows all errors, writes nothing if there is one, and keeps the last valid output. Warnings never stop it (A50). A source without anything to engrave is an error too.
 
-**Direct inclusion.** `\utqueantscore{kyrie.gabc}` engraves the source in one run, without shell escape. The rules here are **[D]**:
+**Direct inclusion.** `\utqscore{kyrie.gabc}` engraves the source in one run, without shell escape. The rules here are **[D]**:
 
 - The extension of the file that is found chooses the form, in small or capital letters: `.gabc` is a GABC source and anything else is LaTeX code. LaTeX finds both as it finds any input file, and gives its usual error if there is none. TeX also looks for the name with `.tex` after it: `kyrie.gabc` can find `kyrie.gabc.tex`, which is LaTeX code. If both exist, the exact name wins in the folder given, but on the search path of TeX the one with `.tex` can win.
 - TeX takes consecutive spaces in a name as one, so a file whose name has two spaces together is not found.
@@ -924,7 +924,7 @@ One module gives the elements of section 2.2, for conversion and for direct incl
 **What the writer of LaTeX code escapes.** The texts are literal. `convert`:
 
 - escapes `\ { } $ & # ^ _ ~ %`, and writes `"`, `'` and `` ` `` as the commands of LaTeX for the plain characters, so that they stay as they are in the source. **[D]** `\kern0pt` separates the pairs that the font would join, such as `--`, `,,` and `<<`;
-- leaves all other characters as they are, because `\utqueantsource` gives them their usual meaning (section 2.1);
+- leaves all other characters as they are, because `\utqsource` gives them their usual meaning (section 2.1);
 - puts in an `\mbox` the characters marked as plain text, because UtQueant would read them as a sign, a centre or a hyphen;
 - adds the brackets of a centre and the final hyphen itself.
 - **[D]** **Limit:** the typography of the document still applies to the texts, as to any other: the French of `babel` puts a space before `;`, `:`, `!` and `?`.
@@ -985,7 +985,7 @@ On 2026-12-26, unless the decision has another date.
 | A5 | Text under a bar | Strictly centred, until the printed evaluation. The bar stays in the middle of its notes, which move apart if the text needs room. After a reciting note it stands after the recited text, midway to the next syllable |
 | A6 | Music fonts | Independent packages |
 | A7 | Divisions with organ | Only on the vocal staff, by default |
-| A8 | Command names | Short inside the environment, with long synonyms |
+| A8 | Command names | Short inside the environment, with long synonyms (prefix shortened from `\utqueant` to `\utq` in A69) |
 | A9 | Generated files | Extension `.utq.tex` |
 | A10 | Preprocessor subcommands | `check` and `convert` |
 | A11 | Command structure | Elements linked by identifiers; the environment receives LaTeX commands |
@@ -1018,8 +1018,8 @@ On 2026-12-26, unless the decision has another date.
 | A38 | Clef and key changes (2026-12-27) | The signs and places of section 5.2. 2.0 between the last note and a courtesy sign without a bar; the full distance of section 5 before a clef within a line |
 | A39 | Changes at small divisions (2026-12-27) | A new clef follows the *virgula*, including at a line break. Leave 1.5 spaces between a *minima* or *minimis* and the new signature |
 | A40 | Repeat bars (2026-12-27) | One thick stroke in `repeat-both`. At a line break, a `repeat-start` leaves a single bar at the end of the line before it, unless another visible bar, except a *virgula*, ends that line; the courtesy signs go around the bar that ends the line, small divisions included. 2.0 between the clef or signature and a bar that opens the line. Within a line, a new clef and signature both before a `repeat-start` or `repeat-both`, but around a bar of full height before a `repeat-start`; around a `repeat-end`, the order of A38. At least 0.5 between a note and the dots after it. Section 3.3 has the details |
-| A41 | Liturgical signs (2026-12-27) | `†`, `*` and similar signs preferably come from `greextra`, the font of the Gregorio project. The versicle, response and antiphon signs preferably follow its implementation: a letter of the text font with a stroke of `greextra`. They are written `V/.`, `R/.` and `A/.`, with the full stop, which is printed; `℣` and `℟` remain valid. `†` and `*` are elements of the lyrics, so they are always below the staff, on the baseline of their stanza, and never above it. Each is attached to its bar as a syllable is to its note, and not the bar to the sign: `\syl{†}{minima}` or `\utqueantsyllable[bar=b1, stanza=2]{*}`. This replaces an earlier version of the decision, in which they were marks that went below by default and above on request. They never stand inside a word, because they mark the end of the one before. They stand only under bars: in the syllable of a note they are an error. They are at least 0.9 spaces from the syllables; the notes move apart for them, and the bar stays in the middle of its notes. Directly after a reciting note, with or without a sign, the bar stands after the end of the recited text instead, midway to the next syllable, and at least 1.0 staff spaces from both. Without lyrics they go where the first line would be. Marks above the staff share one safe height, with the *minima* as its reference, so that they are all level; if something is in the way of one, all those of the line rise together. Next to other text `†`, `*` and `✠` come from `greextra` too, with the size of the text. A sign before a syllable stays before the note, also before a reciting note; `[℣]` centres the sign itself. The signs have the colour of the text. The names are `sign-font` and `\utqueantsign`; copied text and bookmarks have `A/`. Section 3.4 has the details |
-| A42 | Alternative text (2026-12-27) | Every score has an automatic one by default, with the lyrics but without `†` and `*`. `alt-prefix` changes its first words, which do not follow the language of the document. Without lyrics it is only `Musical score`, without a warning. The signs are read as they are copied, with `A/.` for the antiphon sign; other texts under bars are read at their place, after the word if it crosses the bar; `\utqueantsign` in `alt` gives its sign. Section 2.5 has the details |
+| A41 | Liturgical signs (2026-12-27) | `†`, `*` and similar signs preferably come from `greextra`, the font of the Gregorio project. The versicle, response and antiphon signs preferably follow its implementation: a letter of the text font with a stroke of `greextra`. They are written `V/.`, `R/.` and `A/.`, with the full stop, which is printed; `℣` and `℟` remain valid. `†` and `*` are elements of the lyrics, so they are always below the staff, on the baseline of their stanza, and never above it. Each is attached to its bar as a syllable is to its note, and not the bar to the sign: `\syl{†}{minima}` or `\utqueantsyllable[bar=b1, stanza=2]{*}`. This replaces an earlier version of the decision, in which they were marks that went below by default and above on request. They never stand inside a word, because they mark the end of the one before. They stand only under bars: in the syllable of a note they are an error. They are at least 0.9 spaces from the syllables; the notes move apart for them, and the bar stays in the middle of its notes. Directly after a reciting note, with or without a sign, the bar stands after the end of the recited text instead, midway to the next syllable, and at least 1.0 staff spaces from both. Without lyrics they go where the first line would be. Marks above the staff share one safe height, with the *minima* as its reference, so that they are all level; if something is in the way of one, all those of the line rise together. Next to other text `†`, `*` and `✠` come from `greextra` too, with the size of the text. A sign before a syllable stays before the note, also before a reciting note; `[℣]` centres the sign itself. The signs have the colour of the text. The names are `sign-font` and `\utqueantsign` (prefixed `\utq` since A69); copied text and bookmarks have `A/`. Section 3.4 has the details |
+| A42 | Alternative text (2026-12-27) | Every score has an automatic one by default, with the lyrics but without `†` and `*`. `alt-prefix` changes its first words, which do not follow the language of the document. Without lyrics it is only `Musical score`, without a warning. The signs are read as they are copied, with `A/.` for the antiphon sign; other texts under bars are read at their place, after the word if it crosses the bar; `\utqueantsign` (now `\utqsign`, A69) in `alt` gives its sign. Section 2.5 has the details |
 | A43 | Lines with only bars (2026-12-27) | No line has only bars, if the score has notes. If the bars that begin a score do not fit on one line with the first note, the score stops with the usual error about the width |
 | A44 | Four-line staves (2026-12-27) | Out of the criterion of phase 1. UtQueant engraves modern notation, on five lines; the square notation on four lines comes in phase 6, set by GregorioTeX. The computation of the bars for four lines stays, with its tests |
 | A45 | Clef and octave of a GABC source (2026-12-28) | A treble clef; the C clef gives `c''` and the F clef `f'`, without transposition |
@@ -1039,17 +1039,18 @@ On 2026-12-26, unless the decision has another date.
 | A59 | Settings, alternative text, bars and signs (2026-12-29) | The rules of sections 2.4, 2.5 and 3 are confirmed, those of repeat bars after a proof of the cases that no image had shown |
 | A60 | Lyrics, spacing, slurs and changes (2026-12-29) | The rules of sections 4 and 5 are confirmed, except three points: the minimum distances and the costs of line breaks, and the minimum around a bar, until they are calibrated (check V5); and slurs with organ accompaniment, until it is engraved |
 | A61 | GABC, phase 6 and verification (2026-12-29) | The rules of sections 6, 7 and 8 are confirmed. The limit for texts after a line break (section 6.1) may be seen again in phase 2b, with A57 |
-| A62 | Names for the parts of a psalm tone (2026-12-29) | The keys `part` and `function`, and the command `\psalmpart` |
+| A62 | Names for the parts of a psalm tone (2026-12-29) | The keys `part` and `function`, and the command `\psalmpart` (the values of `part=` were changed to Latin in A69) |
 | A63 | Space between the parts of a psalm tone (2026-12-29) | Preferred: 5.0 between the notes and 4.0 between the texts; both stretch with the line. The minimums and the costs of line breaks wait for check V5 |
 | A64 | Long recitations and the sign of the reciting note (2026-12-29) | The text breaks between words and the note is repeated. In vocal scores the sign is the round double whole note by default, the square one, or a square one as wide as the text (hollow or filled in black), without a maximum, whose ledger lines are as long as the figure needs. There is no whole note, which changes P4 of the [design](proposals/psalmody.md). The names `recite-note`, `double-whole`, `breve`, `breve-wide` and `breve-wide-filled` were confirmed in A65. The sign for organ scores is open |
 | A65 | Parts of a psalm tone and reciting notes (2026-12-29) | The rules of parts 1 and 2 of phase 2b in sections 2.3, 3.1, 4.1 and 5 are confirmed, including the names in A64, the body height of 0.7, the stroke thickness of 0.18 for `breve-wide` and the minimum white of 1.0 before the next ink (the vertical proportions of `breve-wide` and `breve-wide-filled` were updated in A66). The minimum distances between parts and the costs of line breaks, including breaks inside a recited text, still await check V5 |
 | A66 | Proportions of `breve-wide` and `breve-wide-filled` (2026-12-29) | Body height 0.56 staff spaces (−0.28 to +0.28), horizontal stroke thickness 0.12 for `breve-wide`, and vertical end bars with the full height of `breve` and width 0.13 (after `musixlit`, `musixdoc.pdf` p. 135; `build/review/b2/recite-musixlit-1.png` and `recite-musixlit-2.png`) |
-| A67 | Epenthesis, accent signs/braces and part names (2026-12-29) | The names (`additional-notes`, `additional-size`, `accent-signs`, `accent-group`, `part-names`), measures (`0.75` scale, `0.08` parenthesis gap, `0.6` accent and part-name gaps, `0.18` brace-to-accent gap, `\footnotesize\itshape` part names) and rules of part 3 of phase 2b in sections 2.3, 2.4 and 5 are confirmed (`build/review/b3/psalm-signs-1.png` and `psalm-signs-2.png`) |
-| A68 | Reusable psalm tones and pointed verses (2026-12-29) | The commands (`\utqueantdefinetone`, `\utqueanttone`, `utqueantverses`, `\utqueantverse`/`\psalmverse`, `\utqueantaccent`/`\acc`, `\utqueantprep`/`\prep`, `\utqueantflex`/`\flex`, `\utqueantmediant`/`\mediant`), options (`tone`, `tone-options`, `start`, `numbers`, `accent-style`, `preparatory-style`, `verse-font`, `verse-skip`, `verse-indent`), defaults and rules of part 4 of phase 2b in sections 2.2, 2.4 and 4.2 are confirmed (`build/review/b4/psalm-formula-1.png` and `psalm-formula-2.png`) |
+| A67 | Epenthesis, accent signs/braces and part names (2026-12-29) | The names (`additional-notes`, `additional-size`, `accent-signs`, `accent-group`, `part-names`), measures (`0.75` scale, `0.08` parenthesis gap, `0.6` accent and part-name gaps, `0.18` brace-to-accent gap, `\footnotesize\itshape` part names) and rules of part 3 of phase 2b in sections 2.3, 2.4 and 5 are confirmed (`build/review/b3/psalm-signs-1.png` and `psalm-signs-2.png`; part-name labels changed to Latin in A69) |
+| A68 | Reusable psalm tones and pointed verses (2026-12-29) | The commands (`\utqueantdefinetone`, `\utqueanttone`, `utqueantverses`, `\utqueantverse`/`\psalmverse`, `\utqueantaccent`/`\acc`, `\utqueantprep`/`\prep`, `\utqueantflex`/`\flex`, `\utqueantmediant`/`\mediant`), options (`tone`, `tone-options`, `start`, `numbers`, `accent-style`, `preparatory-style`, `verse-font`, `verse-skip`, `verse-indent`), defaults and rules of part 4 of phase 2b in sections 2.2, 2.4 and 4.2 are confirmed (`build/review/b4/psalm-formula-1.png` and `psalm-formula-2.png`; macro, environment and key names revised in A69) |
+| A69 | `\utq` prefix and Latin psalmody names (2026-12-29) | All public LaTeX macros use the `\utq` prefix instead of `\utqueant` (with no legacy aliases): `\utqsetup`, `\utqscore`, `\utqsource`, `\utqstaff`, `\utqvoice`, `\utqnote`, `\utqsyllable`, `\utqbar`, `\utqmark`, `\utqnewbar`, `\utqsign`, `\utqclef`, `\utqkey`, `\utqbreak`, `\utqpsalmpart`, `\utqsyl`, `\utqscorebar`, `\utqverse`, `\utqaccent`, `\utqprep`. The package (`utqueant`), score environment (`utqueant`), Lua modules (`lua/utqueant/`) and CLI (`utqueant`) keep their names; the verses environment is `utqverses`. Psalmody commands, keys, `part=` values and `part-names` labels use Latin liturgical terms (with no legacy aliases): `\utqdefinetonus`, `\utqtonus`, `\utqflexa`/`\flexa`, `\utqmediatio`/`\mediatio`; `tonus`, `tonus-options`; `part=` values `intonatio`, `tenor`, `flexa`, `mediatio`, `terminatio` with labels `Intonatio`, `Tenor`, `Flexa`, `Mediatio`, `Terminatio` |
 | S1 | Notes | `{g'4}`: the number is the duration |
-| S2 | Syllables | `\utqueantsyl` is the shorthand, `\utqueantsyllable` the linked element |
+| S2 | Syllables | `\utqsyl` is the shorthand, `\utqsyllable` the linked element (prefix updated in A69) |
 | S3 | Bar type | Mandatory argument: `{minima}` |
-| S4 | Staff, voice and rhythm | `\utqueantstaff`, `\utqueantvoice`, `voice=`, `mode=` |
+| S4 | Staff, voice and rhythm | `\utqstaff`, `\utqvoice`, `voice=`, `mode=` (prefix updated in A69) |
 | S5 | Reciting note | `role=recite` |
 | S6 | File names | `.utqgeom.json`; modules in `lua/utqueant/` |
 | E1 | Language | English for every string in the project |
@@ -1077,9 +1078,9 @@ Tablature, percussion, chord diagrams, part extraction, MIDI, MusicXML and MEI, 
 
 ## 11. What works today
 
-**Engraved:** one free-rhythm voice on one staff, with its clef and key signature and their changes, neumatic groups with their slurs, phrasing slurs over long melismas, the *quilisma*, all chant divisions, `single`, `double` and `final` bars, repeat bars, marks on bars, texts of the lyrics under bars, liturgical signs from the Gregorio fonts, several stanzas, vowel centring, hyphens, reciting notes with their four signs and with texts over several lines, the space between the parts of a psalm tone, additional notes in parentheses (normal or small), accent signs and curly braces over accented groups, optional names of the parts of a psalm tone, reusable psalm tones (`\utqueantdefinetone`, `\utqueanttone`) and pointed psalm verses (`utqueantverses`), justification, global line breaking and line breaks chosen by the user. Every score has an alternative text for screen readers (section 2.5).
+**Engraved:** one free-rhythm voice on one staff, with its clef and key signature and their changes, neumatic groups with their slurs, phrasing slurs over long melismas, the *quilisma*, all chant divisions, `single`, `double` and `final` bars, repeat bars, marks on bars, texts of the lyrics under bars, liturgical signs from the Gregorio fonts, several stanzas, vowel centring, hyphens, reciting notes with their four signs and with texts over several lines, the space between the parts of a psalm tone, additional notes in parentheses (normal or small), accent signs and curly braces over accented groups, optional names of the parts of a psalm tone, reusable psalm tones (`\utqdefinetonus`, `\utqtonus`) and pointed psalm verses (`utqverses`), justification, global line breaking and line breaks chosen by the user. Every score has an alternative text for screen readers (section 2.5).
 
-**GABC files:** converted with `utqueant check` and `utqueant convert` (section 2.1), or included directly with `\utqueantscore` (section 6). The result has the elements of section 6.1.
+**GABC files:** converted with `utqueant check` and `utqueant convert` (section 2.1), or included directly with `\utqscore` (section 6). The result has the elements of section 6.1.
 
 **Read and checked, but not engraved:** measured music, several staves, two voices per staff, chords and rests. Trying to engrave them is an error.
 

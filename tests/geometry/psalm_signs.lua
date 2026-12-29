@@ -212,7 +212,7 @@ do
   local lines = P.lines(sys)
   -- highest text line is the shared part-name baseline
   local top_line = lines[1]
-  T.equal(top_line.text, "IntonationTenorFlexMediantFinal", "all five part names share one baseline")
+  T.equal(top_line.text, "IntonatioTenorFlexaMediatioTerminatio", "all five part names share one baseline")
   local accents, braces = polygons_by_kind(sys)
   local max_poly = -math.huge
   for _, p in ipairs(accents) do max_poly = math.max(max_poly, p.y2) end
@@ -225,16 +225,20 @@ do
     T.check(gx1 >= sys.x1 - tolerance and gx2 <= sys.x2 + tolerance, "part name glyph inside margins")
   end
   T.check(min_pn_bottom >= max_poly + 0.3 * sys.space, "part names clear accents and braces")
-  -- verify 'Intonation' left-aligns with first note head, and 'Final' left-aligns with left parenthesis of final's first note
+  -- verify 'Intonatio' left-aligns with first note head, and 'Terminatio' left-aligns with left parenthesis of terminatio's first note
   local heads = P.symbols(sys, 0xE0A4)
   local lp = P.symbols(sys, 0xE0F5)
   local h1_x1 = P.ink(heads[1])
-  local final_lp_x1 = P.ink(lp[#lp])
+  local term_lp_x1 = P.ink(lp[#lp])
   local into_x1 = P.text_edges(top_line.glyphs[1])
-  -- 'F' of 'Final' is 5 characters from the end ("Final" = 5 chars)
-  local final_x1 = P.text_edges(top_line.glyphs[#top_line.glyphs - 4])
-  T.near(into_x1, h1_x1, tolerance, "Intonation left-aligned with first note ink")
-  T.near(final_x1, final_lp_x1, tolerance, "Final left-aligned with left parenthesis ink")
+  -- find the 'T' of 'Terminatio' (last capital 'T' in top_line)
+  local term_glyph
+  for i = #top_line.glyphs, 1, -1 do
+    if top_line.glyphs[i].codes[1] == string.byte("T") then term_glyph = top_line.glyphs[i]; break end
+  end
+  local term_x1 = P.text_edges(term_glyph)
+  T.near(into_x1, h1_x1, tolerance, "Intonatio left-aligned with first note ink")
+  T.near(term_x1, term_lp_x1, tolerance, "Terminatio left-aligned with left parenthesis ink")
 end
 
 -- 11. Part continuing across line break is not repeated; new part on line 2 gets its label
@@ -242,7 +246,7 @@ do
   local s1 = following("part break line 1")
   local s2 = following("part break line 2")
   T.equal(P.lines(s1)[1].text, "Tenor", "Tenor on line 1")
-  T.equal(P.lines(s2)[1].text, "Final", "only Final on line 2 (no repeated Tenor)")
+  T.equal(P.lines(s2)[1].text, "Terminatio", "only Terminatio on line 2 (no repeated Tenor)")
 end
 
 -- 12. Overlapping part names stack without colliding, and right-edge name is clamped inside margin
@@ -276,8 +280,8 @@ end
 
 -- 13. Part names clear the entire accent/brace layer (preparatory note before brace, and wide 4-note brace)
 for _, case in ipairs {
-  { "preparatory note before brace", "Final" },
-  { "wide 4-note accent-group", "Mediant" },
+  { "preparatory note before brace", "Terminatio" },
+  { "wide 4-note accent-group", "Mediatio" },
 } do
   local sys = following(case[1])
   local top_line = P.lines(sys)[1]

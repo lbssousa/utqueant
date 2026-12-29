@@ -265,7 +265,7 @@ local function put(head, first, box, others)
 end
 
 -- The dagger, star or cross that a node is, as a character or already as the box of
--- \utqueantsign, and the font of the text; or nil.
+-- \utqsign, and the font of the text; or nil.
 local function whole(n)
   if n.id == glyph_id then
     local sign = signs.whole(n.char)
@@ -379,7 +379,7 @@ local function place_signs(head)
       head = node.insert_after(head, box, full_stop_kern(found, text_font))
     end
   end
-  -- a dagger, a star or a cross next to other text; made: \utqueantsign drew it
+  -- a dagger, a star or a cross next to other text; made: \utqsign drew it
   local function draw(found, at, made)
     if made then
       captured.used, captured.signs[key(at)] = signs.font_name, found.text

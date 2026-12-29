@@ -10,7 +10,7 @@
 % short names of Gregorio that belong to the document
 \newcommand\Vbar{kept}\newcommand\GreDagger{kept}
 \usepackage[geometry]{utqueant}
-\edef\setup{\noexpand\utqueantsetup{music-font=\musicfont, staff-size=\staffsize}}\setup
+\edef\setup{\noexpand\utqsetup{music-font=\musicfont, staff-size=\staffsize}}\setup
 \pagestyle{empty}\parindent0pt
 \newcommand\s{\syl{a}{g'}}
 \newfontfamily\modern{lmroman10-regular.otf}[ItalicFont=lmroman10-italic.otf, BoldFont=lmroman10-bold.otf]
@@ -35,11 +35,11 @@
 \begin{utqueant}\s\syl[role=recite]{V/. Dixit}{a'}\s\end{utqueant}
 \begin{utqueant}[lyric-centering=syllable]\s\syl{R/. trans}{a'}\s\end{utqueant}
 % 7. marks with a sign and a text
-\begin{utqueant}\s\scorebar[above=V/. Ora, below={\utqueantsign{cross} ij.}]{maior}\s\s\scorebar[above=A/.]{minor}\s\end{utqueant}
+\begin{utqueant}\s\scorebar[above=V/. Ora, below={\utqsign{cross} ij.}]{maior}\s\s\scorebar[above=A/.]{minor}\s\end{utqueant}
 % 8. signs next to other text, and texts that do not change
 \begin{utqueant}
   \s\scorebar[above=A/B, below=a ✠ b]{maior}\s\scorebar[above=V/ x, below=(V/.)]{maior}\s\scorebar[above=TR/. x, below=n✠]{maior}\s\scorebar[above=x \mbox{*}, below=x \mbox{✠}]{maior}
-  \syl{V/}{g'}\syl{oR/}{g'}\syl{a*}{minor}\s\syl{* ij.}{maior}\s\syl{† f}{maior}\s\syl{a † b}{maior}\s\syl{\utqueantsign{star} ij.}{minor}\s\syl{m ✠}{minima}\syl{e✠}{g'}
+  \syl{V/}{g'}\syl{oR/}{g'}\syl{a*}{minor}\s\syl{* ij.}{maior}\s\syl{† f}{maior}\s\syl{a † b}{maior}\s\syl{\utqsign{star} ij.}{minor}\s\syl{m ✠}{minima}\syl{e✠}{g'}
 \end{utqueant}
 % 9. fonts and colours inside the text
 \begin{utqueant}
@@ -52,8 +52,8 @@
 \end{utqueant}
 % 11. a phrasing slur under the sign, and a place chosen by the user
 \begin{utqueant}[melisma-slur=above]
-  \utqueantnote[id=a, neume=p]{d''}\utqueantnote[neume=p]{e''}\utqueantnote[neume=q]{d''}\utqueantnote[neume=q]{e''}
-  \scorebar[above=✠]{minima}\utqueantnote[neume=r]{d''}\utqueantnote[id=z, neume=r]{e''}\utqueantsyllable[note=a, last=z]{a}
+  \utqnote[id=a, neume=p]{d''}\utqnote[neume=p]{e''}\utqnote[neume=q]{d''}\utqnote[neume=q]{e''}
+  \scorebar[above=✠]{minima}\utqnote[neume=r]{d''}\utqnote[id=z, neume=r]{e''}\utqsyllable[note=a, last=z]{a}
 \end{utqueant}
 \begin{utqueant}\s\scorebar[above=✠, place=pitch(5)]{maior}\s\scorebar[above=✠, place=bar-tip]{minor}\s\end{utqueant}
 % 13. the setting
@@ -70,8 +70,8 @@
 \ifcsname gregoriotex@symbols@loaded\endcsname\errmessage{gregoriosyms was loaded}\fi
 
 % outside a score
-{\modern Text: \utqueantsign{versicle}. \utqueantsign{response}. \utqueantsign{antiphon}. \utqueantsign{dagger} \utqueantsign{star} \utqueantsign{cross}\par}
-More: \utqueantsign{versicle}. \utqueantsign{response}. \utqueantsign{antiphon}. {\itshape\utqueantsign{versicle}. \utqueantsign{response}. \utqueantsign{antiphon}.}\par
+{\modern Text: \utqsign{versicle}. \utqsign{response}. \utqsign{antiphon}. \utqsign{dagger} \utqsign{star} \utqsign{cross}\par}
+More: \utqsign{versicle}. \utqsign{response}. \utqsign{antiphon}. {\itshape\utqsign{versicle}. \utqsign{response}. \utqsign{antiphon}.}\par
 V. R. A. {\itshape V. R. A.}\par
-Colour: {\red\utqueantsign{versicle}. \utqueantsign{dagger}}
+Colour: {\red\utqsign{versicle}. \utqsign{dagger}}
 \end{document}

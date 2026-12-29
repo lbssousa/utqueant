@@ -116,7 +116,7 @@ end
 
 local stroke_styles = { solid = true, dotted = true }
 
--- \utqueantnewbar: overrides is { from, to, strokes, style }, as numbers or as
+-- \utqnewbar: overrides is { from, to, strokes, style }, as numbers or as
 -- the text the user wrote
 function M.new(name, overrides, base)
   if M.exists(name) then return nil, ("the bar type '%s' already exists"):format(name) end

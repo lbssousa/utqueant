@@ -204,7 +204,7 @@ do
   check_stroke("mark A/.", system, find(system, "A/")[1], "A", false, false)
   if not hidden then check_stop("mark V/.", system, find(system, "℣")[1]) end
   check_stop("mark A/.", system, find(system, "A/")[1])
-  T.equal(find(system, "✠")[1].name == "Cross", not hidden, "\\utqueantsign inside a mark")
+  T.equal(find(system, "✠")[1].name == "Cross", not hidden, "\\utqsign inside a mark")
   for _, g in ipairs(system.text) do
     if g.name ~= "VBar" and g.name ~= "ABar" then T.near(g.size, 10, tolerance, "marks with a text: size") end
   end
@@ -329,14 +329,14 @@ do
       for _, g in ipairs(system.text) do
         if g.colour == "1 0 0" and math.abs(g.y - line.chars[1].glyph.y) < 0.01 then red[#red + 1] = g end
       end
-      T.equal(#red, hidden and 3 or 4, "\\utqueantsign in a coloured font: letter, stroke, full stop and dagger")
+      T.equal(#red, hidden and 3 or 4, "\\utqsign in a coloured font: letter, stroke, full stop and dagger")
     end
     if line.text:find("^[TM]") then
       for _, char in ipairs(line.chars) do
         local g = char.glyph
         local letter = ({ ["℣"] = "V", ["℟"] = "R", ["A/"] = "A" })[text_of(g)]
         if letter and g.sign and char.index == 1 then
-          local label = "\\utqueantsign, " .. letter .. " in " .. g.font
+          local label = "\\utqsign, " .. letter .. " in " .. g.font
           check_stroke(label, system, g, letter, g.font:find("Italic") ~= nil, letter ~= "A" and g.font:find("EB") ~= nil)
           if g.font:find("EB") then check_stop(label, system, g) end
         end
@@ -344,13 +344,13 @@ do
     end
   end
   all = table.concat(all, "|")
-  T.check(all:find("Text:℣.℟.A/.†*", 1, true), "\\utqueantsign outside a score: " .. all)
+  T.check(all:find("Text:℣.℟.A/.†*", 1, true), "\\utqsign outside a score: " .. all)
   if not hidden then
     for text, name in pairs(names) do
       local found = find(system, text)
       local g = found[#found]
-      T.equal(g.name, name, "\\utqueantsign: glyph of " .. text)
-      T.near(g.size, 10, tolerance, "\\utqueantsign: size of " .. text)
+      T.equal(g.name, name, "\\utqsign: glyph of " .. text)
+      T.near(g.size, 10, tolerance, "\\utqsign: size of " .. text)
     end
   end
 end

@@ -85,7 +85,7 @@ T.check(normalize(report.scores[14]) == normalize(report.scores[15]), "short and
 T.check(normalize(report.scores[16]) == normalize(report.scores[17]), "\\syl with a bar type and a syllable with bar= agree")
 T.check(normalize(report.scores[18]) == normalize(report.scores[19]), "id= in \\syl names the bar")
 for _, i in ipairs { 20, 22, 24 } do
-  T.check(normalize(report.scores[i]) == normalize(report.scores[i + 1]), "\\utqueantsign is the same as the character, score " .. i)
+  T.check(normalize(report.scores[i]) == normalize(report.scores[i + 1]), "\\utqsign is the same as the character, score " .. i)
 end
 T.check(normalize(report.scores[26]) == normalize(report.scores[27]), "short and long names of the line breaks agree")
 T.equal(#report.scores[26].systems, 3, "lines of the score with two line breaks")
@@ -105,10 +105,10 @@ for _, object in ipairs(report.scores[17].systems[1].objects) do
   if object.bar then under[#under + 1] = ("%s %s %s %s"):format(object.role, object.text, tostring(object.note), object.stanza) end
 end
 T.equal(table.concat(under, ", "), "syllable † nil 1, syllable *ij. nil 1", "texts under bars among the objects")
--- the quilisma: \syl, \utqueantsyl and the linked elements, in four settings
+-- the quilisma: \syl, \utqsyl and the linked elements, in four settings
 for i = 29, 38, 3 do
   local short = normalize(report.scores[i])
-  T.check(short == normalize(report.scores[i + 1]), "\\syl and \\utqueantsyl agree on the quilisma, score " .. i)
+  T.check(short == normalize(report.scores[i + 1]), "\\syl and \\utqsyl agree on the quilisma, score " .. i)
   T.check(short == normalize(report.scores[i + 2]), "the letter w and shape=quilisma agree, score " .. i)
   local shapes, drawn = {}, 0
   for j, note in ipairs(report.scores[i].model.voices[1].events) do shapes[j] = note.shape and "q" or "-" end
@@ -122,7 +122,7 @@ for i = 29, 38, 3 do
 end
 -- the parts of a psalm tone, in the model and in the engraved notes
 do
-  local wanted = "intonation -, intonation -, tenor -, mediant accent, mediant accent, mediant additional, final preparatory, - -"
+  local wanted = "intonatio -, intonatio -, tenor -, mediatio accent, mediatio accent, mediatio additional, terminatio preparatory, - -"
   local function listed(objects, field)
     local out = {}
     for _, object in ipairs(objects) do

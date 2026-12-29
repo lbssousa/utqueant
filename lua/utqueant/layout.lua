@@ -74,10 +74,10 @@ M.defaults = {
   -- A loose line is better than a group cut in two; only a line with next to
   -- nothing in it is worse.
   break_word = 120, break_syllable = 200, break_group = 600, break_neume = 2000,
-  -- In a psalm tone: after a mediant and after a flex, whatever bar they have; and what
+  -- In a psalm tone: after a mediatio and after a flexa, whatever bar they have; and what
   -- a break costs more between two other parts without a bar, and inside a cadence. The
   -- last one is above any badness, so such a break is only there when nothing else fits.
-  break_mediant = 0, break_flex = 40, break_part = 300, break_cadence = 1e7,
+  break_mediatio = 0, break_flexa = 40, break_part = 300, break_cadence = 1e7,
   -- Between two words of a recited text, where the note is repeated on the next line. If
   -- the line up to there has nothing to stretch, the white at its end counts instead: so
   -- much of it is as bad as a line stretched to twice its natural distances.
@@ -618,7 +618,7 @@ local function break_penalty(columns, k, usual, d)
   if not part then return same_accent and usual + d.break_cadence or usual end
   if part == following then return (model.cadences[part] or same_accent) and usual + d.break_cadence or usual end
   if not direct or link == links.part or link == links.word then -- not inside a word
-    if part == "mediant" then return d.break_mediant elseif part == "flex" then return d.break_flex end
+    if part == "mediatio" then return d.break_mediatio elseif part == "flexa" then return d.break_flexa end
   end
   return direct and following and usual + d.break_part or usual
 end

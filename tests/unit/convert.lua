@@ -28,28 +28,28 @@ do
 %% options: breaks=respect
 %% header name: Glória
 \begin{utqueant}
-  \utqueantsource[format=1, sha256=%s]{t.gabc}
-  \utqueantstaff[id=s1, clef=treble, key=-1, origin=3:2]
-  \utqueantvoice[id=v1, staff=s1, origin=3:2]
-  \utqueantnote[id=n1, neume=g1, origin=3:11]{g'}
-  \utqueantnote[id=n2, neume=g1, origin=3:12]{a'}
-  \utqueantnote[id=n3, neume=g2, origin=3:16]{bes'}
-  \utqueantsyllable[note=n1, last=n3, origin=3:7]{Gló-}
-  \utqueantnote[id=n4, origin=3:21]{bes'}
-  \utqueantsyllable[note=n4, origin=3:18]{ri-}
-  \utqueantnote[id=n5, origin=3:27]{a'}
-  \utqueantsyllable[note=n5, origin=3:24]{a.}
-  \utqueantbar[id=b1, origin=3:32]{maior}
-  \utqueantsyllable[bar=b1, origin=3:30]{*}
-  \utqueantbreak[id=z1, origin=3:33]
-  \utqueantnote[id=n6, neume=g3, origin=3:37]{g'}
-  \utqueantnote[id=n7, origin=4:10]{a'}
-  \utqueantsyllable[note=n7, origin=4:1]{\textit{A}}
-  \utqueantbreak[id=z2, justify=false, origin=4:14]
-  \utqueantkey[id=k1, origin=4:18]{0}
-  \utqueantbar[id=b2, origin=4:24]{minima}
-  \utqueantnote[id=n8, origin=4:25]{g'}
-  \utqueantsyllable[note=n8, origin=4:22]{B}
+  \utqsource[format=1, sha256=%s]{t.gabc}
+  \utqstaff[id=s1, clef=treble, key=-1, origin=3:2]
+  \utqvoice[id=v1, staff=s1, origin=3:2]
+  \utqnote[id=n1, neume=g1, origin=3:11]{g'}
+  \utqnote[id=n2, neume=g1, origin=3:12]{a'}
+  \utqnote[id=n3, neume=g2, origin=3:16]{bes'}
+  \utqsyllable[note=n1, last=n3, origin=3:7]{Gló-}
+  \utqnote[id=n4, origin=3:21]{bes'}
+  \utqsyllable[note=n4, origin=3:18]{ri-}
+  \utqnote[id=n5, origin=3:27]{a'}
+  \utqsyllable[note=n5, origin=3:24]{a.}
+  \utqbar[id=b1, origin=3:32]{maior}
+  \utqsyllable[bar=b1, origin=3:30]{*}
+  \utqbreak[id=z1, origin=3:33]
+  \utqnote[id=n6, neume=g3, origin=3:37]{g'}
+  \utqnote[id=n7, origin=4:10]{a'}
+  \utqsyllable[note=n7, origin=4:1]{\textit{A}}
+  \utqbreak[id=z2, justify=false, origin=4:14]
+  \utqkey[id=k1, origin=4:18]{0}
+  \utqbar[id=b2, origin=4:24]{minima}
+  \utqnote[id=n8, origin=4:25]{g'}
+  \utqsyllable[note=n8, origin=4:22]{B}
 \end{utqueant}
 ]]
   local code = write(source)
@@ -57,10 +57,10 @@ do
   T.equal(code, expected:format(convert.version, hash, sha256(source)), "a whole file")
   T.equal(hash, sha256((code:gsub("%% body%-sha256: %x+\n", ""))), "the hash of the body")
   T.equal(write(source), code, "the same bytes")
-  T.check(write("%%\n(c4) a(g/hwi)"):find("\n  \\utqueantnote[id=n2, shape=quilisma, neume=g2, origin=2:10]{a'}\n", 1, true), "a quilisma")
+  T.check(write("%%\n(c4) a(g/hwi)"):find("\n  \\utqnote[id=n2, shape=quilisma, neume=g2, origin=2:10]{a'}\n", 1, true), "a quilisma")
   local with = write(source, { language = "french", breaks = "auto" })
   T.check(with:find("\n% options: breaks=auto, language=french\n", 1, true) and with:find("\n\\begin{utqueant}[lyric-language=french]\n", 1, true)
-    and not with:find("utqueantbreak"), "options")
+    and not with:find("utqbreak"), "options")
   -- edited or not
   T.equal(convert.examine(code), "written", "a file of the preprocessor")
   T.equal(convert.examine((code:gsub("\n", "\r\n"))), "written", "with other ends of lines")
@@ -72,7 +72,7 @@ do
   for _, text in ipairs { "", "x", "% UtQueant", " " .. code, "\u{FEFF}" .. code } do T.equal(convert.examine(text), "other", "another file") end
 end
 
--- Texts, as the argument of \utqueantsyllable
+-- Texts, as the argument of \utqsyllable
 local function text(source, expected)
   for _, e in ipairs(read("name: x;\n%%\n(c4) " .. source).elements) do
     if e.kind == "syllable" then return T.equal(convert.text(e), expected, source) end
@@ -91,7 +91,7 @@ text("<i>{<b>a</b>}</i>(g)", "[\\textit{\\textbf{a}}]")
 text("$[a$](g)", "\\mbox{[}a\\mbox{]}")
 text([[<i>a$[b</i>(g)]], [[\textit{a\mbox{[}b}]])
 text([[<sc>a</sc> <tt>b</tt>(g)]], [[\textsc{a} \texttt{b}]])
-text([[a <sp>A/</sp>.(g)]], [[a \utqueantsign{antiphon}.]])
+text([[a <sp>A/</sp>.(g)]], [[a \utqsign{antiphon}.]])
 text([[V/. a(g)]], "℣. a")
 text([[<sp>+</sp> ij.(:)]], "† ij.")
 text([[a†b(g)]], [[a\mbox{†}b]])
@@ -122,7 +122,7 @@ T.equal(convert.file_name("a\nb"), "a\\?b", "a line in the name of a file")
 -- writer gives; the texts are compared as LaTeX code in the PDF tests.
 local function parse(code)
   local elements = {}
-  for kind, options, rest in code:gmatch("\n  \\utqueant(%a+)(%b[])([^\n]*)") do
+  for kind, options, rest in code:gmatch("\n  \\utq(%a+)(%b[])([^\n]*)") do
     if kind ~= "source" then
       local e = { kind = kind }
       for name, value in options:sub(2, -2):gmatch("([%w-]+)=([^,]*)") do e[name] = value end
@@ -157,7 +157,7 @@ compare(T.read(T.root .. "/examples/chant/populus-sion.gabc"), { breaks = "auto"
 -- begins a command that the writer knows.
 do
   local known = {}
-  for name in ("begin end utqueantsource utqueantstaff utqueantvoice utqueantnote utqueantbar utqueantbreak utqueantkey utqueantsyllable utqueantsign "
+  for name in ("begin end utqsource utqstaff utqvoice utqnote utqbar utqbreak utqkey utqsyllable utqsign "
     .. "textbackslash textasciicircum textasciitilde textquotedbl textquotesingle textasciigrave textit textbf textsc texttt mbox kern"):gmatch("%a+") do known[name] = true end
   local fields = { "name", "book", "annotation", "mode", "def-m1", "user-field", "\\canary" }
   local lines = {}

@@ -10,11 +10,11 @@
 \msg_new:nnn { utqueant } { outside }
   { The~command~#1~only~works~inside~the~utqueant~environment. }
 \msg_new:nnn { utqueant } { outside-verses }
-  { The~command~#1~only~works~inside~the~utqueantverses~environment. }
+  { The~command~#1~only~works~inside~the~utqverses~environment. }
 \msg_new:nnn { utqueant } { verses-in-score }
-  { The~utqueantverses~environment~cannot~be~used~inside~utqueant. }
+  { The~utqverses~environment~cannot~be~used~inside~utqueant. }
 \msg_new:nnn { utqueant } { nested-verses }
-  { A~utqueantverses~environment~cannot~contain~another~one. }
+  { A~utqverses~environment~cannot~contain~another~one. }
 \msg_new:nnn { utqueant } { tone-empty }
   { A~psalm~tone~name~cannot~be~empty. }
 \msg_new:nnn { utqueant } { tone-exists }
@@ -26,7 +26,7 @@
 \msg_new:nnn { utqueant } { lyrics-key }
   {
     \token_to_str:N \scorebar \ has~no~key~'lyrics';~write~the~text~and~its~bar~as~
-    \token_to_str:N \syl {...}{bar~type},~or~as~\token_to_str:N \utqueantsyllable
+    \token_to_str:N \syl {...}{bar~type},~or~as~\token_to_str:N \utqsyllable
     [bar=...,~stanza=...]{...}~for~another~stanza.
   }
 \sys_if_engine_luatex:F { \msg_critical:nn { utqueant } { engine } }
@@ -174,8 +174,8 @@
 
 \keys_define:nn { utqueant / verses }
   {
-    tone              .tl_set:N   = \l__utqueant_verses_tone_tl,
-    tone-options      .tl_set:N   = \l__utqueant_verses_tone_options_tl,
+    tonus             .tl_set:N   = \l__utqueant_verses_tone_tl,
+    tonus-options     .tl_set:N   = \l__utqueant_verses_tone_options_tl,
     start             .code:n     =
       {
         \regex_match:nnTF { \A [+]? [0-9]+ \Z } {#1}
@@ -219,7 +219,7 @@
       },
   }
 
-\NewDocumentCommand \utqueantsetup { m } { \keys_set:nn { utqueant } { #1 } }
+\NewDocumentCommand \utqsetup { m } { \keys_set:nn { utqueant } { #1 } }
 \ProcessKeyOptions [ utqueant ]
 
 % ---- helpers ------------------------------------------------------------
@@ -313,14 +313,14 @@
 % special character. The rest of the environment is read with the characters of plain
 % LaTeX: the texts are literal, whatever babel or the document has made active.
 % This includes its own arguments: the file could have an @.
-\NewDocumentCommand \utqueantsource { }
+\NewDocumentCommand \utqsource { }
   {
     \bool_if:NT \l__utqueant_inside_bool { \catcodetable \use:c { catcodetable@latex } }
     \__utqueant_source:w
   }
 \NewDocumentCommand \__utqueant_source:w { O{} m }
   {
-    \__utqueant_inside:Nn \utqueantsource
+    \__utqueant_inside:Nn \utqsource
       {
         \__utqueant_read_source:n {#1}
         \lua_now:e { utqueant.source( { \__utqueant_table_source: } , \__utqueant_q:n {#2} ) }
@@ -329,36 +329,36 @@
 
 % ---- linked elements ----------------------------------------------------
 
-\NewDocumentCommand \utqueantstaff { O{} }
+\NewDocumentCommand \utqstaff { O{} }
   {
-    \__utqueant_inside:Nn \utqueantstaff
+    \__utqueant_inside:Nn \utqstaff
       {
         \__utqueant_read_staff:n {#1}
         \lua_now:e { utqueant.staff { \__utqueant_table_staff: } }
       }
   }
 
-\NewDocumentCommand \utqueantvoice { O{} }
+\NewDocumentCommand \utqvoice { O{} }
   {
-    \__utqueant_inside:Nn \utqueantvoice
+    \__utqueant_inside:Nn \utqvoice
       {
         \__utqueant_read_voice:n {#1}
         \lua_now:e { utqueant.voice { \__utqueant_table_voice: } }
       }
   }
 
-\NewDocumentCommand \utqueantnote { O{} m }
+\NewDocumentCommand \utqnote { O{} m }
   {
-    \__utqueant_inside:Nn \utqueantnote
+    \__utqueant_inside:Nn \utqnote
       {
         \__utqueant_read_note:n {#1}
         \lua_now:e { utqueant.note { \__utqueant_table_note: text = \__utqueant_q:n {#2} } }
       }
   }
 
-\NewDocumentCommand \utqueantsyllable { O{} m }
+\NewDocumentCommand \utqsyllable { O{} m }
   {
-    \__utqueant_inside:Nn \utqueantsyllable
+    \__utqueant_inside:Nn \utqsyllable
       {
         \__utqueant_read_syllable:n {#1}
         \__utqueant_text:nn { text_begin( \tl_if_empty:NTF \l__utqueant_key_bar_tl { true } { false } ) } {#2}
@@ -366,18 +366,18 @@
       }
   }
 
-\NewDocumentCommand \utqueantbar { O{} m }
+\NewDocumentCommand \utqbar { O{} m }
   {
-    \__utqueant_inside:Nn \utqueantbar
+    \__utqueant_inside:Nn \utqbar
       {
         \__utqueant_read_bar:n {#1}
         \lua_now:e { utqueant.bar { \__utqueant_table_bar: type = \__utqueant_q:n {#2} } }
       }
   }
 
-\NewDocumentCommand \utqueantmark { O{} m }
+\NewDocumentCommand \utqmark { O{} m }
   {
-    \__utqueant_inside:Nn \utqueantmark
+    \__utqueant_inside:Nn \utqmark
       {
         \__utqueant_read_mark:n {#1}
         \__utqueant_mark_text:n {#2}
@@ -386,7 +386,7 @@
   }
 
 % #1: name, #2: keys. Usable anywhere.
-\NewDocumentCommand \utqueantnewbar { m m }
+\NewDocumentCommand \utqnewbar { m m }
   {
     \__utqueant_read_newbar:n {#2}
     \tl_if_empty:NT \l__utqueant_key_base_tl { \tl_set:Nn \l__utqueant_key_base_tl { maior } }
@@ -398,47 +398,47 @@
   }
 
 % One sign, anywhere in the document. #1: its name
-\NewDocumentCommand \utqueantsign { m }
+\NewDocumentCommand \utqsign { m }
   {
     \mode_leave_vertical:
     \lua_now:e { utqueant.sign( \__utqueant_q:n {#1} , \__utqueant_q:N \l__utqueant_sign_font_tl ) }
     \peek_charcode:NT . { \lua_now:n { utqueant.sign_kern() } }
   }
 % in capitals, as in a running head, the name stays as it is
-\AddToNoCaseChangeList { \utqueantsign }
+\AddToNoCaseChangeList { \utqsign }
 % in a bookmark of the PDF or in an alternative text, the sign is its text
 \cs_new:Npn \__utqueant_sign_text:n #1
   {
     \str_case:nn {#1}
       { { dagger } { † } { star } { * } { cross } { ✠ } { versicle } { ℣ } { response } { ℟ } { antiphon } { A/ } }
   }
-\text_declare_purify_equivalent:Nn \utqueantsign { \__utqueant_sign_text:n }
+\text_declare_purify_equivalent:Nn \utqsign { \__utqueant_sign_text:n }
 \AddToHook { package/hyperref/after }
-  { \pdfstringdefDisableCommands { \cs_set_eq:NN \utqueantsign \__utqueant_sign_text:n } }
+  { \pdfstringdefDisableCommands { \cs_set_eq:NN \utqsign \__utqueant_sign_text:n } }
 
 % ---- shorthands: the same linked elements, with automatic identifiers ----
 
-\NewDocumentCommand \utqueantclef { O{} m }
+\NewDocumentCommand \utqclef { O{} m }
   {
-    \__utqueant_inside:Nn \utqueantclef
+    \__utqueant_inside:Nn \utqclef
       {
         \__utqueant_read_clef:n {#1}
         \lua_now:e { utqueant.clef( { \__utqueant_table_clef: } , \__utqueant_q:n {#2} ) }
       }
   }
 
-\NewDocumentCommand \utqueantkey { O{} m }
+\NewDocumentCommand \utqkey { O{} m }
   {
-    \__utqueant_inside:Nn \utqueantkey
+    \__utqueant_inside:Nn \utqkey
       {
         \__utqueant_read_key:n {#1}
         \lua_now:e { utqueant.key( { \__utqueant_table_key: } , \__utqueant_q:n {#2} ) }
       }
   }
 
-\NewDocumentCommand \utqueantbreak { O{} }
+\NewDocumentCommand \utqbreak { O{} }
   {
-    \__utqueant_inside:Nn \utqueantbreak
+    \__utqueant_inside:Nn \utqbreak
       {
         \__utqueant_read_break:n {#1}
         \lua_now:e { utqueant.line_break { \__utqueant_table_break: } }
@@ -446,18 +446,18 @@
   }
 
 % The part of a psalm tone, for the notes that follow in the voice
-\NewDocumentCommand \utqueantpsalmpart { O{} m }
+\NewDocumentCommand \utqpsalmpart { O{} m }
   {
-    \__utqueant_inside:Nn \utqueantpsalmpart
+    \__utqueant_inside:Nn \utqpsalmpart
       {
         \__utqueant_read_psalmpart:n {#1}
         \lua_now:e { utqueant.psalm_part( { \__utqueant_table_psalmpart: } , \__utqueant_q:n {#2} ) }
       }
   }
 
-\NewDocumentCommand \utqueantsyl { O{} m m }
+\NewDocumentCommand \utqsyl { O{} m m }
   {
-    \__utqueant_inside:Nn \utqueantsyl
+    \__utqueant_inside:Nn \utqsyl
       {
         \__utqueant_read_syl:n {#1}
         \__utqueant_text:nn { shorthand_begin( \__utqueant_q:n {#3} ) } {#2}
@@ -482,9 +482,9 @@
       }
   }
 
-\NewDocumentCommand \utqueantscorebar { O{} m }
+\NewDocumentCommand \utqscorebar { O{} m }
   {
-    \__utqueant_inside:Nn \utqueantscorebar
+    \__utqueant_inside:Nn \utqscorebar
       {
         \tl_clear:N \l__utqueant_above_tl
         \tl_clear:N \l__utqueant_below_tl
@@ -807,19 +807,19 @@
     \lua_now:n { utqueant.hyphen() }
     \bool_if:NT \l__utqueant_part_names_bool
       {
-        \__utqueant_measure_part_name:nn { intonation } { Intonation }
+        \__utqueant_measure_part_name:nn { intonatio }  { Intonatio }
         \__utqueant_measure_part_name:nn { tenor }      { Tenor }
-        \__utqueant_measure_part_name:nn { flex }       { Flex }
-        \__utqueant_measure_part_name:nn { mediant }    { Mediant }
-        \__utqueant_measure_part_name:nn { final }      { Final }
+        \__utqueant_measure_part_name:nn { flexa }      { Flexa }
+        \__utqueant_measure_part_name:nn { mediatio }   { Mediatio }
+        \__utqueant_measure_part_name:nn { terminatio } { Terminatio }
       }
     % local names; the previous meanings return when the environment ends
-    \cs_set_eq:NN \clef \utqueantclef
-    \cs_set_eq:NN \key \utqueantkey
-    \cs_set_eq:NN \syl \utqueantsyl
-    \cs_set_eq:NN \psalmpart \utqueantpsalmpart
-    \cs_set_eq:NN \scorebar \utqueantscorebar
-    \cs_set_eq:NN \scorebreak \utqueantbreak
+    \cs_set_eq:NN \clef \utqclef
+    \cs_set_eq:NN \key \utqkey
+    \cs_set_eq:NN \syl \utqsyl
+    \cs_set_eq:NN \psalmpart \utqpsalmpart
+    \cs_set_eq:NN \scorebar \utqscorebar
+    \cs_set_eq:NN \scorebreak \utqbreak
     \hbox_set:Nw \l__utqueant_body_box
     \tex_ignorespaces:D
   }
@@ -861,7 +861,7 @@
   }
 
 % Include a generated or handwritten score, or a GABC file. #1: settings, #2: file
-\NewDocumentCommand \utqueantscore { O{} m }
+\NewDocumentCommand \utqscore { O{} m }
   {
     \par
     \group_begin:
@@ -887,7 +887,7 @@
     \str_set:Ne \l__utqueant_tone_name_str { \tl_to_str:N \l__utqueant_tone_name_tl }
   }
 
-\NewDocumentCommand \utqueantdefinetone { m +m }
+\NewDocumentCommand \utqdefinetonus { m +m }
   {
     \__utqueant_normalize_tone_name:n {#1}
     \tl_if_empty:NTF \l__utqueant_tone_name_tl
@@ -917,7 +917,7 @@
   }
 \cs_generate_variant:Nn \__utqueant_engrave_tone:nn { VV }
 
-\NewDocumentCommand \utqueanttone { O{} m }
+\NewDocumentCommand \utqtonus { O{} m }
   { \__utqueant_engrave_tone:nn {#1} {#2} }
 
 \cs_new_protected:Npn \__utqueant_in_verses:Nn #1#2
@@ -927,9 +927,9 @@
       { \msg_error:nnn { utqueant } { outside-verses } {#1} }
   }
 
-\NewDocumentCommand \utqueantverse { O{} m }
+\NewDocumentCommand \utqverse { O{} m }
   {
-    \__utqueant_in_verses:Nn \utqueantverse
+    \__utqueant_in_verses:Nn \utqverse
       {
         \par
         \bool_if:NTF \l__utqueant_verse_seen_bool
@@ -971,25 +971,25 @@
       }
   }
 
-\NewDocumentCommand \utqueantaccent { m }
+\NewDocumentCommand \utqaccent { m }
   {
-    \__utqueant_in_verses:Nn \utqueantaccent
+    \__utqueant_in_verses:Nn \utqaccent
       { \mode_leave_vertical: \group_begin: \l__utqueant_accent_style_tl #1 \group_end: }
   }
 
-\NewDocumentCommand \utqueantprep { m }
+\NewDocumentCommand \utqprep { m }
   {
-    \__utqueant_in_verses:Nn \utqueantprep
+    \__utqueant_in_verses:Nn \utqprep
       { \mode_leave_vertical: \group_begin: \l__utqueant_preparatory_style_tl #1 \group_end: }
   }
 
-\NewDocumentCommand \utqueantflex { }
-  { \__utqueant_in_verses:Nn \utqueantflex { \utqueantsign { dagger } } }
+\NewDocumentCommand \utqflexa { }
+  { \__utqueant_in_verses:Nn \utqflexa { \utqsign { dagger } } }
 
-\NewDocumentCommand \utqueantmediant { }
-  { \__utqueant_in_verses:Nn \utqueantmediant { \utqueantsign { star } } }
+\NewDocumentCommand \utqmediatio { }
+  { \__utqueant_in_verses:Nn \utqmediatio { \utqsign { star } } }
 
-\NewDocumentEnvironment { utqueantverses } { O{} }
+\NewDocumentEnvironment { utqverses } { O{} }
   {
     \bool_if:NTF \l__utqueant_inside_bool
       { \msg_error:nn { utqueant } { verses-in-score } }
@@ -1021,11 +1021,11 @@
             \bool_set_false:N \l__utqueant_verse_seen_bool
             \bool_set_true:N \l__utqueant_in_verses_bool
             % local names; the previous meanings return when the environment ends
-            \cs_set_eq:NN \psalmverse \utqueantverse
-            \cs_set_eq:NN \acc \utqueantaccent
-            \cs_set_eq:NN \prep \utqueantprep
-            \cs_set_eq:NN \flex \utqueantflex
-            \cs_set_eq:NN \mediant \utqueantmediant
+            \cs_set_eq:NN \psalmverse \utqverse
+            \cs_set_eq:NN \acc \utqaccent
+            \cs_set_eq:NN \prep \utqprep
+            \cs_set_eq:NN \flexa \utqflexa
+            \cs_set_eq:NN \mediatio \utqmediatio
           }
       }
   }

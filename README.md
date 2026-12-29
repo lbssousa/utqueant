@@ -25,14 +25,14 @@ Modern music engraving inside LuaLaTeX, with the care GregorioTeX gives to squar
 
 The letter `w` after a note in `\syl` gives the zigzag of a *quilisma*, as in `\syl{a}{g' a'w b'}`.
 
-In psalmody, `\psalmpart` names the part of the tone that follows: `intonation`, `tenor`, `flex`, `mediant` or `final`. The parts are set apart by space, and lines end preferably after the mediant or the flex:
+In psalmody, `\psalmpart` names the part of the tone that follows: `intonatio`, `tenor`, `flexa`, `mediatio` or `terminatio`. The parts are set apart by space, and lines end preferably after the *mediatio* or the *flexa*:
 
 ```latex
-\psalmpart{tenor}   \syl[role=recite]{Dixit Dóminus}{a'}
-\psalmpart{mediant} \syl{Dó-}{bes'} \syl{mino}{a'} \syl{me-}{g'} \syl{o:}{a'} \syl{*}{minor}
+\psalmpart{tenor}    \syl[role=recite]{Dixit Dóminus}{a'}
+\psalmpart{mediatio} \syl{Dó-}{bes'} \syl{mino}{a'} \syl{me-}{g'} \syl{o:}{a'} \syl{*}{minor}
 ```
 
-A recited text can be longer than a line: it breaks between words, and the reciting note is repeated. `recite-note` chooses the sign of this note: `double-whole` (the default), `breve`, a square one, or a square one as wide as the text, either hollow (`breve-wide`) or filled (`breve-wide-filled`). Additional notes (`function=additional`) appear in parentheses when unsung or sung by only some stanzas (`additional-notes=parentheses` always shows them, and `additional-size=small` scales them to 0.75). `accent-signs=true` draws acute accents over `function=accent` notes and curly braces over `accent-group=` groups, and `part-names=true` labels each part above the staff. A psalm tone can also be defined once with `\utqueantdefinetone`, engraved with `\utqueanttone`, and followed by pointed verses in the `utqueantverses` environment (`\psalmverse`, `\acc`, `\prep`, `\flex`, `\mediant`).
+A recited text can be longer than a line: it breaks between words, and the reciting note is repeated. `recite-note` chooses the sign of this note: `double-whole` (the default), `breve`, a square one, or a square one as wide as the text, either hollow (`breve-wide`) or filled (`breve-wide-filled`). Additional notes (`function=additional`) appear in parentheses when unsung or sung by only some stanzas (`additional-notes=parentheses` always shows them, and `additional-size=small` scales them to 0.75). `accent-signs=true` draws acute accents over `function=accent` notes and curly braces over `accent-group=` groups, and `part-names=true` labels each part above the staff. A psalm tone can also be defined once with `\utqdefinetonus`, engraved with `\utqtonus`, and followed by pointed verses in the `utqverses` environment (`\psalmverse`, `\acc`, `\prep`, `\flexa`, `\mediatio`).
 
 Signs such as `†`, `*` and `V/.` are drawn with the font of the Gregorio project if the package `gregoriotex` is installed, and with the text font if it is not.
 
@@ -52,11 +52,11 @@ Use a tagged document, as above: without tagging, a reader may ignore the text. 
 
 ### Chant from GABC
 
-`\utqueantscore` engraves a file in the [GABC](https://gregorio-project.github.io/gabc/) notation of the Gregorio project, without shell escape:
+`\utqscore` engraves a file in the [GABC](https://gregorio-project.github.io/gabc/) notation of the Gregorio project, without shell escape:
 
 ```latex
-\utqueantscore{kyrie.gabc}
-\utqueantscore[breaks=auto, lyric-language=portuguese]{kyrie.gabc}
+\utqscore{kyrie.gabc}
+\utqscore[breaks=auto, lyric-language=portuguese]{kyrie.gabc}
 ```
 
 - All settings of a score can be used. `breaks=auto` leaves out the line breaks of the source.
@@ -70,7 +70,7 @@ texlua scripts/utqueant.lua convert kyrie.gabc    # writes kyrie.utq.tex
 ```
 
 ```latex
-\utqueantscore{kyrie.utq.tex}
+\utqscore{kyrie.utq.tex}
 ```
 
 - The messages have the form `file:line:column: severity: text`. With errors nothing is written; with warnings the file is. `--info` also shows what makes no difference in modern notation, and `--report kyrie.json` writes everything to a file.
