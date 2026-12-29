@@ -203,7 +203,8 @@ local function random_score(options)
   end
   return score, stanzas
 end
-local signs = { "double-whole", "breve", "breve-wide" }
+local signs = { "double-whole", "breve", "breve-wide", "breve-wide-filled" }
+local function is_wide(sign) return sign == "breve-wide" or sign == "breve-wide-filled" end
 do
   local whole = 0
   for trial = 1, 120 do
@@ -211,7 +212,7 @@ do
     for i, undivided in ipairs { false, true } do
       math.randomseed(1000 + trial)
       local score = random_score { whole = undivided }
-      results[i] = engrave(score, { width = 60 + trial, recite_note = signs[trial % 3 + 1] }) or {}
+      results[i] = engrave(score, { width = 60 + trial, recite_note = signs[trial % #signs + 1] }) or {}
     end
     if #results[1] == 1 and #results[2] == 1 then
       whole = whole + 1
@@ -226,10 +227,10 @@ end
 -- Random scores: every word is there once, in its order, under the left edge of the note;
 -- no line has room for one more word; figures, ledger lines and distances
 math.randomseed(2016)
-local seen = { broken = 0, thrice = 0, ended = 0, held = 0, accidental = 0, wide = 0, narrow = 0, ledger = 0, near = 0, bars = 0, hyphens = 0, errors = 0, two = 0 }
+local seen = { broken = 0, thrice = 0, ended = 0, held = 0, accidental = 0, wide = 0, filled = 0, narrow = 0, ledger = 0, near = 0, bars = 0, hyphens = 0, errors = 0, two = 0 }
 for trial = 1, 1000 do
   local score, stanzas = random_score { parts = trial % 4 == 0 }
-  local width, sign = 10 + math.random() * 60, signs[trial % 3 + 1]
+  local width, sign = 10 + math.random() * 60, signs[trial % #signs + 1]
   local systems, problem, columns = engrave(score, { width = width, recite_note = sign, ragged_last = trial % 5 > 0 })
   local label = "reciting, trial " .. trial
   if not systems then
@@ -320,13 +321,16 @@ for trial = 1, 1000 do
       end
       -- the figure
       local left, right = note.x, nil
-      if event.role == "recite" and sign == "breve-wide" then
+      if event.role == "recite" and is_wide(sign) then
         local box = font:box("noteheadDoubleWholeSquare")
         local least = box.right - box.left
         right = -math.huge
         for k = 1, #note.points, 2 do right = math.max(right, note.points[k]) end
+        T.equal(#note.points, 24, label .. ": a wide figure has 12 corners")
+        T.equal(note.hole ~= nil, sign == "breve-wide", label .. ": only breve-wide has a hole")
         T.near(right - note.x, math.max(least, single), 1e-9, label .. ": the figure is as wide as its text")
         T.near(note.center - note.x, least / 2, 1e-9, label .. ": the origin of a wide figure")
+        if sign == "breve-wide-filled" then seen.filled = seen.filled + 1 end
         if single > least then seen.wide = seen.wide + 1 else seen.narrow = seen.narrow + 1 end
       else
         local box = font:box(note.name)
@@ -346,7 +350,7 @@ for trial = 1, 1000 do
       T.equal(ledgers, math.max(0, math.floor(math.abs(note.y)) - 2), label .. ": ledger lines")
       if ledgers > 0 and right - left > 2 then seen.ledger = seen.ledger + 1 end
       -- what comes before it, and the end of the staff
-      if before and sign == "breve-wide" and before.wide then
+      if before and is_wide(sign) and before.wide then
         local edge = left
         for _, role in ipairs { "accidental", "clef-change", "key-change" } do
           for _, op in ipairs(objects(system, role)) do
@@ -506,28 +510,30 @@ end
 -- white after it
 for _, case in ipairs { { 1, true }, { 6, false }, { 0.2, true } } do
   local place = {}
-  for _, sign in ipairs { "breve", "breve-wide" } do
+  for _, sign in ipairs { "breve", "breve-wide", "breve-wide-filled" } do
     local systems = engrave(recitation({ text { 9 } }, case[1]), { recite_note = sign })
     local notes = objects(systems[1], "note")
     place[sign] = notes[2].center
-    if sign == "breve-wide" then
+    if is_wide(sign) then
       local black = font:box("noteheadBlack")
       local white = notes[2].center - (black.right - black.left) / 2 - notes[1].x - 9
-      if case[2] then T.near(white, d.breve_pad, 1e-9, "white after a wide figure") else T.check(white > d.breve_pad, "a wide syllable gives more") end
+      if case[2] then T.near(white, d.breve_pad, 1e-9, "white after " .. sign) else T.check(white > d.breve_pad, "a wide syllable gives more") end
     end
   end
   T.equal(place["breve-wide"] > place.breve + 1e-9, case[2], "a syllable of " .. case[1] .. " after a wide figure")
+  T.near(place["breve-wide-filled"], place["breve-wide"], 1e-9, "breve-wide-filled keeps the spacing of breve-wide for " .. case[1])
 end
 -- A text that goes on over other notes gives no width to the figure
-do
+for _, sign in ipairs { "breve-wide", "breve-wide-filled" } do
   local score = model.new()
   score:add_note { id = "r", text = "a'", role = "recite" }
   score:add_note { id = "s", text = "a'", role = "recite" }
   score:add_syllable { note = "r", last = "s", text = text { 20 } }
   score:add_syllable { note = "r", stanza = 2, text = text { 5 } }
   score:add_syllable { note = "s", stanza = 2, text = text { 1 } }
-  local notes = objects(engrave(score, { recite_note = "breve-wide" })[1], "note")
-  T.near(notes[1].points[11] - notes[1].x, 5, 1e-9, "a figure beside a text that goes on")
+  local notes = objects(engrave(score, { recite_note = sign })[1], "note")
+  T.near(notes[1].points[11] - notes[1].x, 5, 1e-9, sign .. ": a figure beside a text that goes on")
+  T.equal(notes[1].hole ~= nil, sign == "breve-wide", sign .. ": hole presence")
 end
 
 -- Marks move away from the whole figure, and a chosen place gives the warning
@@ -542,9 +548,15 @@ do
     local systems = engrave(score, { recite_note = sign, warn = function(_, m) message = m end })
     return objects(systems[1], "mark")[1].y, message
   end
-  T.check(select(2, marked("pitch(4)", "breve-wide")):find("touches a note", 1, true), "a mark on a wide figure")
+  for _, sign in ipairs { "breve-wide", "breve-wide-filled" } do
+    T.check(select(2, marked("pitch(4)", sign)):find("touches a note", 1, true), "a mark on " .. sign)
+    local auto_y = marked("auto", sign)
+    local scaled_top = 5 + font:box("noteheadDoubleWholeSquare").top * d.breve_height
+    T.near(auto_y, scaled_top + d.mark_gap + T.text(14).depth, 1e-9, "mark clearance uses reduced height for " .. sign)
+    T.check(auto_y > marked("auto", "breve") + 1, "a mark above " .. sign)
+  end
   T.equal(select(2, marked("pitch(4)", "breve")), nil, "the same mark beside a breve")
-  T.check(marked("auto", "breve-wide") > marked("auto", "breve") + 1, "a mark above a wide figure")
+  T.near(marked("auto", "breve-wide-filled"), marked("auto", "breve-wide"), 1e-9, "mark clearance matches breve-wide")
 end
 
 -- A phrasing slur begins in the middle of a wide figure, and a cut one has a part on every
@@ -558,9 +570,12 @@ do
     score:add_syllable { note = "r", last = sign and "r" or "m4", stanza = 2, text = text { 2, 2, 2, 2, 2, 2 } }
     return engrave(score, { width = width, recite_note = sign })
   end
-  local system = melisma(60, "breve-wide")[1]
-  local note, curve = objects(system, "note")[1], objects(system, "phrasing-slur")[1]
-  T.near((curve.outer[1] + curve.inner[1]) / 2, note.x + (6 * 2 + 5 * 0.6) / 2, 1e-6, "a phrasing slur from the middle of the figure")
+  for _, sign in ipairs { "breve-wide", "breve-wide-filled" } do
+    local system = melisma(60, sign)[1]
+    local note, curve = objects(system, "note")[1], objects(system, "phrasing-slur")[1]
+    T.near((curve.outer[1] + curve.inner[1]) / 2, note.x + (6 * 2 + 5 * 0.6) / 2, 1e-6, sign .. ": a phrasing slur from the middle of the figure")
+    T.equal(note.hole ~= nil, sign == "breve-wide", sign .. ": hole on phrasing slur note")
+  end
   local systems = melisma(20)
   T.check(#systems > 1, "a melisma whose text goes on")
   local cuts = {}
@@ -569,6 +584,88 @@ do
     cuts[i] = #slurs == 1 and (slurs[1].cut_left and "<" or "-") .. (slurs[1].cut_right and ">" or "-") or "?"
   end
   T.equal(cuts[1] .. cuts[2]:sub(1, 1), "-><", "a phrasing slur over a text on two lines")
+end
+
+-- breve-wide-filled has the exact same geometry, ledger lines, spacing, clearance and
+-- outer polygon as breve-wide, differing only by hole == nil
+do
+  local function build_full()
+    local score = model.new()
+    -- multi-line, multi-stanza, opening sign, ledger lines below, accidental, bar, mark, short text, ledger lines above
+    score:add_note { id = "r1", text = "a", role = "recite" }
+    score:add_bar { id = "b1", type = "minor" }
+    score:add_mark { bar = "b1", side = "above", text = T.text(8) }
+    score:add_note { id = "n1", text = "ges'" }
+    score:add_note { id = "r2", text = "c'''", role = "recite" }
+    score:add_note { id = "r3", text = "a'", role = "recite" }
+    score:add_syllable { note = "r1", stanza = 1, text = text({ 4, 4, 4, 4, 4 }, { lead = 1.2 }) }
+    score:add_syllable { note = "r1", stanza = 2, text = text { 6, 5 } }
+    score:add_syllable { note = "n1", stanza = 1, text = T.text(1) }
+    score:add_syllable { note = "n1", stanza = 2, text = T.text(1) }
+    score:add_syllable { note = "r2", stanza = 1, text = text { 0.5 } } -- narrower than breve
+    score:add_syllable { note = "r2", stanza = 2, text = text { 0.5 } }
+    -- r3 has no syllable: minimum width
+    return score
+  end
+  local hollow = engrave(build_full(), { width = 22, recite_note = "breve-wide" })
+  local filled = engrave(build_full(), { width = 22, recite_note = "breve-wide-filled" })
+  T.equal(#filled, #hollow, "breve-wide-filled: same number of systems")
+  T.check(#filled >= 2, "breve-wide-filled: multi-line score")
+  local box = font:box("noteheadDoubleWholeSquare")
+  local least, side, h = box.right - box.left, d.breve_side, d.breve_height / 2
+  local bottom, top, inner = box.bottom * d.breve_height, box.top * d.breve_height, h - d.breve_stroke
+  local checked = 0
+  for s = 1, #hollow do
+    local hs, fs = hollow[s], filled[s]
+    T.near(fs.width, hs.width, 1e-9, "breve-wide-filled: width of system " .. s)
+    T.near(fs.top, hs.top, 1e-9, "breve-wide-filled: top of system " .. s)
+    T.near(fs.bottom, hs.bottom, 1e-9, "breve-wide-filled: bottom of system " .. s)
+    T.near(fs.stretch, hs.stretch, 1e-9, "breve-wide-filled: stretch of system " .. s)
+    T.equal(#fs.ops, #hs.ops, "breve-wide-filled: object count of system " .. s)
+    for i, ho in ipairs(hs.ops) do
+      local fo = fs.ops[i]
+      T.equal(fo.op, ho.op, "breve-wide-filled: op kind")
+      T.equal(fo.role, ho.role, "breve-wide-filled: op role")
+      for _, field in ipairs { "x", "y", "x1", "x2", "y1", "y2", "center" } do
+        if ho[field] then T.near(fo[field], ho[field], 1e-9, "breve-wide-filled: " .. field) end
+      end
+      if ho.op == "polygon" then
+        checked = checked + 1
+        T.equal(fo.hole, nil, "breve-wide-filled: no hole")
+        T.check(ho.hole ~= nil, "breve-wide: has hole")
+        T.equal(#fo.points, 24, "breve-wide-filled: 12 corners")
+        for j = 1, #ho.points do
+          T.near(fo.points[j], ho.points[j], 1e-9, "breve-wide-filled: corner coordinate " .. j)
+        end
+        -- verify exact outer polygon structure: end bars (breve_side wide, scaled bottom..top)
+        -- and body (-h..h), plus exact inner hole for breve-wide
+        local x1, x2, y = fo.points[1], fo.points[11], fo.y
+        local expected = {
+          x1, y + bottom, x1 + side, y + bottom, x1 + side, y - h, x2 - side, y - h,
+          x2 - side, y + bottom, x2, y + bottom, x2, y + top, x2 - side, y + top,
+          x2 - side, y + h, x1 + side, y + h, x1 + side, y + top, x1, y + top,
+        }
+        for j = 1, 24 do
+          T.near(fo.points[j], expected[j], 1e-9, "breve-wide-filled: exact corner " .. j)
+        end
+        local hole_expected = {
+          x1 + side, y - inner, x1 + side, y + inner, x2 - side, y + inner, x2 - side, y - inner,
+        }
+        for j = 1, 8 do
+          T.near(ho.hole[j], hole_expected[j], 1e-9, "breve-wide: exact hole coordinate " .. j)
+        end
+        if fo.id == "r2" or fo.id == "r3" then
+          T.near(x2 - x1, least, 1e-9, "breve-wide-filled: minimum width for " .. fo.id)
+        end
+      end
+    end
+  end
+  T.check(checked >= 4, "breve-wide-filled: checked polygons (" .. checked .. ")")
+  -- system top for a high reciting note reflects the reduced height rather than full breve height
+  local high_score = recitation({ text { 5 } }, 1, { pitch = "e'''" })
+  local high_sys = engrave(high_score, { recite_note = "breve-wide-filled" })[1]
+  T.near(high_sys.top, 5 + top, 1e-9, "breve-wide-filled: system top matches reduced height")
+  T.check(high_sys.top < 5 + box.top - 0.1, "breve-wide-filled: strictly shorter than unscaled breve")
 end
 
 -- Many stanzas with long texts take no long time

@@ -32,7 +32,7 @@ local function normalize(score)
   visit(score)
   return json.encode(score)
 end
-T.equal(#report.scores, 50, "scores")
+T.equal(#report.scores, 52, "scores")
 local a, b, c = normalize(report.scores[1]), normalize(report.scores[2]), normalize(report.scores[3])
 T.check(a == b, "linked elements and shorthand agree")
 T.check(a == c, "a second inclusion agrees with the first")
@@ -138,7 +138,7 @@ do
   T.equal(listed(report.scores[41].systems[1].objects, "role"), wanted, "parts of the engraved notes")
 end
 -- a recitation over several lines: the note is the same one on each, and says that it is repeated
-for i = 45, 49, 2 do
+for i = 45, 51, 2 do
   local notes, texts, name = {}, {}, nil
   for j, system in ipairs(report.scores[i + 1].systems) do
     for _, object in ipairs(system.objects) do
@@ -154,8 +154,26 @@ for i = 45, 49, 2 do
   T.equal((table.concat(texts):gsub("+", "")), ("m"):rep(17), "the text of a repeated note in the report")
   T.equal(#texts, #notes, "a text for each repeated note")
   T.check(texts[1]:sub(-1) ~= "+" and texts[2]:sub(-1) == "+", "a repeated text says so")
-  T.equal(name, ({ [45] = "noteheadDoubleWhole", [47] = "noteheadDoubleWholeSquare", [49] = "polygon" })[i], "the sign in the report")
+  T.equal(name, ({ [45] = "noteheadDoubleWhole", [47] = "noteheadDoubleWholeSquare", [49] = "polygon", [51] = "polygon" })[i], "the sign in the report")
   T.equal(report.scores[i].model.voices[1].events[1].stanza1.text, ("m"):rep(17), "the whole text in the model")
   T.check(normalize(report.scores[i]) == normalize(report.scores[i + 1]), "recitations by both ways agree, score " .. i)
+end
+-- breve-wide-filled agrees with breve-wide in every detail except having no hole
+do
+  local hollow, filled = report.scores[49], report.scores[51]
+  T.equal(#filled.systems, #hollow.systems, "breve-wide-filled: same systems as breve-wide")
+  for j, hs in ipairs(hollow.systems) do
+    local fs = filled.systems[j]
+    T.equal(#fs.objects, #hs.objects, "breve-wide-filled: same objects on system " .. j)
+    for k, ho in ipairs(hs.objects) do
+      local fo = fs.objects[k]
+      if ho.op == "polygon" then
+        T.equal(fo.hole, nil, "breve-wide-filled: no hole in report")
+        T.check(ho.hole ~= nil, "breve-wide: has hole in report")
+        ho.hole = nil
+      end
+    end
+  end
+  T.check(normalize(hollow) == normalize(filled), "breve-wide-filled matches breve-wide apart from hole")
 end
 T.finish("equivalence")

@@ -29,15 +29,19 @@ local function heads(system)
     found[#found + 1] = { name = P.signs[g.codes[1]], x1 = x1, x2 = x2, y1 = y1, y2 = y2, y = g.y }
   end
   for _, p in ipairs(system.polygons) do
-    if T.check(p.hole and #p.corners == 12 and #p.hole.corners == 4, "a wide breve has a hole") then
-      found[#found + 1] = { name = "wide", x1 = p.x1, x2 = p.x2, y1 = p.y1, y2 = p.y2, y = (p.hole.y1 + p.hole.y2) / 2, shape = p }
+    if T.check(#p.corners == 12 and (not p.hole or #p.hole.corners == 4), "a wide breve has 12 corners") then
+      local y = p.hole and (p.hole.y1 + p.hole.y2) / 2 or (p.corners[3][2] + p.corners[9][2]) / 2
+      found[#found + 1] = { name = p.hole and "wide" or "wide-filled", x1 = p.x1, x2 = p.x2, y1 = p.y1, y2 = p.y2, y = y, shape = p }
     end
   end
   table.sort(found, function(a, b) return a.x1 < b.x1 end)
   return found
 end
 local function names(system)
-  local out, short = {}, { noteheadDoubleWhole = "round", noteheadDoubleWholeSquare = "square", noteheadBlack = "note", wide = "wide" }
+  local out, short = {}, {
+    noteheadDoubleWhole = "round", noteheadDoubleWholeSquare = "square",
+    noteheadBlack = "note", wide = "wide", ["wide-filled"] = "wide-filled",
+  }
   for i, head in ipairs(heads(system)) do out[i] = short[head.name] end
   return table.concat(out, " ")
 end
@@ -100,7 +104,7 @@ end
 T.equal(names(following("a sign, line 1")), "note note", "a sign that opens the text does not stay behind")
 T.check(P.lines(following("a sign, line 2"))[1].text:find("^℣.mmmm"), "the sign is on the line of its text")
 
--- 3. The three signs, on one line and on two. The bar stands midway between the end of the
+-- 3. The four signs, on one line and on two. The bar stands midway between the end of the
 -- text on its line and the next syllable.
 local function between(system, label)
   local bar, line = P.bars(system)[1], P.lines(system)[1]
@@ -114,7 +118,8 @@ local function between(system, label)
   T.near(bar.x1 - before, after - bar.x2, 2 * tolerance, label .. ": the bar in the middle")
   T.check(bar.x1 - before >= system.space - tolerance, label .. ": the bar beside the text")
 end
-for _, name in ipairs { "round", "square", "wide" } do
+for _, name in ipairs { "round", "square", "wide", "wide-filled" } do
+  local is_wide = name == "wide" or name == "wide-filled"
   local system = following(name)
   T.equal(names(system), "note " .. name .. " note", name .. ": one line")
   between(system, name .. ", one line")
@@ -127,9 +132,10 @@ for _, name in ipairs { "round", "square", "wide" } do
     T.near(left, head.x1, tolerance, ("%s: stanza %d begins at the note"):format(name, i))
   end
   local _, longest = edges(lines[1])
-  if name == "wide" then
-    T.near(head.x2, longest, tolerance, "wide: as wide as the longest text of line 1")
-    T.near(system.x2 - head.x2, system.space, tolerance, "wide: 1.0 up to the end of the staff")
+  if is_wide then
+    T.equal(head.shape.hole ~= nil, name == "wide", name .. ": hole on line 1")
+    T.near(head.x2, longest, tolerance, name .. ": as wide as the longest text of line 1")
+    T.near(system.x2 - head.x2, system.space, tolerance, name .. ": 1.0 up to the end of the staff")
   else
     T.near(longest, system.x2, tolerance, name .. ": the text goes to the margin")
   end
@@ -139,19 +145,21 @@ for _, name in ipairs { "round", "square", "wide" } do
   lines, head = P.lines(system), heads(system)[1]
   T.near(edges(lines[1]), head.x1, tolerance, name .. ": the text goes on at the repeated note")
   T.equal(#lines[2].glyphs, 1, name .. ": the text that has ended leaves its place empty")
-  if name == "wide" then
+  if is_wide then
+    T.equal(head.shape.hole ~= nil, name == "wide", name .. ": hole on line 2")
     local right = 0
     for _, g in ipairs(lines[1].glyphs) do if g.codes[1] == 0x6D then right = math.max(right, select(2, P.text_edges(g))) end end
-    T.near(head.x2, right, tolerance, "wide: as wide as its own text on line 2")
+    T.near(head.x2, right, tolerance, name .. ": as wide as its own text on line 2")
   end
 end
 
--- 4. The figure and its ledger lines
-local function figure(label, position, width, before)
+-- 4. The figure and its ledger lines, for both breve-wide and breve-wide-filled
+local breve_ink = select(2, P.font_ink(arg[2], 0xE0A1))
+local function figure(label, position, width, before, filled)
   local system = following(label)
   local space, thickness, extension = system.space, defaults.legerLineThickness, defaults.legerLineExtension
   local head = heads(system)[before and 2 or 1]
-  if not T.equal(head.name, "wide", label .. ": the figure") then return system end
+  if not T.equal(head.name, filled and "wide-filled" or "wide", label .. ": the figure") then return system end
   local right, left = 0, 1e9
   for _, g in ipairs(P.lines(system)[1].glyphs) do
     if g.codes[1] == 0x6D or not width then
@@ -163,17 +171,35 @@ local function figure(label, position, width, before)
   local shape, hole = head.shape, head.shape.hole
   if width then T.near(head.x2, right, tolerance, label .. ": right edge")
   else -- no narrower than the breve of the font, whose edges come from the font file
-    local ink = select(2, P.font_ink(arg[2], 0xE0A1))
-    T.near(head.x2 - head.x1, (ink[3] - ink[1]) * 4 * space, tolerance, label .. ": the least width")
+    T.near(head.x2 - head.x1, (breve_ink[3] - breve_ink[1]) * 4 * space, tolerance, label .. ": the least width")
     T.check(head.x2 - head.x1 > right - left + space / 4, label .. ": wider than its text")
   end
+  local scale, h = 0.7, 0.35
   T.near(head.y, system.y + position * space, tolerance, label .. ": height")
-  T.near(hole.x1 - shape.x1, 0.13 * space, 0.01, label .. ": left stroke")
-  T.near(shape.x2 - hole.x2, 0.13 * space, 0.01, label .. ": right stroke")
-  T.near(hole.y2 - hole.y1, (1 - 2 * 0.18) * space, 0.01, label .. ": between the long strokes")
-  local notches = {}
-  for _, corner in ipairs(shape.corners) do notches[("%.2f"):format((corner[2] - head.y) / space)] = true end
-  T.check(notches["0.50"] and notches["-0.50"], label .. ": the long strokes end at 0.5")
+  T.near(shape.y1, head.y + breve_ink[2] * 4 * scale * space, tolerance, label .. ": bottom of end bars")
+  T.near(shape.y2, head.y + breve_ink[4] * 4 * scale * space, tolerance, label .. ": top of end bars")
+  local side, x1, x2, y1, y2 = 0.13 * space, shape.x1, shape.x2, shape.y1, shape.y2
+  local expected = {
+    { x1, y1 }, { x1 + side, y1 }, { x1 + side, head.y - h * space }, { x2 - side, head.y - h * space },
+    { x2 - side, y1 }, { x2, y1 }, { x2, y2 }, { x2 - side, y2 },
+    { x2 - side, head.y + h * space }, { x1 + side, head.y + h * space }, { x1 + side, y2 }, { x1, y2 },
+  }
+  for i, want in ipairs(expected) do
+    T.near(shape.corners[i][1], want[1], 0.01, ("%s: corner %d x"):format(label, i))
+    T.near(shape.corners[i][2], want[2], 0.01, ("%s: corner %d y"):format(label, i))
+  end
+  if position == -0.5 then -- in a space: visible white between the body and the adjacent staff lines
+    local half_line = defaults.staffLineThickness / 2 * space
+    T.check(shape.corners[9][2] < system.y - half_line - 0.05 * space, label .. ": white below upper staff line")
+    T.check(shape.corners[3][2] > system.y - space + half_line + 0.05 * space, label .. ": white above lower staff line")
+  end
+  if filled then
+    T.equal(hole, nil, label .. ": no hole")
+  else
+    T.near(hole.x1 - shape.x1, 0.13 * space, 0.01, label .. ": left stroke")
+    T.near(shape.x2 - hole.x2, 0.13 * space, 0.01, label .. ": right stroke")
+    T.near(hole.y2 - hole.y1, (scale - 2 * 0.18) * space, 0.01, label .. ": between the long strokes")
+  end
   local ledgers = {}
   for _, r in ipairs(system.rules) do
     if r.x2 - r.x1 > 2 * (r.y2 - r.y1) and r.x1 < head.x2 and r.x2 > head.x1 then ledgers[#ledgers + 1] = r end
@@ -190,17 +216,32 @@ local function figure(label, position, width, before)
   T.check(top < math.min(shape.y1, system.y - 2 * space), label .. ": the lyrics are below")
   return system
 end
-figure("in a space", -0.5, true, true)
-figure("on a line", 0, true, true)
-figure("on a ledger line below", -3, true, true)
-figure("on the second ledger line below", -4, true, true)
-figure("under the second ledger line, on the third", -5, true, true)
-figure("on a ledger line above", 3, true, true)
-figure("on the second ledger line above", 4, true, true)
-figure("in the space over it", 5.5, true, true)
-figure("a short text", -0.5, false, true)
-figure("two lines, 1", -4, true)
-figure("two lines, 2", -4, true)
+local figure_cases = {
+  { "in a space", -0.5, true, true },
+  { "on a line", 0, true, true },
+  { "on a ledger line below", -3, true, true },
+  { "on the second ledger line below", -4, true, true },
+  { "under the second ledger line, on the third", -5, true, true },
+  { "on a ledger line above", 3, true, true },
+  { "on the second ledger line above", 4, true, true },
+  { "in the space over it", 5.5, true, true },
+  { "a short text", -0.5, false, true },
+  { "two lines, 1", -4, true, false },
+  { "two lines, 2", -4, true, false },
+}
+local hollow_figures = {}
+for i, case in ipairs(figure_cases) do
+  hollow_figures[i] = figure(case[1], case[2], case[3], case[4], false)
+end
+for i, case in ipairs(figure_cases) do
+  local filled_sys = figure(case[1] .. ", filled", case[2], case[3], case[4], true)
+  local hollow_sys = hollow_figures[i]
+  local fh, hh = heads(filled_sys)[case[4] and 2 or 1], heads(hollow_sys)[case[4] and 2 or 1]
+  T.near(fh.x1 - filled_sys.x1, hh.x1 - hollow_sys.x1, 0.01, case[1] .. ", filled: same x1 as breve-wide")
+  T.near(fh.x2 - filled_sys.x1, hh.x2 - hollow_sys.x1, 0.01, case[1] .. ", filled: same x2 as breve-wide")
+  T.near(fh.y1 - filled_sys.y, hh.y1 - hollow_sys.y, 0.01, case[1] .. ", filled: same y1 as breve-wide")
+  T.near(fh.y2 - filled_sys.y, hh.y2 - hollow_sys.y, 0.01, case[1] .. ", filled: same y2 as breve-wide")
+end
 
 -- 5. The white after the figure
 local function after(label, close)
@@ -209,18 +250,21 @@ local function after(label, close)
     for _, g in ipairs(P.symbols(system, 0xE260)) do x = math.min(x, (P.ink(g))) end
     return x - heads(system)[1].x1, x - heads(system)[1].x2, heads(system)[1]
   end
-  local breve, wide = following(label .. ", breve"), following(label .. ", breve-wide")
+  local breve = following(label .. ", breve")
   local place, _, head = first_ink(breve)
   T.equal(head.name, "noteheadDoubleWholeSquare", label .. ": breve")
-  local moved, white = first_ink(wide)
-  if close then
-    T.near(white, wide.space, tolerance, label .. ": the least white")
-    T.check(moved > place + tolerance, label .. ": the note moves away from the figure")
-  else
-    T.check(white > wide.space, label .. ": more than the least white")
-    T.near(moved, place, tolerance, label .. ": the note stays")
+  for _, name in ipairs { "breve-wide", "breve-wide-filled" } do
+    local wide = following(label .. ", " .. name)
+    local moved, white = first_ink(wide)
+    if close then
+      T.near(white, wide.space, tolerance, label .. ", " .. name .. ": the least white")
+      T.check(moved > place + tolerance, label .. ", " .. name .. ": the note moves away from the figure")
+    else
+      T.check(white > wide.space, label .. ", " .. name .. ": more than the least white")
+      T.near(moved, place, tolerance, label .. ", " .. name .. ": the note stays")
+    end
+    T.near(heads(wide)[1].x1, head.x1, tolerance, label .. ", " .. name .. ": the figure begins where the breve does")
   end
-  T.near(heads(wide)[1].x1, head.x1, tolerance, label .. ": the figure begins where the breve does")
 end
 after("a narrow syllable", true)
 after("a wide syllable")
@@ -228,22 +272,25 @@ after("an accidental", true)
 
 -- 6. The mark over the bar, beside the breve and above the wide figure
 do
-  local breve, wide = following("a mark beside a breve"), following("a mark above a wide breve")
+  local breve = following("a mark beside a breve")
   local function bottom(system) return P.lines(system)[1].y - system.y end
-  local head = heads(wide)[1]
-  local mark = P.lines(wide)[1].glyphs[1]
-  T.check(mark.x < head.x2, "the mark is over the figure")
-  T.check(bottom(wide) > head.y2 - wide.y + 0.5 * wide.space, "the mark clears the figure")
-  T.check(bottom(wide) > bottom(breve) + wide.space, "the mark is higher than beside a breve")
+  for _, name in ipairs { "breve-wide", "breve-wide-filled" } do
+    local wide = following("a mark above " .. name)
+    local head = heads(wide)[1]
+    local mark = P.lines(wide)[1].glyphs[1]
+    T.check(mark.x < head.x2, name .. ": the mark is over the figure")
+    T.near(bottom(wide), head.y2 - wide.y + 0.6 * wide.space, tolerance, name .. ": the mark clears the reduced figure")
+    T.check(bottom(wide) > bottom(breve) + wide.space, name .. ": the mark is higher than beside a breve")
+  end
 end
 
 -- 7. The phrasing slur
-do
-  local system = following("a phrasing slur")
+for _, name in ipairs { "breve-wide", "breve-wide-filled" } do
+  local system = following("a phrasing slur, " .. name)
   local head, curve = heads(system)[1], system.curves[1]
-  if T.check(curve, "a phrasing slur over a wide figure") then
-    T.near((curve.outer[1] + curve.inner[1]) / 2, (head.x1 + head.x2) / 2, tolerance, "it begins in the middle of the figure")
-    T.check(math.max(curve.outer[2], curve.inner[2]) < head.y1, "it begins below the figure")
+  if T.check(curve, "a phrasing slur over " .. name) then
+    T.near((curve.outer[1] + curve.inner[1]) / 2, (head.x1 + head.x2) / 2, tolerance, name .. ": it begins in the middle of the figure")
+    T.check(math.max(curve.outer[2], curve.inner[2]) < head.y1, name .. ": it begins below the figure")
   end
 end
 
@@ -370,5 +417,12 @@ do
 end
 
 T.equal(#systems, at, "systems")
+-- xcolor emits g/G (and rg/RG for \textcolor{red} in section 1) outside q...Q; no other
+-- graphics-state operator may leak
+local leaks = {}
+for _, op in ipairs(systems.leaks) do
+  if op ~= "g" and op ~= "G" and op ~= "rg" and op ~= "RG" then leaks[#leaks + 1] = op end
+end
+T.equal(table.concat(leaks, " "), "", "operators that change the graphics state of the page")
 
 T.finish("recite " .. (arg[2] or ""))

@@ -32,7 +32,7 @@ In psalmody, `\psalmpart` names the part of the tone that follows: `intonation`,
 \psalmpart{mediant} \syl{Dó-}{bes'} \syl{mino}{a'} \syl{me-}{g'} \syl{o:}{a'} \syl{*}{minor}
 ```
 
-A recited text can be longer than a line: it breaks between words, and the reciting note is repeated. `recite-note` chooses the sign of this note: `double-whole` (the default), `breve`, a square one, or `breve-wide`, a square one as wide as the text.
+A recited text can be longer than a line: it breaks between words, and the reciting note is repeated. `recite-note` chooses the sign of this note: `double-whole` (the default), `breve`, a square one, or a square one as wide as the text, either hollow (`breve-wide`) or filled (`breve-wide-filled`).
 
 Signs such as `†`, `*` and `V/.` are drawn with the font of the Gregorio project if the package `gregoriotex` is installed, and with the text font if it is not.
 

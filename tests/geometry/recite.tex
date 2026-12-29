@@ -31,29 +31,33 @@
 \narrow{\literal{/Span BMC}mm mm\literal{EMC}}\narrow{$\hbox{mm}\ \hbox{mm}$}\narrow{{\textdir TRT mm mm}}\narrow{mm \hspace{1em}\kern3pt mm}
 % nor after a sign that opens the text: only the sign would fit beside the notes
 \column{31mm}{}{\psalmpart{intonation}\s\s\psalmpart{tenor}\syl[role=recite]{V/. mmmm m}{a'}\s}
-% 3. the three signs, on one line and on two, with two stanzas and a bar after the text
+% 3. the four signs, on one line and on two, with two stanzas and a bar after the text
 \newcommand\two{\utqueantnote[id=i]{g'}\utqueantnote[id=r,role=recite]{a'}\utqueantbar[id=b]{minor}\utqueantnote[id=z]{g'}%
   \utqueantsyllable[note=i]{a}\utqueantsyllable[note=r]{mmmm mmm mmmmm mmm mmmm mmmmm mmmm}\utqueantsyllable[bar=b]{*}\utqueantsyllable[note=z]{a}%
   \utqueantsyllable[stanza=2,note=i]{a}\utqueantsyllable[stanza=2,note=r]{mmm mmmm mm}\utqueantsyllable[stanza=2,note=z]{a}}
 \newcommand\signs[1]{\column{260mm}{recite-note=#1}{\two}\column{70mm}{recite-note=#1}{\two}}
-\signs{double-whole}\signs{breve}\signs{breve-wide}
-% 4. breve-wide in a space, on a line, on ledger lines above and below, and a short text
-\newcommand\wide[2]{\column{100mm}{recite-note=breve-wide}{\s\syl[role=recite]{#2}{#1}\s\s}}
-\wide{a'}{mmmm mmm}\wide{b'}{mmmm mmm}\wide{c'}{mmmm mmm}\wide{a}{mmmm mmm}\wide{f}{mmmm mmm}
-\wide{a''}{mmmm mmm}\wide{c'''}{mmmm mmm}\wide{f'''}{mmmm mmm}\wide{a'}{a}
-% and over two lines, below the staff
-\column{42mm}{recite-note=breve-wide}{\syl[role=recite]{mmmm mmm mmm mmmm}{a}\s}
+\signs{double-whole}\signs{breve}\signs{breve-wide}\signs{breve-wide-filled}
+% 4. breve-wide and breve-wide-filled in a space, on a line, on ledger lines above and below,
+% a short text, and over two lines below the staff
+\newcommand\wide[3]{\column{100mm}{recite-note=#1}{\s\syl[role=recite]{#3}{#2}\s\s}}
+\newcommand\widecases[1]{%
+  \wide{#1}{a'}{mmmm mmm}\wide{#1}{b'}{mmmm mmm}\wide{#1}{c'}{mmmm mmm}\wide{#1}{a}{mmmm mmm}\wide{#1}{f}{mmmm mmm}%
+  \wide{#1}{a''}{mmmm mmm}\wide{#1}{c'''}{mmmm mmm}\wide{#1}{f'''}{mmmm mmm}\wide{#1}{a'}{a}%
+  \column{42mm}{recite-note=#1}{\syl[role=recite]{mmmm mmm mmm mmmm}{a}\s}}
+\widecases{breve-wide}
+\widecases{breve-wide-filled}
 % 5. the white after the figure: before a narrow syllable, a wide one and an accidental; the
 % same with breve, on one line
 \newcommand\after[2]{\column{100mm}{recite-note=#1}{\syl[role=recite]{mmmm mmm}{a'}#2}}
-\newcommand\both[1]{\after{breve}{#1}\after{breve-wide}{#1}}
+\newcommand\both[1]{\after{breve}{#1}\after{breve-wide}{#1}\after{breve-wide-filled}{#1}}
 \both{\syl{i}{g'}}\both{\syl{mmmmmm}{g'}}\both{\syl{i}{bes'}}
 % 6. a mark that must clear the whole figure
 \newcommand\high[1]{\column{100mm}{recite-note=#1}{\syl[role=recite]{mmmm mmm}{e'''}\scorebar[above=mmmmmmm]{minor}\s}}
-\high{breve}\high{breve-wide}
+\high{breve}\high{breve-wide}\high{breve-wide-filled}
 % 7. a phrasing slur from the middle of the figure
-\column{100mm}{recite-note=breve-wide}{\utqueantnote[id=a,role=recite,neume=a]{g'}\utqueantnote[id=b,neume=b]{a'}\utqueantnote[id=c,neume=c]{g'}%
-  \utqueantsyllable[note=a,last=c]{a}\utqueantsyllable[stanza=2,note=a]{mmmm mmm}}
+\newcommand\phrasingwide[1]{\column{100mm}{recite-note=#1}{\utqueantnote[id=a,role=recite,neume=a]{g'}\utqueantnote[id=b,neume=b]{a'}\utqueantnote[id=c,neume=c]{g'}%
+  \utqueantsyllable[note=a,last=c]{a}\utqueantsyllable[stanza=2,note=a]{mmmm mmm}}}
+\phrasingwide{breve-wide}\phrasingwide{breve-wide-filled}
 % 8. words with divisions: a ligature and a word that hyphenation can divide, a hyphen and \-.
 % With breve-wide, after a note that can stretch and before one with a narrow syllable
 \newcommand\divided{in officia afflictis guarda-chuva off\-icia mm ma-ma-ma mmm efficiam in-ter af\-flixit Dómino mm}

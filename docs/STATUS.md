@@ -1,6 +1,6 @@
 # Project status and handover
 
-> **Updated:** 2026-12-29, after part 2 of phase 2b. Update this file at the end of every step, and before stopping for any reason.
+> **Updated:** 2026-12-29, after `breve-wide-filled` and the reduced height of wide reciting breves (part 2 of phase 2b). Update this file at the end of every step, and before stopping for any reason.
 > It lets another session, with any AI tool, continue the work. The [specification](SPECIFICATION.md) has the rules and decisions; this file only says where the work stands.
 
 ## How to resume
@@ -46,7 +46,8 @@
 | `ab1c8f1` | Short form of the *quilisma* in `\syl` (A56); section 2.1 confirmed (A55) |
 | `df314b5` | The other [P] rules confirmed (A58 to A61); no change of code |
 | `39e2f17` | Parts of a psalm tone (A62, A63; part 1 of phase 2b), together with a faster test suite (`TEST_JOBS`) |
-| the commit after it | Long recitations and `recite-note` (A64; part 2 of phase 2b) |
+| `78f5806` | Long recitations and `recite-note` (A64; part 2 of phase 2b) |
+| the commit after it | Filled wide reciting breve (`breve-wide-filled`) and reduced height (`0.7`) for wide reciting breves |
 
 ## Review notes
 
@@ -80,6 +81,8 @@ Part 1 of phase 2b, the parts of a psalm tone, was approved after two review rou
 
 Part 2 of phase 2b, long recitations and `recite-note`, was approved in its second review round. The three findings (one blocking, for a hyphenated last word in a shorter stanza; one important, for inconsistent breaking on a line with only the reciting note; and one minor, for direct tests of repeated accidentals and courtesy signs) were accepted and resolved; none was withdrawn or disputed. The suite passed with Nix. Not run: the container. Not checked: a printed edition. The proof is in `build/review/b2/recite-1.png` and `build/review/b2/recite-2.png`.
 
+The follow-up adding `recite-note=breve-wide-filled` and reducing the height of `breve-wide` and `breve-wide-filled` to `0.7` staff spaces was approved in its first review round with one minor finding (an outdated comment in `tests/geometry/recite.lua`), which the coordinator corrected. The suite passed with Nix, and the reviewer inspected rendered PNGs in Bravura and Leland at 14 and 18 pt. Not run: the container. Not checked: a printed edition. The proof is in `build/review/b2/recite-filled-1.png` and `build/review/b2/recite-filled-2.png`.
+
 ## Phase 1 is complete
 
 Every point of its criterion in the [plan](PLAN.md) has a test in the suite; four-line staves left the criterion (A44).
@@ -102,15 +105,15 @@ Decided on 2026-12-29: the short form of the *quilisma* is `\syl{a}{g' a'w b'}` 
 The maintainer approved this division on 2026-12-29, and the names `part`, `function` and `\psalmpart`. Each part goes through the roles and gets its own commit.
 
 1. Parts of a psalm tone: `part=`, `function=`, `\psalmpart`, the space between parts and the preferred breaks. **Done** (A62, A63).
-2. Long recitations and `recite-note` (`double-whole`, `breve`, `breve-wide` with full-width ledger lines). **Done** (A64).
-   - Still to be confirmed visually by the maintainer (`build/review/b2/recite-1.png` and `recite-2.png`): the stroke thickness of `breve-wide` (0.18 proposed vs 0.25 and 0.12) and the minimum white before the next note (1.0 proposed vs 0 and 2.0), plus the provisional names `recite-note`, `double-whole`, `breve` and `breve-wide`.
+2. Long recitations and `recite-note` (`double-whole`, `breve`, `breve-wide`, `breve-wide-filled` with full-width ledger lines and `0.7` body height). **Done** (A64).
+   - Still to be confirmed visually by the maintainer (`build/review/b2/recite-filled-1.png` and `recite-filled-2.png`): the body height (`0.7` proposed vs `0.78` and `0.62`), the stroke thickness of `breve-wide` (`0.18` proposed vs `0.25` and `0.12`), the minimum white before the next note (`1.0` proposed vs `0` and `2.0`), and the provisional names `recite-note`, `double-whole`, `breve`, `breve-wide` and `breve-wide-filled`.
    - The sign in organ scores stays open for phase 4b.
 3. Additional notes (epenthesis) in parentheses, optionally smaller; accent signs over a note, or over a brace for a group; optional names of the parts. Asked for by the maintainer on 2026-12-29: section 4.1 of the [design](proposals/psalmody.md). **Next**, after the small fix for explicit hyphens / `\-` before the vowel (`lua/utqueant/lyrics.lua`) and confirmation of parts 1 and 2.
 4. Formula with verses: the tone once, then the other verses as text.
 5. *Custos*, elisions with `~`, melisma extenders.
 6. GABC: *Ps.* under a bar and other texts after a line break (A57, A61).
 
-**Rules of parts 1 and 2 still [P]:** the minimums between parts (3.2 and 2.5) and the costs of breaks (including inside a recited text), until check V5; and the rules marked [P] under "Parts of a psalm tone" (sections 2.3 and 5) and "Reciting notes" (sections 3.1 and 4.1), to be confirmed by the maintainer together with the proof of part 2 (`build/review/b2/recite-1.png` and `recite-2.png`).
+**Rules of parts 1 and 2 still [P]:** the minimums between parts (3.2 and 2.5) and the costs of breaks (including inside a recited text), until check V5; and the rules marked [P] under "Parts of a psalm tone" (sections 2.3 and 5) and "Reciting notes" (sections 3.1 and 4.1), to be confirmed by the maintainer together with the proofs of part 2 (`build/review/b2/recite-1.png`, `recite-2.png`, `recite-filled-1.png` and `recite-filled-2.png`).
 
 ## Remote repository
 

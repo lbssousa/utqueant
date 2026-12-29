@@ -330,7 +330,7 @@ Validity of accidentals:
 | `lyric-centering` | `vowel`, `syllable` | `vowel` |
 | `bar-style` | `gregorio`, `compact` | `gregorio` |
 | `neume-style` | `slur`, `spacing` (no slurs); see section 5.1 | `slur` |
-| `recite-note` | sign of the reciting note: `double-whole`, `breve`, `breve-wide`; see section 4.1. The name and its values are provisional | `double-whole` |
+| `recite-note` | sign of the reciting note: `double-whole`, `breve`, `breve-wide`, `breve-wide-filled`; see section 4.1. The name and its values are provisional | `double-whole` |
 | `melisma-slur` | place of the phrasing slur of a long melisma: `below`, `above`, `none`; see section 5.1 | `below` |
 | `melisma-groups` | how many groups make a melisma long: a whole number from 2 | `3` |
 | `bar-text-offset` | `strict`; `flexible` comes in phase 2b | `strict` |
@@ -640,12 +640,13 @@ UtQueant reads the font directly. It does not load `gregoriosyms`, which defines
 |---|---|
 | `double-whole` | The round double whole note of the music font. It is the default |
 | `breve` | The square one of the music font, `noteheadDoubleWholeSquare` |
-| `breve-wide` | A square one as wide as the recited text, drawn by UtQueant |
+| `breve-wide` | A hollow square one as wide as the recited text, drawn by UtQueant |
+| `breve-wide-filled` | The same variable-width figure with its body filled in black |
 
 - **[D]** There is no whole note. The sign for organ scores is **still open**: the maintainer will choose it later, and it may be another one.
-- **[D]** `breve-wide` has no greatest width, and is never narrower than the `breve` of the font. With several stanzas, the longest text decides. If the text takes several lines, each piece is as wide as its own text.
-- **[D]** Its ledger lines are as long as the figure, with the usual extension beyond both ends. This holds for every ledger line, above and below the staff.
-- **[P]** Its height is that of the `breve`. The strokes at its ends are 0.13 staff spaces wide, like a staff line, and the long ones 0.18 thick. Thicker ones look like staff lines when the note is in a space.
+- **[D]** `breve-wide` and `breve-wide-filled` have no greatest width, and are never narrower than the `breve` of the font. With several stanzas, the longest text decides. If the text takes several lines, each piece is as wide as its own text.
+- **[D]** Their ledger lines are as long as the figure, with the usual extension beyond both ends. This holds for every ledger line, above and below the staff.
+- **[P]** Their body is 0.7 staff spaces high (from −0.35 to +0.35), so that the figure does not fill the whole space between two staff lines, and the vertical bars at their ends are scaled to 0.7 of the `breve` height of the font. The strokes at their ends are 0.13 staff spaces wide, like a staff line; in `breve-wide`, the long ones are 0.18 thick (thicker ones look like staff lines when the note is in a space), and in `breve-wide-filled`, the whole body between −0.35 and +0.35 is filled.
 - **[D]** The notes stay where they are with `breve`, unless the figure would come too close to the next one. **[P]** The least white between the figure and the next ink, which may be an accidental or the sign of a change, is 1.0. A bar already keeps 1.0 from the text.
 - **[D]** Slurs, marks, lyrics, bars and the warnings about collisions count the whole figure. **[P]** A phrasing slur begins or ends in the middle of it.
 - **[P]** At the end of a line, the figure keeps the 1.0 of any last note (section 5), so its text ends there too.
@@ -663,7 +664,7 @@ UtQueant reads the font directly. It does not load `gregoriosyms`, which defines
 - A single word that is wider than a line is an error, as for any music that does not fit.
 - The costs are in section 5. Copied text and the alternative text have the whole text once.
 
-**JSON report:** a repeated note has the same `id` on every line, and `repeated` with the value `true` on each line after the first. The syllables under it have it too, and `text` with the words of their line. The model has the note and its text once. The figure of `breve-wide` has the role `note`, but is a `polygon` with its corners in `points` and those of its opening in `hole`.
+**JSON report:** a repeated note has the same `id` on every line, and `repeated` with the value `true` on each line after the first. The syllables under it have it too, and `text` with the words of their line. The model has the note and its text once. The figure of `breve-wide` has the role `note`, but is a `polygon` with its corners in `points` and those of its opening in `hole`. That of `breve-wide-filled` has the same `points` and no `hole`.
 
 ## 5. Spacing and breaking
 
@@ -980,7 +981,7 @@ On 2026-12-26, unless the decision has another date.
 | A61 | GABC, phase 6 and verification (2026-12-29) | The rules of sections 6, 7 and 8 are confirmed. The limit for texts after a line break (section 6.1) may be seen again in phase 2b, with A57 |
 | A62 | Names for the parts of a psalm tone (2026-12-29) | The keys `part` and `function`, and the command `\psalmpart` |
 | A63 | Space between the parts of a psalm tone (2026-12-29) | Preferred: 5.0 between the notes and 4.0 between the texts; both stretch with the line. The minimums and the costs of line breaks wait for check V5 |
-| A64 | Long recitations and the sign of the reciting note (2026-12-29) | The text breaks between words and the note is repeated. In vocal scores the sign is the round double whole note by default, the square one, or a square one as wide as the text, without a maximum, whose ledger lines are as long as the figure needs. There is no whole note, which changes P4 of the [design](proposals/psalmody.md). The names `recite-note`, `double-whole`, `breve` and `breve-wide` are provisional. The sign for organ scores is open |
+| A64 | Long recitations and the sign of the reciting note (2026-12-29) | The text breaks between words and the note is repeated. In vocal scores the sign is the round double whole note by default, the square one, or a square one as wide as the text (hollow or filled in black), without a maximum, whose ledger lines are as long as the figure needs. There is no whole note, which changes P4 of the [design](proposals/psalmody.md). The names `recite-note`, `double-whole`, `breve`, `breve-wide` and `breve-wide-filled` are provisional. The sign for organ scores is open |
 | S1 | Notes | `{g'4}`: the number is the duration |
 | S2 | Syllables | `\utqueantsyl` is the shorthand, `\utqueantsyllable` the linked element |
 | S3 | Bar type | Mandatory argument: `{minima}` |
@@ -1012,7 +1013,7 @@ Tablature, percussion, chord diagrams, part extraction, MIDI, MusicXML and MEI, 
 
 ## 11. What works today
 
-**Engraved:** one free-rhythm voice on one staff, with its clef and key signature and their changes, neumatic groups with their slurs, phrasing slurs over long melismas, the *quilisma*, all chant divisions, `single`, `double` and `final` bars, repeat bars, marks on bars, texts of the lyrics under bars, liturgical signs from the Gregorio fonts, several stanzas, vowel centring, hyphens, reciting notes with their three signs and with texts over several lines, the space between the parts of a psalm tone, justification, global line breaking and line breaks chosen by the user. Every score has an alternative text for screen readers (section 2.5).
+**Engraved:** one free-rhythm voice on one staff, with its clef and key signature and their changes, neumatic groups with their slurs, phrasing slurs over long melismas, the *quilisma*, all chant divisions, `single`, `double` and `final` bars, repeat bars, marks on bars, texts of the lyrics under bars, liturgical signs from the Gregorio fonts, several stanzas, vowel centring, hyphens, reciting notes with their four signs and with texts over several lines, the space between the parts of a psalm tone, justification, global line breaking and line breaks chosen by the user. Every score has an alternative text for screen readers (section 2.5).
 
 **GABC files:** converted with `utqueant check` and `utqueant convert` (section 2.1), or included directly with `\utqueantscore` (section 6). The result has the elements of section 6.1.
 

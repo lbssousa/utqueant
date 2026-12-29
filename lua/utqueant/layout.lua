@@ -47,9 +47,10 @@ M.defaults = {
   part_word_gap = 4, part_word_pad = 2.5, -- and between their texts, which stretches too (decision A63)
   bar_before = 2, bar_after = 2.2, bar_pad = 0.5, -- from ink to ink too
   recite_pad = 1, -- between a bar after a reciting note and the texts on both sides
-  -- recite-note=breve-wide: the width of the strokes on both sides, the thickness of the
-  -- long ones, and the least white between the figure and what follows it on the staff
-  breve_side = 0.13, breve_stroke = 0.18, breve_pad = 1,
+  -- recite-note=breve-wide and breve-wide-filled: the width of the strokes on both sides,
+  -- the height of the body (end bars are scaled by the same factor), the thickness of the
+  -- long ones (hollow only), and the least white between the figure and what follows it on the staff
+  breve_side = 0.13, breve_height = 0.7, breve_stroke = 0.18, breve_pad = 1,
   hyphen_pad = 0.12, word_pad = 0.9,
   accidental_gap = 0.2,
   -- The zigzag of a quilisma (decision A54), drawn in the place of the head: the width
@@ -181,7 +182,9 @@ end
 local recite_notes = {
   ["double-whole"] = "noteheadDoubleWhole", breve = "noteheadDoubleWholeSquare",
   ["breve-wide"] = "noteheadDoubleWholeSquare", -- its least width, and its height
+  ["breve-wide-filled"] = "noteheadDoubleWholeSquare",
 }
+local wide_recite = { ["breve-wide"] = true, ["breve-wide-filled"] = true }
 
 -- signs: alteration to print before each pitch, from keys.signs
 local function note_column(note, signs, font, clef, options)
@@ -239,22 +242,24 @@ local function text_piece(text, first, last)
   }
 end
 
--- A square breve as wide as the text (recite-note=breve-wide), around the origin of the
--- note in x, which is the middle of an ordinary breve, and around its centre in y. The
--- texts that go on over other notes do not count. texts: those of the note, by stanza
-local function widen(column, texts, d)
+-- A square breve as wide as the text (recite-note=breve-wide or breve-wide-filled), around
+-- the origin of the note in x, which is the middle of an ordinary breve, and around its
+-- centre in y. The texts that go on over other notes do not count. texts: those of the
+-- note, by stanza. filled: true for a solid figure with no hole.
+local function widen(column, texts, d, filled)
   local box, half, ink = column.font_box, column.half, column.half
   for stanza, text in pairs(texts) do
     if column.event.syllables[stanza].last == column.event then ink = math.max(ink, text.width - (text.lead or 0) - half) end
   end
-  local side, inner = d.breve_side, 0.5 - d.breve_stroke
+  local side, h = d.breve_side, d.breve_height / 2
+  local bottom, top, inner = box.bottom * d.breve_height, box.top * d.breve_height, h - d.breve_stroke
   column.glyph, column.ink = nil, ink
-  column.box = { left = -half, right = ink, bottom = box.bottom, top = box.top }
+  column.box = { left = -half, right = ink, bottom = bottom, top = top }
   column.points = {
-    -half, box.bottom, side - half, box.bottom, side - half, -0.5, ink - side, -0.5, ink - side, box.bottom, ink, box.bottom,
-    ink, box.top, ink - side, box.top, ink - side, 0.5, side - half, 0.5, side - half, box.top, -half, box.top,
+    -half, bottom, side - half, bottom, side - half, -h, ink - side, -h, ink - side, bottom, ink, bottom,
+    ink, top, ink - side, top, ink - side, h, side - half, h, side - half, top, -half, top,
   }
-  column.hole = { side - half, -inner, side - half, inner, ink - side, inner, ink - side, -inner }
+  column.hole = not filled and { side - half, -inner, side - half, inner, ink - side, inner, ink - side, -inner } or nil
   column.room = ink + d.line_right
   -- the preferred distances do not change; only this white comes before the next thing
   local wide, after = ink > half + 1e-6, column.after_wide
@@ -286,7 +291,9 @@ local function recite_piece(column, from, to, base, options)
       if piece.lanes[recited] then piece.lanes[recited] = { left = 0, right = right, pad = 0 } end
     end
   end
-  if options.recite_note == "breve-wide" then widen(piece, texts, options.metrics) end
+  if wide_recite[options.recite_note] then
+    widen(piece, texts, options.metrics, options.recite_note == "breve-wide-filled")
+  end
   if to then piece.courtesy, piece.ending = false, false end -- they come after the whole text
   return piece
 end
@@ -684,11 +691,11 @@ local function build_columns(voice, options)
       end
       column.right = column.half
       column.room = column.half + d.line_right
-      if event.role == "recite" and options.recite_note == "breve-wide" then
+      if event.role == "recite" and wide_recite[options.recite_note] then
         local texts = {}
         for stanza, syllable in pairs(event.syllables or {}) do texts[stanza] = syllable.text end
         column.font_box = column.box
-        widen(column, texts, d)
+        widen(column, texts, d, options.recite_note == "breve-wide-filled")
       end
       local places = event.role == "recite" and recite_places(column)
       if places then
