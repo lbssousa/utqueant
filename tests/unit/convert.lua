@@ -14,7 +14,10 @@ local function read(source, options) return transcribe.read(gabc.read(source, "t
 local function write(source, options)
   options = options or {}
   local result = read(source, options)
-  return convert.write(result, { source = options.source or "t.gabc", sha256 = sha256(source), breaks = options.breaks or "respect", language = options.language }), result
+  return convert.write(result, {
+    source = options.source or "t.gabc", sha256 = sha256(source),
+    breaks = options.breaks or "respect", hollow_notes = options.hollow_notes, language = options.language,
+  }), result
 end
 
 -- The whole file
@@ -58,9 +61,17 @@ do
   T.equal(hash, sha256((code:gsub("%% body%-sha256: %x+\n", ""))), "the hash of the body")
   T.equal(write(source), code, "the same bytes")
   T.check(write("%%\n(c4) a(g/hwi)"):find("\n  \\utqnote[id=n2, shape=quilisma, neume=g2, origin=2:10]{a'}\n", 1, true), "a quilisma")
+  local psalm = write("%%\n(c4) a(g[ocba:1{]hr[ocba:0}]) b(hr1)", { hollow_notes = "additional" })
+  T.check(psalm:find("\n% options: breaks=respect, hollow-notes=additional\n", 1, true), "hollow-notes option in header")
+  T.check(psalm:find("\n  \\utqnote[id=n1, accent-group=a1, origin=2:8]{g'}\n", 1, true), "accent-group on note")
+  T.check(psalm:find("\n  \\utqnote[id=n2, function=additional, accent-group=a1, origin=2:18]{a'}\n", 1, true), "function=additional and accent-group on note")
+  T.check(psalm:find("\n  \\utqnote[id=n3, function=accent, origin=2:33]{a'}\n", 1, true), "function=accent on note")
   local with = write(source, { language = "french", breaks = "auto" })
   T.check(with:find("\n% options: breaks=auto, language=french\n", 1, true) and with:find("\n\\begin{utqueant}[lyric-language=french]\n", 1, true)
     and not with:find("utqbreak"), "options")
+  local with_hn = write(source, { language = "latin", breaks = "auto", hollow_notes = "additional" })
+  T.check(with_hn:find("\n% options: breaks=auto, hollow-notes=additional, language=latin\n", 1, true), "all options in header")
+  T.check(not write(source, { hollow_notes = "ignore" }):find("hollow-notes", 1, true), "default hollow-notes=ignore omitted from header")
   -- edited or not
   T.equal(convert.examine(code), "written", "a file of the preprocessor")
   T.equal(convert.examine((code:gsub("\n", "\r\n"))), "written", "with other ends of lines")
@@ -95,6 +106,14 @@ text([[a <sp>A/</sp>.(g)]], [[a \utqsign{antiphon}.]])
 text([[V/. a(g)]], "℣. a")
 text([[<sp>+</sp> ij.(:)]], "† ij.")
 text([[a†b(g)]], [[a\mbox{†}b]])
+text([[et~in(g)]], [[et~in]])
+text([[et<sp>ut</sp>in(g)]], [[et~in]])
+text([[<i>et~in</i>(g)]], [[\textit{et~in}]])
+text([[et{~}in(g)]], [[et[~]in]])
+text([[et<sp>~</sp>in(g)]], [[et\textasciitilde{}in]])
+text([[et$~in(g)]], [[et\textasciitilde{}in]])
+text([[et~<sp>~</sp>in(g)]], [[et~\textasciitilde{}in]])
+text([[et~in(:)]], [[et in]])
 
 -- The names of files: what \tl_to_str:n and utqueant.source make of them
 local function printed(name) -- as TeX: spaces after one another are one, but not after a \
@@ -142,7 +161,8 @@ local function compare(source, options)
       if (f[name] or "nil") ~= tostring(value) then T.check(false, ("%s of %s %d: %s"):format(name, e.kind, i, source)) end
     end
     same("kind", e.kind)
-    for _, name in ipairs { "id", "clef", "staff", "note", "last", "bar", "neume" } do same(name, e[name]) end
+    for _, name in ipairs { "id", "clef", "staff", "note", "last", "bar", "function", "shape", "neume" } do same(name, e[name]) end
+    same("accent-group", e.accent_group)
     same("origin", e.line .. ":" .. e.column)
     if e.kind == "staff" then same("key", e.key ~= 0 and e.key or nil) end
     if e.kind == "break" then same("justify", not e.justify and "false" or nil) end
@@ -152,6 +172,7 @@ local function compare(source, options)
 end
 compare(T.read(T.root .. "/examples/chant/populus-sion.gabc"))
 compare(T.read(T.root .. "/examples/chant/populus-sion.gabc"), { breaks = "auto" })
+compare("name: Psalm;\n%%\n(c4) Dó(g[ocba:1{])mi(hr)no(h[ocba:0}]) me(gr1)o:(h) <i>Ps.</i>(::) Et~in(g) a<sp>ut</sp>e(h) (::)", { hollow_notes = "additional" })
 
 -- No TeX code of a source is in the code, whatever field it is in: every \ that is left
 -- begins a command that the writer knows.

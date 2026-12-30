@@ -97,6 +97,17 @@ document wide article '\begin{minipage}{5mm}\utqscore{direct-test/wide.gabc}\end
 says wide "(direct-test/wide.gabc:3:"
 document breaks article '\utqscore[breaks=never]{direct-test/a.gabc}'
 says breaks "Key 'utqueant/breaks' accepts only a fixed set of choices"
+document hollowbad article '\utqscore[hollow-notes=never]{direct-test/a.gabc}'
+says hollowbad "Key 'utqueant/hollow-notes' accepts only a fixed set"
+# hollow-notes=ignore vs additional, r1, [ocba], Ps., ~ elisions, and distinct log caching
+printf 'name: P;\n%%%%\n(c4) Dó(g[ocba:1{])mi(hr)no(h[ocba:0}]) me(gr1)o(h) <i>Ps.</i>(::Z) Et~in(g) a<sp>ut</sp>e(h) (::)\n' >"$work/psalm.gabc"
+document hollow article '\utqscore{direct-test/psalm.gabc}\utqscore[hollow-notes=additional,accent-signs=true]{direct-test/psalm.gabc}\utqscore[hollow-notes=additional]{direct-test/psalm.gabc}'
+good hollow
+scores hollow 3 7
+says hollow "Package utqueant Warning: 'direct-test/psalm.gabc' has 0 errors, 1 warning, 0 info; the log has the places of the warnings ("
+printf '%s\n' "$lines" | grep -A1 -xF '  the hollow note is engraved as an ordinary one, at' | grep -qxF '    3:23' || fail "hollow-notes=ignore warning place"
+# second and third inclusions with hollow-notes=additional have 0 warnings and 0 info
+[ "$(printf '%s\n' "$lines" | grep -c 'Package utqueant Warning')" = 1 ] || fail "hollow-notes=additional should have no warnings"
 
 # names: spaces, special characters, capitals, a macro, and a file that only TeX finds
 document names article '\utqscore{direct-test/with space/a \string_\string&b.x.GABC}

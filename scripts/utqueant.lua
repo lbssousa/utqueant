@@ -48,6 +48,9 @@ Options:
   --language LANGUAGE   convert: write lyric-language=LANGUAGE in the score; by default
                         the document decides
   --breaks respect|auto keep the line breaks of the source (the default) or leave them out
+  --hollow-notes ignore|additional
+                        ignore hollow puncta (the default) or transcribe them as
+                        additional notes (function=additional)
   --report REPORT       write a JSON report with all the messages
   --info                show the messages of the severity 'info' too, not only their number
   --force               overwrite an OUTPUT that was changed by hand or that utqueant did
@@ -81,6 +84,7 @@ local options = { -- a value, or true for an option without one; only: the subco
   ["--output"] = { "output", "a file name", only = "convert" },
   ["--language"] = { "language", "a language", only = "convert" },
   ["--breaks"] = { "breaks", "'respect' or 'auto'" },
+  ["--hollow-notes"] = { "hollow_notes", "'ignore' or 'additional'" },
   ["--report"] = { "report", "a file name" },
   ["--info"] = { "info" },
   ["--force"] = { "force" },
@@ -137,10 +141,14 @@ local function read_arguments()
   if given.breaks and given.breaks ~= "respect" and given.breaks ~= "auto" then
     stop(USAGE, "--breaks must be 'respect' or 'auto', not '%s'", given.breaks)
   end
+  if given.hollow_notes and given.hollow_notes ~= "ignore" and given.hollow_notes ~= "additional" then
+    stop(USAGE, "--hollow-notes must be 'ignore' or 'additional', not '%s'", given.hollow_notes)
+  end
   if given.language and not given.language:find("^%a[%w-]*$") then
     stop(USAGE, "'%s' cannot be the name of a language", given.language)
   end
   given.breaks = given.breaks or "respect"
+  given.hollow_notes = given.hollow_notes or "ignore"
   for _, field in ipairs { "output", "report" } do given[field] = given[field] and slashes(given[field]) end
   return command, slashes(names[1]), given
 end
@@ -254,7 +262,9 @@ end
 local reason = given.report and refusal(given.report, source, given.force, report_kind)
 if reason then stop(FILES, "the report '%s' is not written: %s", given.report, reason) end
 
-local result = transcribe.read(gabc.read(text, clean(source)), { breaks = given.breaks })
+local result = transcribe.read(gabc.read(text, clean(source)), {
+  breaks = given.breaks, hollow_notes = given.hollow_notes,
+})
 local counts = messages.counts(result.diagnostics)
 for _, d in ipairs(result.diagnostics) do
   if d.severity ~= "info" or given.info then say("%s", messages.line(d)) end
@@ -270,7 +280,8 @@ if output then
     reason = refusal(output, source, given.force, output_kind)
     if not reason then
       written, reason = write_file(output, convert.write(result, {
-        source = clean(relative(output, source)), sha256 = hash, breaks = given.breaks, language = given.language,
+        source = clean(relative(output, source)), sha256 = hash,
+        breaks = given.breaks, hollow_notes = given.hollow_notes, language = given.language,
       }))
     end
     if not written then status = FILES end
@@ -283,7 +294,7 @@ if given.report then
   local good, problem = write_file(given.report, json.encode {
     version = 1, generator = "utqueant " .. convert.version, command = command,
     source = clean(source), type = "gabc", sha256 = hash,
-    options = { breaks = given.breaks, language = given.language },
+    options = { breaks = given.breaks, ["hollow-notes"] = given.hollow_notes, language = given.language },
     output = written and clean(output) or nil, counts = counts, diagnostics = result.diagnostics,
   } .. "\n")
   if not good then stop(FILES, "the report '%s' is not written: %s", given.report, problem) end

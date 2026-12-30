@@ -2,7 +2,7 @@
 
 > **Status:** design approved by the maintainer on 2026-12-27, for phase 2b. The answers in section 6 are decided (A24 in the [specification](../SPECIFICATION.md)), and so are the names `part`, `function` and `\psalmpart` (A62), revised with Latin psalmody names and the `\utq` prefix in A69.
 >
-> **Implemented:** section 3, section 4 (all items), section 4.1, and section 5 level 2 (reusable tones and pointed verses), with the details in sections 2.2, 2.3, 2.4, 4.1, 4.2 and 5 of the specification. The preferred distances (A63), the names and measures of section 4.1 (A67), the commands and defaults of section 4.2 (A68), and the Latin naming revision (A69) are decided; the minimums and the costs of line breaks await check V5. **Not yet:** the sign of the reciting note in organ scores, and level 3 of section 5 (after version 1.0).
+> **Implemented:** section 3, section 4 (all items), section 4.1 (including GABC integration for `r1`, `[ocba:...]`, and `r` with `hollow-notes=ignore|additional`), and section 5 level 2 (reusable tones and pointed verses), with the details in sections 2.1, 2.2, 2.3, 2.4, 4.1, 4.2, 5 and 6.1 of the specification. The preferred distances (A63), the names and measures of section 4.1 (A67), the commands and defaults of section 4.2 (A68), the Latin naming revision (A69), and the GABC psalmody rules (section 6.1) are decided; the minimums and the costs of line breaks await check V5. **Not yet:** the sign of the reciting note in organ scores, and level 3 of section 5 (after version 1.0).
 
 ## 1. Goal
 
@@ -88,7 +88,7 @@ An **epenthesis** is the extra syllable of a cadence, sung on what this document
 - The parentheses are ink of the note, for every distance.
 - A group stays inside one part, and no line breaks inside it unless nothing else fits, as in any cadence.
 - **Decided on 2026-12-29:** a note that every stanza sings has an ordinary head by default, as in item 5 and P7. A setting shows it in parentheses all the same, for example to print the formula of a tone. Provisional name: `additional-notes=auto` (the default) or `parentheses`.
-- **Decided on 2026-12-29, for part 6:** in GABC, `r1` gives `function=accent` and `[ocba:...]` an accent group, without any option. `r` also has other uses there, so it gives `function=additional` only with an option, which is off by default.
+- **Decided on 2026-12-29 and implemented in part 6:** in GABC, `r1` gives `function=accent` and range `[ocba:...]` gives an `accent-group=` without any option. `r` (*punctum cavum*) also has other uses there, so it gives `function=additional` only with `hollow-notes=additional` (`--hollow-notes additional` on the command line; `ignore` is the default, section 6.1).
 
 ## 5. Several verses
 

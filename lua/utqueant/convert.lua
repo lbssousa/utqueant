@@ -61,6 +61,9 @@ function M.text(element)
     if run.sign then
       out[#out + 1] = "\\utqsign{" .. run.sign .. "}"
       before = nil
+    elseif run.elision then
+      out[#out + 1] = run.text
+      before = nil
     else
       if run.boxed then out[#out + 1] = "\\mbox{" end
       for _, code in utf8.codes(run.text) do
@@ -90,14 +93,15 @@ end
 
 -- The fields of the elements that are keys, in the order in which they are written, and
 -- the one that is the argument
-local keys = { "id", "clef", "staff", "note", "last", "bar", "shape", "neume" }
+local keys = { "id", "clef", "staff", "note", "last", "bar", "function", "accent-group", "shape", "neume" }
 local arguments = { note = "pitch", bar = "type", key = "key" }
 
 local function command(element)
   local list = {}
   local function add(name, value) list[#list + 1] = name .. "=" .. value end
   for _, name in ipairs(keys) do
-    if element[name] then add(name, element[name]) end
+    local value = element[name] or name == "accent-group" and element.accent_group
+    if value then add(name, value) end
   end
   if element.kind == "staff" and element.key ~= 0 then add("key", element.key) end
   if (element.stanza or 1) ~= 1 then add("stanza", element.stanza) end
@@ -122,10 +126,11 @@ local hash_line = "%% body-sha256: %s"
 local function one_line(text) return (text:gsub("%c", " ")) end
 
 -- result: that of transcribe.read. options:
---   source    the name of the source, relative to the file that is written
---   sha256    the SHA-256 of the source
---   breaks    the option of transcribe.read; for the reader of the file
---   language  the lyric-language of the score, or nil for that of the document
+--   source        the name of the source, relative to the file that is written
+--   sha256        the SHA-256 of the source
+--   breaks        the option of transcribe.read; for the reader of the file
+--   hollow_notes  the hollow_notes option of transcribe.read, or nil for "ignore"
+--   language      the lyric-language of the score, or nil for that of the document
 function M.write(result, options)
   local head = {
     first_line:format(M.format, M.version, one_line(options.source)),
@@ -133,6 +138,9 @@ function M.write(result, options)
     "% changed by hand, 'utqueant convert' overwrites it only with --force.",
   }
   local body = { ("%% options: breaks=%s"):format(options.breaks) }
+  if options.hollow_notes and options.hollow_notes ~= "ignore" then
+    body[1] = body[1] .. ", hollow-notes=" .. options.hollow_notes
+  end
   if options.language then body[1] = body[1] .. ", language=" .. options.language end
   for _, header in ipairs(result.headers) do
     body[#body + 1] = ("%% header %s: %s"):format(one_line(header.name), one_line(header.value))

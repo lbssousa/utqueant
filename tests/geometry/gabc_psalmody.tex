@@ -1,0 +1,34 @@
+% GABC psalmody (r1, [ocba], r with hollow-notes), Ps. movement, ~/<sp>ut</sp> elisions,
+% and custos=false default vs custos=true: equivalence of feed, converted, and direct,
+% plus PDF geometry and pdftotext checks.
+\documentclass{article}
+\pdfvariable compresslevel=0 \pdfvariable objcompresslevel=0
+\usepackage[a4paper,margin=20mm]{geometry}
+\usepackage{fontspec}\setmainfont{EB Garamond}
+\providecommand\musicfont{Bravura}
+\providecommand\gabcdir{gabc-psalmody}
+\usepackage[geometry]{utqueant}
+\edef\setup{\noexpand\utqsetup{music-font=\musicfont}}\setup
+\pagestyle{empty}\parindent0pt
+\directlua{feed = dofile("../tests/integration/convert-feed.lua")}
+\begin{document}
+
+% Group 1: hollow-notes=additional, accent-signs=true, additional-notes=parentheses, default custos=false
+\begin{utqueant}[accent-signs=true,additional-notes=parentheses]
+  \directlua{feed("\gabcdir/gabc_psalmody.gabc", "respect", "additional")}
+\end{utqueant}
+\utqscore[accent-signs=true,additional-notes=parentheses]{\gabcdir/gabc_psalmody-add.utq.tex}
+\utqscore[hollow-notes=additional,accent-signs=true,additional-notes=parentheses]{\gabcdir/gabc_psalmody.gabc}
+
+% Group 2: hollow-notes=ignore (default), accent-signs=true, additional-notes=parentheses, default custos=false
+\begin{utqueant}[accent-signs=true,additional-notes=parentheses]
+  \directlua{feed("\gabcdir/gabc_psalmody.gabc", "respect", "ignore")}
+\end{utqueant}
+\utqscore[accent-signs=true,additional-notes=parentheses]{\gabcdir/gabc_psalmody-ign.utq.tex}
+\utqscore[accent-signs=true,additional-notes=parentheses]{\gabcdir/gabc_psalmody.gabc}
+
+% Group 3: custos=true (converted and direct)
+\utqscore[custos=true]{\gabcdir/gabc_psalmody-add.utq.tex}
+\utqscore[hollow-notes=additional,custos=true]{\gabcdir/gabc_psalmody.gabc}
+
+\end{document}

@@ -51,6 +51,8 @@ run 2 "the option '--output' is given twice" convert "a b.gabc" -o x --output=y
 run 2 "the option '-o' is only for convert" check "a b.gabc" -o x
 run 2 "the option '--language' is only for convert" check "a b.gabc" --language latin
 run 2 "--breaks must be 'respect' or 'auto', not 'never'" check "a b.gabc" --breaks never
+run 2 "--hollow-notes must be 'ignore' or 'additional', not 'never'" check "a b.gabc" --hollow-notes never
+run 2 "the option '--hollow-notes' needs 'ignore' or 'additional'" convert "a b.gabc" --hollow-notes
 run 2 "cannot be the name of a language" convert "a b.gabc" --language 'x]\bye'
 run 2 "'-' is not supported" convert -
 run 2 "the type of 'x.utq' is not known" check x.utq
@@ -189,6 +191,17 @@ texlua "$root/tests/integration/command.lua" "the report.json" "a b.gabc" || fai
 cp "the report.json" ../first
 run 0 "" convert "a b.gabc" -o out.utq.tex --report "the report.json" --info
 same "the report.json" ../first "the same report"
+
+# --hollow-notes ignore|additional for both check and convert
+printf 'name: H;\n%%%%\n(c4) Dó(gr1)mi(hr)no(h) (::)\n' >hollow.gabc
+run 0 "hollow.gabc: 0 errors, 1 warning, 0 info" check hollow.gabc
+run 0 "hollow.gabc: 0 errors, 0 warnings, 0 info" check hollow.gabc --hollow-notes additional
+run 0 "is written" convert hollow.gabc -o hollow-add.utq.tex --hollow-notes=additional --report hollow-add.json
+grep -qxF '% options: breaks=respect, hollow-notes=additional' hollow-add.utq.tex || fail "hollow-notes option in header"
+grep -qF 'function=additional' hollow-add.utq.tex || fail "function=additional in converted file"
+grep -qF 'function=accent' hollow-add.utq.tex || fail "function=accent in converted file"
+grep -qF '"hollow-notes":"additional"' hollow-add.json || fail "hollow-notes in JSON report"
+rm hollow.gabc hollow-add.utq.tex hollow-add.json
 
 # the example is up to date
 cp "$root/examples/chant/populus-sion.gabc" .

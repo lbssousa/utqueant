@@ -117,7 +117,8 @@ function M.is_gabc(name) tex.sprint(-2, tostring(located(name):lower():find("%.g
 -- A source without conversion: \utqscore{kyrie.gabc}. name: as LaTeX has found it.
 -- TeX gets the same commands as in a converted file, but not as a file: they have the
 -- category codes of plain LaTeX, whatever those of the document are.
-function M.include(name, breaks)
+function M.include(name, breaks, hollow_notes)
+  hollow_notes = hollow_notes or "ignore"
   local convert, messages = require("utqueant.convert"), require("utqueant.messages")
   local gabc, transcribe = require("utqueant.gabc"), require("utqueant.transcribe")
   local path = located(name)
@@ -126,10 +127,10 @@ function M.include(name, breaks)
   if file then file:close() end
   local shown = messages.printable((path:gsub("^%./", "")))
   if not text then return fail(origin(), ("the file '%s' cannot be read: %s"):format(shown, problem or "it is no file")) end
-  local result = transcribe.read(gabc.read(text, shown), { breaks = breaks })
+  local result = transcribe.read(gabc.read(text, shown), { breaks = breaks, hollow_notes = hollow_notes })
   local counts = messages.counts(result.diagnostics)
   local summary = ("'%s' has %s"):format(shown, messages.summary(counts))
-  local once = shown .. " " .. breaks .. " " .. sha256(text)
+  local once = shown .. " " .. breaks .. " " .. hollow_notes .. " " .. sha256(text)
   if counts.warning > 0 and not reported[once] then
     reported[once] = true
     warn(origin(), summary .. "; the log has the places of the warnings")

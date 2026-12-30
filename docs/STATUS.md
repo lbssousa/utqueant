@@ -1,6 +1,6 @@
 # Project status and handover
 
-> **Updated:** 2026-12-30, after A70. Update this file at the end of every step, and before stopping for any reason.
+> **Updated:** 2026-12-30, after part 6 of phase 2b. Update this file at the end of every step, and before stopping for any reason.
 > It lets another session, with any AI tool, continue the work. The [specification](SPECIFICATION.md) has the rules and decisions; this file only says where the work stands.
 
 ## How to resume
@@ -57,7 +57,8 @@
 | `ef8dc48` | Confirm the commands, options and rules of part 4 of phase 2b (A68); no change of code |
 | `b69f0be` | Rename public macros to `\utq...`, `utqverses` and Latin psalmody terms (A69) |
 | `23a3899` | *Custos*, elisions with `~`, and melisma extenders (part 5 of phase 2b) |
-| the commit after it | Project name spelling `uTqueanT` (A70) |
+| `5632f55` | Project name spelling `uTqueanT` (A70) |
+| the commit after it | GABC psalmody (`r1`, `[ocba]`, `r`), standalone *Ps.*, and `~` elisions (A57, A61; part 6 of phase 2b) |
 
 ## Review notes
 
@@ -107,6 +108,8 @@ Part 5 of phase 2b (*custos*, elisions with `~`, and melisma extenders) was appr
 
 Decision A70 (project name spelling `uTqueanT`, replacing `UtQueant` across documentation, comments, messages, and generated file headers) was approved in its first review round with no findings. The reviewer verified repository-wide naming boundaries, confirmed `examples/chant/populus-sion.utq.tex` matches fresh `convert` output byte for byte, checked the non-LuaLaTeX `pdflatex` error message, confirmed `\uTqueanT` is undefined, verified `convert.examine()` / `--force` / `\utqscore` behaviour with pre-A70 generated files, and ran the full suite with Nix. Not run: the container.
 
+Part 6 of phase 2b (GABC standalone *Ps.* moved to the next note [A57], keeping the limit for other texts after a line break [A61], `r1` → `function=accent`, range `[ocba:...]` → `accent-group=`, `r` → `function=additional` via `hollow-notes=ignore|additional`, `~`/`<sp>ut</sp>` elisions, and keeping `custos=false` by default) was approved in its first review round with one minor finding (`tests/integration/convert-feed.lua` wrapping each run separately in style commands, causing italic correction differences on styled elisions such as `<i>et~in</i>`), which the coordinator corrected and covered by updating `tests/integration/gabc_psalmody.gabc` with `<i>a<sp>ut</sp>e</i>`. The reviewer verified 28 additional Lua edge cases, hostile TeX catcode environments, rendered PNGs (including regenerated `examples/chant/populus-sion.utq.tex`), and ran the full suite with Nix. The developer also checked all 435 Gregorio trial files under both `hollow-notes=ignore` and `hollow-notes=additional` (386 valid, 0 `model.lua` errors). Not run: the container. Not checked: a printed edition.
+
 ## Phase 1 is complete
 
 Every point of its criterion in the [plan](PLAN.md) has a test in the suite; four-line staves left the criterion (A44).
@@ -124,9 +127,9 @@ Its criterion in the [plan](PLAN.md) is met: both ways of using GABC are equival
 
 Decided on 2026-12-29: the short form of the *quilisma* is `\syl{a}{g' a'w b'}` (A56), and *Ps.* under a bar at the end of a line waits for phase 2b (A57).
 
-## Phase 2b, in progress
+## Phase 2b is complete
 
-The maintainer approved this division on 2026-12-29, and the names `part`, `function` and `\psalmpart`. Each part goes through the roles and gets its own commit.
+The maintainer approved this division on 2026-12-29, and the names `part`, `function` and `\psalmpart`. Each part went through the roles and got its own commit.
 
 1. Parts of a psalm tone: `part=`, `function=`, `\psalmpart`, the space between parts and the preferred breaks. **Done** (A62, A63).
 2. Long recitations and `recite-note` (`double-whole`, `breve`, `breve-wide`, `breve-wide-filled` with full-width ledger lines). **Done** (A64, A65, A66).
@@ -135,10 +138,11 @@ The maintainer approved this division on 2026-12-29, and the names `part`, `func
 3. Additional notes (epenthesis) in parentheses, optionally smaller; accent signs over a note, or over a brace for a group; optional names of the parts. **Done** (A67; section 4.1 of the [design](proposals/psalmody.md)).
 4. Formula with verses: the tone once, then the other verses as text. **Done** (A68; Level 2 of the [design](proposals/psalmody.md)).
 5. *Custos*, elisions with `~`, melisma extenders. **Done.**
-   - Provisional names, defaults and measures still **[P]** awaiting confirmation of `build/review/b5/custos-elision-extender-1.png` and `custos-elision-extender-2.png`: `custos` (default `false`), `melisma-extender` (default `true`), *custos* vector shape and `custos_gap` (`1.0`, tail flips downward from `y >= 1.5`), elision undertie arc (`0.42em` × `0.20em`, vowel centring on undertie midpoint), and extender measures (`0.07` thickness, `0.15` pad, `0.4` minimum length).
-6. GABC: *Ps.* under a bar and other texts after a line break (A57, A61), plus `r1`/`[ocba]`/`r` (section 4.1) and `~` elisions. **Next.**
+   - `custos` optional and `false` by default confirmed on 2026-12-30 (A61).
+   - Remaining provisional names, defaults and measures still **[P]** awaiting visual confirmation of `build/review/b5/custos-elision-extender-1.png` and `custos-elision-extender-2.png`: `melisma-extender` (default `true`), *custos* vector shape and `custos_gap` (`1.0`, tail flips downward from `y >= 1.5`), elision undertie arc (`0.42em` × `0.20em`, vowel centring on undertie midpoint), and extender measures (`0.07` thickness, `0.15` pad, `0.4` minimum length).
+6. GABC: standalone *Ps.* moved to the next note (A57), limit kept for other texts after a line break (A61), `r1`/`[ocba]`/`r` (`hollow-notes=ignore|additional`, section 4.1), and `~`/`<sp>ut</sp>` elisions. **Done** (A57, A61).
 
-**Still [P] until check V5:** the minimums between parts (3.2 and 2.5) and the costs of breaks, including inside a recited text.
+**Still [P] until check V5:** the minimums between parts (3.2 and 2.5) and the costs of breaks, including inside a recited text. Printed evaluation of `bar-text-offset=flexible` (A5) remains open.
 
 ## Remote repository
 
@@ -151,7 +155,7 @@ The work moved again after phase 2a, on 2026-12-29. For another move, the reposi
 
 ## Queue
 
-1. **Phase 2b:** psalmody, as [designed](proposals/psalmody.md), with the question of *Ps.* under a bar (A57); *custos*, elisions, melisma extenders.
+1. **Phase 2c (Version 0.x):** examples, transcription guide, known limits, editing tests (A2), plus remaining phase 2b confirmations (visual confirmation of part 5 measures/shapes, and printed evaluation A5 / check V5). Ask the maintainer before committing or pushing work for phase 2c.
 2. Later phases are in the specification, section 7. The maintainer added phase 6, after version 1.0, on 2026-12-27: the chant in square notation, by a real integration with GregorioTeX, above organ staves in modern notation.
 
 ## Known limits, not scheduled

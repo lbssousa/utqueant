@@ -18,6 +18,8 @@
 --
 -- options.breaks: "respect" (the default) or "auto", which leaves out the line breaks
 -- of the source.
+-- options.hollow_notes: "ignore" (the default) or "additional", which turns a hollow
+-- punctum ('r') into an additional note (function="additional").
 --
 -- The elements are the linked ones of the specification (section 2.2), in an order in
 -- which each comes after those it points to. Their fields are the keys of the LaTeX
@@ -25,7 +27,10 @@
 --
 --   staff { id, clef, key }     key is a number, 0 without a signature
 --   voice { id, staff }
---   note { id, pitch, neume, shape }   pitch as in "bes'"; shape is "quilisma" or nil
+--   note { id, pitch, neume, shape, function, accent_group }
+--                               pitch as in "bes'"; shape is "quilisma" or nil;
+--                               function is "accent", "additional" or nil;
+--                               accent_group is "a1", "a2", ... or nil
 --   bar { id, type }
 --   key { id, key }             a new signature
 --   break { id, justify }       justify is false for a line that is not stretched
@@ -43,10 +48,11 @@
 --   * prints a run with `boxed` inside an \mbox, because uTqueanT would otherwise take
 --     its characters for a manual centre, a hyphen or a sign that ends a word;
 --   * can use the file, line and column that a run has if it comes from another place
---     than its syllable, as a versicle sign after a line break does;
+--     than its syllable, as a versicle sign or "Ps." does;
 --   * puts one pair of brackets around the runs with `centre`, which are consecutive.
 --     They are the forced centre, and all other brackets are boxed;
 --   * writes \utqsign{sign} for a run with `sign`;
+--   * writes raw "~" for a run with `elision` (an elision undertie in a sung syllable);
 --   * adds a "-" at the end if the syllable `continues`.
 
 local gabc = require("utqueant.gabc")
@@ -109,13 +115,13 @@ local specials = {
   ["V/"] = "℣", ["R/"] = "℟", ["*"] = "*", ["+"] = "†",
   ["\\"] = "\\", ["&"] = "&", ["#"] = "#", ["_"] = "_", ["%"] = "%", ["~"] = "~",
 }
-local ties = { ot = true, ut = true, dt = true }
+local other_ties = { ot = true, dt = true }
 -- the signs written with letters, at the beginning of a text; A/. stays as it is
 local written = { V = "℣", R = "℟" }
 
 local styles = { i = "italic", b = "bold", sc = "smallcaps", tt = "typewriter" }
 local style_names = { ul = "underlined text", c = "text in colour" }
-local run_fields = { "from", "sign", "centre", "boxed", "italic", "bold", "smallcaps", "typewriter" }
+local run_fields = { "from", "sign", "elision", "centre", "boxed", "italic", "bold", "smallcaps", "typewriter" }
 
 -- †, * and the like, which can only be under a bar
 local function is_sign(char) return char and not char.boxed and (char.text == "†" or char.text == "*") end
@@ -170,7 +176,10 @@ function Reader:read_text(segments)
         list[#list].text, list[#list].sign = "A/", "antiphon"
       elseif segment.text == "-" then
         self:report("layout-ignored", segment, "the hyphen without width is left out")
-      elseif ties[segment.text] then
+      elseif segment.text == "ut" then
+        self:add_characters(list, "~", segment)
+        list[#list].elision = true
+      elseif other_ties[segment.text] then
         self:report("elision-ignored", segment, "the tie of an elision is not engraved; there is a space in its place")
         self:add_characters(list, " ", segment)
       elseif specials[segment.text] then
@@ -180,8 +189,8 @@ function Reader:read_text(segments)
         self:add_characters(list, segment.text, segment)
       end
     elseif kind == "tie" then
-      self:report("elision-ignored", segment, "the tie of an elision is not engraved; there is a space in its place")
-      self:add_characters(list, " ", segment)
+      self:add_characters(list, "~", segment)
+      list[#list].elision = true
     elseif kind == "open" or kind == "close" then
       read_tag(segment)
     elseif kind == "above" then
@@ -352,6 +361,15 @@ local function only_signs(list)
   return count > 0 and out or nil
 end
 
+-- Standalone "Ps." without notes (A57): exact letters "Ps.", with any styles.
+local function only_ps(list)
+  if #list ~= 3 or list[1].text ~= "P" or list[2].text ~= "s" or list[3].text ~= "." then return nil end
+  for i = 1, 3 do
+    if list[i].sign or list[i].elision then return nil end
+  end
+  return { copy(list[1]), copy(list[2]), copy(list[3]) }
+end
+
 -- The text of a note. source: its syllable; continues: the word goes on.
 function Reader:sung_text(list, source, continues)
   if source.forced_hyphen and continues and list[1] and list[#list].text == "-" then
@@ -386,9 +404,19 @@ function Reader:sung_text(list, source, continues)
 end
 
 -- The text under a bar. Its field `sign` says whether it has a dagger or a star, which
--- ends a word; `signs` has its characters if there are only versicle signs and the like.
+-- ends a word; `signs` has its characters if there are only versicle signs and the like;
+-- `psalm` has its characters if it is standalone "Ps.".
 function Reader:bar_text(list)
   self:drop_centre(list, "the text has no note of its own")
+  local had_elision = false
+  for _, char in ipairs(list) do
+    if char.elision then
+      had_elision = true
+      self:report("elision-ignored", char.at, "the tie of an elision is not engraved; there is a space in its place")
+      char.text, char.elision = " ", nil
+    end
+  end
+  if had_elision then list = trim(list) end
   write_signs(list)
   local i = 1
   while i <= #list do
@@ -404,7 +432,8 @@ function Reader:bar_text(list)
     i = i + 1
   end
   local runs = runs_of(list)
-  runs.signs = only_signs(list)
+  runs.signs = not had_elision and only_signs(list) or nil
+  runs.psalm = not had_elision and only_ps(list) or nil
   runs.sign = has_sign(list)
   return runs
 end
@@ -574,13 +603,14 @@ function Reader:place_text(text, source)
   self.waiting = { text = text, source = source, moved = self.broken }
 end
 
--- A versicle sign or the like alone after a line break belongs to the new line, so it
--- waits for the text of the next note. Without a note there is no new line.
+-- A versicle sign or the like alone after a line break (A51), or standalone "Ps."
+-- anywhere (A57), belongs to the next note's syllable. Without a note it stays under the bar.
 function Reader:keep_signs(text, source)
-  if not (text and text.signs and self.broken and self.notes > 0) then return false end
-  local space = copy(text.signs[#text.signs])
+  local kept = text and self.notes > 0 and (text.psalm or self.broken and text.signs)
+  if not kept then return false end
+  local space = copy(kept[#kept])
   space.text, space.sign = " ", nil
-  for _, char in ipairs(text.signs) do self.signs[#self.signs + 1] = char end
+  for _, char in ipairs(kept) do self.signs[#self.signs + 1] = char end
   self.signs[#self.signs + 1] = space
   for _, char in ipairs(self.signs) do char.from = char.from or source end
   return true
@@ -623,7 +653,59 @@ local attribute_names = {
   oll = "ledger line", ull = "ledger line", hl = "ledger line", ll = "ledger line",
 }
 
-function Reader:read_attribute(attribute)
+function Reader:read_ocba(attribute, first_idx, last_idx)
+  if attribute.tex then return end
+  if not attribute.range then
+    return self:report("attribute-ignored", attribute, "the brace '[ocba...]' is not engraved: fixed-width braces are not supported")
+  end
+  if attribute.range == "open" then
+    if not first_idx then
+      self:report("attribute-ignored", attribute, "the brace '[ocba...]' is not engraved: it must begin and end on a note")
+      self.ocba = { bad = true }
+    else
+      self.ocba = { mark = attribute, first_idx = first_idx }
+    end
+    return
+  end
+  local open = self.ocba
+  self.ocba = nil
+  if not open or open.bad then return end
+  if not last_idx then
+    return self:report("attribute-ignored", open.mark, "the brace '[ocba...]' is not engraved: it must begin and end on a note")
+  end
+  local count, has_bar, has_overlap = 0, false, false
+  for i = open.first_idx, last_idx do
+    local event = self.events[i]
+    if event.kind == "bar" then
+      has_bar = true
+    elseif event.kind == "note" then
+      count = count + 1
+      if event.accent_group then has_overlap = true end
+    end
+  end
+  if has_bar then
+    self:report("attribute-ignored", open.mark, "the brace '[ocba...]' is not engraved: a bar divides it")
+  elseif count < 2 then
+    self:report("attribute-ignored", open.mark, "the brace '[ocba...]' is not engraved: it needs at least two notes")
+  elseif has_overlap then
+    self:report("attribute-ignored", open.mark, "the brace '[ocba...]' is not engraved: it overlaps another brace")
+  else
+    local group = {}
+    for i = open.first_idx, last_idx do
+      if self.events[i].kind == "note" then self.events[i].accent_group = group end
+    end
+  end
+end
+
+function Reader:end_ocba()
+  if self.ocba and not self.ocba.bad then
+    self:report("attribute-ignored", self.ocba.mark, "the brace '[ocba...]' is not engraved: it is not closed")
+  end
+  self.ocba = nil
+end
+
+function Reader:read_attribute(attribute, first_idx, last_idx)
+  if attribute.name == "ocba" then return self:read_ocba(attribute, first_idx, last_idx) end
   if attribute.tex or attribute.range == "close" then return end -- reported by the reader, or at its beginning
   if attribute.name:find("^alt") then
     return self:report("above-ignored", attribute, "the text above the staff is not engraved: '%s'", attribute.value)
@@ -631,11 +713,13 @@ function Reader:read_attribute(attribute)
   self:report("attribute-ignored", attribute, "the %s '[%s...]' is not engraved", attribute_names[attribute.name] or "attribute", attribute.name)
 end
 
--- the signs of any item
-function Reader:read_marks(item)
+-- the signs of any item. first_idx and last_idx are the note events created for a note.
+function Reader:read_marks(item, first_idx, last_idx)
   for _, mark in ipairs(item.marks or {}) do
     if mark.type == "attribute" then
-      self:read_attribute(mark)
+      self:read_attribute(mark, first_idx, last_idx)
+    elseif first_idx and mark.type == "sign" and mark.sign == "accentus" then
+      -- engraved as function=accent on the note
     else
       self:report("note-sign-ignored", mark, "the %s is not engraved", mark.type == "sign" and sign_names[mark.sign] or mark.type)
     end
@@ -646,8 +730,8 @@ local simple = { punctum = true, virga = true, ["virga-reversa"] = true, ["punct
 local repeated = { distropha = 2, tristropha = 3, bivirga = 2, trivirga = 3 }
 
 -- What a note and an accidental can both have
-function Reader:read_form(item, name)
-  if item.hollow then self:report("shape-ignored", item, "the hollow %s is engraved as an ordinary one", name) end
+function Reader:read_form(item, name, skip_hollow)
+  if item.hollow and not skip_hollow then self:report("shape-ignored", item, "the hollow %s is engraved as an ordinary one", name) end
   if item.fused then self:report("shape-simplified", item, "the %s is not joined to what is before it", name) end
   if item.initio_debilis then self:report("shape-ignored", item, "the '-' before the %s has no effect", name) end
 end
@@ -670,17 +754,34 @@ function Reader:read_note(item, text)
     self:report("shape-simplified", item, "the %s is engraved as %s", shape:gsub("%-", " "),
       repeated[shape] and repeated[shape] .. " ordinary notes" or "an ordinary note")
   end
-  self:read_form(item, quilisma or "note")
+  local has_accent = false
+  for _, mark in ipairs(item.marks or {}) do
+    if mark.type == "sign" and mark.sign == "accentus" then has_accent = true end
+  end
+  local note_function = has_accent and "accent" or nil
+  local skip_hollow = false
+  if self.hollow_notes == "additional" and item.hollow and shape == "punctum" then
+    skip_hollow = true
+    if has_accent then
+      self:report("shape-ignored", item, "the hollow note cannot also be an additional note on an accented note")
+    else
+      note_function = "additional"
+    end
+  end
+  self:read_form(item, quilisma or "note", skip_hollow)
   if item.liquescence then self:report("liquescence-ignored", item, "the liquescent %s is engraved as an ordinary one", quilisma or "note") end
-  self:read_marks(item)
 
   local altered = self.altered[step]
   if altered then altered.used = true end
   local alter = altered and altered.alter or self:signature(step)
   if text then self.lyric = { text = text.runs, continues = text.continues, origin = text.source, groups = {} } end
   if self.divided then self.group, self.divided = {}, false end
-  for _ = 1, repeated[shape] or 1 do
-    local note = self:add_event("note", item, { pitch = pitch_name(step, alter), shape = quilisma, group = self.group })
+  local first_idx = #self.events + 1
+  for k = 1, repeated[shape] or 1 do
+    local note = self:add_event("note", item, {
+      pitch = pitch_name(step, alter), shape = quilisma, group = self.group,
+      ["function"] = k == 1 and note_function or nil,
+    })
     local lyric = self.lyric
     note.lyric = lyric
     if lyric then
@@ -689,6 +790,8 @@ function Reader:read_note(item, text)
     end
     self.latest = note
   end
+  local last_idx = #self.events
+  self:read_marks(item, first_idx, last_idx)
   self.sounds = true
 end
 
@@ -750,7 +853,7 @@ function Reader:read_item(item)
     end
     if item.custos ~= nil then self:report("custos-ignored", item, "the custos of '%s' is not engraved", item.source) end
   elseif kind == "custos" or kind == "no-custos" then
-    self:report("custos-ignored", item, "'%s' has no effect, because there is no custos", item.source)
+    self:report("custos-ignored", item, "'%s' has no effect; custodes at chosen places are not engraved (use custos=true for automatic line-end custodes)", item.source)
   elseif kind == "open" then
     if item.tag == "bracket" then self:report("brackets-ignored", item, "the brackets around the notes are not engraved")
     else self:report("layout-ignored", item, "'%s' has no effect", item.source) end
@@ -831,7 +934,12 @@ function Reader:write_elements()
       local lyric, group = event.lyric, event.group
       -- the notes of a syllable are one group unless they have names
       if not lyric or #lyric.groups > 1 then group.name = group.name or name("g") end
-      add("note", event, { id = event.id, pitch = event.pitch, neume = group.name, shape = event.shape })
+      local ag = event.accent_group
+      if ag then ag.name = ag.name or name("a") end
+      add("note", event, {
+        id = event.id, pitch = event.pitch, neume = group.name, shape = event.shape,
+        ["function"] = event["function"], accent_group = ag and ag.name or nil,
+      })
       if lyric and event == lyric.last then
         add("syllable", lyric.origin, {
           note = lyric.first.id, last = lyric.last ~= lyric.first and lyric.last.id or nil,
@@ -849,7 +957,7 @@ function Reader:write_elements()
       end
       add("bar", event, { id = event.id, type = event.type })
       if event.text then
-        event.text.sign, event.text.signs = nil, nil
+        event.text.sign, event.text.signs, event.text.psalm = nil, nil, nil
         add("syllable", event.text_source, { bar = event.id, stanza = 1, text = event.text })
       end
     elseif event.kind == "key" then
@@ -871,9 +979,14 @@ function M.read(score, options)
   if breaks ~= "respect" and breaks ~= "auto" then
     return nil, ("breaks must be 'respect' or 'auto', not '%s'"):format(tostring(breaks))
   end
+  local hollow_notes = options and options.hollow_notes or "ignore"
+  if hollow_notes ~= "ignore" and hollow_notes ~= "additional" then
+    return nil, ("hollow_notes must be 'ignore' or 'additional', not '%s'"):format(tostring(hollow_notes))
+  end
   local origin = score.syllables[1] or { file = score.file, line = 1, column = 1 }
   local reader = setmetatable({
-    breaks = breaks, diagnostics = table.move(score.diagnostics, 1, #score.diagnostics, 1, {}),
+    breaks = breaks, hollow_notes = hollow_notes,
+    diagnostics = table.move(score.diagnostics, 1, #score.diagnostics, 1, {}),
     events = {}, styles = {}, altered = {}, key = 0, signs = {}, notes = 0,
     staff = { key = 0, file = origin.file, line = origin.line, column = origin.column },
   }, Reader)
@@ -892,6 +1005,7 @@ function M.read(score, options)
   end
   reader:release()
   reader:end_clef()
+  reader:end_ocba()
   local result = { elements = reader:write_elements(), headers = {}, diagnostics = reader.diagnostics }
   for _, header in ipairs(score.headers) do
     if not header.tex then
@@ -915,7 +1029,8 @@ end
 function M.feed(elements, score, typeset)
   for _, element in ipairs(elements) do
     local kind, t = element.kind, { origin = gabc.where(element) }
-    for _, field in ipairs { "id", "clef", "staff", "neume", "shape", "type", "note", "last", "bar", "stanza" } do t[field] = element[field] end
+    for _, field in ipairs { "id", "clef", "staff", "neume", "shape", "function", "type", "note", "last", "bar", "stanza" } do t[field] = element[field] end
+    if element.accent_group then t["accent-group"] = element.accent_group end
     if kind == "staff" then
       t.key = element.key
       score:add_staff(t)

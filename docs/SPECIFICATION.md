@@ -1,6 +1,6 @@
 # uTqueanT: specification
 
-> **Status:** draft 26, 2026-12-29. Phases 0, 1 and 2a are implemented; [section 11](#11-what-works-today) lists what works.
+> **Status:** draft 27, 2026-12-30. Phases 0, 1, 2a and 2b are implemented; [section 11](#11-what-works-today) lists what works.
 > **Purpose:** the rules every part of the project follows. If another document disagrees, this one prevails.
 
 It consolidates three design plans, called alfa, beta and gama.
@@ -85,7 +85,7 @@ A `.gabc` file can also go straight to the package, which then makes the same La
 - The name of the source is its path from the generated file, or only the file name if both have nothing in common but the root of the file system: an absolute path is never written. In `\utqsource`, a `\` comes before every character that could mean something to TeX.
 - The package looks for the source from the place of the generated file, without shell escape. If it is there and has another SHA-256, there is a warning; if it is not there, there is no message.
 - After `\utqsource`, the rest of the environment is read with the category codes of plain LaTeX, whatever `babel` or the document has made active. A user who edits the file can use macros there, but not shorthands such as `"a`.
-- Defaults are not written: `stanza=1`, `justify=true`, `key=0`, and `voice=`, because there is only one. Each element has a line of its own.
+- Defaults are not written: `stanza=1`, `justify=true`, `key=0`, and `voice=`, because there is only one. Each element has a line of its own. In `% options:`, `hollow-notes=additional` is included only when non-default (default `ignore` is omitted).
 
 **[D]** The preprocessor has two subcommands: `check` validates the input and writes nothing; `convert` writes the file. Both recognise the input type.
 
@@ -101,6 +101,7 @@ utqueant convert kyrie.gabc -o kyrie.utq.tex --report kyrie.json
 | `-o`, `--output` | The file that `convert` writes. By default it is beside the source, with `.utq.tex` instead of `.gabc` |
 | `--report` | A JSON report, for `check` too |
 | `--breaks` | `respect` **[D]**, the default, or `auto` (section 6) |
+| `--hollow-notes` | `ignore` **[D]**, the default, or `additional`, to transcribe hollow puncta (`r`) as `function=additional` (section 6.1) |
 | `--language` | `convert` writes `lyric-language=` in the score. **[D]** Without it the document decides; the header `language` of the source is never used |
 | `--info` | **[D]** Shows the messages of severity `info` too. Without it only their number is shown |
 | `--force` | Overwrites a file that was edited by hand or that `utqueant` did not write |
@@ -123,7 +124,7 @@ utqueant convert kyrie.gabc -o kyrie.utq.tex --report kyrie.json
 | `generator` | `utqueant` and its version |
 | `command` | `check` or `convert` |
 | `source`, `type`, `sha256` | The source as it was named in the command, `gabc`, and its hash, the same as in the generated file |
-| `options` | `breaks`, and `language` if it was given |
+| `options` | `breaks`, `hollow-notes`, and `language` if it was given |
 | `output` | The file that was written. It is absent if none was |
 | `counts` | The numbers of `error`, `warning` and `info` |
 | `diagnostics` | **[D]** The whole list, also without `--info`. Each has `file`, `line`, `column`, `code`, `severity` and `message`. The codes are stable; the messages may change |
@@ -348,9 +349,10 @@ Validity of accidentals:
 | `melisma-slur` | place of the phrasing slur of a long melisma: `below`, `above`, `none`; see section 5.1 | `below` |
 | `melisma-groups` | how many groups make a melisma long: a whole number from 2 | `3` |
 | `melisma-extender` **[P]** | horizontal baseline extender under a final syllable spanning two or more notes: `true`, `false`; see section 4 | `true` |
-| `custos` **[P]** | guide sign at the end of every line except the last showing the next line's first note: `true`, `false`; see section 5.2 | `false` |
+| `custos` **[P]** | guide sign at the end of every line except the last showing the next line's first note: `true`, `false` (optional and off by default **[D]**, also for GABC scores); see section 5.2 | `false` |
 | `bar-text-offset` | `strict`; `flexible` comes in phase 2b | `strict` |
 | `breaks` **[D]** | `respect`, `auto`: the line breaks of a GABC source that `\utqscore` reads directly; see section 6. It has no effect on other scores | `respect` |
+| `hollow-notes` **[D]** | `ignore`, `additional`: how hollow puncta (`r`) of a GABC source that `\utqscore` reads directly are transcribed; see section 6.1. It has no effect on other scores | `ignore` |
 | `system-skip` | space between systems | `10pt plus 4pt minus 2pt` |
 | `justify-last` | `true`, `false` | `false` |
 | `geometry` | writes `.utqgeom.json`, next to the other output files, with the scores that ask for it | `false` |
@@ -868,7 +870,7 @@ uTqueanT reads the font directly. It does not load `gregoriosyms`, which defines
 - **[3]** One reader, with the same options for conversion and direct inclusion. Both ways must give the same geometry.
 - **[D]** Default: `neume-style=slur`, as in every score (A28). The alternative is `spacing`: the notes of a neume are only closer.
 - **[3]** Default: `breaks=respect`. The alternative is `auto`.
-- **[3]** The *custos* is optional (`custos=true`, section 5.2) and omitted on the last line.
+- **[D]** The *custos* is optional and off by default (`custos=false`, section 5.2), also for GABC conversion and direct inclusion, and is omitted on the last line when enabled. Manual/placed *custos* elements in GABC (`g+`, `z0`, `z+`, `z-`, `[nocustos]`) are ignored with an `info` entry.
 - **[3]** TeX commands inside GABC are never executed. All special characters of imported text are neutralised, and a fixed table recognises the common liturgical symbols.
 - **[3]** Whatever is not supported, NABC included, goes to a report with file, line and column. Nothing is lost silently.
 - **[D]** Lines and columns start from 1. A column counts characters (code points of UTF-8), not bytes.
@@ -880,9 +882,9 @@ uTqueanT reads the font directly. It does not load `gregoriosyms`, which defines
 - The extension of the file that is found chooses the form, in small or capital letters: `.gabc` is a GABC source and anything else is LaTeX code. LaTeX finds both as it finds any input file, and gives its usual error if there is none. TeX also looks for the name with `.tex` after it: `kyrie.gabc` can find `kyrie.gabc.tex`, which is LaTeX code. If both exist, the exact name wins in the folder given, but on the search path of TeX the one with `.tex` can win.
 - TeX takes consecutive spaces in a name as one, so a file whose name has two spaces together is not found.
 - The package makes the commands of a converted file in memory and gives them to TeX with the category codes of plain LaTeX. It can therefore be used inside the argument of a macro, and both ways give the same score.
-- `breaks` is the option `--breaks` of the command line, and `lyric-language` is `--language`. All other settings work as with a converted file.
+- `breaks` is the option `--breaks` of the command line, `hollow-notes` is `--hollow-notes`, and `lyric-language` is `--language`. All other settings work as with a converted file.
 - With an error nothing of that score is engraved, also with `render=false`. All errors go to the terminal and the log as `file:line:column: error: text`, followed by one LaTeX error with the counts.
-- Warnings give one LaTeX warning for each file, with the counts of errors, warnings and `info`. The log then has each message once, with all its places as `line:column`. If the same source is used again with the same `breaks`, the log has only the counts.
+- Warnings give one LaTeX warning for each file, with the counts of errors, warnings and `info`. The log then has each message once, with all its places as `line:column`. If the same source is used again with the same `breaks` and `hollow-notes`, the log has only the counts.
 - If there are only `info` entries, their number goes to the log.
 - A message of the engine gives both places: `kyrie.gabc:5:10, in main.tex:12`.
 
@@ -904,17 +906,22 @@ One module gives the elements of section 2.2, for conversion and for direct incl
 - **[D]** Signs that are not engraved yet, such as the *episema*, the *mora*, the *ictus*, liquescence, the *oriscus* and the *stropha*, give an ordinary note and a warning (A49).
 - **[D]** The *quilisma* gives a note with its zigzag (A54). **[D]** So does the *quilisma quadratum* (`W`), with an `info`. Another sign on the same note, such as an *episema*, keeps its warning.
   - **[D]** A file converted before this sign existed has ordinary notes there and is still valid, and the number of its format is the same. To get the zigzag, convert the source again. The package does not ask for it, because the source has not changed.
+- **[D]** Psalmody accents and epentheses (section 2.3 and section 4.1 of the [psalmody design](proposals/psalmody.md)):
+  - `r1` (*accentus*) on a note gives `function=accent` without warning, unconditionally. On a repeated shape (`bivirga`, `trivirga`, `distropha`, `tristropha`), it attaches only to the first expanded note. On a non-note (such as an accidental), it keeps its `note-sign-ignored` warning.
+  - `[ocba:...]` in range form (`[ocba:1{]` to `[ocba:0}]`) collects all consecutive notes from the opening note through the closing note inclusive (expanded notes of repeated shapes included). When it opens and closes on notes, spans at least two notes, does not overlap another `[ocba:...]` on the same note, and has no bar between its first and last note (clef/key changes and line breaks are allowed), it gives every note in the span an automatic `accent-group=` (`a1`, `a2`, ...) without warning, unconditionally. Fixed-width `[ocba:1;6mm]`, unclosed ranges, non-note ends, spans shorter than two notes, spans divided by a bar, and overlapping ranges emit `attribute-ignored` and no `accent-group=`.
+  - `r` (*punctum cavum*) is controlled by `hollow-notes=ignore|additional` (`ignore` by default). With `ignore`, hollow notes keep their `shape-ignored` warning. With `additional`, a hollow *punctum* (`r` alone, not `r0`, `G0r`, `gwr`, `gvr` or `ixr`) gives `function=additional` without warning; if the same note also has `r1`, `function=accent` prevails and `shape-ignored` warns about the conflict.
 - **[D]** Notes without a text of their own belong to the melisma of the syllable before them, also after a bar, unless `†` or `*` came in between. The latter are notes without lyrics.
 
 **Bars, texts and lyrics**
 
 - **[3]** Bars follow the table of section 3; `;1` to `;8` and `,1` to `,8` are Dominican bars, within the limit for the lines of the source staff. **[D]** A bar that is higher, or in parentheses, has its ordinary form, with a warning.
-- **[D]** The text of a syllable that has only a bar goes under this bar, except for the signs of A51 below. A text without notes, such as `*()` or `<i>Ps.</i>()`, goes under the bar directly before it, or else directly after it, if that bar has no text of its own; otherwise it gets an `invisible` bar. Inside a word, letters without notes join the next syllable that has notes, or else the last one, unless a bar, or a line break with notes after it, comes between: they are then a text without notes, as in `a(gz)b() c(h)`.
+- **[D]** The text of a syllable that has only a bar goes under this bar, except for the signs of A51 and standalone `Ps.` of A57 below. A text without notes, such as `*()` or `ij.()`, goes under the bar directly before it, or else directly after it, if that bar has no text of its own; otherwise it gets an `invisible` bar. Inside a word, letters without notes join the next syllable that has notes, or else the last one, unless a bar, or a line break with notes after it, comes between: they are then a text without notes, as in `a(gz)b() c(h)`.
 - **[D]** A bar separates too (A53): letters without notes directly after a parenthesis with a bar, and without a later note in the word, do not join the syllable before the bar. In `a(g::)<sp>V/</sp>.() Ve(h)` the sign goes under the bar. Letters with a later note in the word still join it, as in `a(g:)b()c(h)`, and after a line break A51 below applies.
 - **[D]** `†` and `*` at the beginning or at the end of the text of a note go to a bar in the same way, because they are never in the syllable of a note (section 3.4). In the middle of it they are printed as plain text, with a warning. Under a bar inside a word they end the word, with a warning.
 - **[D]** A syllable has the final hyphen of section 2.2 when a later one of the same word has a text. A forced hyphen at the end of a word is printed as text.
 - **[D]** The forced centre `{...}` becomes `[...]`. Without a letter in it, or under a bar, it is ignored with a warning. Brackets of the source are printed as text and never centre anything.
-- **[D]** Italic, bold, small capitals and typewriter type are kept; colour and underlining are not, with a warning. The tie `~` gives a space, with a warning, until elisions are engraved (phase 2b).
+- **[D]** Italic, bold, small capitals and typewriter type are kept; colour and underlining are not, with a warning.
+- **[D]** Elisions: in a sung note syllable, `~` and `<sp>ut</sp>` become elision underties (`~`, section 4) without warning, and a forced centre `{...}` accepts an elision character inside it. Under a bar or in loose text without notes, they become a space with an `elision-ignored` warning. `<sp>ot</sp>`, `<sp>dt</sp>` and `<e>...</e>` keep their `elision-ignored` warning. `<sp>~</sp>` and `$~` stay literal `~` and never draw an undertie.
 - **[D]** The special characters are `<sp>` with `ae`, `oe`, `'ae`, `'oe`, `V/`, `R/`, `A/`, `*`, `+` (the dagger), `\`, `&`, `#`, `_`, `%` and `~`. `V/.`, `R/.` and `A/.` at the beginning of a text are the signs of section 3.4. An unknown code is printed as text, as in Gregorio, with a warning.
 
 **Line breaks**
@@ -927,6 +934,8 @@ One module gives the elements of section 2.2, for conversion and for direct incl
   - **[D]** If the next note has no text of its own, the sign alone is its text, and the melisma before it ends. If its text begins with another sign, both are printed.
   - **[D]** The sign keeps its style, but not a forced centre, which gives a warning. In the elements it keeps its own line and column.
   - **[D]** With no note after it, or with `breaks=auto`, there is no line that begins there, so the sign is treated like any other text without notes.
+- **[D]** Standalone `Ps.` without notes (exact letters `Ps.` after trimming whitespace, with any GABC text styles and no other text beside it) always moves to the start of the next note's syllable whenever there is a following note (A57). This holds whether it is written in a bar syllable (`<i>Ps.</i>(::) Qui(ehg)`) or in empty parentheses (`(::) <i>Ps.</i>() Qui(ehg)` or `(::Z) <i>Ps.</i>() Qui(ehg)`), before or after a line break, and under both `breaks=respect` and `breaks=auto`. It keeps its styles and origin, drops any forced centre with a warning, leaves bars in place (with no `text-before-break` warning), combines in source order separated by spaces with A51 signs, and becomes the text of a textless next note (ending any melisma before it). When no note follows, or when other text accompanies it (such as `Ps. 79.` or `Ps`), it stays under the bar.
+- **[D]** Other texts without notes after a line break keep the limit above (A61): only A51 signs and standalone `Ps.` move to the next note.
 - **[D]** With `breaks=auto` all are left out, without a message.
 
 **What is not carried over**
@@ -936,6 +945,7 @@ One module gives the elements of section 2.2, for conversion and for direct incl
 **What the writer of LaTeX code escapes.** The texts are literal. `convert`:
 
 - escapes `\ { } $ & # ^ _ ~ %`, and writes `"`, `'` and `` ` `` as the commands of LaTeX for the plain characters, so that they stay as they are in the source. **[D]** `\kern0pt` separates the pairs that the font would join, such as `--`, `,,` and `<<`;
+- writes elision underties (`~` and `<sp>ut</sp>` in sung note syllables) as raw `~`, while literal `~` (such as `<sp>~</sp>` or `$~`) is escaped as `\textasciitilde{}`;
 - leaves all other characters as they are, because `\utqsource` gives them their usual meaning (section 2.1);
 - puts in an `\mbox` the characters marked as plain text, because uTqueanT would read them as a sign, a centre or a hyphen;
 - adds the brackets of a centre and the final hyphen itself.
@@ -1046,11 +1056,11 @@ On 2026-12-26, unless the decision has another date.
 | A54 | Drawing of the *quilisma* (2026-12-28) | A zigzag drawn by uTqueanT in the place of the note head, the same with every music font. Four strokes: down, up, down and up, so the last one goes up. Section 2.3 has its measures |
 | A55 | Generated files and command line (2026-12-29) | All the rules of section 2.1 are confirmed |
 | A56 | Short form of the *quilisma* (2026-12-29) | In `\syl`, the letter `w` after the note, as in GABC: `\syl{a}{g' a'w b'}` |
-| A57 | *Ps.* under a bar at the end of a line (2026-12-29) | Whether it goes to the next note is decided in phase 2b, with psalmody. Until then it stays under the bar |
+| A57 | *Ps.* without notes in GABC (2026-12-30) | Standalone `Ps.` without notes (exact letters `Ps.` with any GABC text styles and no other text) always moves to the start of the next note's syllable whenever a note follows, in bar syllables or empty parentheses, before or after a line break, and under both `breaks=respect` and `breaks=auto` (section 6.1). Without a following note, or with other text such as `Ps. 79.`, it stays under the bar |
 | A58 | Commands and notes (2026-12-29) | The rules of sections 2.2 and 2.3 are confirmed, except two: the measures of the *quilisma*, until they are seen on paper, and accidentals in measured music, until it is engraved |
 | A59 | Settings, alternative text, bars and signs (2026-12-29) | The rules of sections 2.4, 2.5 and 3 are confirmed, those of repeat bars after a proof of the cases that no image had shown |
 | A60 | Lyrics, spacing, slurs and changes (2026-12-29) | The rules of sections 4 and 5 are confirmed, except three points: the minimum distances and the costs of line breaks, and the minimum around a bar, until they are calibrated (check V5); and slurs with organ accompaniment, until it is engraved |
-| A61 | GABC, phase 6 and verification (2026-12-29) | The rules of sections 6, 7 and 8 are confirmed. The limit for texts after a line break (section 6.1) may be seen again in phase 2b, with A57 |
+| A61 | GABC, phase 6 and verification (2026-12-29, confirmed 2026-12-30) | The rules of sections 6, 7 and 8 are confirmed. The limit for other texts without notes after a line break (section 6.1) stays: only A51 signs and standalone `Ps.` (A57) move to the next note. Also confirmed on 2026-12-30 for GABC: `custos` stays optional and `false` by default; `r1` gives `function=accent` and range `[ocba:...]` gives `accent-group=` unconditionally; `hollow-notes=ignore\|additional` (default `ignore`) controls hollow puncta `r`; and `~` and `<sp>ut</sp>` in sung note syllables give elision underties |
 | A62 | Names for the parts of a psalm tone (2026-12-29) | The keys `part` and `function`, and the command `\psalmpart` (the values of `part=` were changed to Latin in A69) |
 | A63 | Space between the parts of a psalm tone (2026-12-29) | Preferred: 5.0 between the notes and 4.0 between the texts; both stretch with the line. The minimums and the costs of line breaks wait for check V5 |
 | A64 | Long recitations and the sign of the reciting note (2026-12-29) | The text breaks between words and the note is repeated. In vocal scores the sign is the round double whole note by default, the square one, or a square one as wide as the text (hollow or filled in black), without a maximum, whose ledger lines are as long as the figure needs. There is no whole note, which changes P4 of the [design](proposals/psalmody.md). The names `recite-note`, `double-whole`, `breve`, `breve-wide` and `breve-wide-filled` were confirmed in A65. The sign for organ scores is open |
@@ -1101,7 +1111,7 @@ Tablature, percussion, chord diagrams, part extraction, MIDI, MusicXML and MEI, 
 
 - the structure inside a score, such as its lyrics, in a tagged document (after 1.0);
 - volta brackets, *segno* and *coda*;
-- `bar-text-offset=flexible` and GABC transcription of `~` elisions (phase 2b);
+- `bar-text-offset=flexible` (phase 2b);
 - slurs between syllables, liquescence and special note shapes other than the *quilisma*;
 - in psalm tones, automatic syllable placement (level 3 of the [design](proposals/psalmody.md), planned after version 1.0);
 - a rare case at the end of a line: a wide mark or text on an earlier bar can decide the width of a line that ends with several bars. The last bar then goes to the margin, further from the signs before it than the 1.0 of section 3.3;

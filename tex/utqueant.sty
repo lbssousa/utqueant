@@ -52,6 +52,7 @@
 \clist_new:N \l__utqueant_scaled_sizes_clist
 \tl_new:N \l__utqueant_sign_font_tl
 \tl_new:N \l__utqueant_breaks_tl
+\tl_new:N \l__utqueant_hollow_notes_tl
 \tl_new:N \l__utqueant_file_tl
 \dim_new:N \l__utqueant_staff_size_dim
 \skip_new:N \l__utqueant_system_skip
@@ -146,6 +147,9 @@
     breaks            .choices:nn = { respect, auto }
       { \tl_set_eq:NN \l__utqueant_breaks_tl \l_keys_choice_tl },
     breaks            .initial:n  = respect,
+    hollow-notes      .choices:nn = { ignore, additional }
+      { \tl_set_eq:NN \l__utqueant_hollow_notes_tl \l_keys_choice_tl },
+    hollow-notes      .initial:n  = ignore,
     system-skip       .skip_set:N = \l__utqueant_system_skip,
     system-skip       .initial:n  = 10pt~plus~4pt~minus~2pt,
     justify-last      .bool_set_inverse:N = \l__utqueant_ragged_last_bool,
@@ -899,7 +903,14 @@
       \file_get_full_name:nNTF {#2} \l__utqueant_file_tl
         {
           \str_if_eq:eeTF { \lua_now:e { utqueant.is_gabc( \__utqueant_q:N \l__utqueant_file_tl ) } } { true }
-            { \lua_now:e { utqueant.include( \__utqueant_q:N \l__utqueant_file_tl , \__utqueant_q:N \l__utqueant_breaks_tl ) } }
+            {
+              \lua_now:e
+                {
+                  utqueant.include( \__utqueant_q:N \l__utqueant_file_tl ,
+                    \__utqueant_q:N \l__utqueant_breaks_tl ,
+                    \__utqueant_q:N \l__utqueant_hollow_notes_tl )
+                }
+            }
             { \file_input:n {#2} }
         }
         { \file_input:n {#2} } % the usual message about a missing file

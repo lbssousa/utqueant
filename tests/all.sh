@@ -130,6 +130,19 @@ custos_elision_extender() { # font
   texlua tests/geometry/custos_elision_extender.lua "build/$job.pdf" "build/$job.txt" "build/$job.utqgeom.json" "$1"
 }
 
+gabc_psalmody() { # font
+  dir="gabc-psalmody-$1"
+  mkdir -p "build/$dir"
+  cp tests/integration/gabc_psalmody.gabc "build/$dir/gabc_psalmody.gabc"
+  texlua scripts/utqueant.lua convert "build/$dir/gabc_psalmody.gabc" --hollow-notes additional -o "build/$dir/gabc_psalmody-add.utq.tex" --force 2>/dev/null
+  texlua scripts/utqueant.lua convert "build/$dir/gabc_psalmody.gabc" -o "build/$dir/gabc_psalmody-ign.utq.tex" --force 2>/dev/null
+  job="gabc_psalmody-$1"
+  printf '\\def\\musicfont{%s}\\def\\gabcdir{%s}\\input{geometry/gabc_psalmody.tex}\n' "$1" "$dir" >"build/$job.tex"
+  tests/tex.sh "build/$job.tex"
+  pdftotext -layout "build/$job.pdf" "build/$job.txt"
+  texlua tests/geometry/gabc_psalmody.lua "build/$job.pdf" "build/$job.txt" "build/$job.utqgeom.json" "$1"
+}
+
 verses() { # untagged, hidden, tagged or memoir
   job="verses-$1"
   prefix=
@@ -371,6 +384,8 @@ if [ $# -gt 0 ]; then "$@"; exit; fi
   echo "psalm_signs Leland"
   echo "custos_elision_extender Bravura"
   echo "custos_elision_extender Leland"
+  echo "gabc_psalmody Bravura"
+  echo "gabc_psalmody Leland"
   for variant in untagged hidden tagged memoir; do echo "verses $variant"; done
   echo "ends Bravura"
   echo "ends Leland"

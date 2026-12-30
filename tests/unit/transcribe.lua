@@ -9,13 +9,14 @@ local pitch = require("utqueant.pitch")
 local header = "name: x;\n%%\n"
 
 -- A text in one line: «» around boxed characters, [] around the centre, / before an
--- italic run and ! before a bold one
+-- italic run and ! before a bold one; ‿ for an elision undertie
 local function show_text(element)
   local out, centre = {}, false
   local runs = element.text
   for i, run in ipairs(runs) do
+    local body = run.sign and "\\" .. run.sign or run.elision and ("‿"):rep(#run.text) or run.text
     local text = (run.italic and "/" or "") .. (run.bold and "!" or "") .. (run.smallcaps and "^" or "")
-      .. (run.typewriter and "=" or "") .. (run.sign and "\\" .. run.sign or run.text)
+      .. (run.typewriter and "=" or "") .. body
     if run.boxed then text = "«" .. text .. "»" end
     if run.centre and not centre then text = "[" .. text end
     if run.centre and not (runs[i + 1] and runs[i + 1].centre) then text = text .. "]" end
@@ -26,12 +27,14 @@ local function show_text(element)
 end
 
 -- Elements in one line. A syllable is "text", with its last note; a group is a name
--- after ":"; the staff is shown only with a signature.
+-- after ":"; function is after "^", accent-group after "@"; the staff is shown only with a signature.
 local function show(elements)
   local out = {}
   for _, e in ipairs(elements) do
     local text
-    if e.kind == "note" then text = e.pitch .. (e.shape == "quilisma" and "~" or "") .. (e.neume and ":" .. e.neume or "")
+    if e.kind == "note" then
+      text = e.pitch .. (e.shape == "quilisma" and "~" or "") .. (e["function"] and "^" .. e["function"] or "")
+        .. (e.accent_group and "@" .. e.accent_group or "") .. (e.neume and ":" .. e.neume or "")
     elseif e.kind == "bar" then text = "|" .. e.type
     elseif e.kind == "key" then text = "key=" .. e.key
     elseif e.kind == "break" then text = e.justify and "break" or "break-ragged"
@@ -61,8 +64,8 @@ end
 local function measured(element)
   local all, plain = {}, ""
   for _, run in ipairs(element.text) do
-    all[#all + 1] = run.text
-    plain = plain .. ((run.boxed or run.sign) and "\1" or run.text)
+    all[#all + 1] = run.elision and ("‿"):rep(#run.text) or run.text
+    plain = plain .. ((run.boxed or run.sign or run.elision) and "\1" or run.text)
   end
   local source = table.concat(all)
   local sign = plain:find("†", 1, true) and "†" or plain:find("*", 1, true) and "*" or nil
@@ -166,7 +169,13 @@ check("(c4) <sp>'ae</sp><sp>oe</sp><sp>'oe</sp><sp>\\</sp><sp>&</sp><sp>~</sp><s
 check("(c4) <sp>V/</sp>. a(g) R/. b(g) <sp>A/</sp>. c(g) A/. d(g) e <sp>A/</sp>.(g) V/ f(g)",
   [[g' "℣. a" g' "℟. b" g' "A/. c" g' "A/. d" g' "e \antiphon." g' "V/ f"]])
 check("(c4) <sp>xy</sp>(g)", [[g' "xy"]], "unknown-special 3:6")
-check("(c4) a~o(g) a<sp>ut</sp>o(g) <e>e</e>t(g)", [[g' "a o" g' "a o" g' "et"]], "elision-ignored 3:7, elision-ignored 3:14, elision-ignored 3:30")
+check("(c4) a~o(g) a<sp>ut</sp>o(g) <e>e</e>t(g)", [[g' "a‿o" g' "a‿o" g' "et"]], "elision-ignored 3:30")
+check("(c4) a<sp>ot</sp>o(g) a<sp>dt</sp>o(g) a<sp>~</sp>o(g) a$~o(g)", [[g' "a o" g' "a o" g' "a~o" g' "a~o"]],
+  "elision-ignored 3:7, elision-ignored 3:24")
+check("(c4) <i>a~o</i>(g) a{~}o(g) a~{o}(g) a~~o(g)", [[g' "/a/‿/o" g' "a[‿]o" g' "a‿[o]" g' "a‿‿o"]])
+check("(c4) a~o(:) a<sp>ut</sp>o(:) ~(:) a(g) ~() b(h) a(g) ~Ps.(::) b(h)",
+  [[|maior "a o"| |maior "a o"| |maior g' "a" a' "b" g' "a" |finalis "Ps."| a' "b"]],
+  "elision-ignored 3:7, elision-ignored 3:14, elision-ignored 3:30, elision-ignored 3:40, elision-ignored 3:54")
 check("(c4) <i>a(g)b</i>c(h) <b>d</b><sc>e</sc><tt>f</tt>(g)", [[g' "/a-" a' "/bc" g' "!d^e=f"]])
 check("(c4) <ul>a</ul><c>b</c>(g)", [[g' "ab"]], "style-ignored 3:6, style-ignored 3:16")
 check("(c4) a{b}c(g) {<i>a</i>b}(g) a{}(g) <sp>V/</sp>{.}(g) {<sp>A/</sp>}(g) i{j}(,)", [=[g' "a[b]c" g' "[/ab]" g' "a" g' "℣[.]" g' "\antiphon" |minima "ij"|]=],
@@ -184,8 +193,15 @@ check("(c4z) a(gz) b(g) (:Z) c(gzh) (::Z)", [[g' "a" break g' "b" |maior break-r
   "break-ignored 3:4, break-ignored 3:33")
 check("(c4) a(gz) b(gz-)c(g+h)", [[g' "a" g' "b-" a' "c"]], "custos-ignored 3:15, custos-ignored 3:20", { breaks = "auto" })
 do
-  local result, message = read(header .. "(c4) a(g)", { breaks = "never" })
-  T.check(not result and message:find("not 'never'", 1, true), "a wrong value of breaks")
+  local result = read(header .. "(c4) a(g+hz0i[nocustos])")
+  T.equal(codes(result), "custos-ignored 3:8, custos-ignored 3:11, custos-ignored 3:14", "custos-ignored codes")
+  for _, d in ipairs(result.diagnostics) do
+    T.check(d.message:find("custos=true", 1, true), "custos-ignored mentions custos=true: " .. d.message)
+  end
+  local bad, message = read(header .. "(c4) a(g)", { breaks = "never" })
+  T.check(not bad and message:find("not 'never'", 1, true), "a wrong value of breaks")
+  bad, message = read(header .. "(c4) a(g)", { hollow_notes = "never" })
+  T.check(not bad and message:find("not 'never'", 1, true), "a wrong value of hollow_notes")
 end
 
 check("(c4) a(z)", [[|invisible "a"|]], "clef-unused 3:2, break-ignored 3:8")
@@ -305,11 +321,101 @@ do -- the engine leaves no other place for it, whatever the bar
   end
 end
 
+-- Standalone "Ps." without notes always moves to the next note's syllable (A57)
+for source, expected in pairs {
+  ["a(g) <i>Ps.</i>(::) Qui(ehg)"] = [[g' "a" |finalis e' a' g' "/Ps. Qui"<n2-n4]],
+  ["a(g) <b>Ps.</b>(::) Qui(h)"] = [[g' "a" |finalis a' "!Ps. Qui"]],
+  ["a(g) <sc>Ps.</sc>(::) Qui(h)"] = [[g' "a" |finalis a' "^Ps. Qui"]],
+  ["a(g) <tt>Ps.</tt>(::) Qui(h)"] = [[g' "a" |finalis a' "=Ps. Qui"]],
+  ["a(g) (::) <i>Ps.</i>() Qui(h)"] = [[g' "a" |finalis a' "/Ps. Qui"]],
+  ["a(g::Z) <i>Ps.</i>() Qui(h)"] = [[g' "a" |finalis break-ragged a' "/Ps. Qui"]],
+  ["a(g) <i>Ps.</i>(::Z) Qui(h)"] = [[g' "a" |finalis break-ragged a' "/Ps. Qui"]],
+  ["a(g) <i>Ps.</i>(z) Qui(h)"] = [[g' "a" break a' "/Ps. Qui"]],
+  ["a(g) <i>Ps.</i>(::) (h) (i)"] = [[g' "a" |finalis a':g1 b':g2 "/Ps."<n2-n3]],
+  ["a(g) <i>Ps.</i>(::) (h)"] = [[g' "a" |finalis a' "/Ps."]],
+  ["a(g::Z) <sp>V/</sp>.() <i>Ps.</i>() Qui(h)"] = [[g' "a" |finalis break-ragged a' "℣. /Ps. Qui"]],
+  ["a(g::Z) <i>Ps.</i>() <sp>V/</sp>.() Qui(h)"] = [[g' "a" |finalis break-ragged a' "/Ps. ℣. Qui"]],
+  ["a(g) <i>Ps.</i>(::) A/. Qui(h)"] = [[g' "a" |finalis a' "/Ps. \antiphon. Qui"]],
+  ["a(g) *() <i>Ps.</i>(::) Qui(h)"] = [[g' "a" |finalis "*"| a' "/Ps. Qui"]],
+  -- no following note: stays under the bar
+  ["a(g) <i>Ps.</i>(::)"] = [[g' "a" |finalis "/Ps."|]],
+  -- non-standalone texts stay under the bar
+  ["a(g) Ps. 79.(::) Qui(h)"] = [[g' "a" |finalis "Ps. 79."| a' "Qui"]],
+  ["a(g) Ps(::) Qui(h)"] = [[g' "a" |finalis "Ps"| a' "Qui"]],
+  ["a(g) ps.(::) Qui(h)"] = [[g' "a" |finalis "ps."| a' "Qui"]],
+  ["a(g) <i>Ps.</i> *(::) Qui(h)"] = [[g' "a" |finalis "/Ps. *"| a' "Qui"]],
+} do
+  check("(c4) " .. source, expected)
+end
+check("(c4) a(g) <i>Ps.</i>(::) Qui(h)", [[g' "a" |finalis a' "/Ps. Qui"]], "", { breaks = "auto" })
+check("(c4) a(g::Z) <i>Ps.</i>() Qui(h)", [[g' "a" |finalis a' "/Ps. Qui"]], "", { breaks = "auto" })
+check("(c4) a(g::Z) <i>Ps.</i>(::) Qui(h)", [[g' "a" |finalis break-ragged |finalis a' "/Ps. Qui"]], "bar-before-break 3:25")
+check("(c4) a(g) {Ps.}(::) Qui(h)", [[g' "a" |finalis a' "Ps. Qui"]], "centre-ignored 3:11")
+do -- Ps. preserves its origin, and leaves no stray fields on bar texts
+  local result = read(header .. "(c4) a(g)\n<i>Ps.</i>(::) Qui(h) (::)\n<i>Ps.</i>(::) (h) Ps.(::)")
+  local q = result.elements[7]
+  T.equal(("%s %d:%d %s %d:%d %s"):format(q.text[1].text, q.text[1].line, q.text[1].column, q.text[2].text, q.line, q.column, tostring(q.text[2].line)),
+    "Ps.  4:1 Qui 4:16 nil", "origin of moved Ps. before syllable")
+  local solo = result.elements[11]
+  T.equal(show_text(solo) .. " " .. solo.line .. ":" .. solo.column, "/Ps. 5:1", "origin of moved Ps. for note without text")
+  for _, e in ipairs(result.elements) do
+    for k in pairs(e.text or {}) do T.check(type(k) == "number", "no stray field on text: " .. tostring(k)) end
+  end
+  local good, systems = engrave(read(header .. "(c4) a(g::Z) <i>Ps.</i>() Qui(h) re(i)").elements)
+  if T.check(good, "Ps. after line break engraved") then
+    local texts = {}
+    for i, system in ipairs(systems) do
+      for _, op in ipairs(system.ops) do
+        if op.role == "syllable" then texts[#texts + 1] = i .. ":" .. op.text.source .. (op.bar and "|" or "") end
+      end
+    end
+    T.equal(table.concat(texts, " "), "1:a 2:Ps. Qui 2:re", "Ps. on the new line")
+  end
+end
+
 -- Notes with signs, and what the reader has reported
 check("(c4) a(gw) b(gW) c(go) d(g=) e(-g) f(gr) g(g~) h(g_) i(g'0.) j(gr1)",
-  [[g'~ "a" g'~ "b" g' "c" g' "d" g' "e" g' "f" g' "g" g' "h" g' "i" g' "j"]],
+  [[g'~ "a" g'~ "b" g' "c" g' "d" g' "e" g' "f" g' "g" g' "h" g' "i" g'^accent "j"]],
   "shape-simplified 3:14, shape-ignored 3:20, shape-ignored 3:26, shape-ignored 3:32, shape-ignored 3:38, "
-  .. "liquescence-ignored 3:44, note-sign-ignored 3:51, note-sign-ignored 3:57, note-sign-ignored 3:59, note-sign-ignored 3:65")
+  .. "liquescence-ignored 3:44, note-sign-ignored 3:51, note-sign-ignored 3:57, note-sign-ignored 3:59")
+-- r1 (accentus) on repeated notes and non-notes
+check("(c4) a(gvvr1) b(gvvvr1) c(gssr1) d(gsssr1) e(ixr1i)",
+  [[g'^accent g' "a"<n1-n2 g'^accent g' g' "b"<n3-n5 g'^accent g' "c"<n6-n7 g'^accent g' g' "d"<n8-n10 bes' "e"]],
+  "shape-simplified 3:8, shape-simplified 3:17, shape-ignored 3:27, shape-ignored 3:36, note-sign-ignored 3:48")
+-- [ocba:...] accented groups: valid spans and invalid spans
+check("(c4) a(g[ocba:1{]h[ocba:0}]) b(g[ocba:1{]) c(h) d(i[ocba:0}])",
+  [[g'@a1 a'@a1 "a"<n1-n2 g'@a2 "b" a'@a2 "c" b'@a2 "d"]])
+check("(c4) a(g[ocba:1{]) (cb4) b(hz) c(i[ocba:0}])",
+  [[g'@a1 "a" key=-1 a'@a1 "b" break bes'@a1 "c"]])
+check("(c4) a(gss[ocba:1{][ocba:0}]) b(g[ocba:1{]hvv[ocba:0}])",
+  [[g'@a1 g'@a1 "a"<n1-n2 g'@a2 a'@a2 a'@a2 "b"<n3-n5]],
+  "shape-ignored 3:8, shape-simplified 3:43")
+check("(c4) a(g[ocba:1;6mm]) b(g[ocba:1{][ocba:0}]) c(g[ocba:1{],h[ocba:0}]) d(g[ocba:1{]) *() e(h[ocba:0}])",
+  [[g' "a" g' "b" g':g1 |minima a':g2 "c"<n3-n4 g' "d" |invisible "*"| a' "e"]],
+  "attribute-ignored 3:9, attribute-ignored 3:26, attribute-ignored 3:49, attribute-ignored 3:74")
+check("(c4) a(g) (,[ocba:1{]) b(h[ocba:0}]) c(g[ocba:1{]) (,[ocba:0}]) d(ix[ocba:1{]i[ocba:0}]) e(g[ocba:1{]ix[ocba:0}]i)",
+  [[g' "a" |minima a' "b" g' "c" |minima bes' "d" g' bes' "e"<n5-n6]],
+  "attribute-ignored 3:13, attribute-ignored 3:41, attribute-ignored 3:69, attribute-ignored 3:93")
+check("(c4) a(g[ocba:1{]h[ocba:0}][ocba:1{]i[ocba:0}])",
+  [[g'@a1 a'@a1 b' "a"<n1-n3]],
+  "attribute-ignored 3:28")
+check("(c4) a(g[ocba:1{]h)", [[g' a' "a"<n1-n2]], "not-closed 3:9, attribute-ignored 3:9")
+-- r (punctum cavum) with hollow_notes=ignore vs additional
+check("(c4) a(gr) b(grr1) c(gr1r) d(gr0) e(G0r) f(gwr) g(gvr) h(ixri)",
+  [[g' "a" g'^accent "b" g'^accent "c" g' "d" g' "e" g'~ "f" g' "g" bes' "h"]],
+  "shape-ignored 3:8, shape-ignored 3:14, shape-ignored 3:22, shape-ignored 3:30, shape-ignored 3:30, "
+  .. "shape-simplified 3:37, shape-ignored 3:37, shape-ignored 3:44, shape-simplified 3:51, shape-ignored 3:51, shape-ignored 3:58")
+check("(c4) a(gr) b(grr1) c(gr1r) d(gr0) e(G0r) f(gwr) g(gvr) h(ixri)",
+  [[g'^additional "a" g'^accent "b" g'^accent "c" g' "d" g' "e" g'~ "f" g' "g" bes' "h"]],
+  "shape-ignored 3:14, shape-ignored 3:22, shape-ignored 3:30, shape-ignored 3:30, "
+  .. "shape-simplified 3:37, shape-ignored 3:37, shape-ignored 3:44, shape-simplified 3:51, shape-ignored 3:51, shape-ignored 3:58",
+  { hollow_notes = "additional" })
+check("(c4) a(g[ocba:1{]) b(hr[ocba:0}]) c(hr1)", [[g'@a1 "a" a'^additional@a1 "b" a'^accent "c"]], "", { hollow_notes = "additional" })
+do
+  local res = read(header .. "(c4) a(g[ocba:1{]) b(hr[ocba:0}]) c(hr1)", { hollow_notes = "additional" })
+  local good, systems = engrave(res.elements)
+  T.check(good and #systems == 1, "r1, [ocba], and r (additional) engrave cleanly")
+end
 -- a quilisma keeps the messages about its other signs
 check("(c4) a(gh~w/hw'iw_0.) b(ixiw) c(gwr) d(-gw)", [[g':g1 a'~:g1 a'~:g2 b'~:g2 "a"<n1-n4 bes'~ "b" g'~ "c" g'~ "d"]],
   "liquescence-ignored 3:9, note-sign-ignored 3:15, note-sign-ignored 3:18, note-sign-ignored 3:20, shape-ignored 3:33, shape-ignored 3:40")
@@ -387,8 +493,8 @@ do
   local function signature(elements)
     local out = {}
     for i, e in ipairs(elements) do
-      out[i] = ("%s %s %s %s %s %s %s %s"):format(e.kind, e.id, e.pitch or e.type or e.key or e.justify, tostring(e.neume), tostring(e.shape),
-        tostring(e.note or e.bar), tostring(e.last), e.text and show_text(e))
+      out[i] = ("%s %s %s %s %s %s %s %s %s %s"):format(e.kind, e.id, e.pitch or e.type or e.key or e.justify, tostring(e.neume), tostring(e.shape),
+        tostring(e["function"]), tostring(e.accent_group), tostring(e.note or e.bar), tostring(e.last), e.text and show_text(e))
     end
     return table.concat(out, "\n")
   end
@@ -398,9 +504,9 @@ do
   local neutral = { shape = "punctum", staff_line = 5, clef = "f", accidental = "natural", ragged = false, flat = false, space = "zero", bar = "invisible" }
   local divides = { small = true, medium = true, large = true }
   local seen = {}
-  local function lost(score)
+  local function lost(score, options)
     local function result()
-      local r = transcribe.read(score)
+      local r = transcribe.read(score, options)
       return signature(r.elements) .. "\n" .. codes(r), r
     end
     local before, whole = result()
@@ -448,9 +554,12 @@ do
   local sample = "name: x;\nnabc-lines: 1;\ndef-m1: \\x;\n%%\n(c4@f3) <i>Ký</i>{ri}<sp>'ae</sp><sp>-</sp>(-gv_0'1.|vi|h~) <b>e</b>[lo<sp>rd</sp>](ixi/[2]@[ghi]z+) *(;) "
     .. "<v>\\x</v>lé<clear>i(g[ob:1{]h[ob:1}]!/G0) <alt>a</alt><e>i</e>~o[/](g+hz0i[nocustos]) <c>a</c><ul>b</ul>s<pr:.5>(gr!hr6ih!r0) "
     .. "<eu>a(,0?_)e</eu><nlba>o</nlba>(cb3g<nlba>h</nlba>!i) <sc>a</sc><tt>b</tt>(ix?[cs:x]i~'i) (|vi) x(9g[[h]]{i}[alt:x]g[oh{]h[oh}][nm1][gv:x]) "
-    .. "a(g[ll:1]@hz-Goo1iXi##i#iyi) (f3Z) a(gss/hsss//ivv hr0.) (c2) a(-ixr@iyi) <sp>zz</sp>(g[oslur:0;1mm,1mm][shape:stroke][oll:1]) (::')"
-  local message = lost(gabc.read(sample, "sample"))
-  T.check(not message, "nothing is lost in silence: " .. tostring(message))
+    .. "a(g[ll:1]@hz-Goo1iXi##i#iyi) (f3Z) a(gss/hsss//ivv hr0.) (c2) a(-ixr@iyi) <sp>zz</sp>(g[oslur:0;1mm,1mm][shape:stroke][oll:1]) "
+    .. "a<sp>ut</sp>o(gr1/g[ocba:1{]hr[ocba:0}]) b<sp>ot</sp>o(::')"
+  for _, hn in ipairs { "ignore", "additional" } do
+    local message = lost(gabc.read(sample, "sample"), { hollow_notes = hn })
+    T.check(not message, ("nothing is lost in silence (%s): %s"):format(hn, tostring(message)))
+  end
   for _, kind in ipairs { "text", "open", "special", "verbatim", "above", "clear", "tie", "protrusion", "translation", "translation-end", "clef", "note",
     "accidental", "bar", "space", "line-break", "custos", "no-custos", "close", "attribute", "nabc", "empty", "unknown", "ictus", "mora", "episema", "sign" } do
     T.check(seen[kind], "the sample has no " .. kind)
@@ -499,10 +608,10 @@ do
     seed = (seed * 16807) % 2147483647
     return seed % n + 1
   end
-  local texts = { "a", "Dó", "* ", "†", "-", " ", "(*)", "<i>", "</i>", "V/.", "$[", "$]", "$-", "{e}", "<sp>A/</sp>.", "~", "ij.", "*", "✠", "" }
-  local notes = { "g", "h", "ixi", "iyi", "/", "//", " ", "!", "gss", "z", "Z", ",", ";", ":", "::", "`", "c4", "cb3", "f3", "i", "", "gw", "k", "hz0" }
+  local texts = { "a", "Dó", "* ", "†", "-", " ", "(*)", "<i>", "</i>", "V/.", "$[", "$]", "$-", "{e}", "<sp>A/</sp>.", "~", "<sp>ut</sp>", "ij.", "Ps.", "<i>Ps.</i>", "*", "✠", "" }
+  local notes = { "g", "h", "ixi", "iyi", "/", "//", " ", "!", "gss", "z", "Z", ",", ";", ":", "::", "`", "c4", "cb3", "f3", "i", "", "gw", "gr", "hr1", "g[ocba:1{]", "h[ocba:0}]", "k", "hz0" }
   local failed, engraved
-  for _ = 1, 2500 do
+  for trial = 1, 2500 do
     local parts = { "(c4)" }
     for _ = 1, random(8) do
       for _ = 1, random(4) - 1 do parts[#parts + 1] = texts[random(#texts)]:gsub("^%($", "") end
@@ -512,7 +621,7 @@ do
       parts[#parts + 1] = random(2) == 1 and ") " or ")"
     end
     local source = table.concat(parts)
-    local result = read(header .. source)
+    local result = read(header .. source, { hollow_notes = trial % 2 == 0 and "additional" or "ignore" })
     local bad = false
     for _, d in ipairs(result.diagnostics) do bad = bad or d.severity == "error" end
     if not bad and #result.elements > 0 then
