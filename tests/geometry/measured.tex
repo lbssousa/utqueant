@@ -1,0 +1,132 @@
+% Geometry and visual proof of Phase 3 Part 1: measured music (single voice, one staff).
+% Compiled for both Bravura and Leland by tests/all.sh.
+\pdfvariable compresslevel=0
+\pdfvariable objcompresslevel=0
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=20mm]{geometry}
+\usepackage{fontspec}
+\setmainfont{EB Garamond}
+\ifdefined\musicfont\else\def\musicfont{Bravura}\fi
+\usepackage[geometry]{utqueant}
+\edef\setup{\noexpand\utqsetup{music-font=\musicfont}}\setup
+\pagestyle{empty}\parindent0pt
+\begin{document}
+
+% Score 1: corpus piece 08 (mode=measured without meter; explicit bars, dots, flags, lyrics)
+\utqscore{corpus/08-measured-melody.utq.tex}
+
+% Score 2: all noteheads (1..64), stems (up/down, ledger reach), and flags (8..64 up/down)
+\begin{utqueant}[mode=measured]
+  \clef{treble}
+  \utqnote[id=w1]{c'1} \utqnote[id=w2]{g'1}
+  \utqnote[id=h1]{e'2} \utqnote[id=h2]{c''2}
+  \utqnote[id=q1]{a'4} \utqnote[id=q2]{b'4}
+  \utqnote[id=e1]{g'8} \utqnote[id=e2]{c''8}
+  \utqnote[id=s1]{g'16} \utqnote[id=s2]{d''16}
+  \utqnote[id=t1]{g'32} \utqnote[id=t2]{e''32}
+  \utqnote[id=x1]{g'64} \utqnote[id=x2]{f''64}
+  \utqnote[id=lo]{c4} \utqnote[id=hi]{e'''4}
+  \utqbar[id=b2end]{final}
+\end{utqueant}
+
+% Score 3: augmentation dots (line vs space, double dots, up-stem flagged) and all rests (1..64 + dotted)
+\begin{utqueant}[mode=measured]
+  \clef{treble}
+  \utqnote[id=dl]{g'4.} \utqnote[id=ds]{a'4.} \utqnote[id=dd]{b'2..}
+  \utqnote[id=d8u]{g'8.} \utqnote[id=d16u]{a'16.} \utqnote[id=d8d]{c''8.}
+  \utqnote[id=r1]{r1} \utqnote[id=r2]{r2} \utqnote[id=r2d]{r2.}
+  \utqnote[id=r4]{r4} \utqnote[id=r4d]{r4.}
+  \utqnote[id=r8]{r8} \utqnote[id=r8d]{r8.}
+  \utqnote[id=r16]{r16} \utqnote[id=r32]{r32} \utqnote[id=r64]{r64}
+  \utqbar[id=b3end]{final}
+\end{utqueant}
+
+% Score 4: staff meter= with key signature and multi-digit numerator (12/8)
+\begin{utqueant}[mode=measured]
+  \utqstaff[id=st4, clef=treble, key=2, meter=12/8]
+  \utqvoice[id=v4, staff=st4]
+  \utqnote[id=m4a]{d'4.} \utqnote[id=m4b]{fis'4.} \utqnote[id=m4c]{a'4.} \utqnote[id=m4d]{d''4.}
+  \utqbar[id=b4end]{final}
+\end{utqueant}
+
+% Score 5: C, mid-line C|, mid-line key + 6/8 change
+\begin{utqueant}[mode=measured]
+  \clef{treble} \meter{C}
+  \utqnote[id=c1]{c'2} \utqnote[id=c2]{e'2}
+  \utqmeter[id=mc]{C|}
+  \utqnote[id=c3]{g'2} \utqnote[id=c4]{a'2}
+  \utqkey[id=k5]{-1} \utqmeter[id=m68]{6/8}
+  \utqnote[id=c5]{bes'4.} \utqnote[id=c6]{a'4.}
+  \utqbar[id=b5end]{final}
+\end{utqueant}
+
+% Score 6: multi-line meter change with courtesy meter at break, and no meter repetition on later lines
+\begin{minipage}{85mm}
+\begin{utqueant}[mode=measured, justify-last=true]
+  \clef{treble} \meter{4/4}
+  \utqnote{c'4} \utqnote{d'4} \utqnote{e'4} \utqnote{f'4}
+  \utqnote{g'4} \utqnote{a'4} \utqnote{b'4} \utqnote{c''4}
+  \utqmeter[id=m34]{3/4} \scorebreak
+  \utqnote{b'4} \utqnote{a'4} \utqnote{g'4}
+  \utqnote{f'4} \utqnote{e'4} \utqnote{d'4} \scorebreak
+  \utqnote{c'4} \utqnote{e'4} \utqnote{g'4}
+  \utqnote{c''2.}
+  \utqbar{final}
+\end{utqueant}
+\end{minipage}
+
+% Score 7: pickup (\partial{4}), automatic barlines, incomplete final measure, 2 stanzas + melisma extender
+\begin{utqueant}[mode=measured]
+  \clef{treble} \meter{4/4} \partial{4}
+  \utqnote[id=p0]{g'4}
+  \utqnote[id=p1]{c''4} \utqnote[id=p2]{b'4} \utqnote[id=p3]{a'8} \utqnote[id=p4]{g'8} \utqnote[id=p5]{a'4}
+  \utqnote[id=p6]{b'4} \utqnote[id=p7]{c''4} \utqnote[id=p8]{d''2}
+  \utqnote[id=p9]{c''2.}
+  \utqbar[id=pfin]{final}
+  \utqsyllable[stanza=1, note=p0]{A-}
+  \utqsyllable[stanza=1, note=p1]{ve}
+  \utqsyllable[stanza=1, note=p2]{ma-}
+  \utqsyllable[stanza=1, note=p3, last=p4]{ris}
+  \utqsyllable[stanza=1, note=p5]{stel-}
+  \utqsyllable[stanza=1, note=p6]{la,}
+  \utqsyllable[stanza=1, note=p7]{De-}
+  \utqsyllable[stanza=1, note=p8]{i}
+  \utqsyllable[stanza=1, note=p9]{Ma.}
+  \utqsyllable[stanza=2, note=p0]{Su-}
+  \utqsyllable[stanza=2, note=p1]{mens}
+  \utqsyllable[stanza=2, note=p2]{il-}
+  \utqsyllable[stanza=2, note=p3, last=p4]{lud}
+  \utqsyllable[stanza=2, note=p5]{A-}
+  \utqsyllable[stanza=2, note=p6]{ve}
+  \utqsyllable[stanza=2, note=p7]{Ga-}
+  \utqsyllable[stanza=2, note=p8]{bri-}
+  \utqsyllable[stanza=2, note=p9]{el.}
+\end{utqueant}
+
+% Score 8: measure-scoped accidentals (same octave, octave independence, key cancel, double sharp, invisible bar, rest)
+\begin{utqueant}[mode=measured]
+  \clef{treble} \key{1} \meter{4/4}
+  \utqnote[id=a1]{fis'4} \utqnote[id=a2]{f'4} \utqnote[id=a3]{f'4} \utqnote[id=a4]{fis'4}
+  \utqnote[id=a5]{fis'4} \utqnote[id=a6]{cis'4} \utqnote[id=a7]{cis''4} \utqnote[id=a8]{c'4}
+  \utqnote[id=a9]{fisis'4} \utqnote[id=a10]{fisis'4} \utqnote[id=a11]{fis'4} \utqnote[id=a12]{f'4}
+  \utqnote[id=a13]{bes'4} \utqbar{invisible} \utqnote[id=a14]{bes'4} \utqnote[id=a15]{r4} \utqnote[id=a16]{bes'4}
+  \utqbar{final}
+\end{utqueant}
+
+% Score 9: logarithmic duration spacing showcase (whole -> 16th in single line)
+\begin{utqueant}[mode=measured]
+  \clef{treble}
+  \utqnote[id=l1]{g'1} \utqnote[id=l2]{g'2} \utqnote[id=l3]{g'4}
+  \utqnote[id=l4]{g'8} \utqnote[id=l5]{g'16} \utqnote[id=l6]{g'4}
+  \utqbar{final}
+\end{utqueant}
+
+% Score 10: repeat-both carrying a meter change at a line break (gap after opening repeat bar is 1.4, not 2.0)
+\begin{utqueant}[mode=measured]
+  \clef{treble} \meter{4/4}
+  \utqnote{c'1}
+  \utqmeter[id=m10]{3/4} \utqbar{repeat-both} \scorebreak
+  \utqnote{e'2.} \utqbar{repeat-end}
+\end{utqueant}
+
+\end{document}

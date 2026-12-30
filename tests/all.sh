@@ -143,6 +143,13 @@ gabc_psalmody() { # font
   texlua tests/geometry/gabc_psalmody.lua "build/$job.pdf" "build/$job.txt" "build/$job.utqgeom.json" "$1"
 }
 
+measured() { # font
+  job="measured-$1"
+  printf '\\def\\musicfont{%s}\\input{geometry/measured.tex}\n' "$1" >"build/$job.tex"
+  tests/tex.sh "build/$job.tex"
+  texlua tests/geometry/measured.lua "build/$job.pdf" "build/$job.utqgeom.json" "$1"
+}
+
 verses() { # untagged, hidden, tagged or memoir
   job="verses-$1"
   prefix=
@@ -418,6 +425,8 @@ if [ $# -gt 0 ]; then "$@"; exit; fi
   echo "custos_elision_extender Leland"
   echo "gabc_psalmody Bravura"
   echo "gabc_psalmody Leland"
+  echo "measured Bravura"
+  echo "measured Leland"
   for variant in untagged hidden tagged memoir; do echo "verses $variant"; done
   echo "ends Bravura"
   echo "ends Leland"

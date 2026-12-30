@@ -71,7 +71,23 @@ warns cadences "" "$(env "\\psalmpart{flexa}\\syl{a}{a' g'}\\key{1}\\scorebreak\
 expect stray "text outside the uTqueanT commands" "$(env "\\syl{a}{g'} oops")"
 expect bar "unknown bar type 'minim'" "$(env "\\syl{a}{g'}\\scorebar{minim}")"
 expect stanza "points to stanza 3" "$(env "\\utqnote[id=n]{g'}\\utqsyllable[note=n]{a}\\utqbar[id=b]{maior}\\utqsyllable[bar=b,stanza=3]{*}")"
-expect measured "not engraved yet" "$(env "\\syl{a}{g'4}" '[mode=measured]')"
+# meter and partial errors (mode=free and mode=measured, also with render=false)
+expect meterfree "a meter can only be set when mode=measured" "$(env "\\meter{4/4}\\syl{a}{g'}" '[render=false]')"
+expect meterstafffree "a meter can only be set when mode=measured" "$(env "\\utqstaff[meter=4/4]\\syl{a}{g'}" '[render=false]')"
+expect partialfree "\\partial can only be used when mode=measured" "$(env "\\partial{4}\\syl{a}{g'}" '[render=false]')"
+expect meterbad "invalid meter '4/3'" "$(env "\\meter{4/3}\\syl{a}{g'4}" '[mode=measured,render=false]')"
+expect meterzero "invalid meter '0/4'" "$(env "\\utqmeter{0/4}\\syl{a}{g'4}" '[mode=measured,render=false]')"
+expect meterhigh "invalid meter '100/4'" "$(env "\\utqstaff[meter=100/4]\\syl{a}{g'4}" '[mode=measured,render=false]')"
+expect meteroutside "only works inside" '\utqmeter{4/4}'
+expect partialoutside "only works inside" '\utqpartial{4}'
+expect partialbad "cannot read the partial duration '3'" "$(env "\\meter{4/4}\\partial{3}\\syl{a}{g'4}" '[mode=measured,render=false]')"
+expect partialnometer "\\partial requires an active meter" "$(env "\\partial{4}\\syl{a}{g'4}" '[mode=measured,render=false]')"
+expect partialfull "shorter than one full measure" "$(env "\\meter{3/4}\\partial{2.}\\syl{a}{g'4}" '[mode=measured,render=false]')"
+expect partiallate "\\partial must come before the first note or rest" "$(env "\\meter{4/4}\\syl{a}{g'4}\\partial{4}" '[mode=measured,render=false]')"
+expect measuredchord "chords are not supported yet" "$(env "\\syl{a}{<g' b'>4}" '[mode=measured]')"
+expect measuredmultistaff "only one staff can be engraved at present" "$(env "\\utqstaff[id=a]\\utqstaff[id=b]\\utqvoice[id=v,staff=a]\\utqnote[voice=v]{g'4}" '[mode=measured]')"
+warns measuredoverflow "overflows the 1/1 measure" "$(env "\\meter{4/4}\\utqnote{c'2}\\utqnote{d'4}\\utqnote{e'2}\\utqnote{f'1}" '[mode=measured]')"
+warns measuredmidbar "falls mid-measure" "$(env "\\meter{4/4}\\utqnote{c'2}\\scorebar{single}\\utqnote{d'1}" '[mode=measured]')"
 expect outside "only works inside" "\\utqnote{g'}"
 expect wide "needs" "\\begin{minipage}{5mm}$(env "\\syl{a}{g'}")\\end{minipage}"
 # the first line has a note, and not only the bar that begins the score
@@ -157,7 +173,7 @@ expect neumelast "comes after the last note of the syllable in stanza 1" "$(env 
 expect melismagroups "melisma-groups must be a whole number from 2, not '1'" "$(env "\\syl{a}{g'}" '[melisma-groups=1,render=false]')"
 expect melismaword "melisma-groups must be a whole number from 2, not 'three'" "$(env "\\syl{a}{g'}" '[melisma-groups=three]')"
 expect melismaslur "Key 'utqueant/melisma-slur' accepts only a fixed set" "$(env "\\syl{a}{g'}" '[melisma-slur=left]')"
-expect melismameasured "not engraved yet" "$(env "\\syl{a}{g'4 / a' / g'}" '[mode=measured]')"
+warns melismameasured "" "$(env "\\syl{a}{g'4 / a' / g'}" '[mode=measured]')"
 warns keywide "" "\\begin{minipage}{20mm}$(env "\\syl{a}{gis'}")\\end{minipage}"
 warns keyplace "at the fixed place pitch(1) touches the key signature" "$(env "\\key{7}\\syl{a}{gis'}\\scorebar[above=not the clef,place=pitch(1)]{maior}\\syl{a}{gis'}")"
 warns changeplace "at the fixed place pitch(1) touches a clef change" "$(env "\\syl{a}{c'}\\clef{bass}\\scorebar[above=wide mark,place=pitch(1)]{maior}\\syl{a}{c}")"

@@ -6,6 +6,8 @@
 -- A key is a whole number: 2 is two sharps, -3 three flats, 0 none. It names
 -- no tonic and no mode.
 
+local bars = require("utqueant.bars")
+
 local M = {}
 
 -- Letters in the order in which signatures add them, counted from c = 0; flats
@@ -70,20 +72,38 @@ function M.alteration(key, step)
 end
 
 -- Which notes show a sign. events: those of one voice, in order; key: the one
--- in force before them, up to the first event that changes it. Returns, per
--- note event, { [index of the pitch] = alteration to print }, 0 for a natural.
+-- in force before them, up to the first event that changes it; mode: "free"
+-- (default) or "measured". Returns, per note event, { [index of the pitch] =
+-- alteration to print }, 0 for a natural.
 -- In chant an accidental applies only to its own note (decision A22), so each
--- note is compared with the signature alone. The rule of measured music belongs
--- here too, once it is engraved.
-function M.signs(events, key)
+-- note is compared with the signature alone. In measured music an accidental
+-- applies to the same diatonic step (same pitch and octave) until the next
+-- visible barline or key change; invisible bars do not reset it.
+function M.signs(events, key, mode)
   local shown = {}
+  local measured = mode == "measured"
+  local active = measured and {} or nil
   for _, event in ipairs(events) do
     if event.kind == "key" then
       key = event.key
+      if measured then active = {} end
+    elseif measured and event.kind == "bar" then
+      if not event.type or bars.is_visible(event.type) then active = {} end
     elseif event.kind == "note" then
       local signs = {}
-      for i, pitch in ipairs(event.pitches) do
-        if pitch.alter ~= M.alteration(key, pitch.step) then signs[i] = pitch.alter end
+      if not event.rest then
+        for i, pitch in ipairs(event.pitches) do
+          if measured then
+            local current = active[pitch.step]
+            if current == nil then current = M.alteration(key, pitch.step) end
+            if pitch.alter ~= current then
+              signs[i] = pitch.alter
+              active[pitch.step] = pitch.alter
+            end
+          else
+            if pitch.alter ~= M.alteration(key, pitch.step) then signs[i] = pitch.alter end
+          end
+        end
       end
       shown[event] = signs
     end

@@ -1,6 +1,6 @@
 # uTqueanT: specification
 
-> **Status:** draft 28, 2026-12-30. Phases 0, 1, 2a, 2b and 2c (version 0.1.0) are implemented; [section 11](#11-what-works-today) lists what works.
+> **Status:** draft 29, 2026-12-30. Phases 0, 1, 2a, 2b, 2c (version 0.1.0) and phase 3 part 1 are implemented; [section 11](#11-what-works-today) lists what works.
 > **Purpose:** the rules every part of the project follows. If another document disagrees, this one prevails.
 
 It consolidates three design plans, called alfa, beta and gama.
@@ -157,7 +157,7 @@ utqueant convert kyrie.gabc -o kyrie.utq.tex --report kyrie.json
 
 | Command | Keys | Short name |
 |---|---|---|
-| `\utqstaff[...]` | `id`, `clef`, `key`, `origin` | |
+| `\utqstaff[...]` | `id`, `clef`, `key`, `meter`, `origin` | |
 | `\utqvoice[...]` | `id`, `staff`, `origin` | |
 | `\utqnote[...]{g'}` | `id`, `voice`, `role`, `part`, `function`, `accent-group`, `shape`, `neume`, `origin` | |
 | `\utqsyllable[...]{Glo-}` | `note`, `last`, `stanza`, `origin` | |
@@ -166,6 +166,8 @@ utqueant convert kyrie.gabc -o kyrie.utq.tex --report kyrie.json
 | `\utqmark[...]{℣}` | `id`, `bar`, `side`, `align`, `place`, `affinity`, `origin` | |
 | `\utqclef[...]{treble}` | `id`, `voice`, `origin` | `\clef` |
 | `\utqkey[...]{-1}` | `id`, `voice`, `origin` | `\key` |
+| `\utqmeter[...]{4/4}` **[D]** | `id`, `voice`, `origin` | `\meter` |
+| `\utqpartial[...]{4}` **[D]** | `voice`, `origin` | `\partial` |
 | `\utqbreak[...]` | `id`, `voice`, `justify`, `origin` | `\scorebreak` |
 | `\utqpsalmpart[...]{tenor}` | `voice` | `\psalmpart` |
 | `\utqsyl[...]{Glo-}{g' a'}` | `voice`, `role`, `function`, `accent-group` | `\syl` |
@@ -190,7 +192,8 @@ Rules:
 - **Without `voice=`**, an element belongs to the last voice declared. Without any declaration, a treble staff with one voice is created.
 - **[D] `\clef`** applies to the staff of the last voice declared, or to a staff declared after that voice.
 - **[D] `\key`** follows the same rule and does the same as `key=`. Section 2.3 explains the value.
-- **[D] Changes:** after the first note of the voice, `\clef` and `\key` change the clef or the signature from that point on. Section 2.3 has the details.
+- **[D] `\meter` and `\partial`:** allowed only when `mode=measured` (errors in `mode=free`, also with `render=false`). `\meter` (long `\utqmeter`, or `meter=` on `\utqstaff`; TeX's `\time` primitive is never redefined) sets the initial time signature before the first note or rest, and records a mid-score meter change thereafter. `\partial` (long `\utqpartial`) sets an anacrusis before the first note or rest. Section 2.3 has the rules.
+- **[D] Changes:** after the first note of the voice, `\clef`, `\key` and `\meter` change the clef, signature or meter from that point on. Section 2.3 has the details.
 - **[D] Line breaks:** `\utqbreak` ends the line of music. `justify=false` leaves that line with its natural distances; the default is `true`. Section 2.3 has the details.
 - **[D] Syllables arrive already divided.** A final hyphen, as in `Glo-`, says that the word continues, also after a box, as in `\mbox{*}-`; the engine draws the hyphens itself, after justification. A hyphen that is the whole text is text, and is printed.
 - **[D] Melismas:** the syllable points to its first note and `last=` gives the final one. `\syl` does this by itself.
@@ -324,16 +327,30 @@ Rules:
 - A break before the first note or after the last one has no effect and gives a warning, also with `render=false`.
 - The JSON report has it as an event with `kind` `break` and `justify`.
 
+**Time signatures, pickups and automatic barlines** (`mode=measured`):
+
+- **[D] Time signatures:** `\utqmeter` (`\meter`) and `meter=` on `\utqstaff` accept `N/D` (`N` integer `1..99`, `D` a power of two in `{1, 2, 4, 8, 16, 32, 64}`), `C` (common time = `4/4`), and `C|` (cut time = `2/2`). Any other value, or any use when `mode=free`, is an error (also with `render=false`).
+  - **[D]** Before the first note or rest, it sets the initial meter of the staff, printed once on system 1 after the clef and key signature and not repeated on later systems. After notes or rests, it records a mid-score meter change (a no-op if identical to the active meter).
+  - **[P]** Placement: `0.5` staff spaces after a key signature (`0.8` after a clef without key), `2.0` before the first music ink; numerator centred at `y = +1` and denominator at `y = -1` (multi-digit numbers horizontally centred with `0.05` digit gap); `C` and `C|` at `y = 0`. Mid-score changes stand after the barline (order: clef, bar, key, meter; `1.0` after bar or `0.5` after key, `2.0` before the next music ink), and at a line break print a courtesy meter at the end of the preceding line (`0.5` before the staff end) and a normal meter on the new line after the clef and key signature. JSON roles: `meter` (initial and new-line) and `meter-change` (mid-line and courtesy, with `courtesy = true` at line ends).
+- **[D] Pickup / anacrusis (`\utqpartial` / `\partial`):** accepts any note duration (`4`, `8`, `8.`, `2`, `4..`, etc., using the duration parser above). Allowed only when `mode=measured` and before the first note or rest; requires an active meter and must be strictly shorter than one full measure (checked also with `render=false`).
+- **[D] Automatic measure barlines:** when a meter is active in `mode=measured`, measure time is tracked with exact fractions (first measure has length `\partial` if given, otherwise the meter duration; mid-score meter changes reset the measure length from that point forward). When a measure fills exactly, an existing explicit visible bar at that boundary is kept without duplicating; otherwise, if another note or rest follows, an automatic `single` bar (`auto = true`) is inserted. An overflowing note or rest, or an explicit visible bar mid-measure (except an incomplete final measure before a closing bar at the end of the score), emits a warning and resets measure position cleanly. When no meter is active, no automatic bars are inserted and explicit bars are engraved as written.
+- **[P] Measured noteheads, stems, flags, dots and rests:**
+  - Noteheads: `head == 1` uses `noteheadWhole` (no stem), `head == 2` uses `noteheadHalf`, `head >= 4` uses `noteheadBlack`. Ledger lines match the head's ink width.
+  - Stems (`head >= 2`): thickness `stemThickness` from the font (`0.12` fallback), direction up (`+1`) for `y < 0` and down (`-1`) for `y >= 0`, attached via SMuFL `stemUpSE`/`stemDownNW` anchors. Standard length `3.5` spaces (reaching at least `y = 0` for far ledger notes; at least `4.0` for 32nd flags and `4.5` for 64th flags, extended further when needed by the font's flag anchors so flags clear the notehead). JSON role: `stem`.
+  - Flags (`head >= 8`, individual flags in phase 3 part 1; beaming comes in part 2): placed at the stem tip using SMuFL `stemUpNW`/`stemDownSW` anchors so the flag joins the stem without gap or overhang. JSON role: `flag`.
+  - Augmentation dots: `0.35` spaces after the head or rest ink (`0.35` between multiple dots), shifted clear of overlapping up-stem flags by `0.15` spaces; on notes, sit at `y` in spaces and `y + 0.5` on staff/ledger lines; on rests, sit at `+0.5`. JSON role: `dot`.
+  - Rests (`1..64`): `restWhole` hangs from line 4 (`y = +1`), `restHalf` sits on line 3 (`y = 0`), and `restQuarter`..`rest64th` sit at `y = 0`, with no stems, ledger lines, accidentals or lyrics. JSON role: `rest`.
+
 Validity of accidentals:
 
 - **[D]** In chant, an accidental applies only to its own note. Every note that differs from the signature shows its sign, each time.
-- **[P]** In measured music, which is not engraved yet, an accidental is valid until the end of the measure, in the same octave.
+- **[P]** In measured music, an accidental applies to the same diatonic step (same pitch and octave) until the end of the measure (reset at every visible barline and at key changes; `invisible` bars do not reset it).
 
 ### 2.4 Settings
 
 | Setting | Values | Default |
 |---|---|---|
-| `mode` | `free`, `measured` | `free` |
+| `mode` | `free`, `measured` (single voice, one staff in phase 3 part 1) | `free` |
 | `music-font` | `Bravura`, `Leland` or another SMuFL font | `Bravura` |
 | `staff-size` | height of the five-line staff | `18pt` |
 | `lyric-font` | font commands | `\normalfont` |
@@ -770,7 +787,7 @@ uTqueanT reads the font directly. It does not load `gregoriosyms`, which defines
   - **[D]** An invisible bar prints nothing, so a line that ends with one also keeps at least 1.0 after its last note. The place of the bar can make it more.
   - **[D]** The room never shrinks, because the notes would then start or end at different places on different lines. A column too narrow for it is an error, as for any music that does not fit. At the default size this happens in columns of about 20 mm or less, in wider ones with a large signature (under seven sharps, one note with its natural already needs 26 mm), and when a single text, such as a long recitation, takes almost the whole line.
   - A justified line with a single note has nothing to stretch, so the note stays at the start.
-- **[3]** Measured music uses a logarithmic scale of durations, with optical correction.
+- **[3]** Measured music uses a logarithmic scale of durations, with optical correction. **[P]** The preferred gap after a rhythmic event of duration `d` (in whole notes) is `0.65 + 1.85 * log2(1 + d / 0.20)` staff spaces (strictly monotonic from 64th to whole), adjusted by `+0.25` when a down-stem follows an up-stem and `-0.15` when an up-stem follows a down-stem, clamped above a minimum pad of `max(0.5, 0.45 * gap)`; up-stem flags still enforce full ink clearance via the staff rod. Before a barline the preferred gap is `max(1.2, 0.7 * duration_gap)`, after a barline `1.4` (`2.0` after a key or meter change), and mid-line bars are not pulled to the midpoint of neighbouring notes. Line breaking prefers barlines (cost `0`) and penalises mid-measure breaks (`5000`) so measures stay whole unless a single measure exceeds the line width.
 - **[3]** Consecutive syllables of a stanza keep their minimum distance even with several notes in between.
 - **[3]** Collisions are tested with boxes and `cutOut*` anchors first, and with outlines only when the boxes overlap.
 - **[3]** Breaks are chosen by dynamic programming over the whole score. **[D]** The breaks of the user (section 2.3) are fixed first, cost nothing, and the best lines are chosen around them.
@@ -1107,13 +1124,15 @@ Tablature, percussion, chord diagrams, part extraction, MIDI, MusicXML and MEI, 
 
 > For a user-facing summary of current limits and workarounds, see [LIMITS.md](LIMITS.md).
 
-**Engraved:** one free-rhythm voice on one staff, with its clef and key signature and their changes, neumatic groups with their slurs, phrasing slurs over long melismas, the *quilisma*, all chant divisions, `single`, `double` and `final` bars, repeat bars, marks on bars, texts of the lyrics under bars, liturgical signs from the Gregorio fonts, several stanzas, vowel centring, elision ties (`~` with `lyric-tie=`, `\utqundertie`, `\utqovertie`, `\utqdoubletie`), hyphens, melisma extenders, optional *custos*, reciting notes with their four signs and with texts over several lines, the space between the parts of a psalm tone, additional notes in parentheses (normal or small), accent signs and curly braces over accented groups, optional names of the parts of a psalm tone, reusable psalm tones (`\utqdefinetonus`, `\utqtonus`) and pointed psalm verses (`utqverses`), justification, global line breaking and line breaks chosen by the user. Every score has an alternative text for screen readers (section 2.5).
+**Engraved:** one voice on one staff, in both free-rhythm chant (`mode=free`) and measured notation (`mode=measured`, phase 3 part 1): clef, key signature and time signature (`\utqmeter`/`\meter`/`meter=`) and their mid-score and courtesy changes, pickup measures (`\utqpartial`/`\partial`), automatic measure barlines, measured noteheads (`1`–`64`), rests (`1`–`64`), augmentation dots, stems, individual flags, measure-scoped accidentals, logarithmic duration spacing with optical stem correction, neumatic groups with their slurs and phrasing slurs (in `mode=free`), the *quilisma*, all chant divisions, `single`, `double` and `final` bars, repeat bars, marks on bars, texts of the lyrics under bars, liturgical signs from the Gregorio fonts, several stanzas, vowel centring, elision ties (`~` with `lyric-tie=`, `\utqundertie`, `\utqovertie`, `\utqdoubletie`), hyphens, melisma extenders, optional *custos*, reciting notes with their four signs and with texts over several lines, the space between the parts of a psalm tone, additional notes in parentheses (normal or small), accent signs and curly braces over accented groups, optional names of the parts of a psalm tone, reusable psalm tones (`\utqdefinetonus`, `\utqtonus`) and pointed psalm verses (`utqverses`), justification, global line breaking and line breaks chosen by the user. Every score has an alternative text for screen readers (section 2.5).
 
 **GABC files:** converted with `utqueant check` and `utqueant convert` (section 2.1), or included directly with `\utqscore` (section 6). The result has the elements of section 6.1.
 
-**Read and checked, but not engraved:** measured music, several staves, two voices per staff, chords and rests. Trying to engrave them is an error.
+**Read and checked, but not engraved:** several staves, two voices per staff, and chords (plus rests in `mode=free`). Trying to engrave them is an error.
 
 **Not there yet:**
+
+- beaming, tuplets, ties and measured slurs (phase 3 parts 2–3);
 
 - the structure inside a score, such as its lyrics, in a tagged document (after 1.0);
 - volta brackets, *segno* and *coda*;

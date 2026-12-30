@@ -1,4 +1,4 @@
--- utqueant/layout.lua: turns one free-rhythm voice into systems of positioned objects.
+-- utqueant/layout.lua: turns one voice (free-rhythm or measured) into systems of positioned objects.
 -- Part of uTqueanT. Copyright (C) 2026 Laercio de Sousa.
 -- SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -9,6 +9,7 @@
 local bars = require("utqueant.bars")
 local pitch = require("utqueant.pitch")
 local keys = require("utqueant.keys")
+local meter = require("utqueant.meter")
 local changes = require("utqueant.changes")
 local spacing = require("utqueant.spacing")
 local breaking = require("utqueant.breaking")
@@ -24,6 +25,19 @@ M.defaults = {
   -- one; line_right is only for a line that ends without a visible bar.
   clef_left = 0.5, clef_right = 2, line_right = 1,
   key_left = 0.5, key_gap = 0.1,
+  -- Time signatures (mode=measured): gap after clef without key, gap after key,
+  -- and gap between digits of multi-digit numbers.
+  meter_after_clef = 0.8, meter_after_key = 0.5, meter_digit_gap = 0.05,
+  -- Augmentation dots, stems and flags (mode=measured).
+  dot_gap = 0.35, flag_dot_gap = 0.15,
+  stem_length = 3.5, stem_length_32 = 4.0, stem_length_64 = 4.5,
+  -- Measured duration spacing (logarithmic scale + stem-direction optical correction).
+  measured_base_gap = 0.65, measured_log_slope = 1.85, measured_log_ref = 0.20,
+  measured_optical_up_down = 0.25, measured_optical_down_up = -0.15,
+  measured_pad_min = 0.5, measured_pad_scale = 0.45,
+  measured_bar_before_min = 1.2, measured_bar_before_scale = 0.7,
+  measured_bar_after = 1.4,
+  break_mid_measure = 5000,
   -- Clef and key changes, from ink to ink too: from a small clef to the note or
   -- bar after it, and the same inside a group; from a bar to a signature; from a
   -- signature to the music; from the last note to a courtesy sign when no bar
@@ -103,10 +117,42 @@ local accidentals = {
   [1] = "accidentalSharp", [2] = "accidentalDoubleSharp",
 }
 
--- The clef and the key signature that begin every system: the glyphs, with the
--- edges of their ink, the edge of the last one, and the place where the music
--- may start.
-local function build_prefix(staff, font, d)
+local rest_glyphs = {
+  [1] = "restWhole", [2] = "restHalf", [4] = "restQuarter",
+  [8] = "rest8th", [16] = "rest16th", [32] = "rest32nd", [64] = "rest64th",
+}
+
+local flag_glyphs = {
+  [8] = { "flag8thUp", "flag8thDown" },
+  [16] = { "flag16thUp", "flag16thDown" },
+  [32] = { "flag32ndUp", "flag32ndDown" },
+  [64] = { "flag64thUp", "flag64thDown" },
+}
+
+-- Logarithmic preferred gap after a rhythmic event in mode=measured.
+local function duration_gap(event, d)
+  local dur = event.duration.n / event.duration.d
+  return d.measured_base_gap + d.measured_log_slope * math.log(1 + dur / d.measured_log_ref, 2)
+end
+
+-- Preferred ink-to-ink gap between two consecutive rhythmic events in mode=measured,
+-- including mild optical stem-direction correction.
+local function measured_gap(previous, column, d)
+  local gap = duration_gap(previous.event, d)
+  local prev_dir = previous.stem and previous.stem.dir or 0
+  local curr_dir = column.stem and column.stem.dir or 0
+  if prev_dir == 1 and curr_dir == -1 then
+    gap = gap + d.measured_optical_up_down
+  elseif prev_dir == -1 and curr_dir == 1 then
+    gap = gap + d.measured_optical_down_up
+  end
+  return math.max(d.measured_pad_min, gap)
+end
+
+-- The clef, key signature and optional time signature that begin a system: the
+-- glyphs, with the edges of their ink, the edge of the last one, and the place
+-- where the music may start.
+local function build_prefix(staff, font, d, shown_meter, meter_id)
   local glyphs = {}
   local function add(name, x, y, role, label) -- x: left edge of the ink, or nil for the clef
     local box = font:box(name)
@@ -119,16 +165,30 @@ local function build_prefix(staff, font, d)
   end
   local clef = pitch.clefs[staff.clef]
   local edge = add(clef.glyph, nil, clef.line, "clef", "the clef")
-  for i, sign in ipairs(keys.signature(staff.key, staff.clef)) do
+  local sig = keys.signature(staff.key, staff.clef)
+  for i, sign in ipairs(sig) do
     edge = add(accidentals[sign.alter], edge + (i == 1 and d.key_left or d.key_gap), sign.y, "key", "the key signature")
+  end
+  if shown_meter then
+    local gap = #sig > 0 and d.meter_after_key or d.meter_after_clef
+    local start = edge + gap
+    local mglyphs, mwidth = meter.glyphs(shown_meter, font, d.meter_digit_gap)
+    for _, g in ipairs(mglyphs) do
+      glyphs[#glyphs + 1] = {
+        name = g.name, x = start + g.x, y = g.y, role = "meter", label = "the meter",
+        id = meter_id, meter = shown_meter.text,
+        x1 = start + g.x1, x2 = start + g.x2, top = g.top, bottom = g.bottom,
+      }
+    end
+    edge = start + mwidth
   end
   return { glyphs = glyphs, edge = edge, starts = { staff = edge + d.clef_right } }
 end
 
--- The signs of a change, from left to right: a small clef, a signature or both.
--- x, x1 and x2 count from the left edge of the first one. Returns them and
--- their width, or nil if there are none.
-local function change_signs(change, clef, key, font, d)
+-- The signs of a change, from left to right: a small clef, a signature, a meter,
+-- or any combination. x, x1 and x2 count from the left edge of the first one.
+-- Returns them and their width, or nil if there are none.
+local function change_signs(change, clef, key, meter_val, font, d)
   local signs, edge = {}, 0
   local function add(name, scale, y, role, label, id)
     local box = font:box(name)
@@ -150,6 +210,18 @@ local function change_signs(change, clef, key, font, d)
       add(accidentals[sign.alter], nil, sign.y, "key-change", "a key change", change.key_id)
     end
   end
+  if meter_val then
+    if edge > 0 then edge = edge + (key and d.meter_after_key or d.meter_after_clef) end
+    local mglyphs, mwidth = meter.glyphs(meter_val, font, d.meter_digit_gap)
+    for _, g in ipairs(mglyphs) do
+      signs[#signs + 1] = {
+        name = g.name, x = edge + g.x, y = g.y, role = "meter-change", label = "a meter change",
+        id = change.meter_id, meter = meter_val.text,
+        x1 = edge + g.x1, x2 = edge + g.x2, top = g.top, bottom = g.bottom,
+      }
+    end
+    edge = edge + mwidth
+  end
   if edge > 0 then return signs, edge end
 end
 
@@ -167,8 +239,8 @@ end
 -- line before it, with the room they add there. inside: it divides a group.
 local function change_before(change, options, inside)
   local d = options.metrics
-  local signs, width = change_signs(change, change.clef, change.key, options.font, d)
-  local gap = change.key and d.key_change_right or inside and d.clef_change_neume or d.clef_change_right
+  local signs, width = change_signs(change, change.clef, change.key, change.meter, options.font, d)
+  local gap = (change.key or change.meter) and d.key_change_right or inside and d.clef_change_neume or d.clef_change_right
   local courtesy = {}
   add_signs(courtesy, signs, -d.sign_end - width)
   return signs, width + gap, courtesy, d.courtesy_left - d.line_right + width + d.sign_end
@@ -253,9 +325,52 @@ local wide_recite = { ["breve-wide"] = true, ["breve-wide-filled"] = true }
 -- parenthesized: true when an additional note (epenthesis) is drawn in parentheses
 local function note_column(note, signs, font, clef, options, parenthesized)
   local d = options.metrics
+  local measured = options.mode == "measured"
+  if note.rest then
+    local head = rest_glyphs[note.head]
+    local raw_box = font:box(head)
+    local head_box = { left = raw_box.left, right = raw_box.right, bottom = raw_box.bottom, top = raw_box.top }
+    local head_half = (head_box.right - head_box.left) / 2
+    local y = note.head == 1 and 1 or 0
+    local column = {
+      kind = "note", rest = true, event = note, glyph = head,
+      head_half = head_half, head_ink = head_half, head_box = head_box, font_box = raw_box,
+      half = head_half, ink = head_half, right = head_half, box = head_box,
+      positions = { y }, accidentals = {}, lanes = {}, left = head_half,
+    }
+    if note.dots and note.dots > 0 then
+      local dot_box = font:box("augmentationDot")
+      local dot_w = dot_box.right - dot_box.left
+      local dot_y = 0.5
+      local x_dot = head_half + d.dot_gap
+      column.dots = {}
+      for i = 1, note.dots do
+        column.dots[i] = {
+          x = x_dot - dot_box.left, y = dot_y,
+          x1 = x_dot, x2 = x_dot + dot_w,
+          bottom = dot_y + dot_box.bottom, top = dot_y + dot_box.top,
+        }
+        x_dot = x_dot + dot_w + d.dot_gap
+      end
+      local right_ink = column.dots[#column.dots].x2
+      column.ink, column.right = right_ink, right_ink
+    end
+    column.rhythm_right = column.right
+    return column
+  end
   local scale = (parenthesized and options.additional_size == "small") and d.additional_scale or nil
   local size = scale or 1
-  local head, points, raw_box, head_box = note.role == "recite" and recite_notes[options.recite_note or "double-whole"] or "noteheadBlack", nil, nil, nil
+  local head
+  if note.role == "recite" then
+    head = recite_notes[options.recite_note or "double-whole"]
+  elseif measured and note.head == 1 then
+    head = "noteheadWhole"
+  elseif measured and note.head == 2 then
+    head = "noteheadHalf"
+  else
+    head = "noteheadBlack"
+  end
+  local points, raw_box, head_box = nil, nil, nil
   if note.shape == "quilisma" then
     head, points, head_box = nil, quilisma(d, size)
   else
@@ -291,7 +406,7 @@ local function note_column(note, signs, font, clef, options, parenthesized)
     kind = "note", event = note, glyph = head, points = points, scale = scale,
     parenthesized = parenthesized or nil, paren_left = paren_left, paren_right = paren_right,
     head_half = head_half, head_ink = head_half, head_box = head_box, font_box = raw_box,
-    half = half, ink = ink, right = ink, box = box, -- half/right/ink include parentheses; ink also grows for wide breve
+    half = half, ink = ink, right = ink, box = box, -- half/right/ink include parentheses; ink also grows for wide breve, flags, dots
     positions = {}, accidentals = {}, lanes = {},
   }
   local left = half
@@ -304,6 +419,84 @@ local function note_column(note, signs, font, clef, options, parenthesized)
       left = math.max(left, half + d.accidental_gap + sign.right - sign.left)
     end
   end
+  local right_ink = ink
+  column.rhythm_right = right_ink
+  if measured and note.role ~= "recite" and note.head and note.head >= 2 then
+    local y = column.positions[1]
+    local dir = y < 0 and 1 or -1
+    local thickness = font.defaults.stemThickness
+    local gx = -head_half - head_box.left
+    local stem_x1, stem_x2, stem_y_start
+    if dir == 1 then
+      local anchor = font:anchor(head, "stemUpSE") or { raw_box.right, 0 }
+      stem_x2 = gx + anchor[1] * size
+      stem_x1 = stem_x2 - thickness
+      stem_y_start = y + anchor[2] * size
+    else
+      local anchor = font:anchor(head, "stemDownNW") or { raw_box.left, 0 }
+      stem_x1 = gx + anchor[1] * size
+      stem_x2 = stem_x1 + thickness
+      stem_y_start = y + anchor[2] * size
+    end
+    local pair = flag_glyphs[note.head]
+    local flag_name = pair and pair[dir == 1 and 1 or 2] or nil
+    local flag_anchor
+    if flag_name then
+      flag_anchor = dir == 1
+        and (font:anchor(flag_name, "stemUpNW") or { 0, 0 })
+        or (font:anchor(flag_name, "stemDownSW") or { 0, 0 })
+    end
+    local base_len = note.head == 64 and d.stem_length_64 or note.head == 32 and d.stem_length_32 or d.stem_length
+    local stem_len = flag_anchor and math.max(base_len, d.stem_length + dir * flag_anchor[2]) or base_len
+    local y_tip = dir == 1 and math.max(0, y + stem_len) or math.min(0, y - stem_len)
+    column.stem = {
+      x1 = stem_x1, x2 = stem_x2,
+      y1 = math.min(stem_y_start, y_tip), y2 = math.max(stem_y_start, y_tip),
+      dir = dir, tip = y_tip,
+    }
+    right_ink = math.max(right_ink, stem_x2)
+    column.rhythm_right = math.max(column.rhythm_right, stem_x2)
+    left = math.max(left, -stem_x1)
+    if flag_name then
+      local flag_x = stem_x1 - flag_anchor[1]
+      local flag_y = y_tip - flag_anchor[2]
+      local fbox = font:box(flag_name)
+      column.flag = {
+        name = flag_name, x = flag_x, y = flag_y,
+        x1 = flag_x + fbox.left, x2 = flag_x + fbox.right,
+        bottom = flag_y + fbox.bottom, top = flag_y + fbox.top,
+      }
+      right_ink = math.max(right_ink, column.flag.x2)
+      left = math.max(left, -column.flag.x1)
+    end
+  end
+  if measured and note.dots and note.dots > 0 then
+    local y = column.positions[1]
+    local on_line = math.abs(y - math.floor(y + 0.5)) < 1e-6
+    local dot_y = on_line and (y + 0.5) or y
+    local dot_box = font:box("augmentationDot")
+    local dot_w = dot_box.right - dot_box.left
+    local dot_start = ink + d.dot_gap
+    if column.flag and column.stem.dir == 1 then
+      local dot_bottom, dot_top = dot_y + dot_box.bottom, dot_y + dot_box.top
+      if column.flag.bottom < dot_top + d.flag_dot_gap and column.flag.top > dot_bottom - d.flag_dot_gap then
+        dot_start = math.max(dot_start, column.flag.x2 + d.flag_dot_gap)
+      end
+    end
+    column.dots = {}
+    local x_dot = dot_start
+    for i = 1, note.dots do
+      column.dots[i] = {
+        x = x_dot - dot_box.left, y = dot_y,
+        x1 = x_dot, x2 = x_dot + dot_w,
+        bottom = dot_y + dot_box.bottom, top = dot_y + dot_box.top,
+      }
+      x_dot = x_dot + dot_w + d.dot_gap
+    end
+    right_ink = math.max(right_ink, column.dots[#column.dots].x2)
+    column.rhythm_right = math.max(column.rhythm_right, column.dots[#column.dots].x2)
+  end
+  column.ink, column.right = right_ink, right_ink
   column.left = left
   return column
 end
@@ -519,9 +712,9 @@ local function bar_column(event, change, options, lyric_pad, variant)
     column.signs = {}
     -- A breath mark belongs to the preceding note, so it comes first.
     local comma = bar.glyph == "breathMarkComma"
-    -- A bar that starts a repeat has both signs before it.
+    -- A bar that starts a repeat has clef and key before it; meter follows the bar.
     local starts = bar.variant == "start" or bar.variant == "both"
-    local list, room = change_signs(change, not comma and change.clef, starts and change.key, font, d)
+    local list, room = change_signs(change, not comma and change.clef, starts and change.key, nil, font, d)
     if list then
       local gap = starts and d.sign_repeat or d.clef_change_right
       add_signs(column.signs, list, -column.left - gap - room)
@@ -529,14 +722,14 @@ local function bar_column(event, change, options, lyric_pad, variant)
       column.begins = list[1].role
     end
     local clef_after = comma and change.clef
-    list, room = change_signs(change, clef_after, not starts and change.key, font, d)
+    list, room = change_signs(change, clef_after, not starts and change.key, change.meter, font, d)
     if list then
       local gap = clef_after and d.virgula_clef or bar.small and d.small_bar_key or d.bar_key
       add_signs(column.signs, list, column.right + gap)
       column.right = column.right + gap + room
       column.ending = d.sign_end
-      column.ends_in_clef = not change.key
-      column.sign_pad = change.key and d.key_change_right or d.clef_change_right
+      column.ends_in_clef = not change.key and not change.meter
+      column.sign_pad = (change.key or change.meter) and d.key_change_right or d.clef_change_right
     end
   end
   column.lead, column.reach = column.left, column.right -- room needed inside the margins
@@ -569,11 +762,15 @@ local function bar_column(event, change, options, lyric_pad, variant)
 end
 
 -- The distances between a bar and what comes before it on its line.
-local function follow_bar(column, previous, d)
+local function follow_bar(column, previous, d, measured)
   local bar = column.bar
   local visible = #bar.strokes > 0 or bar.glyph
   local pad = previous and previous.kind == "bar" and d.neume_pad or d.bar_pad
-  column.gap = d.bar_before
+  if measured and previous and previous.kind == "note" then
+    column.gap = math.max(d.measured_bar_before_min, d.measured_bar_before_scale * duration_gap(previous.event, d))
+  else
+    column.gap = d.bar_before
+  end
   column.after = visible and bar or previous and previous.after -- the last visible bar in the row
   if previous and previous.sign_pad and visible then
     pad, column.gap = d.sign_repeat, 0 -- a repeat starts after the signs of another bar
@@ -617,6 +814,7 @@ end
 -- signs, so the next column is at another distance from its origin.
 local function split_row(columns, prefix, options)
   local d, last = options.metrics, #columns
+  local measured = options.mode == "measured"
   local first = last - 1
   while first > 1 and columns[first - 1].kind == "bar" do first = first - 1 end
   if first == 1 then -- nothing comes before these bars, and no line has only bars
@@ -635,7 +833,7 @@ local function split_row(columns, prefix, options)
     closing = { first = index, last = index, [index] = column.closing }
   elseif not changes.line_ends(row, opener) then
     closing = { first = index, last = index, [index] = bar_column(column.event, column.change, options, nil, "single") }
-    follow_bar(closing[index], columns[index - 1], d)
+    follow_bar(closing[index], columns[index - 1], d, measured)
   elseif column.change then
     -- a small division ends the line: there, and not within a line, it has the signs
     local carrier = first + changes.last_visible(row, opener) - 1
@@ -644,16 +842,35 @@ local function split_row(columns, prefix, options)
     for k = carrier, index - 1 do
       local function pad(stanza) return columns[k].lanes[stanza].pad end
       closing[k] = bar_column(columns[k].event, k == carrier and column.change, options, pad)
-      follow_bar(closing[k], closing[k - 1] or columns[k - 1], d)
+      follow_bar(closing[k], closing[k - 1] or columns[k - 1], d, measured)
     end
   end
   local bar = bar_column(column.event, nil, options, function() return 0 end, column.closing and "start")
-  follow_bar(bar, nil, d)
+  follow_bar(bar, nil, d, measured)
   bar.gap, bar.prefix, bar.starts = 0, prefix, prefix.starts
-  column.split = {
-    closing = closing,
-    opening = { [index] = bar, [index + 1] = setmetatable({ body = bar.right + following.left }, { __index = following }) },
-  }
+  local opening = { [index] = bar }
+  local next_col = { body = bar.right + following.left }
+  if column.sign_pad then
+    -- On the new line, the signs moved into bar.prefix, so the note after the
+    -- repeat bar uses the normal post-bar gap and pad rather than sign_pad.
+    for k = index + 1, last do
+      local target = k == index + 1 and next_col or {}
+      local orig = columns[k]
+      if orig.kind == "note" then
+        target.gap = measured and d.measured_bar_after or d.bar_after
+        local lanes = {}
+        for lane, extent in pairs(orig.lanes) do lanes[lane] = extent end
+        lanes.staff = setmetatable({ pad = d.bar_pad }, { __index = orig.lanes.staff })
+        target.lanes = lanes
+      else
+        target.sign_pad, target.ending = false, false
+      end
+      opening[k] = setmetatable(target, { __index = orig })
+    end
+  else
+    opening[index + 1] = setmetatable(next_col, { __index = following })
+  end
+  column.split = { closing = closing, opening = opening }
 end
 
 -- The cost of a line break after the bar in column k. An invisible bar with a text of
@@ -695,16 +912,16 @@ end
 -- syllable in any stanza, { first, last = columns, groups = how many, named }.
 -- Without separators or names the notes are one group, whatever bars divide them.
 local function build_columns(voice, options, stanzas)
-  local d, font = options.metrics, options.font
+  local d, font, measured = options.metrics, options.font, options.mode == "measured"
   local columns, melismas, melisma = {}, {}, nil
-  local states, carried, trailing = changes.resolve(voice.events, voice.staff.clef, voice.staff.key)
-  local prefixes = {} -- what begins a line, by clef and key
-  local function prefix_for(state)
-    local name = state.clef .. " " .. state.key
-    prefixes[name] = prefixes[name] or build_prefix(state, font, d)
+  local states, carried, trailing = changes.resolve(voice.events, voice.staff.clef, voice.staff.key, voice.staff.meter)
+  local prefixes = {} -- what begins a line, by clef, key and optional meter
+  local function prefix_for(state, shown_meter, meter_id)
+    local name = state.clef .. " " .. state.key .. " " .. (shown_meter and shown_meter.text or "-") .. " " .. (meter_id or "")
+    prefixes[name] = prefixes[name] or build_prefix(state, font, d, shown_meter, meter_id)
     return prefixes[name]
   end
-  local signs = keys.signs(voice.events, voice.staff.key)
+  local signs = keys.signs(voice.events, voice.staff.key, options.mode)
   local function hyphen_room(stanza)
     local hyphen = options.hyphens[stanza]
     return hyphen and hyphen.width + 2 * d.hyphen_pad or 0
@@ -720,17 +937,18 @@ local function build_columns(voice, options, stanzas)
   local open = {}      -- per stanza: event index where the current syllable ends
   local wanted         -- the last line break since the note before
   local prev_part      -- the part of the previous note in this voice
+  local row_meter, row_meter_id -- meter change carried by a bar before the next note
   for _, event in ipairs(voice.events) do
     if event.kind == "break" then wanted = event end
     if event.kind ~= "note" and event.kind ~= "bar" then goto continue end -- see states and carried
     local previous = columns[#columns]
     local column
     if event.kind == "note" then
-      if event.rest then
+      if event.rest and not measured then
         return nil, { origin = event.origin, message = "rests are not supported yet when mode=free" }
       end
       if #event.pitches > 1 then
-        return nil, { origin = event.origin, message = "chords are not supported yet when mode=free" }
+        return nil, { origin = event.origin, message = "chords are not supported yet" }
       end
       local parenthesized = false
       if event["function"] == "additional" then
@@ -762,55 +980,71 @@ local function build_columns(voice, options, stanzas)
       local neume, before = event.neume, previous and previous.kind == "note" and previous.event.neume
       local held = recited
       recited = {}
-      if event.role == "recite" then
+      if event.role == "recite" and not event.rest then
         for stanza, note in pairs(held) do
           if event.index <= open[stanza] then recited[stanza] = note end
         end
         for stanza in pairs(event.syllables or {}) do recited[stanza] = column end
       end
       column.recited = next(recited) and recited or nil
-      local link = starts_word and "word" or "syllable"
-      if same_syllable then
-        link = previous and previous.kind == "note" and neume ~= before and "group" or "neume"
-      elseif neume and before and not event.syllables then -- groups without lyrics
-        link = neume == before and "neume" or "group"
-      end
-      -- a part of a psalm tone has more space before it, but not inside a word (P6)
-      local part, part_before = event.part, previous and previous.kind == "note" and previous.event.part
-      if part and part_before and part ~= part_before and (link == "word" or link == "group" and not same_syllable) then
-        local inside = false
-        for stanza, last in pairs(open) do
-          local sung = event.index <= last and not (event.syllables and event.syllables[stanza])
-          if sung or continues[stanza] then inside = true end
+      local link
+      if not measured then
+        link = starts_word and "word" or "syllable"
+        if same_syllable then
+          link = previous and previous.kind == "note" and neume ~= before and "group" or "neume"
+        elseif neume and before and not event.syllables then -- groups without lyrics
+          link = neume == before and "neume" or "group"
         end
-        if not inside then link = "part" end
-      end
-      column.link = links[link]
-      local index = #columns + 1
-      if not same_syllable then
-        melisma = nil
-        if event.syllables then
-          melisma = { first = index, last = index, groups = 1 }
-          melismas[#melismas + 1] = melisma
+        -- a part of a psalm tone has more space before it, but not inside a word (P6)
+        local part, part_before = event.part, previous and previous.kind == "note" and previous.event.part
+        if part and part_before and part ~= part_before and (link == "word" or link == "group" and not same_syllable) then
+          local inside = false
+          for stanza, last in pairs(open) do
+            local sung = event.index <= last and not (event.syllables and event.syllables[stanza])
+            if sung or continues[stanza] then inside = true end
+          end
+          if not inside then link = "part" end
         end
-      elseif melisma then
-        melisma.last = index
-        if link == "group" or previous.kind == "bar" then melisma.groups = melisma.groups + 1 end
+        column.link = links[link]
+        local index = #columns + 1
+        if not same_syllable then
+          melisma = nil
+          if event.syllables then
+            melisma = { first = index, last = index, groups = 1 }
+            melismas[#melismas + 1] = melisma
+          end
+        elseif melisma then
+          melisma.last = index
+          if link == "group" or previous.kind == "bar" then melisma.groups = melisma.groups + 1 end
+        end
+        if melisma and neume then melisma.named = true end
+        -- one slur covers a note and the one before it; a reciting note has none
+        column.slurred = link == "neume"
+          and previous ~= nil and previous.kind == "note" and previous.event.role ~= "recite" and event.role ~= "recite"
       end
-      if melisma and neume then melisma.named = true end
-      -- one slur covers a note and the one before it; a reciting note has none
-      column.slurred = link == "neume"
-        and previous ~= nil and previous.kind == "note" and previous.event.role ~= "recite" and event.role ~= "recite"
-      local pad = d[column.link.pad]
-      if previous and previous.kind == "bar" then pad = d.bar_pad end
+      local gap, pad
+      if measured then
+        if previous and previous.kind == "bar" then
+          gap = previous.ends_in_clef and 0 or (previous.sign_pad or d.measured_bar_after)
+          pad = previous.sign_pad or d.bar_pad
+        elseif previous then
+          gap = measured_gap(previous, column, d)
+          pad = math.max(d.measured_pad_min, gap * d.measured_pad_scale)
+        else
+          gap, pad = 0, d.measured_pad_min
+        end
+      else
+        pad = d[column.link.pad]
+        if previous and previous.kind == "bar" then pad = d.bar_pad end
+      end
       local own_left = column.left
       if carried[event] then
         local list, room
-        list, room, previous.courtesy, previous.ending = change_before(carried[event], options, link == "neume" and previous.kind == "note")
+        list, room, previous.courtesy, previous.ending = change_before(carried[event], options, not measured and link == "neume" and previous.kind == "note")
         column.signs = {}
         add_signs(column.signs, list, -own_left - room)
         column.left = own_left + room
-      elseif previous and previous.sign_pad then
+      elseif not measured and previous and previous.sign_pad then
         pad = previous.sign_pad
       end
       column.lanes.staff = { left = column.left, first = own_left, right = column.right, pad = pad }
@@ -831,7 +1065,9 @@ local function build_columns(voice, options, stanzas)
         column.lanes.recited = { left = left, right = 0, pad = d.recite_pad }
       end
       if previous then
-        if previous.kind == "bar" then
+        if measured then
+          column.gap = gap
+        elseif previous.kind == "bar" then
           column.gap = previous.ends_in_clef and 0 or d.bar_after
         else
           column.gap = d[column.link.gap]
@@ -842,12 +1078,12 @@ local function build_columns(voice, options, stanzas)
         column.lanes.figure = { left = column.left, first = 0, right = -column.half, pad = d.breve_pad }
       end
       column.room = column.right + d.line_right
-      if event.role == "recite" and wide_recite[options.recite_note] then
+      if not event.rest and event.role == "recite" and wide_recite[options.recite_note] then
         local texts = {}
         for stanza, syllable in pairs(event.syllables or {}) do texts[stanza] = syllable.text end
         widen(column, texts, d, options.recite_note == "breve-wide-filled", font)
       end
-      local places = event.role == "recite" and recite_places(column)
+      local places = not event.rest and event.role == "recite" and recite_places(column)
       if places then
         column.parts = { places = places, white = d.recite_white, column = function(from, to, base) return recite_piece(column, from, to, base, options) end }
         column.parts.penalty = d.break_recite + ((model.cadences[event.part] or event.accent_group) and d.break_cadence or 0)
@@ -858,10 +1094,13 @@ local function build_columns(voice, options, stanzas)
       column, problem = bar_column(event, carried[event], options, lyric_pad)
       if not column then return nil, problem end
       column.change = carried[event]
-      follow_bar(column, previous, d)
+      if carried[event] and carried[event].meter then
+        row_meter, row_meter_id = carried[event].meter, carried[event].meter_id
+      end
+      follow_bar(column, previous, d, measured)
       if bars.repeats(event.type) == "both" then
         column.closing = bar_column(event, carried[event], options, lyric_pad, "end")
-        follow_bar(column.closing, previous, d)
+        follow_bar(column.closing, previous, d, measured)
       end
       for stanza in pairs(event.syllables or {}) do continues[stanza] = false end
       for _, mark in ipairs(event.marks) do
@@ -876,8 +1115,18 @@ local function build_columns(voice, options, stanzas)
     if previous and previous.kind == "note" and column.link == links.neume and not column.signs then
       left = column.half -- a group stays tight: only the pad comes before its accidentals
     end
-    column.body = previous and previous.right + left or 0
-    column.prefix = prefix_for(states[event])
+    local prev_right = previous and (measured and previous.kind == "note" and previous.rhythm_right or previous.right) or 0
+    column.body = previous and prev_right + left or 0
+    if #columns == 0 then
+      column.prefix = prefix_for(states[event], voice.staff.meter, nil)
+    elseif event.kind == "note" then
+      local line_meter = (carried[event] and carried[event].meter) or row_meter
+      local line_meter_id = (carried[event] and carried[event].meter and carried[event].meter_id) or row_meter_id
+      column.prefix = prefix_for(states[event], line_meter, line_meter_id)
+      row_meter, row_meter_id = nil, nil
+    else
+      column.prefix = prefix_for(states[event])
+    end
     column.starts = column.prefix.starts
     columns[#columns + 1] = column
     if column.kind == "note" and previous and previous.kind == "bar" then
@@ -898,12 +1147,14 @@ local function build_columns(voice, options, stanzas)
       if column.kind == "bar" then
         if column.break_at ~= nil then at = column.break_at end
         if at then columns[at].penalty = break_penalty(columns, at, bar_penalty(columns, at, d), d) end
+      elseif measured then
+        column.penalty = break_penalty(columns, k, d.break_mid_measure, d)
       else
         column.penalty = break_penalty(columns, k, d[next_column.link.penalty], d)
       end
       local line_break = next_column.line_break
       if at and line_break then columns[at].forced, columns[at].ragged = true, line_break.ragged end
-      if at and options.custos then
+      if at and options.custos and not next_column.rest then
         local split = columns[at].split
         local target
         if split then
@@ -937,7 +1188,7 @@ end
 -- accidental limits the room but does not move the middle. This runs after
 -- justification. The bars with a text between two notes are already there: the
 -- spacing moves the notes apart for the text, and not the bar.
-local function recentre_bars(columns, first, last, xs, width, justified)
+local function recentre_bars(columns, first, last, xs, width, justified, measured)
   -- Work backwards so an invisible bar after a clef follows the note
   -- before the clef itself moves up to that bar.
   for k = last, first, -1 do
@@ -972,7 +1223,7 @@ local function recentre_bars(columns, first, last, xs, width, justified)
       elseif column.ends_in_clef then
         -- Keep the small clef beside the note even when the lyrics push it away.
         if low <= high then xs[k] = high end
-      elseif k > first and before.kind == "note" and after.kind == "note" then
+      elseif not measured and k > first and before.kind == "note" and after.kind == "note" then
         local middle = (xs[k - 1] + before.right + xs[k + 1] - after.half) / 2
         -- a bar is centred together with its repeat dots and the signs of a change around it
         middle = middle + (column.left - column.right) / 2
@@ -1150,7 +1401,7 @@ end
 local function find_slurs(columns, first, last, xs, width, options)
   local d, defaults = options.metrics, options.font.defaults
   local found = {}
-  if options.neume_style == "spacing" then return found end
+  if options.mode == "measured" or options.neume_style == "spacing" then return found end
   local shape = {
     endpoint = defaults.slurEndpointThickness, midpoint = defaults.slurMidpointThickness, lines = { -2, -1, 0, 1, 2 },
   }
@@ -1323,7 +1574,7 @@ local function draw_system(columns, first, last, xs, width, options, stanzas)
   -- ink the marks must not touch; gap and space keep two marks apart
   local objects = {}
   for _, g in ipairs(options.prefix.glyphs) do
-    list[#list + 1] = { op = "glyph", name = g.name, x = g.x, y = g.y, role = g.role }
+    list[#list + 1] = { op = "glyph", name = g.name, x = g.x, y = g.y, role = g.role, id = g.id, meter = g.meter }
     top, bottom = math.max(top, g.top), math.min(bottom, g.bottom)
     objects[#objects + 1] = { name = g.label, x1 = g.x1, x2 = g.x2, top = g.top, bottom = g.bottom }
   end
@@ -1332,12 +1583,35 @@ local function draw_system(columns, first, last, xs, width, options, stanzas)
     for _, sign in ipairs(signs_at(columns, k, first, last, x, width, d)) do
       list[#list + 1] = {
         op = "glyph", name = sign.name, scale = sign.scale, x = sign.x, y = sign.y,
-        role = sign.role, id = sign.id, courtesy = sign.courtesy,
+        role = sign.role, id = sign.id, courtesy = sign.courtesy, meter = sign.meter,
       }
       top, bottom = math.max(top, sign.top), math.min(bottom, sign.bottom)
       objects[#objects + 1] = { name = sign.label, x1 = sign.x1, x2 = sign.x2, top = sign.top, bottom = sign.bottom }
     end
-    if column.kind == "note" then
+    if column.kind == "note" and column.rest then
+      local y = column.positions[1]
+      local rest_top, rest_bottom = y + column.head_box.top, y + column.head_box.bottom
+      top, bottom = math.max(top, rest_top), math.min(bottom, rest_bottom)
+      objects[#objects + 1] = {
+        name = "a rest", x1 = x - column.head_half, x2 = x + column.head_ink,
+        top = rest_top, bottom = rest_bottom,
+      }
+      list[#list + 1] = {
+        op = "glyph", name = column.glyph,
+        x = x - column.head_half - column.head_box.left, y = y,
+        role = "rest", id = column.event.id, center = x,
+      }
+      for _, dot in ipairs(column.dots or {}) do
+        list[#list + 1] = {
+          op = "glyph", name = "augmentationDot",
+          x = x + dot.x, y = dot.y, role = "dot", note = column.event.id,
+        }
+        top, bottom = math.max(top, dot.top), math.min(bottom, dot.bottom)
+        objects[#objects + 1] = {
+          name = "a dot", x1 = x + dot.x1, x2 = x + dot.x2, top = dot.top, bottom = dot.bottom,
+        }
+      end
+    elseif column.kind == "note" then
       for i, y in ipairs(column.positions) do
         local head_top, head_bottom = y + column.head_box.top, y + column.head_box.bottom
         local note_top, note_bottom = y + column.box.top, y + column.box.bottom
@@ -1393,6 +1667,38 @@ local function draw_system(columns, first, last, xs, width, options, stanzas)
             x = x + column.paren_right.x, y = y, role = "parenthesis", note = column.event.id,
           }
         end
+      end
+      if column.stem then
+        local stem = column.stem
+        list[#list + 1] = {
+          op = "rule", x1 = x + stem.x1, x2 = x + stem.x2, y1 = stem.y1, y2 = stem.y2,
+          role = "stem", note = column.event.id, direction = stem.dir > 0 and "up" or "down",
+        }
+        top, bottom = math.max(top, stem.y2), math.min(bottom, stem.y1)
+        objects[#objects + 1] = {
+          name = "a stem", x1 = x + stem.x1, x2 = x + stem.x2, top = stem.y2, bottom = stem.y1,
+        }
+      end
+      if column.flag then
+        local flag = column.flag
+        list[#list + 1] = {
+          op = "glyph", name = flag.name, x = x + flag.x, y = flag.y,
+          role = "flag", note = column.event.id,
+        }
+        top, bottom = math.max(top, flag.top), math.min(bottom, flag.bottom)
+        objects[#objects + 1] = {
+          name = "a flag", x1 = x + flag.x1, x2 = x + flag.x2, top = flag.top, bottom = flag.bottom,
+        }
+      end
+      for _, dot in ipairs(column.dots or {}) do
+        list[#list + 1] = {
+          op = "glyph", name = "augmentationDot",
+          x = x + dot.x, y = dot.y, role = "dot", note = column.event.id,
+        }
+        top, bottom = math.max(top, dot.top), math.min(bottom, dot.bottom)
+        objects[#objects + 1] = {
+          name = "a dot", x1 = x + dot.x1, x2 = x + dot.x2, top = dot.top, bottom = dot.bottom,
+        }
       end
     else
       draw_bar(list, column, x)
@@ -1786,18 +2092,19 @@ end
 -- (below by default), melisma_groups (3), centering, ragged_last,
 -- warn(origin, message). Returns a list of systems, or nil and an error.
 function M.score(score, options)
-  if score.mode ~= "free" then
-    return nil, { message = "mode=measured is read and checked, but not engraved yet" }
-  end
   local empty = true
   for _, voice in ipairs(score.voices) do
     if #voice.events > 0 then empty = false end
   end
   if empty then return nil, { message = "the score has no notes" } end
+  if #score.staves > 1 then
+    return nil, { message = "only one staff can be engraved at present" }
+  end
   if #score.voices ~= 1 then
     return nil, { message = "only one voice can be engraved at present" }
   end
   local voice = score.voices[1]
+  options.mode = score.mode
   options.metrics = setmetatable(options.metrics or {}, { __index = M.defaults })
   options.warn = options.warn or function() end
   options.hyphens = options.hyphens or {}
@@ -1851,7 +2158,7 @@ function M.score(score, options)
       xs, s, width = spacing.justify(row, first, last, options.width, starts)
       width = options.width
     end
-    recentre_bars(row, first, last, xs, width, justified)
+    recentre_bars(row, first, last, xs, width, justified, options.mode == "measured")
     local system = draw_system(row, first, last, xs, width, options, score.stanzas)
     system.stretch, system.first, system.last = s, first, last
     systems[i] = system

@@ -24,7 +24,7 @@ local function parse_pitch(text)
   return { step = letters[letter] + 7 * (3 + shift), alter = value }
 end
 
-local function parse_duration(text)
+function M.parse_duration(text)
   if text == "" then return nil, true end
   local number, dots = text:match("^(%d+)(%.*)$")
   number = tonumber(number)
@@ -37,6 +37,8 @@ local function parse_duration(text)
   end
   return total, true, number, #dots
 end
+
+local parse_duration = M.parse_duration
 
 -- One note, rest or chord: { pitches = {...} } or { rest = true }, plus
 -- duration (a fraction), head (1, 2, 4...) and dots when a number is given.

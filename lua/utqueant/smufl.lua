@@ -8,10 +8,19 @@ local M = {}
 M.codepoints = {
   gClef = 0xE050, gClef8vb = 0xE052, cClef = 0xE05C, fClef = 0xE062,
   gClefChange = 0xE07A, cClefChange = 0xE07B, fClefChange = 0xE07C,
-  noteheadDoubleWhole = 0xE0A0, noteheadDoubleWholeSquare = 0xE0A1, noteheadBlack = 0xE0A4,
+  timeSig0 = 0xE080, timeSig1 = 0xE081, timeSig2 = 0xE082, timeSig3 = 0xE083, timeSig4 = 0xE084,
+  timeSig5 = 0xE085, timeSig6 = 0xE086, timeSig7 = 0xE087, timeSig8 = 0xE088, timeSig9 = 0xE089,
+  timeSigCommon = 0xE08A, timeSigCutCommon = 0xE08B,
+  noteheadDoubleWhole = 0xE0A0, noteheadDoubleWholeSquare = 0xE0A1,
+  noteheadWhole = 0xE0A2, noteheadHalf = 0xE0A3, noteheadBlack = 0xE0A4,
   noteheadParenthesisLeft = 0xE0F5, noteheadParenthesisRight = 0xE0F6,
+  augmentationDot = 0xE1E7,
+  flag8thUp = 0xE240, flag8thDown = 0xE241, flag16thUp = 0xE242, flag16thDown = 0xE243,
+  flag32ndUp = 0xE244, flag32ndDown = 0xE245, flag64thUp = 0xE246, flag64thDown = 0xE247,
   accidentalFlat = 0xE260, accidentalNatural = 0xE261, accidentalSharp = 0xE262,
   accidentalDoubleSharp = 0xE263, accidentalDoubleFlat = 0xE264,
+  restWhole = 0xE4E3, restHalf = 0xE4E4, restQuarter = 0xE4E5, rest8th = 0xE4E6,
+  rest16th = 0xE4E7, rest32nd = 0xE4E8, rest64th = 0xE4E9,
   repeatDot = 0xE044,
   breathMarkComma = 0xE4CE,
 }
@@ -19,6 +28,7 @@ M.codepoints = {
 -- Used when a font leaves out an engraving default.
 local fallback = {
   staffLineThickness = 0.13, legerLineThickness = 0.16, legerLineExtension = 0.4,
+  stemThickness = 0.12,
   thinBarlineThickness = 0.16, thickBarlineThickness = 0.5,
   slurEndpointThickness = 0.1, slurMidpointThickness = 0.22,
   barlineSeparation = 0.4, thinThickBarlineSeparation = 0.4, repeatBarlineDotSeparation = 0.16,
@@ -34,6 +44,12 @@ function Font:box(name)
     error(("the music font %s has no metrics for the glyph '%s'"):format(self.name, name), 0)
   end
   return box
+end
+
+-- Named SMuFL anchor { x, y } for a glyph, or nil if absent.
+function Font:anchor(name, anchor_name)
+  local anchors = self.anchors[name]
+  return anchors and anchors[anchor_name] or nil
 end
 
 -- The small form of a clef: the font's own change glyph, or the normal one with
@@ -73,7 +89,7 @@ end
 
 function M.from_metadata(text)
   local data = json.decode(text)
-  local font = setmetatable({ name = data.fontName, version = data.fontVersion, boxes = {}, defaults = {}, cuts = {}, steps = {} }, Font)
+  local font = setmetatable({ name = data.fontName, version = data.fontVersion, boxes = {}, defaults = {}, anchors = {}, cuts = {}, steps = {} }, Font)
   for name in pairs(M.codepoints) do
     local box = data.glyphBBoxes[name]
     if box then
@@ -82,6 +98,7 @@ function M.from_metadata(text)
       }
       local anchors = (data.glyphsWithAnchors or {})[name]
       if anchors then
+        font.anchors[name] = anchors
         font.cuts[name] = { nw = anchors.cutOutNW, ne = anchors.cutOutNE, sw = anchors.cutOutSW, se = anchors.cutOutSE }
       end
     end

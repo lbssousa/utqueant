@@ -1,4 +1,4 @@
--- utqueant/changes.lua: clef and key changes, and the note or bar each one goes with.
+-- utqueant/changes.lua: clef, key and meter changes, and the note or bar each one goes with.
 -- Part of uTqueanT. Copyright (C) 2026 Laercio de Sousa.
 -- SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -16,6 +16,7 @@
 -- with the bar that ends the line, as anywhere else: see last_visible.
 
 local bars = require("utqueant.bars")
+local meter = require("utqueant.meter")
 local M = {}
 
 -- Of several bars in a row, the index of the one where a line break falls,
@@ -43,27 +44,29 @@ function M.line_ends(row, index)
   return false
 end
 
--- events: those of one voice, in order; clef, key: those of its staff before
--- them. Returns
---   * per note or bar, { clef, key }: what a line that begins there shows;
+-- events: those of one voice, in order; clef, key, initial_meter: those of its
+-- staff before them (initial_meter is optional). Returns
+--   * per note or bar, { clef, key, meter }: what a line that begins there shows;
 --   * per note or visible bar, the change it carries: { clef = new clef or nil,
---     key = new key or nil, old_key, in_clef = the clef in force after it,
---     clef_id, key_id };
+--     key = new key or nil, meter = new meter or nil, old_key, in_clef = the
+--     clef in force after it, clef_id, key_id, meter_id };
 --   * the change after the last note, if no visible bar carries it.
-function M.resolve(events, clef, key)
+function M.resolve(events, clef, key, initial_meter)
   local states, carried = {}, {}
-  local state = { clef = clef, key = key }
-  local wanted, bar = { clef = clef, key = key }, nil
+  local state = { clef = clef, key = key, meter = initial_meter }
+  local wanted, bar = { clef = clef, key = key, meter = initial_meter }, nil
   local row = {} -- the bars since the last note
   local function close(event)
+    local new_meter = not meter.equal(wanted.meter, state.meter) and wanted.meter or nil
     local change = {
       clef = wanted.clef ~= state.clef and wanted.clef or nil,
       key = wanted.key ~= state.key and wanted.key or nil,
+      meter = new_meter,
       old_key = state.key, in_clef = wanted.clef,
-      clef_id = wanted.clef_id, key_id = wanted.key_id,
+      clef_id = wanted.clef_id, key_id = wanted.key_id, meter_id = wanted.meter_id,
     }
-    state = { clef = wanted.clef, key = wanted.key }
-    if not change.clef and not change.key then return end
+    state = { clef = wanted.clef, key = wanted.key, meter = wanted.meter }
+    if not change.clef and not change.key and not change.meter then return end
     local carrier = bar or event
     local opener = M.opener(row)
     if opener then
@@ -79,6 +82,8 @@ function M.resolve(events, clef, key)
       wanted.clef, wanted.clef_id = event.clef, event.id
     elseif event.kind == "key" then
       wanted.key, wanted.key_id = event.key, event.id
+    elseif event.kind == "meter" then
+      wanted.meter, wanted.meter_id = event.meter, event.id
     elseif event.kind == "bar" then
       if bars.is_visible(event.type) then bar = event end
       row[#row + 1] = event

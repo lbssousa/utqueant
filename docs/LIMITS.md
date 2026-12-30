@@ -7,12 +7,12 @@
 
 ## 1. Musical features not engraved yet
 
-uTqueanT 0.x engraves a single voice of free-rhythm chant on a five-line staff.
+uTqueanT currently engraves a single voice on a five-line staff, in both free-rhythm chant (`mode=free`) and measured notation (`mode=measured`, phase 3 part 1).
 
 | Feature | Current state | Planned phase | Workaround |
 |---|---|---|---|
-| **Measured rhythm** (`mode=measured`, durations, stems, beams, tuplets) | Read and validated with `render=false`; attempting to engrave raises an error. | Phase 3 | None for measured engraving in 0.x. |
-| **Multiple staves and polyphony** (two voices per staff, chords, rests) | Read and validated with `render=false`; attempting to engrave raises an error. `span` on bars is accepted but has no effect on one staff. | Phase 4a | None in 0.x. |
+| **Measured rhythm (beaming, tuplets, ties and measured slurs)** | Single-voice, single-staff `mode=measured` with time signatures, pickups, automatic barlines, noteheads/rests 1–64, dots, stems, individual flags, measure-scoped accidentals and logarithmic spacing is engraved (phase 3 part 1). Beaming, tuplets, ties and measured slurs are not implemented yet. | Phase 3 (parts 2–3) | Individual flags are drawn for 8th–64th notes until beaming arrives in part 2. |
+| **Multiple staves and polyphony** (two voices per staff, chords, and rests in `mode=free`) | Read and validated with `render=false`; attempting to engrave raises an error. `span` on bars is accepted but has no effect on one staff. | Phase 4a | None yet. |
 | **Organ accompaniment** (system brace, organ-staff bars) | Not engraved yet (reciting-note sign for organ scores is still open). | Phase 4b | None in 0.x. |
 | **Volta brackets, *segno*, and *coda*** | Not implemented (`repeat-start`, `repeat-end`, and `repeat-both` bars are supported). | Later phase | Use bar marks (`\scorebar[above=...]{...}`) for simple labels. |
 | **Slurs between syllables, liquescence, and special note shapes other than *quilisma*** | Only neumatic group slurs, phrasing slurs within a syllable, and `shape=quilisma` are engraved. | Later phase | Use `/` for groups within a syllable and `shape=quilisma` / `w` for *quilismas*. |

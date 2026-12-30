@@ -351,7 +351,7 @@
 % ---- keys of the commands -----------------------------------------------
 
 \clist_map_inline:nn
-  { id, clef, key, staff, voice, role, part, function, accent-group, shape, stanza, note, last, neume, type, span, bar, side, align, place, affinity,
+  { id, clef, key, meter, staff, voice, role, part, function, accent-group, shape, stanza, note, last, neume, type, span, bar, side, align, place, affinity,
     from, to, strokes, style, base, justify, origin, format, sha256 }
   { \tl_new:c { l__utqueant_key_ #1 _tl } }
 
@@ -371,12 +371,14 @@
 \cs_new:Npn \__utqueant_field:n #1
   { ["#1"] = \exp_args:Nc \__utqueant_q:N { l__utqueant_key_ #1 _tl } , }
 
-\__utqueant_command_keys:nn { staff }    { id, clef, key, origin }
+\__utqueant_command_keys:nn { staff }    { id, clef, key, meter, origin }
 \__utqueant_command_keys:nn { voice }    { id, staff, origin }
 \__utqueant_command_keys:nn { note }     { id, voice, role, part, function, accent-group, shape, neume, origin }
 \__utqueant_command_keys:nn { syllable } { stanza, note, last, bar, origin }
 \__utqueant_command_keys:nn { clef }     { id, voice, origin }
 \__utqueant_command_keys:nn { key }      { id, voice, origin }
+\__utqueant_command_keys:nn { meter }    { id, voice, origin }
+\__utqueant_command_keys:nn { partial }  { voice, origin }
 \__utqueant_command_keys:nn { break }    { id, voice, justify, origin }
 \__utqueant_command_keys:nn { syl }      { id, voice, role, function, accent-group }
 \__utqueant_command_keys:nn { psalmpart } { voice }
@@ -547,6 +549,24 @@
       {
         \__utqueant_read_key:n {#1}
         \lua_now:e { utqueant.key( { \__utqueant_table_key: } , \__utqueant_q:n {#2} ) }
+      }
+  }
+
+\NewDocumentCommand \utqmeter { O{} m }
+  {
+    \__utqueant_inside:Nn \utqmeter
+      {
+        \__utqueant_read_meter:n {#1}
+        \lua_now:e { utqueant.meter( { \__utqueant_table_meter: } , \__utqueant_q:n {#2} ) }
+      }
+  }
+
+\NewDocumentCommand \utqpartial { O{} m }
+  {
+    \__utqueant_inside:Nn \utqpartial
+      {
+        \__utqueant_read_partial:n {#1}
+        \lua_now:e { utqueant.partial( { \__utqueant_table_partial: } , \__utqueant_q:n {#2} ) }
       }
   }
 
@@ -934,6 +954,8 @@
     % local names; the previous meanings return when the environment ends
     \cs_set_eq:NN \clef \utqclef
     \cs_set_eq:NN \key \utqkey
+    \cs_set_eq:NN \meter \utqmeter
+    \cs_set_eq:NN \partial \utqpartial
     \cs_set_eq:NN \syl \utqsyl
     \cs_set_eq:NN \psalmpart \utqpsalmpart
     \cs_set_eq:NN \scorebar \utqscorebar

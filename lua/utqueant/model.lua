@@ -10,6 +10,7 @@ local fraction = require("utqueant.fraction")
 local pitch = require("utqueant.pitch")
 local keys = require("utqueant.keys")
 local bars = require("utqueant.bars")
+local meter = require("utqueant.meter")
 
 local M = {}
 local Score = {}
@@ -81,7 +82,18 @@ function Score:add_staff(t)
   end
   local key, message = keys.parse(t.key or 0)
   if not key then self:fail(t.origin, "%s", message) end
-  local staff = self:register({ clef = clef, key = key or 0, origin = t.origin }, "staff", t.id)
+  local staff_meter
+  if t.meter then
+    if self.mode ~= "measured" then
+      self:fail(t.origin, "a meter can only be set when mode=measured")
+    elseif type(t.meter) == "table" then
+      staff_meter = t.meter
+    else
+      local parsed, m_msg = meter.parse(t.meter)
+      if not parsed then self:fail(t.origin, "%s", m_msg) else staff_meter = parsed end
+    end
+  end
+  local staff = self:register({ clef = clef, key = key or 0, meter = staff_meter, origin = t.origin }, "staff", t.id)
   if staff then
     self.staves[#self.staves + 1] = staff
     self.current_staff, self.current_voice = staff, nil
@@ -147,6 +159,44 @@ function Score:set_key(text, t)
   local key, message = keys.parse(text)
   if not key then return self:fail(t.origin, "%s", message) end
   return self:set_on_staff("key", key, t)
+end
+
+function Score:set_meter(text, t)
+  t = t or {}
+  if self.mode ~= "measured" then
+    return self:fail(t.origin, "a meter can only be set when mode=measured")
+  end
+  local parsed, message = meter.parse(text)
+  if not parsed then return self:fail(t.origin, "%s", message) end
+  return self:set_on_staff("meter", parsed, t)
+end
+
+function Score:set_partial(text, t)
+  t = t or {}
+  if self.mode ~= "measured" then
+    return self:fail(t.origin, "\\partial can only be used when mode=measured")
+  end
+  local duration, message = meter.parse_partial(text)
+  if not duration then return self:fail(t.origin, "%s", message) end
+  local voice = self.current_voice
+  if t.voice then
+    voice = self:find(t.voice, "voice", t.origin)
+    if not voice then return end
+  end
+  if voice and voice.sounds then
+    return self:fail(t.origin, "\\partial must come before the first note or rest")
+  end
+  local staff = voice and voice.staff or self.current_staff
+  if not staff then
+    staff = self:add_staff { origin = t.origin }
+  end
+  for _, other in ipairs(self.voices) do
+    if other.staff == staff and other.sounds then
+      return self:fail(t.origin, "the staff '%s' already has notes in the voice '%s'; give \\partial before them",
+        staff.id, other.id)
+    end
+  end
+  staff.partial = { duration = duration, origin = t.origin }
 end
 
 -- A neumatic group: { name, voice, last = its last note so far }. Groups made
@@ -601,6 +651,105 @@ function Score:check_accent_groups()
   end
 end
 
+-- Insert automatic single barlines when a meter is active in mode=measured,
+-- and warn on overflowing measures or mid-measure explicit visible bars.
+function Score:auto_bars()
+  local zero = fraction.new(0)
+  for _, voice in ipairs(self.voices) do
+    local events = voice.events
+    local active_meter = voice.staff.meter
+    local partial = voice.staff.partial
+    local measure_len = active_meter and (partial and partial.duration or active_meter.duration) or nil
+    local pos = zero
+    local at_boundary = false
+    local new_events = {}
+
+    local function has_later_note(from_idx)
+      for j = from_idx + 1, #events do
+        if events[j].kind == "note" then return true end
+      end
+      return false
+    end
+
+    for i, event in ipairs(events) do
+      if event.kind == "meter" then
+        if not meter.equal(event.meter, active_meter) then
+          if active_meter and pos > zero and not at_boundary then
+            self.warnings[#self.warnings + 1] = {
+              origin = event.origin,
+              message = ("meter change '%s' falls mid-measure at %s of %s"):format(event.id, tostring(pos), tostring(measure_len)),
+            }
+            pos = zero
+          end
+          active_meter = event.meter
+          if not at_boundary then
+            measure_len = active_meter.duration
+            pos = zero
+          end
+        end
+        new_events[#new_events + 1] = event
+      elseif event.kind == "bar" then
+        if active_meter and bars.is_visible(event.type) then
+          if at_boundary then
+            at_boundary = false
+            pos = zero
+            measure_len = active_meter.duration
+          elseif pos == zero then
+            -- bar at measure start (e.g. repeat-start or consecutive bars)
+          elseif has_later_note(i) then
+            self.warnings[#self.warnings + 1] = {
+              origin = event.origin,
+              message = ("bar '%s' falls mid-measure at %s of %s"):format(event.id, tostring(pos), tostring(measure_len)),
+            }
+            pos = zero
+            measure_len = active_meter.duration
+          else
+            -- incomplete final measure before closing bar at the end of the score
+            pos = zero
+            measure_len = active_meter.duration
+          end
+        end
+        new_events[#new_events + 1] = event
+      elseif event.kind == "note" then
+        if active_meter then
+          if at_boundary then
+            local bar = self:register({
+              voice = voice, type = "single", span = "voice", marks = {},
+              auto = true, origin = event.origin,
+            }, "bar")
+            if bar then new_events[#new_events + 1] = bar end
+            at_boundary = false
+            pos = zero
+            measure_len = active_meter.duration
+          end
+          local next_pos = pos + event.duration
+          if next_pos > measure_len then
+            self.warnings[#self.warnings + 1] = {
+              origin = event.origin,
+              message = ("%s '%s' (duration %s) overflows the %s measure at %s"):format(
+                event.rest and "rest" or "note", event.id, tostring(event.duration),
+                tostring(measure_len), tostring(pos)),
+            }
+            pos = measure_len
+            at_boundary = true
+          elseif next_pos == measure_len then
+            pos = measure_len
+            at_boundary = true
+          else
+            pos = next_pos
+          end
+        end
+        new_events[#new_events + 1] = event
+      else
+        new_events[#new_events + 1] = event
+      end
+    end
+
+    for idx, event in ipairs(new_events) do event.index = idx end
+    voice.events = new_events
+  end
+end
+
 -- Final checks, once every element is known.
 function Score:finish()
   local count = 0
@@ -612,20 +761,34 @@ function Score:finish()
       until not self.neumes["=" .. neume.name]
     end
   end
-  self:check_neumes()
-  self:check_accent_groups()
-  self:check_repeats()
-  self:check_breaks()
-  self:check_cadences()
-  self:check_bar_syllables()
-  -- such a key would be lost: another staff was declared for the music
+  -- such a key, meter or partial would be lost: another staff was declared for the music
   local sung = {}
   for _, voice in ipairs(self.voices) do sung[voice.staff] = true end
   for _, staff in ipairs(self.staves) do
     if staff.key ~= 0 and not sung[staff] then
       self:fail(staff.origin, "the staff '%s' has a key signature, but no voice uses it; give the key to the staff of the music", staff.id)
     end
+    if staff.meter and not sung[staff] then
+      self:fail(staff.origin, "the staff '%s' has a meter, but no voice uses it; give the meter to the staff of the music", staff.id)
+    end
+    if staff.partial then
+      if not staff.meter then
+        self:fail(staff.partial.origin, "\\partial requires an active meter")
+      elseif staff.partial.duration >= staff.meter.duration then
+        self:fail(staff.partial.origin, "\\partial duration (%s) must be shorter than one full measure (%s)",
+          tostring(staff.partial.duration), tostring(staff.meter.duration))
+      end
+    end
   end
+  if self.mode == "measured" and #self.errors == 0 then
+    self:auto_bars()
+  end
+  self:check_neumes()
+  self:check_accent_groups()
+  self:check_repeats()
+  self:check_breaks()
+  self:check_cadences()
+  self:check_bar_syllables()
   if self.mode == "measured" then
     for _, voice in ipairs(self.voices) do
       local time = fraction.new(0)
@@ -663,7 +826,11 @@ end
 function Score:describe()
   local out = { mode = self.mode, staves = {}, voices = {} }
   for i, staff in ipairs(self.staves) do
-    out.staves[i] = { id = staff.id, clef = staff.clef, key = staff.key ~= 0 and staff.key or nil }
+    out.staves[i] = {
+      id = staff.id, clef = staff.clef, key = staff.key ~= 0 and staff.key or nil,
+      meter = staff.meter and staff.meter.text or nil,
+      partial = staff.partial and tostring(staff.partial.duration) or nil,
+    }
   end
   for i, voice in ipairs(self.voices) do
     local events = {}
@@ -681,12 +848,14 @@ function Score:describe()
           item["stanza" .. stanza] = { last = syllable.last.id, text = syllable.text.source }
         end
       elseif event.kind == "bar" then
-        item.type, item.span = event.type, event.span
+        item.type, item.span, item.auto = event.type, event.span, event.auto
         for stanza, syllable in pairs(event.syllables or {}) do
           item["stanza" .. stanza] = { text = syllable.text.source }
         end
       elseif event.kind == "break" then
         item.justify = not event.ragged
+      elseif event.kind == "meter" then
+        item.meter = event.meter.text
       else
         item.clef, item.key = event.clef, event.key
       end

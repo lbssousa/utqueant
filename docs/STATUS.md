@@ -1,6 +1,6 @@
 # Project status and handover
 
-> **Updated:** 2026-12-30, after part 4 of phase 2c (version 0.1.0). Update this file at the end of every step, and before stopping for any reason.
+> **Updated:** 2026-12-30, after part 1 of phase 3 (rhythm foundation) and release `v0.1.0`. Update this file at the end of every step, and before stopping for any reason.
 > It lets another session, with any AI tool, continue the work. The [specification](SPECIFICATION.md) has the rules and decisions; this file only says where the work stands.
 
 ## How to resume
@@ -13,7 +13,7 @@
 ## Working agreements with the maintainer
 
 - Chat in Brazilian Portuguese; every string in the project in English.
-- One local commit for each part that the reviewer approves. The maintainer has authorised these commits, and pushing them to `main`, for phases 1, 2a, 2b and 2c (without creating tags or releases), with the suite passing. For a later phase, ask first. [Remote repository](#remote-repository) says what may be pushed.
+- One local commit for each part that the reviewer approves. The maintainer has authorised these commits, and pushing them to `main`, for phases 1, 2a, 2b, 2c and 3 (without creating tags or releases), with the suite passing. For a later phase, ask first. [Remote repository](#remote-repository) says what may be pushed.
 - Design choices belong to the maintainer. New rules start as **[P]** and become **[D]** when confirmed. When a choice is visual, show images.
 - If the usage limit comes near, stop the tasks and update this file.
 
@@ -65,7 +65,8 @@
 | `c823caa` | Multi-page chant examples and automated booklet test (part 1 of phase 2c) |
 | `7dac088` | Transcription guide, known limits, and README update (part 2 of phase 2c) |
 | `4992825` | Formal benchmark protocol and single-font isolation tests (part 3 of phase 2c) |
-| the commit after it | A2 editing-test kit, `CHANGELOG.md`, and version 0.1.0 (part 4 of phase 2c) |
+| `ca70ce4` | A2 editing-test kit, `CHANGELOG.md`, and version 0.1.0 (part 4 of phase 2c; tagged and released as `v0.1.0`) |
+| the commit after it | Measured music foundation: meters, pickups, auto barlines, noteheads, dots, rests, stems, flags, measure accidentals, logarithmic spacing (part 1 of phase 3) |
 
 ## Review notes
 
@@ -127,6 +128,8 @@ Part 3 of phase 2c (formal performance benchmark protocol `benchmarks/protocol.s
 
 Part 4 of phase 2c (A2 editing-test protocol and 10-piece kit `docs/evaluations/a2-editing-tests.md`, `CHANGELOG.md`, version bump `0.0.1` → `0.1.0` in `tex/utqueant.sty` and `lua/utqueant/convert.lua`, regenerated `examples/chant/populus-sion.utq.tex` and `psalm-tone.utq.tex`, and updates to `docs/SPECIFICATION.md` and `README.md`) was approved in its second review round. Both findings of the first round (one important — Section 4.1 compilation wrapper using bare filenames under `just typeset`, where `tests/tex.sh` runs in `build/` with `examples//` ahead of `.` in `TEXINPUTS`, causing file-not-found or silent shadowing; and one minor — `(side=above)` on shorthand `\scorebar` tasks and P10 `accent-signs=true` wording) were accepted, resolved, and verified live with `just typeset` and direct `lualatex -no-shell-escape`. None was withdrawn or disputed. The reviewer also executed and compiled all 10 edited pieces plus the warm-up, verified byte-for-byte conversion and `--version`, validated all Markdown links/anchors, and ran the full suite with Nix. Not run: the container.
 
+Part 1 of phase 3 (measured music foundation: `\utqmeter`/`\meter`/`meter=`, `\utqpartial`/`\partial`, automatic measure barlines via `fraction.lua`, SMuFL noteheads/dots/rests/flags/meters/anchors, stems, measure-scoped accidentals, logarithmic duration spacing with optical stem correction, corpus piece 08 engraving) was approved in its second review round. Both findings of the first round (one important — `split_row` in `lua/utqueant/layout.lua` not resetting post-bar `gap`/`pad` on line 2 when a `repeat-start`/`repeat-both` carries a meter change into `bar.prefix`; and one minor — stale header/status lines in `layout.lua`, `changes.lua`, `docs/SPECIFICATION.md`, and `docs/LIMITS.md`) were accepted and resolved with unit and PDF geometry regression tests. None was withdrawn or disputed. The reviewer verified 225 additional edge-case checks in Bravura and Leland, tagged PDF (`ua-2`), `custos=true`, repeat+meter breaks, ledger dots, `\time`/`\partial` macro safety, 400 DPI zoomed crops, and the full suite with Nix (`unit: 546147 checks`, `measured Bravura/Leland: 111 checks each`). Not run: the container. Proofs are in `build/review/3p1/measured-{Bravura,Leland}-1.png`.
+
 ## Phase 1 is complete
 
 Every point of its criterion in the [plan](PLAN.md) has a test in the suite; four-line staves left the criterion (A44).
@@ -167,7 +170,17 @@ The maintainer approved this 4-part division on 2026-12-30 (with commit/push aut
 1. Multi-page chant examples (`examples/chant/chant-booklet.tex`, `psalm-tone.gabc`/`.utq.tex`, `README.md`) with automated verification (`tests/integration/examples.lua`). **Done.**
 2. Transcription guide (`docs/TRANSCRIPTION.md`), user-facing known limits (`docs/LIMITS.md`), and `README.md` update. **Done.**
 3. Formal performance benchmark protocol (1 and 50 pages, 5 runs each + memory use) and single-font isolation tests (Bravura-only and Leland-only). **Done.**
-4. Editing-test protocol and 10-piece kit for Decision A2 (`docs/evaluations/a2-editing-tests.md`), `CHANGELOG.md`, and version bump `0.0.1` → `0.1.0`. **Done** (no Git tag or release created).
+4. Editing-test protocol and 10-piece kit for Decision A2 (`docs/evaluations/a2-editing-tests.md`), `CHANGELOG.md`, and version bump `0.0.1` → `0.1.0`. **Done** (tagged and published as GitHub release `v0.1.0` on 2026-12-30 at the maintainer's request).
+
+## Phase 3 (Rhythm), in progress
+
+The maintainer approved this 5-part division on 2026-12-30 (with commit/push authorisation to `main` without tags/releases; `\utqmeter`/`\meter`/`meter=`, `\utqpartial`/`\partial`, and automatic measure barlines when a meter is active):
+
+1. Time signatures, pickups, automatic barlines, noteheads (whole/half/black), augmentation dots, rests, stems, flags, measure-scoped accidentals, and logarithmic spacing with optical correction. **Done.**
+2. Automatic and manual beaming (`lua/utqueant/beam.lua`) with slope/stem-length scoring and secondary/fractional beams. **Next.**
+3. Ties (including across barlines and line breaks, with accidental carry-over) and measured slurs.
+4. Tuplets (`\utqtuplet`/`\tuplet`, exact rational scaling, numerals and sloped brackets).
+5. Measured-music corpus, visual proofs for maintainer approval, and updated documentation (`SPECIFICATION.md`, `LIMITS.md`, `README.md`).
 
 ## Remote repository
 
@@ -180,8 +193,8 @@ The work moved again after phase 2a, on 2026-12-29. For another move, the reposi
 
 ## Queue
 
-1. **Human evaluations (optional before or alongside Phase 3):** editing tests for Decision A2 ([`docs/evaluations/a2-editing-tests.md`](evaluations/a2-editing-tests.md)), printed evaluation A5 (`bar-text-offset=flexible`), editorial checks V1–V5, and tagging/releasing `v0.1.0` when the maintainer decides.
-2. **Phase 3 (Rhythm):** measures, stems, beams, tuplets, and the other slurs (ask the maintainer before committing or pushing work for Phase 3).
+1. **Phase 3 (Rhythm):** parts 2–5 above (beaming, ties & measured slurs, tuplets, corpus/proofs/docs).
+2. **Human evaluations (when convenient):** editing tests for Decision A2 ([`docs/evaluations/a2-editing-tests.md`](evaluations/a2-editing-tests.md)), printed evaluation A5 (`bar-text-offset=flexible`), and editorial checks V1–V5.
 3. Later phases are in the specification, section 7 (4a SATB, 4b Organ, 5 Version 1.0, and 6 Mixed systems with GregorioTeX).
 
 ## Known limits, not scheduled
