@@ -26,6 +26,15 @@
   timed(latex, "fetch", "nodes")
   local fetch = latex.fetch
   latex.fetch = function(...) time.systems = time.systems + 1 return fetch(...) end
+  luatexbase.add_to_callback("finish_pdffile", function()
+    local f = io.open("/proc/self/status", "r")
+    local text = f and f:read("a") or ""
+    if f then f:close() end
+    local rss_kb = text:match("VmHWM:\csstring\%s*(\csstring\%d+)\csstring\%s*kB")
+    texio.write_nl("log", string.format("BENCHMEM rss_kb=\csstring\%s lua_kb=\csstring\%.0f",
+      rss_kb or "NA", collectgarbage("count")))
+    texio.write_nl("log", "")
+  end, "utqueant.bench_mem")
   utqueant_time, utqueant_start = time, os.clock()
 }
 \newcommand\magnificat{%
@@ -44,5 +53,6 @@
   texio.write_nl("BENCH " .. string.format(
     "\csstring\%d systems, total \csstring\%.2f s: breaking \csstring\%.2f, rest of layout \csstring\%.2f, nodes \csstring\%.2f, TeX and measuring \csstring\%.2f",
     t.systems, total, t.breaking, t.layout - t.breaking, t.nodes, total - t.layout - t.nodes))
+  texio.write_nl("")
 }
 \end{document}

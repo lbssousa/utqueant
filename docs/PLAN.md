@@ -87,7 +87,16 @@ Still to come: `beam.lua` and `skyline.lua` (phase 3).
 
 Keeping the bars in the middle of their notes when they have a text (A41) made the choice of breaks about 1.5 times slower: 3.6 s before it, in the same conditions. An earlier run, before these signs were syllables, took 10.8 s in all.
 
-This is well below the goal of 1 s per page. The earlier synthetic estimate, 0.36 s per page for chant, was dominated by line breaking; with the current method it is no longer the slowest step. The formal protocol, with five runs and memory use, is still to be done.
+This is well below the goal of 1 s per page. The earlier synthetic estimate, 0.36 s per page for chant, was dominated by line breaking; with the current method it is no longer the slowest step.
+
+**Formal protocol (`benchmarks/protocol.sh`, `just benchmark-protocol`).** Measured on 2026-12-30 on an Intel Core i5-10210U CPU @ 1.60 GHz (LuaHBTeX 1.24.0, Nix shell, EB Garamond and Bravura, warm font cache), calibrated to exact 1 full page (`\copies=8`, `\scores=1`: 12 systems) and 50 pages (`\copies=10`, `\scores=43`: 645 systems), five runs each:
+
+| Case | Systems | Wall-clock (min / med / max) | Median s/page | Engraving total | Breakdown (break / layout / nodes / TeX & measuring) | Peak RSS (med / max) | Lua heap (med) |
+|---|---|---|---|---|---|---|---|
+| 1 page | 12 | 1.22 / 1.22 / 1.23 s | 1.22 s | 0.36 s | 0.07 / 0.02 / 0.00 / 0.27 s | 161.9 / 161.9 MiB | 85.2 MiB |
+| 50 pages | 645 | 12.90 / 13.16 / 13.23 s | 0.26 s | 12.20 s | 3.95 / 0.98 / 0.20 / 7.06 s | 330.4 / 330.4 MiB | 120.7 MiB |
+
+On 1 page, about 0.86 s of the 1.22 s wall-clock time is fixed LuaLaTeX and `fontspec` startup before the score runs; the engraving itself takes 0.36 s. Across 50 pages, the total wall-clock rate is 0.26 s per page (0.24 s per page inside LuaTeX), well below the 1 s per page goal, with a peak resident set size of 330.4 MiB.
 
 ## 6. Completion criteria
 

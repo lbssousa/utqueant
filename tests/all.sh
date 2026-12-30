@@ -321,6 +321,8 @@ errors() { tests/integration/errors.sh "$@"; } # part, parts
 
 direct() { tests/integration/direct.sh; }
 
+font_isolation() { tests/integration/font-isolation.sh; }
+
 command_line() { tests/integration/command.sh; }
 
 converted() { # converted files, their sources, and the same elements given to the engine
@@ -432,7 +434,7 @@ if [ $# -gt 0 ]; then "$@"; exit; fi
   echo lyric_line
   echo "above Bravura"
   echo "above Leland"
-  printf '%s\n' widths engraving equivalence determinism places titles tagged_ties slides report benchmark command_line
+  printf '%s\n' widths engraving equivalence determinism places titles tagged_ties slides report benchmark font_isolation command_line
 } | xargs -P "${TEST_JOBS:-4}" -I{} sh -c '
   name=$(echo "{}" | tr " " -)
   if "$0" {} >"build/results/$name" 2>&1; then cat "build/results/$name"

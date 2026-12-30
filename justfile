@@ -27,3 +27,7 @@ utqueant *arguments:
 benchmark:
     {{ dev }} tests/tex.sh benchmarks/real-syllables.tex
     grep -A2 BENCH build/real-syllables.log
+
+# run the formal performance benchmark protocol (1 and 50 pages, 5 runs each)
+benchmark-protocol:
+    {{ dev }} benchmarks/protocol.sh
