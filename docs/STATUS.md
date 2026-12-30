@@ -1,6 +1,6 @@
 # Project status and handover
 
-> **Updated:** 2026-12-30, after confirming GregorioTeX-matching lyric ties (A71). Update this file at the end of every step, and before stopping for any reason.
+> **Updated:** 2026-12-30, after confirming *custos* and melisma extenders (A72). Update this file at the end of every step, and before stopping for any reason.
 > It lets another session, with any AI tool, continue the work. The [specification](SPECIFICATION.md) has the rules and decisions; this file only says where the work stands.
 
 ## How to resume
@@ -60,7 +60,8 @@
 | `5632f55` | Project name spelling `uTqueanT` (A70) |
 | `eed1b5a` | GABC psalmody (`r1`, `[ocba]`, `r`), standalone *Ps.*, and `~` elisions (A57, A61; part 6 of phase 2b) |
 | `7028a4c` | GregorioTeX-matching lyric ties (`\utqundertie`, `\utqovertie`, `\utqdoubletie`, `lyric-tie=`, GABC `<sp>ut/ot/dt</sp>`) |
-| the commit after it | Confirm GregorioTeX-matching lyric ties (A71); no change of code |
+| `b725a92` | Confirm GregorioTeX-matching lyric ties (A71); no change of code |
+| the commit after it | Confirm *custos* and melisma extenders (A72); no change of code |
 
 ## Review notes
 
@@ -141,9 +142,8 @@ The maintainer approved this division on 2026-12-29, and the names `part`, `func
    - The sign in organ scores stays open for phase 4b.
 3. Additional notes (epenthesis) in parentheses, optionally smaller; accent signs over a note, or over a brace for a group; optional names of the parts. **Done** (A67; section 4.1 of the [design](proposals/psalmody.md)).
 4. Formula with verses: the tone once, then the other verses as text. **Done** (A68; Level 2 of the [design](proposals/psalmody.md)).
-5. *Custos*, elisions with `~`, melisma extenders. **Done.**
-   - `custos` optional and `false` by default confirmed on 2026-12-30 (A61); GregorioTeX-matching lyric elision ties (`\utqundertie`, `\utqovertie`, `\utqdoubletie`, `lyric-tie=`, drawing/centring/copying/alt-text rules) confirmed on 2026-12-30 (A71).
-   - Remaining provisional names, defaults and measures still **[P]** awaiting visual confirmation of `build/review/b5/custos-elision-extender-1.png` and `custos-elision-extender-2.png`: `melisma-extender` (default `true`), *custos* vector shape and `custos_gap` (`1.0`, tail flips downward from `y >= 1.5`), and extender measures (`0.07` thickness, `0.15` pad, `0.4` minimum length).
+5. *Custos*, elisions with `~`, melisma extenders. **Done** (A61, A71, A72).
+   - Confirmed on 2026-12-30: `custos` optional and `false` by default (A61), GregorioTeX-matching lyric elision ties (`\utqundertie`, `\utqovertie`, `\utqdoubletie`, `lyric-tie=`, A71), and *custos* vector shape/measures and `melisma-extender` defaults/measures (A72).
 6. GABC: standalone *Ps.* moved to the next note (A57), limit kept for other texts after a line break (A61), `r1`/`[ocba]`/`r` (`hollow-notes=ignore|additional`, section 4.1), and `~`/`<sp>ut</sp>` elisions. **Done** (A57, A61).
 
 **Still [P] until check V5:** the minimums between parts (3.2 and 2.5) and the costs of breaks, including inside a recited text. Printed evaluation of `bar-text-offset=flexible` (A5) remains open.
@@ -159,7 +159,7 @@ The work moved again after phase 2a, on 2026-12-29. For another move, the reposi
 
 ## Queue
 
-1. **Phase 2c (Version 0.x):** examples, transcription guide, known limits, editing tests (A2), plus remaining phase 2b confirmations (visual confirmation of part 5 measures/shapes, and printed evaluation A5 / check V5). Ask the maintainer before committing or pushing work for phase 2c.
+1. **Phase 2c (Version 0.x):** examples, transcription guide, known limits, editing tests (A2), plus printed evaluation A5 (`bar-text-offset=flexible`) and check V5. Ask the maintainer before committing or pushing work for phase 2c.
 2. Later phases are in the specification, section 7. The maintainer added phase 6, after version 1.0, on 2026-12-27: the chant in square notation, by a real integration with GregorioTeX, above organ staves in modern notation.
 
 ## Known limits, not scheduled
