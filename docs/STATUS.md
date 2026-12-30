@@ -1,6 +1,6 @@
 # Project status and handover
 
-> **Updated:** 2026-12-30, after part 1 of phase 3 (rhythm foundation) and release `v0.1.0`. Update this file at the end of every step, and before stopping for any reason.
+> **Updated:** 2026-12-30, after part 2 of phase 3 (automatic and manual beaming). Update this file at the end of every step, and before stopping for any reason.
 > It lets another session, with any AI tool, continue the work. The [specification](SPECIFICATION.md) has the rules and decisions; this file only says where the work stands.
 
 ## How to resume
@@ -66,7 +66,9 @@
 | `7dac088` | Transcription guide, known limits, and README update (part 2 of phase 2c) |
 | `4992825` | Formal benchmark protocol and single-font isolation tests (part 3 of phase 2c) |
 | `ca70ce4` | A2 editing-test kit, `CHANGELOG.md`, and version 0.1.0 (part 4 of phase 2c; tagged and released as `v0.1.0`) |
-| the commit after it | Measured music foundation: meters, pickups, auto barlines, noteheads, dots, rests, stems, flags, measure accidentals, logarithmic spacing (part 1 of phase 3) |
+| `e4d7c14` | Measured music foundation: meters, pickups, auto barlines, noteheads, dots, rests, stems, flags, measure accidentals, logarithmic spacing (part 1 of phase 3) |
+| `d9ac702` | Precompiled tagged PDF (`examples/chant/chant-booklet.pdf`) and links in READMEs |
+| the commit after it | Automatic and manual beaming (`lua/utqueant/beam.lua`), slope/stem-length scoring, secondary and fractional beams (part 2 of phase 3) |
 
 ## Review notes
 
@@ -130,6 +132,8 @@ Part 4 of phase 2c (A2 editing-test protocol and 10-piece kit `docs/evaluations/
 
 Part 1 of phase 3 (measured music foundation: `\utqmeter`/`\meter`/`meter=`, `\utqpartial`/`\partial`, automatic measure barlines via `fraction.lua`, SMuFL noteheads/dots/rests/flags/meters/anchors, stems, measure-scoped accidentals, logarithmic duration spacing with optical stem correction, corpus piece 08 engraving) was approved in its second review round. Both findings of the first round (one important — `split_row` in `lua/utqueant/layout.lua` not resetting post-bar `gap`/`pad` on line 2 when a `repeat-start`/`repeat-both` carries a meter change into `bar.prefix`; and one minor — stale header/status lines in `layout.lua`, `changes.lua`, `docs/SPECIFICATION.md`, and `docs/LIMITS.md`) were accepted and resolved with unit and PDF geometry regression tests. None was withdrawn or disputed. The reviewer verified 225 additional edge-case checks in Bravura and Leland, tagged PDF (`ua-2`), `custos=true`, repeat+meter breaks, ledger dots, `\time`/`\partial` macro safety, 400 DPI zoomed crops, and the full suite with Nix (`unit: 546147 checks`, `measured Bravura/Leland: 111 checks each`). Not run: the container. Proofs are in `build/review/3p1/measured-{Bravura,Leland}-1.png`.
 
+Part 2 of phase 3 (automatic and manual beaming in pure-Lua `lua/utqueant/beam.lua`, SMuFL `beamThickness`/`beamSpacing`, `auto-beam=true|false`, `beam=none|<name>`, meter-aware and meterless grouping, slope/stem-length/wedge scoring, obstacle clearance, secondary and fractional beams, and line-break singleton handling) was approved in its second review round. All five findings of the first round (one blocking — sloped beams colliding with tall accidentals on interior/upper notes; three important — compound meters with denominator 4 breaking 16th secondary beams at `1/8`, line-break singleton flag restoration violating `line_right >= 1.0` and `custos_gap >= 1.0`, and 2-note manual beams across a sub-beat boundary breaking into opposing stubs; and one minor — interior fractional beamlet direction in `16 + 16. + 32 + 16`) were accepted and resolved with unit and PDF geometry regression tests. None was withdrawn or disputed. The reviewer verified independent probes, 400 DPI zoomed crops, tagged PDF output, and the full suite with Nix (`unit: 546446 checks`, `beams Bravura: 2129 checks`, `beams Leland: 2123 checks`, `measured Bravura/Leland: 112 checks each`, `errors: 178 errors / 37 warnings`). Not run: the container. Proofs are in `build/review/3p2/beams-{Bravura,Leland}-{1,2}.png`.
+
 ## Phase 1 is complete
 
 Every point of its criterion in the [plan](PLAN.md) has a test in the suite; four-line staves left the criterion (A44).
@@ -177,8 +181,8 @@ The maintainer approved this 4-part division on 2026-12-30 (with commit/push aut
 The maintainer approved this 5-part division on 2026-12-30 (with commit/push authorisation to `main` without tags/releases; `\utqmeter`/`\meter`/`meter=`, `\utqpartial`/`\partial`, and automatic measure barlines when a meter is active):
 
 1. Time signatures, pickups, automatic barlines, noteheads (whole/half/black), augmentation dots, rests, stems, flags, measure-scoped accidentals, and logarithmic spacing with optical correction. **Done.**
-2. Automatic and manual beaming (`lua/utqueant/beam.lua`) with slope/stem-length scoring and secondary/fractional beams. **Next.**
-3. Ties (including across barlines and line breaks, with accidental carry-over) and measured slurs.
+2. Automatic and manual beaming (`lua/utqueant/beam.lua`) with slope/stem-length scoring and secondary/fractional beams. **Done.**
+3. Ties (including across barlines and line breaks, with accidental carry-over) and measured slurs. **Next.**
 4. Tuplets (`\utqtuplet`/`\tuplet`, exact rational scaling, numerals and sloped brackets).
 5. Measured-music corpus, visual proofs for maintainer approval, and updated documentation (`SPECIFICATION.md`, `LIMITS.md`, `README.md`).
 
@@ -193,7 +197,7 @@ The work moved again after phase 2a, on 2026-12-29. For another move, the reposi
 
 ## Queue
 
-1. **Phase 3 (Rhythm):** parts 2–5 above (beaming, ties & measured slurs, tuplets, corpus/proofs/docs).
+1. **Phase 3 (Rhythm):** parts 3–5 above (ties & measured slurs, tuplets, corpus/proofs/docs).
 2. **Human evaluations (when convenient):** editing tests for Decision A2 ([`docs/evaluations/a2-editing-tests.md`](evaluations/a2-editing-tests.md)), printed evaluation A5 (`bar-text-offset=flexible`), and editorial checks V1–V5.
 3. Later phases are in the specification, section 7 (4a SATB, 4b Organ, 5 Version 1.0, and 6 Mixed systems with GregorioTeX).
 

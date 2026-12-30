@@ -10,6 +10,7 @@ local bars = require("utqueant.bars")
 local pitch = require("utqueant.pitch")
 local keys = require("utqueant.keys")
 local meter = require("utqueant.meter")
+local beam = require("utqueant.beam")
 local changes = require("utqueant.changes")
 local spacing = require("utqueant.spacing")
 local breaking = require("utqueant.breaking")
@@ -28,9 +29,10 @@ M.defaults = {
   -- Time signatures (mode=measured): gap after clef without key, gap after key,
   -- and gap between digits of multi-digit numbers.
   meter_after_clef = 0.8, meter_after_key = 0.5, meter_digit_gap = 0.05,
-  -- Augmentation dots, stems and flags (mode=measured).
+  -- Augmentation dots, stems, flags and beams (mode=measured).
   dot_gap = 0.35, flag_dot_gap = 0.15,
   stem_length = 3.5, stem_length_32 = 4.0, stem_length_64 = 4.5,
+  beam_max_slope = 0.25, beam_max_rise = 1.5, beamlet_length = 1.0, beam_obstacle_clear = 0.25,
   -- Measured duration spacing (logarithmic scale + stem-direction optical correction).
   measured_base_gap = 0.65, measured_log_slope = 1.85, measured_log_ref = 0.20,
   measured_optical_up_down = 0.25, measured_optical_down_up = -0.15,
@@ -321,9 +323,131 @@ local recite_notes = {
 }
 local wide_recite = { ["breve-wide"] = true, ["breve-wide-filled"] = true }
 
+-- Compute stem, optional flag, augmentation dots, and ink/rhythm extents for a
+-- measured non-rest note column. beamed_info is { dir = +1|-1 } when the note is
+-- predicted to be beamed (no flag overhang or flag-dot shift), or nil otherwise.
+local function apply_measured_parts(column, font, d, beamed_info)
+  local note = column.event
+  local head, raw_box, head_box = column.glyph, column.font_box, column.head_box
+  local head_half = column.head_half
+  local size = column.scale or 1
+  local base_ink, base_left = column.base_ink, column.base_left
+  local right_ink, left = base_ink, base_left
+  column.rhythm_right = base_ink
+  column.stem, column.flag, column.dots = nil, nil, nil
+  if note.role ~= "recite" and note.head and note.head >= 2 then
+    local y = column.positions[1]
+    local dir = beamed_info and beamed_info.dir or (y < 0 and 1 or -1)
+    local thickness = font.defaults.stemThickness
+    local gx = -head_half - head_box.left
+    local stem_x1, stem_x2, stem_y_start
+    if dir == 1 then
+      local anchor = font:anchor(head, "stemUpSE") or { raw_box.right, 0 }
+      stem_x2 = gx + anchor[1] * size
+      stem_x1 = stem_x2 - thickness
+      stem_y_start = y + anchor[2] * size
+    else
+      local anchor = font:anchor(head, "stemDownNW") or { raw_box.left, 0 }
+      stem_x1 = gx + anchor[1] * size
+      stem_x2 = stem_x1 + thickness
+      stem_y_start = y + anchor[2] * size
+    end
+    local flag_name, flag_anchor
+    if not beamed_info then
+      local pair = flag_glyphs[note.head]
+      flag_name = pair and pair[dir == 1 and 1 or 2] or nil
+      if flag_name then
+        flag_anchor = dir == 1
+          and (font:anchor(flag_name, "stemUpNW") or { 0, 0 })
+          or (font:anchor(flag_name, "stemDownSW") or { 0, 0 })
+      end
+    end
+    local base_len = (not beamed_info and note.head == 64) and d.stem_length_64
+      or (not beamed_info and note.head == 32) and d.stem_length_32
+      or d.stem_length
+    local stem_len = flag_anchor and math.max(base_len, d.stem_length + dir * flag_anchor[2]) or base_len
+    local y_tip = dir == 1 and math.max(0, y + stem_len) or math.min(0, y - stem_len)
+    column.stem = {
+      x1 = stem_x1, x2 = stem_x2,
+      y1 = math.min(stem_y_start, y_tip), y2 = math.max(stem_y_start, y_tip),
+      dir = dir, tip = y_tip,
+    }
+    right_ink = math.max(right_ink, stem_x2)
+    column.rhythm_right = math.max(column.rhythm_right, stem_x2)
+    left = math.max(left, -stem_x1)
+    if flag_name then
+      local flag_x = stem_x1 - flag_anchor[1]
+      local flag_y = y_tip - flag_anchor[2]
+      local fbox = font:box(flag_name)
+      column.flag = {
+        name = flag_name, x = flag_x, y = flag_y,
+        x1 = flag_x + fbox.left, x2 = flag_x + fbox.right,
+        bottom = flag_y + fbox.bottom, top = flag_y + fbox.top,
+      }
+      right_ink = math.max(right_ink, column.flag.x2)
+      left = math.max(left, -column.flag.x1)
+    end
+  end
+  if note.dots and note.dots > 0 then
+    local y = column.positions[1]
+    local on_line = math.abs(y - math.floor(y + 0.5)) < 1e-6
+    local dot_y = on_line and (y + 0.5) or y
+    local dot_box = font:box("augmentationDot")
+    local dot_w = dot_box.right - dot_box.left
+    local dot_start = base_ink + d.dot_gap
+    if column.flag and column.stem.dir == 1 then
+      local dot_bottom, dot_top = dot_y + dot_box.bottom, dot_y + dot_box.top
+      if column.flag.bottom < dot_top + d.flag_dot_gap and column.flag.top > dot_bottom - d.flag_dot_gap then
+        dot_start = math.max(dot_start, column.flag.x2 + d.flag_dot_gap)
+      end
+    end
+    column.dots = {}
+    local x_dot = dot_start
+    for i = 1, note.dots do
+      column.dots[i] = {
+        x = x_dot - dot_box.left, y = dot_y,
+        x1 = x_dot, x2 = x_dot + dot_w,
+        bottom = dot_y + dot_box.bottom, top = dot_y + dot_box.top,
+      }
+      x_dot = x_dot + dot_w + d.dot_gap
+    end
+    right_ink = math.max(right_ink, column.dots[#column.dots].x2)
+    column.rhythm_right = math.max(column.rhythm_right, column.dots[#column.dots].x2)
+  end
+  column.ink, column.right = right_ink, right_ink
+  column.left = left
+end
+
+-- Restore a predicted-beamed note column to a normal un-beamed flagged note when
+-- a line break splits its beam group into a singleton.
+local function restore_flagged_column(orig, font, d)
+  local col = {}
+  for k, v in pairs(orig) do col[k] = v end
+  local sign_room = orig.signs and (orig.left - orig.own_left) or 0
+  apply_measured_parts(col, font, d, nil)
+  col.beamed_pred = false
+  col.beamed_first = nil
+  col.own_left = col.left
+  if sign_room > 0 then col.left = col.own_left + sign_room end
+  col.room = col.right + d.line_right
+  if orig.singleton_extra then
+    local rest = (orig.ending or 0) - orig.singleton_extra
+    col.ending = rest > 1e-9 and rest or nil
+    col.singleton_extra = nil
+  end
+  local lanes = {}
+  for lane, extent in pairs(orig.lanes) do lanes[lane] = extent end
+  lanes.staff = {
+    left = col.left, first = col.own_left, right = col.right,
+    pad = orig.lanes.staff.pad,
+  }
+  col.lanes = lanes
+  return col
+end
+
 -- signs: alteration to print before each pitch, from keys.signs
 -- parenthesized: true when an additional note (epenthesis) is drawn in parentheses
-local function note_column(note, signs, font, clef, options, parenthesized)
+local function note_column(note, signs, font, clef, options, parenthesized, beamed_info)
   local d = options.metrics
   local measured = options.mode == "measured"
   if note.rest then
@@ -419,85 +543,14 @@ local function note_column(note, signs, font, clef, options, parenthesized)
       left = math.max(left, half + d.accidental_gap + sign.right - sign.left)
     end
   end
-  local right_ink = ink
-  column.rhythm_right = right_ink
-  if measured and note.role ~= "recite" and note.head and note.head >= 2 then
-    local y = column.positions[1]
-    local dir = y < 0 and 1 or -1
-    local thickness = font.defaults.stemThickness
-    local gx = -head_half - head_box.left
-    local stem_x1, stem_x2, stem_y_start
-    if dir == 1 then
-      local anchor = font:anchor(head, "stemUpSE") or { raw_box.right, 0 }
-      stem_x2 = gx + anchor[1] * size
-      stem_x1 = stem_x2 - thickness
-      stem_y_start = y + anchor[2] * size
-    else
-      local anchor = font:anchor(head, "stemDownNW") or { raw_box.left, 0 }
-      stem_x1 = gx + anchor[1] * size
-      stem_x2 = stem_x1 + thickness
-      stem_y_start = y + anchor[2] * size
-    end
-    local pair = flag_glyphs[note.head]
-    local flag_name = pair and pair[dir == 1 and 1 or 2] or nil
-    local flag_anchor
-    if flag_name then
-      flag_anchor = dir == 1
-        and (font:anchor(flag_name, "stemUpNW") or { 0, 0 })
-        or (font:anchor(flag_name, "stemDownSW") or { 0, 0 })
-    end
-    local base_len = note.head == 64 and d.stem_length_64 or note.head == 32 and d.stem_length_32 or d.stem_length
-    local stem_len = flag_anchor and math.max(base_len, d.stem_length + dir * flag_anchor[2]) or base_len
-    local y_tip = dir == 1 and math.max(0, y + stem_len) or math.min(0, y - stem_len)
-    column.stem = {
-      x1 = stem_x1, x2 = stem_x2,
-      y1 = math.min(stem_y_start, y_tip), y2 = math.max(stem_y_start, y_tip),
-      dir = dir, tip = y_tip,
-    }
-    right_ink = math.max(right_ink, stem_x2)
-    column.rhythm_right = math.max(column.rhythm_right, stem_x2)
-    left = math.max(left, -stem_x1)
-    if flag_name then
-      local flag_x = stem_x1 - flag_anchor[1]
-      local flag_y = y_tip - flag_anchor[2]
-      local fbox = font:box(flag_name)
-      column.flag = {
-        name = flag_name, x = flag_x, y = flag_y,
-        x1 = flag_x + fbox.left, x2 = flag_x + fbox.right,
-        bottom = flag_y + fbox.bottom, top = flag_y + fbox.top,
-      }
-      right_ink = math.max(right_ink, column.flag.x2)
-      left = math.max(left, -column.flag.x1)
-    end
-  end
-  if measured and note.dots and note.dots > 0 then
-    local y = column.positions[1]
-    local on_line = math.abs(y - math.floor(y + 0.5)) < 1e-6
-    local dot_y = on_line and (y + 0.5) or y
-    local dot_box = font:box("augmentationDot")
-    local dot_w = dot_box.right - dot_box.left
-    local dot_start = ink + d.dot_gap
-    if column.flag and column.stem.dir == 1 then
-      local dot_bottom, dot_top = dot_y + dot_box.bottom, dot_y + dot_box.top
-      if column.flag.bottom < dot_top + d.flag_dot_gap and column.flag.top > dot_bottom - d.flag_dot_gap then
-        dot_start = math.max(dot_start, column.flag.x2 + d.flag_dot_gap)
-      end
-    end
-    column.dots = {}
-    local x_dot = dot_start
-    for i = 1, note.dots do
-      column.dots[i] = {
-        x = x_dot - dot_box.left, y = dot_y,
-        x1 = x_dot, x2 = x_dot + dot_w,
-        bottom = dot_y + dot_box.bottom, top = dot_y + dot_box.top,
-      }
-      x_dot = x_dot + dot_w + d.dot_gap
-    end
-    right_ink = math.max(right_ink, column.dots[#column.dots].x2)
-    column.rhythm_right = math.max(column.rhythm_right, column.dots[#column.dots].x2)
-  end
-  column.ink, column.right = right_ink, right_ink
+  column.base_ink, column.base_left = ink, left
+  column.rhythm_right = ink
   column.left = left
+  if measured then
+    column.beamed_pred = beamed_info ~= nil
+    column.beamed_first = beamed_info and beamed_info.first or nil
+    apply_measured_parts(column, font, d, beamed_info)
+  end
   return column
 end
 
@@ -911,10 +964,12 @@ end
 -- Returns the columns and the melismas: for each stretch of notes without a new
 -- syllable in any stanza, { first, last = columns, groups = how many, named }.
 -- Without separators or names the notes are one group, whatever bars divide them.
-local function build_columns(voice, options, stanzas)
+local function build_columns(voice, options, stanzas, skip_beams)
   local d, font, measured = options.metrics, options.font, options.mode == "measured"
   local columns, melismas, melisma = {}, {}, nil
   local states, carried, trailing = changes.resolve(voice.events, voice.staff.clef, voice.staff.key, voice.staff.meter)
+  local metrical = measured and beam.annotate(voice) or nil
+  local predicted_beams = measured and beam.group_events(voice, states, carried, metrical, options, skip_beams) or nil
   local prefixes = {} -- what begins a line, by clef, key and optional meter
   local function prefix_for(state, shown_meter, meter_id)
     local name = state.clef .. " " .. state.key .. " " .. (shown_meter and shown_meter.text or "-") .. " " .. (meter_id or "")
@@ -965,7 +1020,7 @@ local function build_columns(voice, options, stanzas)
           end
         end
       end
-      column = note_column(event, signs[event], font, states[event].clef, options, parenthesized)
+      column = note_column(event, signs[event], font, states[event].clef, options, parenthesized, predicted_beams and predicted_beams[event] or nil)
       if event.part and event.part ~= prev_part then column.starts_part = event.part end
       prev_part = event.part
       local same_syllable, starts_word = false, true
@@ -1038,6 +1093,7 @@ local function build_columns(voice, options, stanzas)
         if previous and previous.kind == "bar" then pad = d.bar_pad end
       end
       local own_left = column.left
+      column.own_left = own_left
       if carried[event] then
         local list, room
         list, room, previous.courtesy, previous.ending = change_before(carried[event], options, not measured and link == "neume" and previous.kind == "note")
@@ -1170,6 +1226,22 @@ local function build_columns(voice, options, stanzas)
       end
     end
   end
+  -- If a line break ends right after the first note of a predicted beam group,
+  -- that note becomes an isolated flagged singleton. Reserve the extra room in
+  -- `ending` (used only when a line ends there, after custos_extra_ending has
+  -- run) so breaking.choose preserves line_right and custos_gap.
+  if measured then
+    for _, column in ipairs(columns) do
+      if column.kind == "note" and column.beamed_first then
+        local flagged = restore_flagged_column(column, font, d)
+        local extra = flagged.room - column.room
+        if extra > 1e-9 then
+          column.singleton_extra = extra
+          column.ending = (column.ending or 0) + extra
+        end
+      end
+    end
+  end
   local row, has_text = {}, false
   for _, column in ipairs(columns) do
     if column.kind == "bar" then
@@ -1180,7 +1252,7 @@ local function build_columns(voice, options, stanzas)
   for _, item in ipairs(melismas) do
     if not item.named then item.groups = 1 end
   end
-  return columns, melismas
+  return columns, melismas, metrical
 end
 
 -- Move each bar to the point nearest the middle of the gap between the
@@ -1668,18 +1740,22 @@ local function draw_system(columns, first, last, xs, width, options, stanzas)
           }
         end
       end
-      if column.stem then
-        local stem = column.stem
+      local stem = (options.beam_stems and options.beam_stems[k]) or column.stem
+      if stem then
+        local sx1, sx2 = stem.x1, stem.x2
+        if not (options.beam_stems and options.beam_stems[k]) then
+          sx1, sx2 = x + stem.x1, x + stem.x2
+        end
         list[#list + 1] = {
-          op = "rule", x1 = x + stem.x1, x2 = x + stem.x2, y1 = stem.y1, y2 = stem.y2,
+          op = "rule", x1 = sx1, x2 = sx2, y1 = stem.y1, y2 = stem.y2,
           role = "stem", note = column.event.id, direction = stem.dir > 0 and "up" or "down",
         }
         top, bottom = math.max(top, stem.y2), math.min(bottom, stem.y1)
         objects[#objects + 1] = {
-          name = "a stem", x1 = x + stem.x1, x2 = x + stem.x2, top = stem.y2, bottom = stem.y1,
+          name = "a stem", x1 = sx1, x2 = sx2, top = stem.y2, bottom = stem.y1,
         }
       end
-      if column.flag then
+      if column.flag and not (options.beam_stems and options.beam_stems[k]) then
         local flag = column.flag
         list[#list + 1] = {
           op = "glyph", name = flag.name, x = x + flag.x, y = flag.y,
@@ -1717,6 +1793,16 @@ local function draw_system(columns, first, last, xs, width, options, stanzas)
         end
       end
     end
+  end
+
+  -- Beam polygons (mode=measured), added before marks, accents, part names, and
+  -- lyrics so every annotation and system extent clears all beams cleanly.
+  for _, b in ipairs(options.line_beams or {}) do
+    list[#list + 1] = b
+    top, bottom = math.max(top, b.top), math.min(bottom, b.bottom)
+    objects[#objects + 1] = {
+      name = "a beam", x1 = b.x1, x2 = b.x2, top = b.top, bottom = b.bottom,
+    }
   end
 
   -- Optional custos at the end of a non-final system.
@@ -2110,7 +2196,11 @@ function M.score(score, options)
   options.hyphens = options.hyphens or {}
   options.melisma_groups = options.melisma_groups or 3
   if options.melisma_extender == nil then options.melisma_extender = true end
-  local columns, extra = build_columns(voice, options, score.stanzas)
+  if options.auto_beam == nil then options.auto_beam = true end
+  if type(options.auto_beam) ~= "boolean" then
+    return nil, { message = ("auto-beam must be true or false, not '%s'"):format(tostring(options.auto_beam)) }
+  end
+  local columns, extra, metrical = build_columns(voice, options, score.stanzas)
   if not columns then return nil, extra end
   options.melismas = extra
 
@@ -2134,9 +2224,63 @@ function M.score(score, options)
   options.extenders = extenders
   options.mark_baseline = mark_baseline(score, options)
 
-  local lines, column, needed = breaking.choose(columns, {
-    target = options.width, ragged_last = options.ragged_last,
-  })
+  local function restore_line_singletons(row, first, last, in_group)
+    local cloned, singletons = nil, {}
+    for k = first, last do
+      local col = row[k]
+      if col.kind == "note" and col.beamed_pred and not in_group[k] then
+        if not cloned then
+          cloned = {}
+          for idx = first, last do cloned[idx] = row[idx] end
+        end
+        cloned[k] = restore_flagged_column(col, options.font, options.metrics)
+        singletons[#singletons + 1] = col.event
+        if k > first then
+          local prev = cloned[k - 1]
+          local prev_r = prev.kind == "note" and prev.rhythm_right or prev.right
+          cloned[k].body = prev_r + cloned[k].left
+        end
+        if k < last then
+          local nxt = {}
+          for key, val in pairs(cloned[k + 1]) do nxt[key] = val end
+          local cur_r = nxt.kind == "note" and cloned[k].rhythm_right or cloned[k].right
+          nxt.body = cur_r + nxt.left
+          cloned[k + 1] = nxt
+        end
+      end
+    end
+    return cloned or row, singletons
+  end
+
+  local forced_unbeamed = {}
+  local lines, column, needed
+  for _ = 1, 8 do
+    lines, column, needed = breaking.choose(columns, {
+      target = options.width, ragged_last = options.ragged_last,
+    })
+    if not lines or options.mode ~= "measured" then break end
+    local widened = false
+    for _, line in ipairs(lines) do
+      local first, last, row = line[1], line[2], line.columns
+      local _, in_group = beam.group_line(row, first, last, metrical, options)
+      local updated_row, singletons = restore_line_singletons(row, first, last, in_group)
+      if #singletons > 0 then
+        local _, min_w = spacing.place(updated_row, first, last, 0, updated_row[first].starts)
+        if min_w > options.width + 1e-6 then
+          for _, ev in ipairs(singletons) do
+            if not forced_unbeamed[ev] then
+              forced_unbeamed[ev] = true
+              widened = true
+            end
+          end
+        end
+      end
+    end
+    if not widened then break end
+    columns, extra, metrical = build_columns(voice, options, score.stanzas, forced_unbeamed)
+    if not columns then return nil, extra end
+    options.melismas = extra
+  end
   if not lines then
     return nil, {
       origin = columns[column].event.origin,
@@ -2148,6 +2292,11 @@ function M.score(score, options)
   local systems = {}
   for i, line in ipairs(lines) do
     local first, last, row = line[1], line[2], line.columns
+    local groups, in_group
+    if options.mode == "measured" then
+      groups, in_group = beam.group_line(row, first, last, metrical, options)
+      row = restore_line_singletons(row, first, last, in_group)
+    end
     local s, starts = 1, row[first].starts
     options.prefix, options.line = row[first].prefix, { first = first, last = last, opened = line.opened }
     local xs, width = spacing.place(row, first, last, s, starts)
@@ -2159,10 +2308,21 @@ function M.score(score, options)
       width = options.width
     end
     recentre_bars(row, first, last, xs, width, justified, options.mode == "measured")
+    options.beam_stems, options.line_beams = nil, nil
+    if groups and #groups > 0 then
+      local beam_stems, line_beams = {}, {}
+      for _, g in ipairs(groups) do
+        local res = beam.layout_group(g, row, xs, metrical, options.font, options.metrics)
+        for k, st in pairs(res.stems) do beam_stems[k] = st end
+        for _, b in ipairs(res.beams) do line_beams[#line_beams + 1] = b end
+      end
+      options.beam_stems, options.line_beams = beam_stems, line_beams
+    end
     local system = draw_system(row, first, last, xs, width, options, score.stanzas)
     system.stretch, system.first, system.last = s, first, last
     systems[i] = system
   end
+  options.beam_stems, options.line_beams = nil, nil
   return systems, nil, columns
 end
 

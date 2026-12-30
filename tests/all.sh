@@ -150,6 +150,13 @@ measured() { # font
   texlua tests/geometry/measured.lua "build/$job.pdf" "build/$job.utqgeom.json" "$1"
 }
 
+beams() { # font
+  job="beams-$1"
+  printf '\\def\\musicfont{%s}\\input{geometry/beams.tex}\n' "$1" >"build/$job.tex"
+  tests/tex.sh "build/$job.tex"
+  texlua tests/geometry/beams.lua "build/$job.pdf" "build/$job.utqgeom.json" "$1"
+}
+
 verses() { # untagged, hidden, tagged or memoir
   job="verses-$1"
   prefix=
@@ -427,6 +434,8 @@ if [ $# -gt 0 ]; then "$@"; exit; fi
   echo "gabc_psalmody Leland"
   echo "measured Bravura"
   echo "measured Leland"
+  echo "beams Bravura"
+  echo "beams Leland"
   for variant in untagged hidden tagged memoir; do echo "verses $variant"; done
   echo "ends Bravura"
   echo "ends Leland"

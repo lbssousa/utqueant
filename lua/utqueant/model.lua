@@ -38,6 +38,9 @@ function M.new(options)
     score:fail(nil, "the mode must be 'free' or 'measured', not '%s'", mode)
     score.mode = "free"
   end
+  if options.auto_beam ~= nil and type(options.auto_beam) ~= "boolean" then
+    score:fail(nil, "auto-beam must be true or false, not '%s'", tostring(options.auto_beam))
+  end
   return score
 end
 
@@ -309,10 +312,31 @@ function Score:append_note(parsed, t)
   if self.mode == "measured" and not parsed.duration then
     return self:fail(t.origin, "notes need a duration when mode=measured, as in g'4")
   end
+  local beam_val
+  if t.beam ~= nil and t.beam ~= "" then
+    local trimmed = tostring(t.beam):match("^%s*(.-)%s*$")
+    if trimmed == "" or trimmed:find("%s") then
+      return self:fail(t.origin, "invalid beam='%s'; expected 'none' or a single identifier without spaces", tostring(t.beam))
+    end
+    if self.mode ~= "measured" then
+      return self:fail(t.origin, "beam=%s can only be used when mode=measured", trimmed)
+    end
+    if parsed.rest then
+      return self:fail(t.origin, "a rest cannot have beam=%s", trimmed)
+    end
+    if role == "recite" then
+      return self:fail(t.origin, "a reciting note cannot have beam=%s", trimmed)
+    end
+    if not parsed.head or parsed.head < 8 then
+      return self:fail(t.origin, "a note with duration %s cannot have beam=%s; only eighth notes and shorter (8, 16, 32, 64) can be beamed",
+        tostring(parsed.head or parsed.duration), trimmed)
+    end
+    beam_val = trimmed
+  end
   local note = self:register({
     voice = voice, role = role, shape = t.shape, pitches = parsed.pitches, rest = parsed.rest,
     duration = parsed.duration, head = parsed.head, dots = parsed.dots, origin = t.origin,
-    part = part, ["function"] = t["function"],
+    part = part, ["function"] = t["function"], beam = beam_val,
   }, "note", t.id)
   if note then
     local neume = t.group or t.neume and (self.neumes["=" .. t.neume] or self:add_neume(t.neume))
@@ -430,6 +454,7 @@ function Score:add_shorthand(t)
     if t.role then return self:fail(t.origin, "role= is for notes, not for the bar '%s'", bar_type) end
     if t["function"] then return self:fail(t.origin, "function= is for notes, not for the bar '%s'", bar_type) end
     if ag_name then return self:fail(t.origin, "accent-group= is for notes, not for the bar '%s'", bar_type) end
+    if t.beam then return self:fail(t.origin, "beam= is for notes, not for the bar '%s'", bar_type) end
     local bar = self:add_bar { type = bar_type, id = t.id, voice = t.voice, origin = t.origin }
     return bar and self:add_syllable { bar = bar.id, stanza = 1, text = t.text, origin = t.origin }
   end
@@ -444,7 +469,7 @@ function Score:add_shorthand(t)
     if item.group and not groups[item.group] then groups[item.group] = self:add_neume() end
     local note = self:append_note(item, {
       voice = t.voice, role = t.role, ["function"] = t["function"], accent_group = ag_name,
-      shape = item.shape, group = groups[item.group], origin = t.origin,
+      beam = t.beam, shape = item.shape, group = groups[item.group], origin = t.origin,
     })
     if not note then return end
     first, last = first or note, note
@@ -841,6 +866,7 @@ function Score:describe()
         item.part, item["function"] = event.part, event["function"]
         item.accent_group = event.accent_group and event.accent_group.name
         item.neume = event.neume and event.neume.name
+        item.beam = event.beam
         item.duration = event.duration and tostring(event.duration)
         item.steps, item.alter = {}, {}
         for k, p in ipairs(event.pitches) do item.steps[k], item.alter[k] = p.step, p.alter end

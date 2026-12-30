@@ -312,7 +312,7 @@ function M.finish(width, stray)
         width = width / settings.unit, font = font, hyphens = hyphens,
         bar_style = settings.bar_style, neume_style = settings.neume_style, centering = settings.centering,
         recite_note = settings.recite_note, melisma_slur = settings.melisma_slur, melisma_groups = settings.melisma_groups,
-        melisma_extender = settings.melisma_extender, custos = settings.custos,
+        melisma_extender = settings.melisma_extender, custos = settings.custos, auto_beam = settings.auto_beam,
         additional_notes = settings.additional_notes, additional_size = settings.additional_size,
         accent_signs = settings.accent_signs, part_names = settings.part_names and part_names or nil,
         ragged_last = settings.ragged_last, warn = warn,

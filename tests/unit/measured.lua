@@ -396,7 +396,7 @@ do
   s:add_note { id = "rh", text = "r2." }     -- half rest at y=0, dot at +0.5
   s:add_note { id = "rq", text = "r4" }      -- quarter rest at y=0
   s:finish()
-  local sys = assert(layout.score(s, { width = 200, font = mfont }))[1]
+  local sys = assert(layout.score(s, { width = 200, font = mfont, auto_beam = false }))[1]
   local stems, flags, dots, rests, heads = {}, {}, {}, {}, {}
   for _, op in ipairs(sys.ops) do
     if op.role == "stem" then stems[op.note] = op end

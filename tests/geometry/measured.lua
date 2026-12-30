@@ -78,8 +78,9 @@ do
   T.equal(#blacks, 7, "score 1: 7 black noteheads in PDF")
   T.equal(#halves, 1, "score 1: 1 half notehead in PDF")
   T.equal(#dots, 1, "score 1: 1 augmentation dot in PDF")
-  T.equal(#flags_up, 2, "score 1: 2 up 8th flags (a'8, a'8) in PDF")
-  T.equal(#flags_dn, 1, "score 1: 1 down 8th flag (b'8) in PDF")
+  T.equal(#flags_up, 1, "score 1: 1 up 8th flag (isolated a'8 in bar 2) in PDF")
+  T.equal(#flags_dn, 0, "score 1: 0 down 8th flags (a'8 b'8 in bar 1 are beamed) in PDF")
+  T.equal(#sys.polygons, 1, "score 1: 1 beam polygon for a'8 b'8 in PDF")
   T.equal(#pdf_stems(sys), 8, "score 1: 8 stems in PDF")
   -- 1 single bar + 1 final bar (thin + thick) = 3 bar strokes; no auto bars added
   T.equal(#pdf_bar_strokes(sys), 3, "score 1: 3 bar strokes (single + final) in PDF")

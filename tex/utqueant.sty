@@ -60,6 +60,7 @@
 \bool_new:N \l__utqueant_accent_signs_bool
 \bool_new:N \l__utqueant_part_names_bool
 \bool_new:N \l__utqueant_custos_bool
+\bool_new:N \l__utqueant_auto_beam_bool
 \bool_new:N \l__utqueant_melisma_extender_bool
 \bool_new:N \l__utqueant_ragged_last_bool
 \bool_new:N \l__utqueant_render_bool
@@ -151,6 +152,8 @@
     mode              .choices:nn = { free, measured }
       { \tl_set_eq:NN \l__utqueant_mode_tl \l_keys_choice_tl },
     mode              .initial:n  = free,
+    auto-beam         .bool_set:N = \l__utqueant_auto_beam_bool,
+    auto-beam         .initial:n  = true,
     breaks            .choices:nn = { respect, auto }
       { \tl_set_eq:NN \l__utqueant_breaks_tl \l_keys_choice_tl },
     breaks            .initial:n  = respect,
@@ -351,7 +354,7 @@
 % ---- keys of the commands -----------------------------------------------
 
 \clist_map_inline:nn
-  { id, clef, key, meter, staff, voice, role, part, function, accent-group, shape, stanza, note, last, neume, type, span, bar, side, align, place, affinity,
+  { id, clef, key, meter, staff, voice, role, part, function, accent-group, beam, shape, stanza, note, last, neume, type, span, bar, side, align, place, affinity,
     from, to, strokes, style, base, justify, origin, format, sha256 }
   { \tl_new:c { l__utqueant_key_ #1 _tl } }
 
@@ -373,14 +376,14 @@
 
 \__utqueant_command_keys:nn { staff }    { id, clef, key, meter, origin }
 \__utqueant_command_keys:nn { voice }    { id, staff, origin }
-\__utqueant_command_keys:nn { note }     { id, voice, role, part, function, accent-group, shape, neume, origin }
+\__utqueant_command_keys:nn { note }     { id, voice, role, part, function, accent-group, beam, shape, neume, origin }
 \__utqueant_command_keys:nn { syllable } { stanza, note, last, bar, origin }
 \__utqueant_command_keys:nn { clef }     { id, voice, origin }
 \__utqueant_command_keys:nn { key }      { id, voice, origin }
 \__utqueant_command_keys:nn { meter }    { id, voice, origin }
 \__utqueant_command_keys:nn { partial }  { voice, origin }
 \__utqueant_command_keys:nn { break }    { id, voice, justify, origin }
-\__utqueant_command_keys:nn { syl }      { id, voice, role, function, accent-group }
+\__utqueant_command_keys:nn { syl }      { id, voice, role, function, accent-group, beam }
 \__utqueant_command_keys:nn { psalmpart } { voice }
 \__utqueant_command_keys:nn { bar }      { id, voice, span, origin }
 \__utqueant_command_keys:nn { mark }     { id, bar, side, align, place, affinity, origin }
@@ -930,6 +933,7 @@
           melisma_groups = \__utqueant_q:N \l__utqueant_melisma_groups_tl ,
           melisma_extender = \__utqueant_b:N \l__utqueant_melisma_extender_bool ,
           custos = \__utqueant_b:N \l__utqueant_custos_bool ,
+          auto_beam = \__utqueant_b:N \l__utqueant_auto_beam_bool ,
           recite_note = \__utqueant_q:N \l__utqueant_recite_note_tl ,
           additional_notes = \__utqueant_q:N \l__utqueant_additional_notes_tl ,
           additional_size = \__utqueant_q:N \l__utqueant_additional_size_tl ,

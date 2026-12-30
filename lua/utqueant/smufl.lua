@@ -28,7 +28,7 @@ M.codepoints = {
 -- Used when a font leaves out an engraving default.
 local fallback = {
   staffLineThickness = 0.13, legerLineThickness = 0.16, legerLineExtension = 0.4,
-  stemThickness = 0.12,
+  stemThickness = 0.12, beamThickness = 0.5, beamSpacing = 0.25,
   thinBarlineThickness = 0.16, thickBarlineThickness = 0.5,
   slurEndpointThickness = 0.1, slurMidpointThickness = 0.22,
   barlineSeparation = 0.4, thinThickBarlineSeparation = 0.4, repeatBarlineDotSeparation = 0.16,

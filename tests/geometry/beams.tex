@@ -1,0 +1,140 @@
+% Geometry and visual proof of Phase 3 Part 2: automatic and manual beaming.
+% Compiled for both Bravura and Leland by tests/all.sh.
+\pdfvariable compresslevel=0
+\pdfvariable objcompresslevel=0
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=20mm]{geometry}
+\usepackage{fontspec}
+\setmainfont{EB Garamond}
+\ifdefined\musicfont\else\def\musicfont{Bravura}\fi
+\usepackage[geometry]{utqueant}
+\edef\setup{\noexpand\utqsetup{music-font=\musicfont}}\setup
+\pagestyle{empty}\parindent0pt
+\begin{document}
+
+% Score 1: 4/4 grouping (4+4 pure 8ths; 16ths split half-bar by quarter beat), slopes, concavity, accidentals, marks, lyrics
+\begin{utqueant}[mode=measured]
+  \clef{treble} \meter{4/4}
+  \syl{La-}{d'8} \syl{u-}{e'8} \syl{da-}{f'8} \syl{te}{g'8}
+  \syl{Do-}{f''8} \syl{mi-}{e''8} \syl{num}{d''8} \syl{om-}{c''8}
+  \syl{nes}{e'8} \syl{gen-}{a'8} \syl{tes}{f'8} \syl{lau-}{g'8}
+  \syl{da-}{a'8} \syl{te}{bes'16} \syl{e-}{a'16} \syl{um}{g'8} \syl{nes.}{fis'8}
+  \scorebar[above=Fine]{final}
+\end{utqueant}
+
+% Score 2: 3/4 (2+2+2) vs 6/8 (3+3, six 16ths broken 2+2+2, interior beamlets 8.+16+8 and 8+16+8.)
+\begin{utqueant}[mode=measured]
+  \clef{treble} \meter{3/4}
+  \utqnote{g'8} \utqnote{a'8} \utqnote{b'8} \utqnote{c''8} \utqnote{d''8} \utqnote{b'8}
+  \meter{6/8}
+  \utqnote{g'8} \utqnote{a'8} \utqnote{b'8} \utqnote{c''8} \utqnote{b'8} \utqnote{a'8}
+  \utqnote{g'16} \utqnote{a'16} \utqnote{b'16} \utqnote{c''16} \utqnote{d''16} \utqnote{c''16}
+  \utqnote{g'8.} \utqnote{a'16} \utqnote{b'8}
+  \utqnote{g'8} \utqnote{a'16} \utqnote{b'8.} \utqnote{c''4.}
+  \utqbar{final}
+\end{utqueant}
+
+% Score 3: 2/4 (4 eighths), C| (eight 16ths breaking secondary at 1/4), 5/8 (3+2), 7/8 (3+2+2)
+\begin{utqueant}[mode=measured]
+  \clef{treble} \meter{2/4}
+  \utqnote{e'8} \utqnote{f'8} \utqnote{g'8} \utqnote{a'8}
+  \meter{C|}
+  \utqnote{g'16} \utqnote{a'16} \utqnote{b'16} \utqnote{c''16}
+  \utqnote{d''16} \utqnote{c''16} \utqnote{b'16} \utqnote{a'16}
+  \utqnote{g'2}
+  \meter{5/8}
+  \utqnote{g'8} \utqnote{a'8} \utqnote{b'8} \utqnote{c''8} \utqnote{d''8}
+  \meter{7/8}
+  \utqnote{c''8} \utqnote{b'8} \utqnote{a'8} \utqnote{g'8} \utqnote{a'8} \utqnote{b'8} \utqnote{c''8}
+  \utqbar{final}
+\end{utqueant}
+
+% Score 4: Pickup (\partial{4.} in 4/4) with 3 beamed eighths [5/8, 1), marks above & below, and lyrics
+\begin{utqueant}[mode=measured]
+  \clef{treble} \meter{4/4} \partial{4.}
+  \syl{A-}{g'8} \syl{ve}{a'8} \syl{ma-}{b'8}
+  \syl{ris}{c''8} \syl{stel-}{d''8} \syl{la}{e''8} \syl{De-}{d''8}
+  \syl{i}{c''8.} \syl{Ma-}{b'16} \syl{ter}{a'4}
+  \scorebar[above=Adagio, below=p]{final}
+\end{utqueant}
+
+% Score 5: Secondary beams & fractional beamlets (8.+16, 16+8., 16+8+16, 8+16+32+32, 32nds, 64ths, far-ledger reach)
+\begin{utqueant}[mode=measured]
+  \clef{treble} \meter{4/4}
+  \utqnote{g'8.} \utqnote{a'16}
+  \utqnote{b'16} \utqnote{a'8.}
+  \utqnote{g'16} \utqnote{a'8} \utqnote{b'16}
+  \utqnote{g'8} \utqnote{a'16} \utqnote{b'32} \utqnote{c''32}
+  \utqnote{e'32} \utqnote{f'32} \utqnote{g'32} \utqnote{a'32} \utqnote{r8}
+  \utqnote{c8} \utqnote{d8}
+  \utqnote{g'64} \utqnote{a'64} \utqnote{b'64} \utqnote{c''64} \utqnote{r8.}
+  \utqnote{e'''8} \utqnote{d'''8}
+  \utqbar{final}
+\end{utqueant}
+
+% Score 6: Manual beam=<name>, beam=none, and auto-beam=false with selective manual beam
+\begin{utqueant}[mode=measured]
+  \clef{treble} \meter{4/4}
+  \utqnote{g'4}
+  \utqnote[beam=cross]{a'8} \utqnote[beam=cross]{b'8} \utqnote[beam=cross]{c''8}
+  \utqnote[beam=none]{d''8} \utqnote{c''8} \utqnote{b'8}
+  \utqbar{final}
+\end{utqueant}
+
+\begin{utqueant}[mode=measured, auto-beam=false]
+  \clef{treble} \meter{4/4}
+  \utqnote{g'8} \utqnote{a'8}
+  \utqnote[beam=m1]{b'8} \utqnote[beam=m1]{c''8} \utqnote[beam=m1]{d''8}
+  \utqnote{c''8} \utqnote{b'4}
+  \utqbar{final}
+\end{utqueant}
+
+% Score 8: Line-break beam splits (3+1 leaving singleton flag; 2+2 independent beams)
+\begin{minipage}{95mm}
+\begin{utqueant}[mode=measured]
+  \clef{treble} \meter{4/4}
+  \utqnote{g'8} \utqnote{a'8} \utqnote{b'8} \scorebreak[justify=false]
+  \utqnote{c''8} \utqnote{d''8} \utqnote{c''8} \scorebreak[justify=false]
+  \utqnote{b'8} \utqnote{a'8}
+  \utqbar{final}
+\end{utqueant}
+\end{minipage}
+
+% Score 9: Sloped beams clearing tall accidentals (flat, double-flat, sharp) + 16+16.+32+16 interior beamlet + manual 2-note 16th across beat
+\begin{utqueant}[mode=measured]
+  \clef{treble} \meter{4/4}
+  \utqnote{c'16} \utqnote{f'16} \utqnote{bes'16} \utqnote{c''16}
+  \utqnote{c'8} \utqnote{bes'8}
+  \utqnote{d'8} \utqnote{beses'8}
+  \utqnote{g'16} \utqnote{a'16.} \utqnote{b'32} \utqnote{c''16}
+  \utqnote{g'8.} \utqnote[beam=m2]{a'16} \utqnote[beam=m2]{b'16} \utqnote{c''8.}
+  \utqnote{c'64} \utqnote{e'64} \utqnote{g'64} \utqnote{bes'64} \utqnote{r8.} \utqnote{r4}
+  \utqbar{final}
+\end{utqueant}
+
+% Score 10: 6/4 compound meter with 4 sixteenths connected at level 2 across 1/4
+\begin{utqueant}[mode=measured]
+  \clef{treble} \meter{6/4}
+  \utqnote{g'16} \utqnote{a'16} \utqnote{b'16} \utqnote{c''16}
+  \utqnote{d''8} \utqnote{c''8} \utqnote{b'4} \utqnote{a'2.}
+  \utqbar{final}
+\end{utqueant}
+
+% Score 11: Forced-break singleton with custos=true and tight automatic mid-measure break preserving line_right >= 1.0 and custos_gap >= 1.0
+\begin{minipage}{26mm}
+\begin{utqueant}[mode=measured, custos=true]
+  \clef{treble} \meter{4/4}
+  \utqnote{g'8.} \scorebreak
+  \utqnote{a'16} \utqnote{b'2.}
+  \utqbar{final}
+\end{utqueant}
+\end{minipage}
+\hspace{12mm}
+\begin{minipage}{22.5mm}
+\begin{utqueant}[mode=measured]
+  \clef{treble} \meter{4/4}
+  \utqnote{g'4} \utqnote{g'8.} \utqnote{a'16} \utqnote{g'8.} \utqnote{a'16} \utqnote{b'4}
+\end{utqueant}
+\end{minipage}
+
+\end{document}

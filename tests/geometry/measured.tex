@@ -16,7 +16,7 @@
 \utqscore{corpus/08-measured-melody.utq.tex}
 
 % Score 2: all noteheads (1..64), stems (up/down, ledger reach), and flags (8..64 up/down)
-\begin{utqueant}[mode=measured]
+\begin{utqueant}[mode=measured, auto-beam=false]
   \clef{treble}
   \utqnote[id=w1]{c'1} \utqnote[id=w2]{g'1}
   \utqnote[id=h1]{e'2} \utqnote[id=h2]{c''2}
@@ -30,7 +30,7 @@
 \end{utqueant}
 
 % Score 3: augmentation dots (line vs space, double dots, up-stem flagged) and all rests (1..64 + dotted)
-\begin{utqueant}[mode=measured]
+\begin{utqueant}[mode=measured, auto-beam=false]
   \clef{treble}
   \utqnote[id=dl]{g'4.} \utqnote[id=ds]{a'4.} \utqnote[id=dd]{b'2..}
   \utqnote[id=d8u]{g'8.} \utqnote[id=d16u]{a'16.} \utqnote[id=d8d]{c''8.}

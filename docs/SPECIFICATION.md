@@ -1,6 +1,6 @@
 # uTqueanT: specification
 
-> **Status:** draft 29, 2026-12-30. Phases 0, 1, 2a, 2b, 2c (version 0.1.0) and phase 3 part 1 are implemented; [section 11](#11-what-works-today) lists what works.
+> **Status:** draft 30, 2026-12-30. Phases 0, 1, 2a, 2b, 2c (version 0.1.0) and phase 3 parts 1–2 are implemented; [section 11](#11-what-works-today) lists what works.
 > **Purpose:** the rules every part of the project follows. If another document disagrees, this one prevails.
 
 It consolidates three design plans, called alfa, beta and gama.
@@ -159,7 +159,7 @@ utqueant convert kyrie.gabc -o kyrie.utq.tex --report kyrie.json
 |---|---|---|
 | `\utqstaff[...]` | `id`, `clef`, `key`, `meter`, `origin` | |
 | `\utqvoice[...]` | `id`, `staff`, `origin` | |
-| `\utqnote[...]{g'}` | `id`, `voice`, `role`, `part`, `function`, `accent-group`, `shape`, `neume`, `origin` | |
+| `\utqnote[...]{g'}` | `id`, `voice`, `role`, `part`, `function`, `accent-group`, `beam` **[P]**, `shape`, `neume`, `origin` | |
 | `\utqsyllable[...]{Glo-}` | `note`, `last`, `stanza`, `origin` | |
 | `\utqsyllable[...]{†}` | `bar`, `stanza`, `origin` | |
 | `\utqbar[...]{minima}` | `id`, `voice`, `span`, `origin` | |
@@ -170,7 +170,7 @@ utqueant convert kyrie.gabc -o kyrie.utq.tex --report kyrie.json
 | `\utqpartial[...]{4}` **[D]** | `voice`, `origin` | `\partial` |
 | `\utqbreak[...]` | `id`, `voice`, `justify`, `origin` | `\scorebreak` |
 | `\utqpsalmpart[...]{tenor}` | `voice` | `\psalmpart` |
-| `\utqsyl[...]{Glo-}{g' a'}` | `voice`, `role`, `function`, `accent-group` | `\syl` |
+| `\utqsyl[...]{Glo-}{g' a'}` | `voice`, `role`, `function`, `accent-group`, `beam` **[P]** | `\syl` |
 | `\utqsyl[...]{†}{minima}` | `id`, `voice` | `\syl` |
 | `\utqscorebar[...]{minima}` | `id`, `voice`, `span`, `above`, `below`, `align`, `place`, `affinity` | `\scorebar` |
 | `\utqnewbar{name}{...}` | `from`, `to`, `strokes`, `style`, `base` | |
@@ -337,9 +337,22 @@ Rules:
 - **[P] Measured noteheads, stems, flags, dots and rests:**
   - Noteheads: `head == 1` uses `noteheadWhole` (no stem), `head == 2` uses `noteheadHalf`, `head >= 4` uses `noteheadBlack`. Ledger lines match the head's ink width.
   - Stems (`head >= 2`): thickness `stemThickness` from the font (`0.12` fallback), direction up (`+1`) for `y < 0` and down (`-1`) for `y >= 0`, attached via SMuFL `stemUpSE`/`stemDownNW` anchors. Standard length `3.5` spaces (reaching at least `y = 0` for far ledger notes; at least `4.0` for 32nd flags and `4.5` for 64th flags, extended further when needed by the font's flag anchors so flags clear the notehead). JSON role: `stem`.
-  - Flags (`head >= 8`, individual flags in phase 3 part 1; beaming comes in part 2): placed at the stem tip using SMuFL `stemUpNW`/`stemDownSW` anchors so the flag joins the stem without gap or overhang. JSON role: `flag`.
-  - Augmentation dots: `0.35` spaces after the head or rest ink (`0.35` between multiple dots), shifted clear of overlapping up-stem flags by `0.15` spaces; on notes, sit at `y` in spaces and `y + 0.5` on staff/ledger lines; on rests, sit at `+0.5`. JSON role: `dot`.
+  - Flags (`head >= 8`, on un-beamed notes): placed at the stem tip using SMuFL `stemUpNW`/`stemDownSW` anchors so the flag joins the stem without gap or overhang. Beamed notes suppress individual flag glyphs. JSON role: `flag`.
+  - Augmentation dots: `0.35` spaces after the head or rest ink (`0.35` between multiple dots), shifted clear of overlapping up-stem flags by `0.15` spaces (beamed up-stem notes keep dots at `0.35` without phantom flag shift); on notes, sit at `y` in spaces and `y + 0.5` on staff/ledger lines; on rests, sit at `+0.5`. JSON role: `dot`.
   - Rests (`1..64`): `restWhole` hangs from line 4 (`y = +1`), `restHalf` sits on line 3 (`y = 0`), and `restQuarter`..`rest64th` sit at `y = 0`, with no stems, ledger lines, accidentals or lyrics. JSON role: `rest`.
+- **[P] Automatic and manual beaming (`mode=measured`):**
+  - Controls: score setting `auto-beam=true|false` (default `true`; invalid values rejected, also with `render=false`), and note-level `beam=<value>` on `\utqnote` and `\utqsyl`/`\syl` (`beam=none` forces an individual flagged note and breaks any surrounding automatic beam; `beam=<name>` for any non-empty identifier without whitespace explicitly beams consecutive beamable notes carrying the same `<name>` even when `auto-beam=false`). Using `beam=` in `mode=free`, on a rest, on a reciting note, on a bar shorthand, or on notes with `head < 8` (`1`, `2`, `4`, etc.) is an error (also with `render=false`).
+  - Grouping: beamable notes are non-rest, non-reciting notes with `head >= 8` (levels `1..4` for `8`, `16`, `32`, `64`). A beam requires at least two consecutive beamable notes; isolated notes (including singletons left by a line break) receive normal flags. Neither automatic nor manual beams ever cross barlines, rests, clef/key/meter changes, or line breaks.
+  - Metrical rules (`auto-beam=true`, using exact rational measure-relative offsets; pickups of duration `P` in a bar of duration `M` occupy `[M - P, M)`):
+    - `4/4` (`C`): never beam across `1/2`; pure 8th-note runs in a half-bar span (`[0, 1/2)` or `[1/2, 1)`, no note with `head >= 16` in that half-bar) group across the half-bar; otherwise group by `1/4` beat.
+    - `2/4`: pure 8th-note runs group across `[0, 1/2)`; if any note in the measure has `head >= 16`, group by `1/4` beat.
+    - `3/4`: group by `1/4` beat (distinct from `6/8`).
+    - `2/2` (`C|`): group by `1/2` beat (secondary beams break at `1/4`).
+    - `2/8`, `3/8`: full measure; `4/8`: half-measure (`1/4`); secondary beams (`k >= 2`) break at `1/8`.
+    - Compound meters (`num > 3`, `num % 3 == 0`, `den >= 4`, e.g. `6/8`, `9/8`, `12/8`, `6/16`, `9/16`, `12/16`, `6/4`): group by dotted beat `3/den`, breaking secondary beams of level `k > levels(den)` at `1/den`.
+    - Other meters: `3/2` by `1/2`; `5/4` by `1/4`; `5/8` as `3/8 + 2/8`; `7/8` as `3/8 + 2/8 + 2/8`; general fallback `1/den` for `den <= 4` and `1/4` for `den >= 8`. In simple meters with `den <= 4` (and meterless scores), secondary beams break at `1/4` for `k = 2` and `1/8` for `k >= 3`. Inside manual beams, a secondary-beam boundary is suppressed if splitting would leave a fractional stub pointing across that boundary.
+    - Without an active meter: group consecutive beamable notes within `1/4`-note windows from the start of each bar (reset at visible barlines).
+  - Geometry: computed per system after horizontal justification using SMuFL `beamThickness` (fallback `0.5`) and `beamSpacing` (fallback `0.25`). Group stem direction follows the note furthest from `y = 0` (ties broken by majority above vs below, then down). Concave groups (an interior note strictly more extreme in the stem direction than both outer notes) and equal outer pitches are horizontal (`slope = 0`); otherwise slope is damped (`0.55 * dy / dx`) and capped (`|slope| <= 0.25`, total vertical rise `<= 1.5`). Every stem meets `min_stem = beam_stack(L) + 2.0` (`>= 1.5` bare stem clearance between notehead edge and innermost beam; `>= 2.5` for `L = 1`), with ideal primary stem `3.5 + max(0, L - 2) * (beamThickness + beamSpacing)`, far-outside-staff groups reach at least `y = 0`, and sloped beams enforce `>= 0.25`-space clearance over accidentals, noteheads and dots overlapping the beam span. Candidate vertical positions and slopes are scored to avoid narrow staff-line slivers and acute wedges. Primary and secondary beam polygons span `x_first - stemThickness / 2` to `x_last + stemThickness / 2` with vertical ends and exact `beamThickness`; stems terminate inside the slanted outer edge (`y_outer(sx) - dir * |slope| * stemThickness / 2`) with zero overshoot. Isolated notes at level `k >= 2` receive fractional beamlets of length `1.0` space (clamped to `<= 0.5` of neighbour stem gap, `<= 0.4` for opposing beamlets), pointing inward (first note right, last note left; interior note aligned by its parent rhythmic unit `1 / 2^(k+1)` before coarse sub-beat buckets so dotted rhythms point toward their partner). JSON report: model notes expose `beam` when set; engraved beam polygons have `op = "polygon"`, `role = "beam"`, `beam_level`, optional `fractional` (`"left"`/`"right"`), `first`, `last`, `direction`, `slope`, and optional `manual`.
 
 Validity of accidentals:
 
@@ -350,7 +363,8 @@ Validity of accidentals:
 
 | Setting | Values | Default |
 |---|---|---|
-| `mode` | `free`, `measured` (single voice, one staff in phase 3 part 1) | `free` |
+| `mode` | `free`, `measured` (single voice, one staff in phase 3) | `free` |
+| `auto-beam` **[P]** | `true`, `false`: automatic beaming of 8th–64th notes in `mode=measured`; see section 2.3 | `true` |
 | `music-font` | `Bravura`, `Leland` or another SMuFL font | `Bravura` |
 | `staff-size` | height of the five-line staff | `18pt` |
 | `lyric-font` | font commands | `\normalfont` |
@@ -1124,7 +1138,7 @@ Tablature, percussion, chord diagrams, part extraction, MIDI, MusicXML and MEI, 
 
 > For a user-facing summary of current limits and workarounds, see [LIMITS.md](LIMITS.md).
 
-**Engraved:** one voice on one staff, in both free-rhythm chant (`mode=free`) and measured notation (`mode=measured`, phase 3 part 1): clef, key signature and time signature (`\utqmeter`/`\meter`/`meter=`) and their mid-score and courtesy changes, pickup measures (`\utqpartial`/`\partial`), automatic measure barlines, measured noteheads (`1`–`64`), rests (`1`–`64`), augmentation dots, stems, individual flags, measure-scoped accidentals, logarithmic duration spacing with optical stem correction, neumatic groups with their slurs and phrasing slurs (in `mode=free`), the *quilisma*, all chant divisions, `single`, `double` and `final` bars, repeat bars, marks on bars, texts of the lyrics under bars, liturgical signs from the Gregorio fonts, several stanzas, vowel centring, elision ties (`~` with `lyric-tie=`, `\utqundertie`, `\utqovertie`, `\utqdoubletie`), hyphens, melisma extenders, optional *custos*, reciting notes with their four signs and with texts over several lines, the space between the parts of a psalm tone, additional notes in parentheses (normal or small), accent signs and curly braces over accented groups, optional names of the parts of a psalm tone, reusable psalm tones (`\utqdefinetonus`, `\utqtonus`) and pointed psalm verses (`utqverses`), justification, global line breaking and line breaks chosen by the user. Every score has an alternative text for screen readers (section 2.5).
+**Engraved:** one voice on one staff, in both free-rhythm chant (`mode=free`) and measured notation (`mode=measured`, phase 3 parts 1–2): clef, key signature and time signature (`\utqmeter`/`\meter`/`meter=`) and their mid-score and courtesy changes, pickup measures (`\utqpartial`/`\partial`), automatic measure barlines, measured noteheads (`1`–`64`), rests (`1`–`64`), augmentation dots, stems, flags, automatic and manual beaming (`auto-beam=`, `beam=`, secondary beams, fractional beamlets, slope and wedge-avoidance scoring), measure-scoped accidentals, logarithmic duration spacing with optical stem correction, neumatic groups with their slurs and phrasing slurs (in `mode=free`), the *quilisma*, all chant divisions, `single`, `double` and `final` bars, repeat bars, marks on bars, texts of the lyrics under bars, liturgical signs from the Gregorio fonts, several stanzas, vowel centring, elision ties (`~` with `lyric-tie=`, `\utqundertie`, `\utqovertie`, `\utqdoubletie`), hyphens, melisma extenders, optional *custos*, reciting notes with their four signs and with texts over several lines, the space between the parts of a psalm tone, additional notes in parentheses (normal or small), accent signs and curly braces over accented groups, optional names of the parts of a psalm tone, reusable psalm tones (`\utqdefinetonus`, `\utqtonus`) and pointed psalm verses (`utqverses`), justification, global line breaking and line breaks chosen by the user. Every score has an alternative text for screen readers (section 2.5).
 
 **GABC files:** converted with `utqueant check` and `utqueant convert` (section 2.1), or included directly with `\utqscore` (section 6). The result has the elements of section 6.1.
 
@@ -1132,7 +1146,7 @@ Tablature, percussion, chord diagrams, part extraction, MIDI, MusicXML and MEI, 
 
 **Not there yet:**
 
-- beaming, tuplets, ties and measured slurs (phase 3 parts 2–3);
+- ties, measured slurs, and tuplets (phase 3 parts 3–4);
 
 - the structure inside a score, such as its lyrics, in a tagged document (after 1.0);
 - volta brackets, *segno* and *coda*;
