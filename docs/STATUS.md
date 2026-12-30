@@ -1,6 +1,6 @@
 # Project status and handover
 
-> **Updated:** 2026-12-30, after reproducing GregorioTeX's lyric ties (`undertie`, `overtie`, `doubletie`). Update this file at the end of every step, and before stopping for any reason.
+> **Updated:** 2026-12-30, after confirming GregorioTeX-matching lyric ties (A71). Update this file at the end of every step, and before stopping for any reason.
 > It lets another session, with any AI tool, continue the work. The [specification](SPECIFICATION.md) has the rules and decisions; this file only says where the work stands.
 
 ## How to resume
@@ -59,7 +59,8 @@
 | `23a3899` | *Custos*, elisions with `~`, and melisma extenders (part 5 of phase 2b) |
 | `5632f55` | Project name spelling `uTqueanT` (A70) |
 | `eed1b5a` | GABC psalmody (`r1`, `[ocba]`, `r`), standalone *Ps.*, and `~` elisions (A57, A61; part 6 of phase 2b) |
-| the commit after it | GregorioTeX-matching lyric ties (`\utqundertie`, `\utqovertie`, `\utqdoubletie`, `lyric-tie=`, GABC `<sp>ut/ot/dt</sp>`) |
+| `7028a4c` | GregorioTeX-matching lyric ties (`\utqundertie`, `\utqovertie`, `\utqdoubletie`, `lyric-tie=`, GABC `<sp>ut/ot/dt</sp>`) |
+| the commit after it | Confirm GregorioTeX-matching lyric ties (A71); no change of code |
 
 ## Review notes
 
@@ -141,8 +142,8 @@ The maintainer approved this division on 2026-12-29, and the names `part`, `func
 3. Additional notes (epenthesis) in parentheses, optionally smaller; accent signs over a note, or over a brace for a group; optional names of the parts. **Done** (A67; section 4.1 of the [design](proposals/psalmody.md)).
 4. Formula with verses: the tone once, then the other verses as text. **Done** (A68; Level 2 of the [design](proposals/psalmody.md)).
 5. *Custos*, elisions with `~`, melisma extenders. **Done.**
-   - `custos` optional and `false` by default confirmed on 2026-12-30 (A61).
-   - Remaining provisional names, defaults and measures still **[P]** awaiting visual confirmation of `build/review/b5/custos-elision-extender-1.png`, `custos-elision-extender-2.png`, and `undertie-overtie-comparison.png`: `melisma-extender` (default `true`), `lyric-tie` (default `undertie`) and `\utqundertie`/`\utqovertie`/`\utqdoubletie`, *custos* vector shape and `custos_gap` (`1.0`, tail flips downward from `y >= 1.5`), and extender measures (`0.07` thickness, `0.15` pad, `0.4` minimum length). (Elision ties now reproduce GregorioTeX's exact `0.7em` scaled `$\smile$`/`$\frown$` shifted by `±1ex` with `-0.25em` side kerns.)
+   - `custos` optional and `false` by default confirmed on 2026-12-30 (A61); GregorioTeX-matching lyric elision ties (`\utqundertie`, `\utqovertie`, `\utqdoubletie`, `lyric-tie=`, drawing/centring/copying/alt-text rules) confirmed on 2026-12-30 (A71).
+   - Remaining provisional names, defaults and measures still **[P]** awaiting visual confirmation of `build/review/b5/custos-elision-extender-1.png` and `custos-elision-extender-2.png`: `melisma-extender` (default `true`), *custos* vector shape and `custos_gap` (`1.0`, tail flips downward from `y >= 1.5`), and extender measures (`0.07` thickness, `0.15` pad, `0.4` minimum length).
 6. GABC: standalone *Ps.* moved to the next note (A57), limit kept for other texts after a line break (A61), `r1`/`[ocba]`/`r` (`hollow-notes=ignore|additional`, section 4.1), and `~`/`<sp>ut</sp>` elisions. **Done** (A57, A61).
 
 **Still [P] until check V5:** the minimums between parts (3.2 and 2.5) and the costs of breaks, including inside a recited text. Printed evaluation of `bar-text-offset=flexible` (A5) remains open.
