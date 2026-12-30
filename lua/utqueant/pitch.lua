@@ -1,5 +1,5 @@
 -- utqueant/pitch.lua: reads notes such as g'4, bes, r2. and <c' e'>4.
--- Part of UtQueant. Copyright (C) 2026 Laercio de Sousa.
+-- Part of uTqueanT. Copyright (C) 2026 Laercio de Sousa.
 -- SPDX-License-Identifier: GPL-3.0-or-later
 
 --

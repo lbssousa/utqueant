@@ -1,6 +1,6 @@
 # Instructions for AI agents
 
-UtQueant is a LuaLaTeX package for engraving modern music. These instructions apply to any AI coding agent, whatever its vendor.
+uTqueanT is a LuaLaTeX package for engraving modern music. These instructions apply to any AI coding agent, whatever its vendor.
 
 ## Before changing anything
 

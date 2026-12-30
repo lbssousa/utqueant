@@ -1,5 +1,5 @@
 -- utqueant/gabc.lua: reads the syntax of GABC, the chant notation of the Gregorio project.
--- Part of UtQueant. Copyright (C) 2026 Laercio de Sousa.
+-- Part of uTqueanT. Copyright (C) 2026 Laercio de Sousa.
 -- SPDX-License-Identifier: GPL-3.0-or-later
 
 --
@@ -119,7 +119,7 @@ M.codes = {
   ["misplaced-tag"] = "a tag or a text where it cannot be",
   ["missing-name"] = "the header 'name' is missing or empty",
   ["missing-separator"] = "there is no line with '%%'",
-  ["nabc-ignored"] = "adiastematic neumes, which UtQueant does not engrave",
+  ["nabc-ignored"] = "adiastematic neumes, which uTqueanT does not engrave",
   ["nabc-without-header"] = "a '|' in the notes without the header 'nabc-lines'",
   ["not-closed"] = "something that begins and does not end",
   ["not-open"] = "something that ends and did not begin",

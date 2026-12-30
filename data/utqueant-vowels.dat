@@ -1,6 +1,6 @@
-# Vowel rules for UtQueant
+# Vowel rules for uTqueanT
 #
-# Part of UtQueant, ported from the lbssousa/musixtex fork of MusiXTeX. The format, and the
+# Part of uTqueanT, ported from the lbssousa/musixtex fork of MusiXTeX. The format, and the
 # English, Church Slavonic and Hungarian rules below, come from Gregorio's
 # gregorio-vowels.dat; the Latin rules are Gregorio's built-in defaults.
 #

@@ -1,5 +1,5 @@
 -- utqueant/json.lua: minimal JSON reader and deterministic writer.
--- Part of UtQueant. Copyright (C) 2026 Laercio de Sousa.
+-- Part of uTqueanT. Copyright (C) 2026 Laercio de Sousa.
 -- SPDX-License-Identifier: GPL-3.0-or-later
 
 local M = {}

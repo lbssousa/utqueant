@@ -1,5 +1,5 @@
 -- utqueant/lyrics.lua: measures typeset texts and finds the vowel in the shaped glyphs.
--- Part of UtQueant. Copyright (C) 2026 Laercio de Sousa.
+-- Part of uTqueanT. Copyright (C) 2026 Laercio de Sousa.
 -- SPDX-License-Identifier: GPL-3.0-or-later
 
 --

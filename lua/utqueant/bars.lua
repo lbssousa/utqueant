@@ -1,5 +1,5 @@
 -- utqueant/bars.lua: bar types and their geometry.
--- Part of UtQueant. Copyright (C) 2026 Laercio de Sousa.
+-- Part of uTqueanT. Copyright (C) 2026 Laercio de Sousa.
 -- SPDX-License-Identifier: GPL-3.0-or-later
 
 --

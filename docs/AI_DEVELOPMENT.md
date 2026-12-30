@@ -1,6 +1,6 @@
 # AI-assisted development
 
-UtQueant is developed with the help of AI agents, under the responsibility of a human maintainer. This document explains who does what, and why the process has this shape.
+uTqueanT is developed with the help of AI agents, under the responsibility of a human maintainer. This document explains who does what, and why the process has this shape.
 
 ## Roles
 

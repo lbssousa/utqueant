@@ -1,6 +1,6 @@
 # Project status and handover
 
-> **Updated:** 2026-12-29, after part 5 of phase 2b. Update this file at the end of every step, and before stopping for any reason.
+> **Updated:** 2026-12-30, after A70. Update this file at the end of every step, and before stopping for any reason.
 > It lets another session, with any AI tool, continue the work. The [specification](SPECIFICATION.md) has the rules and decisions; this file only says where the work stands.
 
 ## How to resume
@@ -56,7 +56,8 @@
 | `ea59704` | Reusable psalm tones and pointed verses (part 4 of phase 2b) |
 | `ef8dc48` | Confirm the commands, options and rules of part 4 of phase 2b (A68); no change of code |
 | `b69f0be` | Rename public macros to `\utq...`, `utqverses` and Latin psalmody terms (A69) |
-| the commit after it | *Custos*, elisions with `~`, and melisma extenders (part 5 of phase 2b) |
+| `23a3899` | *Custos*, elisions with `~`, and melisma extenders (part 5 of phase 2b) |
+| the commit after it | Project name spelling `uTqueanT` (A70) |
 
 ## Review notes
 
@@ -103,6 +104,8 @@ Part 4 of phase 2b (reusable psalm tones with `\utqueantdefinetone`/`\utqueantto
 The naming revision (A69: all public macros prefixed with `\utq`, `utqverses` environment, Latin psalmody macros `\utqdefinetonus`/`\utqtonus`/`\utqflexa`/`\flexa`/`\utqmediatio`/`\mediatio`, `tonus=`/`tonus-options=` keys, Latin `part=` values `intonatio`/`tenor`/`flexa`/`mediatio`/`terminatio` and Latin part-name labels, with no legacy aliases) was approved in its first review round with no findings. The reviewer verified all 24 removed names are undefined, confirmed `examples/chant/populus-sion.utq.tex` matches fresh `convert` output byte for byte with valid SHA-256 hashes, checked `hyperref` bookmarks and `/Alt` with `\utqsign`, visually inspected Latin part names, and ran the full suite with Nix. Not run: the container.
 
 Part 5 of phase 2b (*custos*, elisions with `~`, and melisma extenders) was approved in its first review round with one minor finding (whitespace-only/spacer syllables like `\syl{ }{...}` drawing a floating extender), which the coordinator corrected together with a unit test. The suite passed with Nix, and the reviewer verified extensive edge cases and rendered PNGs across Bravura, Leland, EB Garamond, HarfBuzz, and Latin Modern. Not run: the container. Not checked: a printed edition. The proof is in `build/review/b5/custos-elision-extender-1.png` and `custos-elision-extender-2.png`.
+
+Decision A70 (project name spelling `uTqueanT`, replacing `UtQueant` across documentation, comments, messages, and generated file headers) was approved in its first review round with no findings. The reviewer verified repository-wide naming boundaries, confirmed `examples/chant/populus-sion.utq.tex` matches fresh `convert` output byte for byte, checked the non-LuaLaTeX `pdflatex` error message, confirmed `\uTqueanT` is undefined, verified `convert.examine()` / `--force` / `\utqscore` behaviour with pre-A70 generated files, and ran the full suite with Nix. Not run: the container.
 
 ## Phase 1 is complete
 

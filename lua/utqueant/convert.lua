@@ -1,5 +1,5 @@
 -- utqueant/convert.lua: writes the elements of a score as LaTeX code.
--- Part of UtQueant. Copyright (C) 2026 Laercio de Sousa.
+-- Part of uTqueanT. Copyright (C) 2026 Laercio de Sousa.
 -- SPDX-License-Identifier: GPL-3.0-or-later
 
 --
@@ -115,7 +115,7 @@ function M.commands(elements)
   return lines
 end
 
-local first_line = "%% UtQueant score, format %d, written by utqueant %s from %s"
+local first_line = "%% uTqueanT score, format %d, written by utqueant %s from %s"
 local hash_line = "%% body-sha256: %s"
 
 -- A line that a comment can hold, whatever is in it
@@ -150,7 +150,7 @@ end
 -- own line, with any ends of lines: see sha256.lua.
 function M.examine(text)
   text = text:gsub("\r\n", "\n")
-  if not text:find("^%% UtQueant score, format %d+, written by utqueant ") then return "other" end
+  if not text:find("^%% uTqueanT score, format %d+, written by utqueant ") then return "other" end
   local before, hash, after = text:match("^(.-\n)%% body%-sha256: (%x+)\n(.*)$")
   return hash and sha256(before .. after) == hash and "written" or "changed"
 end

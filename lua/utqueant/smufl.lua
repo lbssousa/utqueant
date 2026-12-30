@@ -1,5 +1,5 @@
 -- utqueant/smufl.lua: music font metadata in staff spaces.
--- Part of UtQueant. Copyright (C) 2026 Laercio de Sousa.
+-- Part of uTqueanT. Copyright (C) 2026 Laercio de Sousa.
 -- SPDX-License-Identifier: GPL-3.0-or-later
 
 local json = require("utqueant.json")

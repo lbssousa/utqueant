@@ -1,5 +1,5 @@
 {
-  "name": "UtQueant",
+  "name": "uTqueanT",
   "build": { "dockerfile": "Dockerfile" },
   "remoteUser": "texlive",
   "containerEnv": {

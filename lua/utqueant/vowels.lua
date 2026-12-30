@@ -1,6 +1,6 @@
 -- utqueant/vowels.lua: find the vowel group of a syllable.
 --
--- Part of UtQueant, ported from the lbssousa/musixtex fork of MusiXTeX.
+-- Part of uTqueanT, ported from the lbssousa/musixtex fork of MusiXTeX.
 -- Copyright (C) 2026 Laercio de Sousa
 -- The algorithm follows Gregorio's gregorio_find_vowel_group
 -- (src/vowel/vowel.c, Copyright (C) 2015-2026 The Gregorio Project).

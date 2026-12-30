@@ -1,5 +1,5 @@
 -- utqueant/sha256.lua: the SHA-256 of a text, in hexadecimal digits.
--- Part of UtQueant. Copyright (C) 2026 Laercio de Sousa.
+-- Part of uTqueanT. Copyright (C) 2026 Laercio de Sousa.
 -- SPDX-License-Identifier: GPL-3.0-or-later
 
 -- The library sha2 is part of LuaTeX and texlua. The ends of lines count as LF: a program

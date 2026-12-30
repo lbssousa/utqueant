@@ -1,5 +1,5 @@
 -- utqueant/alternative.lua: the alternative text of a score, for screen readers.
--- Part of UtQueant. Copyright (C) 2026 Laercio de Sousa.
+-- Part of uTqueanT. Copyright (C) 2026 Laercio de Sousa.
 -- SPDX-License-Identifier: GPL-3.0-or-later
 
 --

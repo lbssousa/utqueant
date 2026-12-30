@@ -1,5 +1,5 @@
 -- utqueant/latex.lua: the bridge between utqueant.sty and the engine.
--- Part of UtQueant. Copyright (C) 2026 Laercio de Sousa.
+-- Part of uTqueanT. Copyright (C) 2026 Laercio de Sousa.
 -- SPDX-License-Identifier: GPL-3.0-or-later
 
 local model = require("utqueant.model")
@@ -96,7 +96,7 @@ end
 function M.source(t, name)
   t = blank_to_nil(t)
   if (t.format or "1") ~= "1" then
-    score:fail(t.origin, "this score has the format %s, and this version of UtQueant reads only format 1", t.format)
+    score:fail(t.origin, "this score has the format %s, and this version of uTqueanT reads only format 1", t.format)
   end
   name = name:gsub("\\(.)", "%1")
   settings.source = name
@@ -292,7 +292,7 @@ end
 -- Returns, through TeX, the number of systems to place.
 function M.finish(width, stray)
   if stray > 0 then
-    score:fail(origin(), "there is text outside the UtQueant commands in the environment")
+    score:fail(origin(), "there is text outside the uTqueanT commands in the environment")
   end
   local ok = score:finish()
   for _, w in ipairs(ok and score.warnings or {}) do warn(w.origin, w.message) end

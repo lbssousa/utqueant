@@ -21,7 +21,7 @@ end
 do
   local source = "name: Glória;\n%%\n(cb4) Gló(gh/ixi)ri(iv)a.(h) *(:z) (g)\n<i>A</i>(h) (Z) (c4) B(,g)"
   local expected = [[
-%% UtQueant score, format 1, written by utqueant %s from t.gabc
+%% uTqueanT score, format 1, written by utqueant %s from t.gabc
 %% To change the music, change the source and convert it again. If this file is
 %% changed by hand, 'utqueant convert' overwrites it only with --force.
 %% body-sha256: %s
@@ -69,7 +69,7 @@ do
     ["the first line"] = code:gsub("t.gabc", "u.gabc", 1), ["the hash"] = code:gsub("(sha256: )%x%x%x", "%1000"), ["no hash"] = code:gsub("%% body%-sha256: %x+\n", ""),
     ["a line before the hash"] = code:gsub("%% body", "%% x\n%% body"),
   } do T.equal(convert.examine(text), "changed", what) end
-  for _, text in ipairs { "", "x", "% UtQueant", " " .. code, "\u{FEFF}" .. code } do T.equal(convert.examine(text), "other", "another file") end
+  for _, text in ipairs { "", "x", "% uTqueanT", " " .. code, "\u{FEFF}" .. code } do T.equal(convert.examine(text), "other", "another file") end
 end
 
 -- Texts, as the argument of \utqsyllable

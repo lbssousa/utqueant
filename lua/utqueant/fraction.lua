@@ -1,5 +1,5 @@
 -- utqueant/fraction.lua: exact rational numbers for musical time.
--- Part of UtQueant. Copyright (C) 2026 Laercio de Sousa.
+-- Part of uTqueanT. Copyright (C) 2026 Laercio de Sousa.
 -- SPDX-License-Identifier: GPL-3.0-or-later
 
 local M = {}

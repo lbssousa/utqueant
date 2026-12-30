@@ -1,5 +1,5 @@
 -- utqueant/transcribe.lua: from the syntax of a GABC file to the elements of a score.
--- Part of UtQueant. Copyright (C) 2026 Laercio de Sousa.
+-- Part of uTqueanT. Copyright (C) 2026 Laercio de Sousa.
 -- SPDX-License-Identifier: GPL-3.0-or-later
 
 --
@@ -40,7 +40,7 @@
 --
 --   * escapes every character that is special for TeX, which are \ { } $ & # ^ _ ~ %,
 --     and those that the document may have made active, such as the " of babel;
---   * prints a run with `boxed` inside an \mbox, because UtQueant would otherwise take
+--   * prints a run with `boxed` inside an \mbox, because uTqueanT would otherwise take
 --     its characters for a manual centre, a hyphen or a sign that ends a word;
 --   * can use the file, line and column that a run has if it comes from another place
 --     than its syllable, as a versicle sign after a line break does;

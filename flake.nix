@@ -1,5 +1,5 @@
 {
-  description = "UtQueant: modern music notation for LuaLaTeX, at home with chant";
+  description = "uTqueanT: modern music notation for LuaLaTeX, at home with chant";
 
   nixConfig = {
     extra-substituters = [ "https://lbssousa-texlive.cachix.org" ];

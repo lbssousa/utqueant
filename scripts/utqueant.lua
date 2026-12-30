@@ -1,6 +1,6 @@
 #!/usr/bin/env texlua
 -- utqueant: checks music files and converts them to LaTeX code for the package utqueant.
--- Part of UtQueant. Copyright (C) 2026 Laercio de Sousa.
+-- Part of uTqueanT. Copyright (C) 2026 Laercio de Sousa.
 -- SPDX-License-Identifier: GPL-3.0-or-later
 
 local windows = os.type == "windows"

@@ -448,6 +448,7 @@ notes("g|vi||ta", "note(pitch=g shape=punctum) nabc(text=vi voice=1) empty nabc(
 notes("|vi", "empty nabc(text=vi voice=1)", "empty-figure 4:2, nabc-ignored 4:3", "nabc-lines: 1;\n")
 notes("g|vi|", "note(pitch=g shape=punctum) nabc(text=vi voice=1)", "nabc-ignored 4:4", "nabc-lines: 1;\n")
 notes("g|vi", "note(pitch=g shape=punctum) nabc(text=vi voice=1)", "nabc-without-header 3:3, nabc-ignored 3:4")
+T.equal(gabc.codes["nabc-ignored"], "adiastematic neumes, which uTqueanT does not engrave", "nabc-ignored description")
 
 -- What has no meaning
 T.equal(notes("g95é\u{A0}h", "note(pitch=g shape=punctum) unknown note(pitch=h shape=punctum)", "unknown-character 3:3")[2].source,

@@ -1,4 +1,4 @@
-# UtQueant
+# uTqueanT
 
 [![Tests](https://github.com/lbssousa/utqueant/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/lbssousa/utqueant/actions/workflows/tests.yml)
 
@@ -6,7 +6,7 @@
 
 Modern music engraving inside LuaLaTeX, with the care GregorioTeX gives to square notation: syllables centred on their vowels, bars of any size, and symbols aligned with them.
 
-> **Experimental.** UtQueant is in phase 2b. It engraves one voice of free-rhythm chant; commands may still change. See [what works today](docs/SPECIFICATION.md#11-what-works-today).
+> **Experimental.** uTqueanT is in phase 2b. It engraves one voice of free-rhythm chant; commands may still change. See [what works today](docs/SPECIFICATION.md#11-what-works-today).
 
 ```latex
 \documentclass{article}
@@ -90,7 +90,7 @@ The section [Development](#development) says how to build the image and what Pod
 
 ## Mission
 
-UtQueant aims to be a solution of excellence for writing scores in modern notation. It draws on the best that LuaLaTeX can offer in graphic quality, as the [Gregorio project](https://gregorio-project.github.io/) does for scores in Gregorian notation.
+uTqueanT aims to be a solution of excellence for writing scores in modern notation. It draws on the best that LuaLaTeX can offer in graphic quality, as the [Gregorio project](https://gregorio-project.github.io/) does for scores in Gregorian notation.
 
 What sets it apart from other software for modern notation is that **transcriptions of Gregorian chant are first-class citizens**. Among other things, this means:
 
@@ -98,7 +98,7 @@ What sets it apart from other software for modern notation is that **transcripti
 - **Psalmody.** The parts of a psalm tone are told apart: intonation, reciting tone, flex, mediant cadence and final cadence.
 - **Organ accompaniment of chant.** Harmonisations are engraved with the same care, following the example of the *Nova Organi Harmonia*.
 
-UtQueant does not replace Gregorio, which remains the tool for square notation. It serves those who need the same chant, or other music, in modern notation.
+uTqueanT does not replace Gregorio, which remains the tool for square notation. It serves those who need the same chant, or other music, in modern notation.
 
 These are goals, and most of the work is still ahead:
 
@@ -150,4 +150,4 @@ GitHub runs the full suite in both environments, with these commands, on every p
 
 ## Licence
 
-GPL-3.0-or-later. The liturgical signs use the font `greextra` of the [Gregorio project](https://gregorio-project.github.io/), under the SIL Open Font License, if the package `gregoriotex` is installed; UtQueant does not include it. The way of drawing `℣`, `℟` and the antiphon sign, a stroke over a letter, is Gregorio's too. The vowel rules come from [Gregorio](https://gregorio-project.github.io/) through the lbssousa/musixtex fork. Bravura and Leland are separate packages under the SIL Open Font License.
+GPL-3.0-or-later. The liturgical signs use the font `greextra` of the [Gregorio project](https://gregorio-project.github.io/), under the SIL Open Font License, if the package `gregoriotex` is installed; uTqueanT does not include it. The way of drawing `℣`, `℟` and the antiphon sign, a stroke over a letter, is Gregorio's too. The vowel rules come from [Gregorio](https://gregorio-project.github.io/) through the lbssousa/musixtex fork. Bravura and Leland are separate packages under the SIL Open Font License.

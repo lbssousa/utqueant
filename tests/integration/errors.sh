@@ -68,7 +68,7 @@ expect partvoice "there is no voice with the identifier 'x'" "$(env "\\psalmpart
 warns flex "the flexa that ends at the note 'n' is not followed by a bar; write one with its sign, as in \\syl{†}{minima} ($root/build/warning-flex.tex:3)" "$(env "\\utqnote[part=flexa]{a'}\\utqnote[id=n,part=flexa]{g'}\\utqnote[part=tenor]{a'}\\scorebar{maior}" '[render=false]')"
 warns mediant "the mediatio that ends at the note 'n' is not followed by a bar; write one with its sign, as in \\syl{*}{minor}" "$(env "\\psalmpart{mediatio}\\utqnote[id=n]{a'}")"
 warns cadences "" "$(env "\\psalmpart{flexa}\\syl{a}{a' g'}\\key{1}\\scorebreak\\syl{†}{minima}\\psalmpart{mediatio}\\syl{a}{a'}\\scorebar{minor}\\psalmpart{terminatio}\\syl{a}{g'}")"
-expect stray "text outside the UtQueant commands" "$(env "\\syl{a}{g'} oops")"
+expect stray "text outside the uTqueanT commands" "$(env "\\syl{a}{g'} oops")"
 expect bar "unknown bar type 'minim'" "$(env "\\syl{a}{g'}\\scorebar{minim}")"
 expect stanza "points to stanza 3" "$(env "\\utqnote[id=n]{g'}\\utqsyllable[note=n]{a}\\utqbar[id=b]{maior}\\utqsyllable[bar=b,stanza=3]{*}")"
 expect measured "not engraved yet" "$(env "\\syl{a}{g'4}" '[mode=measured]')"
@@ -238,7 +238,7 @@ expect versesinscore "utqverses environment cannot be used inside" "$(env '\begi
 expect origin "origin= must be the line and the column in the source, as in 5:10, not '5'" "$(env "\\utqnote[id=n,origin=5]{g'}")"
 expect originplace "'x' is a note, not a bar (a b.gabc:5:10, in " "$(env "\\utqsource{a b.gabc}\\utqnote[id=x]{g'}\\utqsyllable[bar=x,origin=5:10]{a}")"
 expect originwide "but the line has 0.0 (a.gabc:5:10, in " "\\begin{minipage}{1sp}$(env "\\utqsource{a.gabc}\\utqnote[origin=5:10]{g'}")\\end{minipage}"
-expect sourceformat "this score has the format 2, and this version of UtQueant reads only format 1" "$(env "\\utqsource[format=2]{a.gabc}\\syl{a}{g'}")"
+expect sourceformat "this score has the format 2, and this version of uTqueanT reads only format 1" "$(env "\\utqsource[format=2]{a.gabc}\\syl{a}{g'}")"
 expect sourceoutside "only works inside" '\utqsource{a.gabc}'
 expect sourcename "there is no bar with the identifier 'x' (\\a%b#c  d.gabc:1:2, in " "$(env "\\utqsource{\\\\a\\%b\\#c \\ d.gabc}\\syl{a}{g'}\\utqmark[bar=x,origin=1:2]{a}")"
 expect sourceat "(a@b_c:d.gabc:1:2, in " "\\makeatletter$(env "\\utqsource{a\\@b_c\\:d.gabc}\\syl{a}{g'}\\utqmark[bar=x,origin=1:2]{a}")"

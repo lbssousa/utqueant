@@ -1,5 +1,5 @@
 -- utqueant/keys.lua: key signatures and the signs they leave to the notes.
--- Part of UtQueant. Copyright (C) 2026 Laercio de Sousa.
+-- Part of uTqueanT. Copyright (C) 2026 Laercio de Sousa.
 -- SPDX-License-Identifier: GPL-3.0-or-later
 
 --
