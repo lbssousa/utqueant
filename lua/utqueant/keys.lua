@@ -78,33 +78,49 @@ end
 -- In chant an accidental applies only to its own note (decision A22), so each
 -- note is compared with the signature alone. In measured music an accidental
 -- applies to the same diatonic step (same pitch and octave) until the next
--- visible barline or key change; invisible bars do not reset it.
+-- visible barline or key change; invisible bars do not reset it. A note tied
+-- across a barline on the same line carries its accidental without reprinting
+-- it, and does not extend that accidental to later untied notes in the new
+-- measure; a key change between tied notes prints the accidental if and only
+-- if the pitch differs from the new key signature.
 function M.signs(events, key, mode)
   local shown = {}
   local measured = mode == "measured"
   local active = measured and {} or nil
+  local prev_note_key = key
   for _, event in ipairs(events) do
     if event.kind == "key" then
       key = event.key
-      if measured then active = {} end
     elseif measured and event.kind == "bar" then
       if not event.type or bars.is_visible(event.type) then active = {} end
     elseif event.kind == "note" then
+      local key_changed = key ~= prev_note_key
+      if measured and key_changed then active = {} end
       local signs = {}
       if not event.rest then
         for i, pitch in ipairs(event.pitches) do
           if measured then
-            local current = active[pitch.step]
-            if current == nil then current = M.alteration(key, pitch.step) end
-            if pitch.alter ~= current then
-              signs[i] = pitch.alter
-              active[pitch.step] = pitch.alter
+            if event.tie_from then
+              if key_changed then
+                if pitch.alter ~= M.alteration(key, pitch.step) then
+                  signs[i] = pitch.alter
+                  active[pitch.step] = pitch.alter
+                end
+              end
+            else
+              local current = active[pitch.step]
+              if current == nil then current = M.alteration(key, pitch.step) end
+              if pitch.alter ~= current then
+                signs[i] = pitch.alter
+                active[pitch.step] = pitch.alter
+              end
             end
           else
             if pitch.alter ~= M.alteration(key, pitch.step) then signs[i] = pitch.alter end
           end
         end
       end
+      prev_note_key = key
       shown[event] = signs
     end
   end

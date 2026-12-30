@@ -17,6 +17,8 @@ local Score = {}
 Score.__index = Score
 
 local sides = { above = true, below = true }
+local slur_sides = { auto = true, above = true, below = true }
+local tie_values = { ["false"] = true, ["true"] = true, above = true, below = true }
 local spans = { voice = true, staff = true, group = true, mensurstrich = true }
 local affinities = { ["end"] = true, start = true, both = true }
 local roles = { note = true, recite = true }
@@ -30,6 +32,7 @@ function M.new(options)
   local mode = options.mode or "free"
   local score = setmetatable({
     mode = mode, staves = {}, voices = {}, syllables = {}, marks = {},
+    ties = {}, slurs = {},
     ids = {}, errors = {}, warnings = {}, auto = 0, stanzas = 0,
     neumes = {}, -- neumatic groups: a list, and "=name" for those named by the user
     accent_groups = {}, -- accented groups: a list, and "=name" for each named group
@@ -333,10 +336,57 @@ function Score:append_note(parsed, t)
     end
     beam_val = trimmed
   end
+  local tie_val
+  if t.tie ~= nil and t.tie ~= "" then
+    local trimmed = tostring(t.tie):match("^%s*(.-)%s*$")
+    if not tie_values[trimmed] then
+      return self:fail(t.origin, "invalid tie='%s'; expected false, true, above, or below", tostring(t.tie))
+    end
+    if self.mode ~= "measured" then
+      return self:fail(t.origin, "tie=%s can only be used when mode=measured", trimmed)
+    end
+    if parsed.rest then
+      return self:fail(t.origin, "a rest cannot have tie=%s", trimmed)
+    end
+    if role == "recite" then
+      return self:fail(t.origin, "a reciting note cannot have tie=%s", trimmed)
+    end
+    if trimmed == "false" and parsed.tie then
+      return self:fail(t.origin, "conflicting tie syntax: '~' cannot be combined with tie=false")
+    end
+    if trimmed == "above" or trimmed == "below" then
+      tie_val = trimmed
+    elseif trimmed == "true" then
+      tie_val = "auto"
+    end
+  end
+  if parsed.tie then
+    if self.mode ~= "measured" then
+      return self:fail(t.origin, "ties ('~') can only be used when mode=measured")
+    end
+    if parsed.rest then
+      return self:fail(t.origin, "a rest cannot be tied")
+    end
+    if role == "recite" then
+      return self:fail(t.origin, "a reciting note cannot be tied")
+    end
+    tie_val = tie_val or "auto"
+  end
+  if parsed.slur_markers then
+    if self.mode ~= "measured" then
+      return self:fail(t.origin, "slur markers '(' and ')' can only be used when mode=measured")
+    end
+    if parsed.rest then
+      return self:fail(t.origin, "a rest cannot have a slur marker '%s'", parsed.slur_markers[1])
+    end
+    if role == "recite" then
+      return self:fail(t.origin, "a reciting note cannot have a slur marker '%s'", parsed.slur_markers[1])
+    end
+  end
   local note = self:register({
     voice = voice, role = role, shape = t.shape, pitches = parsed.pitches, rest = parsed.rest,
     duration = parsed.duration, head = parsed.head, dots = parsed.dots, origin = t.origin,
-    part = part, ["function"] = t["function"], beam = beam_val,
+    part = part, ["function"] = t["function"], beam = beam_val, tie = tie_val,
   }, "note", t.id)
   if note then
     local neume = t.group or t.neume and (self.neumes["=" .. t.neume] or self:add_neume(t.neume))
@@ -348,6 +398,31 @@ function Score:append_note(parsed, t)
     voice.events[#voice.events + 1] = note
     note.index = #voice.events
     voice.latest, voice.sounds = note, true
+    for _, marker in ipairs(parsed.slur_markers or {}) do
+      if marker == "(" then
+        if voice.open_slur then
+          self:fail(note.origin, "nested slur '(' on note '%s'; the slur opened at '%s' is not closed yet",
+            note.id, voice.open_slur.note.id)
+        else
+          voice.open_slur = { note = note, origin = note.origin }
+        end
+      elseif marker == ")" then
+        if not voice.open_slur then
+          self:fail(note.origin, "unmatched slur ')' on note '%s' with no matching '('", note.id)
+        elseif voice.open_slur.note == note then
+          self:fail(note.origin, "a slur cannot start and end on the same note '%s'", note.id)
+          voice.open_slur = nil
+        else
+          local item = self:register({
+            voice = voice, from = voice.open_slur.note, to = note,
+            from_id = voice.open_slur.note.id, to_id = note.id,
+            side = "auto", shorthand = true, origin = voice.open_slur.origin,
+          }, "slur")
+          if item then self.slurs[#self.slurs + 1] = item end
+          voice.open_slur = nil
+        end
+      end
+    end
   end
   return note
 end
@@ -455,6 +530,7 @@ function Score:add_shorthand(t)
     if t["function"] then return self:fail(t.origin, "function= is for notes, not for the bar '%s'", bar_type) end
     if ag_name then return self:fail(t.origin, "accent-group= is for notes, not for the bar '%s'", bar_type) end
     if t.beam then return self:fail(t.origin, "beam= is for notes, not for the bar '%s'", bar_type) end
+    if t.tie then return self:fail(t.origin, "tie= is for notes, not for the bar '%s'", bar_type) end
     local bar = self:add_bar { type = bar_type, id = t.id, voice = t.voice, origin = t.origin }
     return bar and self:add_syllable { bar = bar.id, stanza = 1, text = t.text, origin = t.origin }
   end
@@ -463,13 +539,33 @@ function Score:add_shorthand(t)
   end
   local parsed, message = pitch.parse_list(t.notes)
   if not parsed then return self:fail(t.origin, "%s, and '%s' is not a bar type", message, t.notes) end
+  local syl_tie
+  if t.tie ~= nil and t.tie ~= "" then
+    local trimmed = tostring(t.tie):match("^%s*(.-)%s*$")
+    if not tie_values[trimmed] then
+      return self:fail(t.origin, "invalid tie='%s'; expected false, true, above, or below", tostring(t.tie))
+    end
+    if self.mode ~= "measured" then
+      return self:fail(t.origin, "tie=%s can only be used when mode=measured", trimmed)
+    end
+    if #parsed > 1 and trimmed ~= "false" then
+      local has_tilde = false
+      for _, item in ipairs(parsed) do if item.tie then has_tilde = true end end
+      if not has_tilde then
+        return self:fail(t.origin, "tie=%s on \\syl applies to a single note; mark individual notes with '~' or use \\utqnote[tie=...]", trimmed)
+      end
+    end
+    syl_tie = trimmed
+  end
   local first, last
   local groups = {}
   for _, item in ipairs(parsed) do
     if item.group and not groups[item.group] then groups[item.group] = self:add_neume() end
+    local item_tie = syl_tie
+    if #parsed > 1 and syl_tie and syl_tie ~= "false" and not item.tie then item_tie = nil end
     local note = self:append_note(item, {
       voice = t.voice, role = t.role, ["function"] = t["function"], accent_group = ag_name,
-      beam = t.beam, shape = item.shape, group = groups[item.group], origin = t.origin,
+      beam = t.beam, tie = item_tie, shape = item.shape, group = groups[item.group], origin = t.origin,
     })
     if not note then return end
     first, last = first or note, note
@@ -491,6 +587,33 @@ function Score:add_bar(t)
     voice.latest = bar
   end
   return bar
+end
+
+-- Explicit measured slur: \utqslur[from=<id>, to=<id>, side=auto|above|below].
+function Score:add_slur(t)
+  if self.mode ~= "measured" then
+    return self:fail(t.origin, "\\utqslur can only be used when mode=measured")
+  end
+  if not t.from then
+    return self:fail(t.origin, "the slur needs from=, with the identifier of its first note")
+  end
+  if not t.to then
+    return self:fail(t.origin, "the slur needs to=, with the identifier of its last note")
+  end
+  local side = t.side or "auto"
+  if not slur_sides[side] then
+    return self:fail(t.origin, "unknown slur side '%s'; expected auto, above, or below", side)
+  end
+  local voice
+  if t.voice then
+    voice = self:find(t.voice, "voice", t.origin)
+    if not voice then return end
+  end
+  local item = self:register({
+    voice = voice, from_id = t.from, to_id = t.to, side = side, origin = t.origin,
+  }, "slur", t.id)
+  if item then self.slurs[#self.slurs + 1] = item end
+  return item
 end
 
 function Score:add_mark(t)
@@ -775,6 +898,84 @@ function Score:auto_bars()
   end
 end
 
+-- Validate ties: each tied note must connect to the immediately following sounding
+-- note of the same voice with identical exact pitch (step and alteration).
+function Score:check_ties()
+  self.ties = {}
+  for _, voice in ipairs(self.voices) do
+    local events = voice.events
+    for i, event in ipairs(events) do
+      if event.kind == "note" and event.tie then
+        local target
+        for j = i + 1, #events do
+          if events[j].kind == "note" then
+            target = events[j]
+            break
+          end
+        end
+        if not target then
+          self:fail(event.origin, "the tie on note '%s' has no following note", event.id)
+        elseif target.rest then
+          self:fail(event.origin, "the tie on note '%s' cannot connect to the rest '%s'", event.id, target.id)
+        elseif target.role == "recite" then
+          self:fail(event.origin, "the tie on note '%s' cannot connect to the reciting note '%s'", event.id, target.id)
+        else
+          local same = #event.pitches == #target.pitches
+          if same then
+            for k = 1, #event.pitches do
+              if event.pitches[k].step ~= target.pitches[k].step or event.pitches[k].alter ~= target.pitches[k].alter then
+                same = false
+                break
+              end
+            end
+          end
+          if not same then
+            self:fail(event.origin, "the tie from note '%s' to '%s' connects notes of different pitches", event.id, target.id)
+          else
+            event.tie_to = target
+            target.tie_from = event
+            self.ties[#self.ties + 1] = { from = event, to = target, side = event.tie, voice = voice }
+          end
+        end
+      end
+    end
+  end
+end
+
+-- Validate explicit measured slurs (both \utqslur and shorthand '(' / ')').
+function Score:check_slurs()
+  for _, voice in ipairs(self.voices) do
+    if voice.open_slur then
+      self:fail(voice.open_slur.origin, "unclosed slur '(' opened at note '%s'", voice.open_slur.note.id)
+    end
+  end
+  for _, s in ipairs(self.slurs) do
+    local from = s.from or self:find(s.from_id, "note", s.origin)
+    local to = s.to or self:find(s.to_id, "note", s.origin)
+    if from and to then
+      if from.rest then
+        self:fail(s.origin, "a slur cannot start on the rest '%s'", from.id)
+      elseif to.rest then
+        self:fail(s.origin, "a slur cannot end on the rest '%s'", to.id)
+      elseif from.role == "recite" then
+        self:fail(s.origin, "a slur cannot start on the reciting note '%s'", from.id)
+      elseif to.role == "recite" then
+        self:fail(s.origin, "a slur cannot end on the reciting note '%s'", to.id)
+      elseif from.voice ~= to.voice then
+        self:fail(s.origin, "the slur from '%s' to '%s' crosses voices ('%s' and '%s')",
+          from.id, to.id, from.voice.id, to.voice.id)
+      elseif s.voice and from.voice ~= s.voice then
+        self:fail(s.origin, "the note '%s' belongs to voice '%s', not to '%s'",
+          from.id, from.voice.id, s.voice.id)
+      elseif to.index <= from.index then
+        self:fail(s.origin, "the end note '%s' of the slur must follow its start note '%s'", to.id, from.id)
+      else
+        s.from, s.to, s.voice = from, to, from.voice
+      end
+    end
+  end
+end
+
 -- Final checks, once every element is known.
 function Score:finish()
   local count = 0
@@ -808,6 +1009,8 @@ function Score:finish()
   if self.mode == "measured" and #self.errors == 0 then
     self:auto_bars()
   end
+  self:check_ties()
+  self:check_slurs()
   self:check_neumes()
   self:check_accent_groups()
   self:check_repeats()
@@ -867,6 +1070,9 @@ function Score:describe()
         item.accent_group = event.accent_group and event.accent_group.name
         item.neume = event.neume and event.neume.name
         item.beam = event.beam
+        item.tie = event.tie
+        item.tie_to = event.tie_to and event.tie_to.id or nil
+        item.tie_from = event.tie_from and event.tie_from.id or nil
         item.duration = event.duration and tostring(event.duration)
         item.steps, item.alter = {}, {}
         for k, p in ipairs(event.pitches) do item.steps[k], item.alter[k] = p.step, p.alter end
@@ -888,6 +1094,22 @@ function Score:describe()
       events[j] = item
     end
     out.voices[i] = { id = voice.id, staff = voice.staff.id, events = events }
+  end
+  if #self.ties > 0 then
+    out.ties = {}
+    for i, t in ipairs(self.ties) do
+      out.ties[i] = { from = t.from.id, to = t.to.id, side = t.side, voice = t.voice.id }
+    end
+  end
+  if #self.slurs > 0 then
+    out.slurs = {}
+    for i, s in ipairs(self.slurs) do
+      if s.from and s.to then
+        out.slurs[#out.slurs + 1] = {
+          id = s.id, from = s.from.id, to = s.to.id, side = s.side, voice = s.voice.id,
+        }
+      end
+    end
   end
   return out
 end

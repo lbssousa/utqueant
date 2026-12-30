@@ -292,7 +292,7 @@ end
 local function build_custos(next_note, font, d)
   local y = next_note.positions[1]
   local points, shape_width, head_width, bottom, top = custos_polygon(y)
-  local sign = next_note.accidentals[1]
+  local sign = next_note.accidentals[1] or next_note.break_accidental
   local acc_name, width = sign and sign.name or nil, shape_width
   if acc_name then
     local box = font:box(acc_name)
@@ -418,11 +418,41 @@ local function apply_measured_parts(column, font, d, beamed_info)
   column.left = left
 end
 
+-- Shallow-copy a column while flattening any __index metatable proxy chain
+-- (such as those created by split_row).
+local function clone_column(orig)
+  local col = {}
+  local mt = getmetatable(orig)
+  if mt and type(mt.__index) == "table" then
+    for k, v in pairs(clone_column(mt.__index)) do col[k] = v end
+  end
+  for k, v in pairs(orig) do col[k] = v end
+  return col
+end
+
+-- Materialize a reprinted accidental on a tied-to note that starts a new line.
+local function apply_break_accidental(orig)
+  if not orig or not orig.break_accidental or orig.accidentals[1] then return orig end
+  local col = clone_column(orig)
+  col.accidentals = { [1] = orig.break_accidental }
+  local sign_room = orig.signs and (orig.left - orig.own_left) or 0
+  col.base_left = math.max(orig.base_left or orig.half, orig.break_left)
+  col.own_left = math.max(orig.own_left or orig.half, orig.break_left)
+  col.left = col.own_left + sign_room
+  local lanes = {}
+  for lane, extent in pairs(orig.lanes) do lanes[lane] = extent end
+  lanes.staff = {
+    left = col.left, first = col.own_left, right = orig.lanes.staff.right,
+    pad = orig.lanes.staff.pad,
+  }
+  col.lanes = lanes
+  return col
+end
+
 -- Restore a predicted-beamed note column to a normal un-beamed flagged note when
 -- a line break splits its beam group into a singleton.
 local function restore_flagged_column(orig, font, d)
-  local col = {}
-  for k, v in pairs(orig) do col[k] = v end
+  local col = clone_column(orig)
   local sign_room = orig.signs and (orig.left - orig.own_left) or 0
   apply_measured_parts(col, font, d, nil)
   col.beamed_pred = false
@@ -923,6 +953,13 @@ local function split_row(columns, prefix, options)
   else
     opening[index + 1] = setmetatable(next_col, { __index = following })
   end
+  if columns[last].break_accidental then
+    local base_note = opening[last] or columns[last]
+    local with_acc = apply_break_accidental(base_note)
+    local prev_col = opening[last - 1] or columns[last - 1]
+    with_acc.body = prev_col.right + with_acc.left
+    opening[last] = with_acc
+  end
   column.split = { closing = closing, opening = opening }
 end
 
@@ -1094,6 +1131,17 @@ local function build_columns(voice, options, stanzas, skip_beams)
       end
       local own_left = column.left
       column.own_left = own_left
+      if measured and event.tie_from and not signs[event][1] then
+        local p = event.pitches[1]
+        if p and p.alter ~= keys.alteration(states[event].key, p.step) then
+          local acc_name = accidentals[p.alter]
+          if acc_name then
+            local abox = font:box(acc_name)
+            column.break_accidental = { name = acc_name, x = -column.half - d.accidental_gap - abox.right }
+            column.break_left = math.max(own_left, column.half + d.accidental_gap + abox.right - abox.left)
+          end
+        end
+      end
       if carried[event] then
         local list, room
         list, room, previous.courtesy, previous.ending = change_before(carried[event], options, not measured and link == "neume" and previous.kind == "note")
@@ -1103,7 +1151,7 @@ local function build_columns(voice, options, stanzas, skip_beams)
       elseif not measured and previous and previous.sign_pad then
         pad = previous.sign_pad
       end
-      column.lanes.staff = { left = column.left, first = own_left, right = column.right, pad = pad }
+      column.lanes.staff = { left = column.left, first = column.break_left or own_left, right = column.right, pad = pad }
       for stanza, syllable in pairs(event.syllables or {}) do
         local left, right = syllable_extent(syllable, syllable.text, column, options)
         column.lanes[stanza] = {
@@ -1466,6 +1514,416 @@ local function fit_slur(columns, from, to, xs, width, side, cut_left, cut_right,
   return curve
 end
 
+-- Resolve absolute stem bounds { x1, x2, y1, y2, dir, tip } for column k on a line.
+local function resolved_stem(columns, k, xs, options)
+  local bstem = options.beam_stems and options.beam_stems[k]
+  if bstem then return bstem end
+  local st = columns[k].stem
+  if not st then return nil end
+  local x = xs[k]
+  return { x1 = x + st.x1, x2 = x + st.x2, y1 = st.y1, y2 = st.y2, dir = st.dir, tip = st.tip }
+end
+
+-- Exact outer edge of a beam polygon facing `side` (+1 above, -1 below) in mirrored
+-- coordinates at horizontal coordinate x (assuming x lies in [b.x1, b.x2]).
+local function beam_edge_at(b, x, side)
+  local p = b.points
+  local xl, yo1, xr, yo2, yi2, yi1 = p[1], p[2], p[3], p[4], p[6], p[8]
+  local t = math.max(0, math.min(1, (x - xl) / math.max(xr - xl, 1e-6)))
+  local yo = yo1 + t * (yo2 - yo1)
+  local yi = yi1 + t * (yi2 - yi1)
+  return math.max(side * yo, side * yi)
+end
+
+-- Fit one tie (or half-tie at a line break) in mode=measured.
+local function fit_measured_tie(tie, columns, first, last, xs, width, event_col, options)
+  local d, font = options.metrics, options.font
+  local defaults = font.defaults
+  local k1, k2 = event_col[tie.from], event_col[tie.to]
+  if not k1 and not k2 then return nil end
+  local side = tie.side_dir
+  local cut_left, cut_right = (k1 == nil), (k2 == nil)
+  local extension, lhalf = defaults.legerLineExtension, defaults.legerLineThickness / 2
+
+  local function end_y(y_eff)
+    local on_line = math.abs(y_eff - math.floor(y_eff + 0.5)) < 1e-6
+    return y_eff + (on_line and 0.30 or 0.22)
+  end
+
+  local tx1, y0, tx2, y3, dot_right
+  if k1 then
+    local col1, x1_col = columns[k1], xs[k1]
+    local y1_eff = side * col1.positions[1]
+    y0 = end_y(y1_eff)
+    tx1 = x1_col + col1.head_ink + 0.15
+    local st1 = resolved_stem(columns, k1, xs, options)
+    if st1 and st1.dir == side and st1.x2 + 0.15 > tx1 then tx1 = st1.x2 + 0.15 end
+    -- Un-beamed flag on the tie side: start cleanly past the flag ink.
+    if col1.flag and not (options.beam_stems and options.beam_stems[k1]) and st1 and st1.dir == side then
+      local flag_near = side > 0 and col1.flag.bottom or -col1.flag.top
+      if flag_near <= y0 + 0.85 then
+        tx1 = math.max(tx1, x1_col + col1.flag.x2 + 0.15)
+      end
+    end
+    for _, dot in ipairs(col1.dots or {}) do
+      if side * dot.y >= y1_eff - 0.15 then
+        dot_right = math.max(dot_right or -math.huge, x1_col + dot.x2)
+      end
+    end
+  end
+
+  if k2 then
+    local col2, x2_col = columns[k2], xs[k2]
+    local y2_eff = side * col2.positions[1]
+    y3 = end_y(y2_eff)
+    local sign2 = col2.accidentals[1]
+    if sign2 then
+      local abox = font:box(sign2.name)
+      tx2 = x2_col + sign2.x + abox.left - 0.15
+    else
+      tx2 = x2_col - col2.head_half - 0.15
+      local st2 = resolved_stem(columns, k2, xs, options)
+      if st2 and st2.dir == side and st2.x1 - 0.15 < tx2 then tx2 = st2.x1 - 0.15 end
+    end
+  else
+    -- Outgoing half-tie at the end of the line: stop cleanly before courtesy signs,
+    -- custos, or the closing barline while never bypassing `limit`.
+    local limit = width - 0.08
+    for k = k1, last do
+      for _, sign in ipairs(signs_at(columns, k, first, last, xs[k], width, d)) do
+        if sign.x1 > tx1 - 0.15 then limit = math.min(limit, sign.x1 - 0.14) end
+      end
+    end
+    local custos = columns[last].custos
+    if custos then
+      limit = math.min(limit, width - d.sign_end - custos.width - 0.18)
+    end
+    local bar_x1
+    for k = k1 + 1, last do
+      local col = columns[k]
+      if col.kind == "bar" and (#col.bar.strokes > 0 or col.bar.glyph) then
+        bar_x1 = xs[k] + col.bar.ink_left
+        break
+      end
+    end
+    local start_for_dot = (dot_right and limit - (dot_right + 0.14) >= 0.30) and math.max(tx1, dot_right + 0.14) or tx1
+    if bar_x1 and bar_x1 - 0.10 <= limit and bar_x1 - 0.10 - start_for_dot >= 0.35 and bar_x1 - 0.10 - start_for_dot <= 2.4 then
+      tx2 = bar_x1 - 0.10
+    else
+      tx2 = math.min(limit, start_for_dot + 1.8)
+    end
+    -- On ultra-tight lines before a courtesy sign, nudge tx1 slightly closer to the
+    -- head (never less than +0.10) rather than crossing `limit`.
+    if tx2 - tx1 < 0.35 and not dot_right and not (columns[k1].flag and not (options.beam_stems and options.beam_stems[k1])) then
+      tx1 = math.min(tx1, xs[k1] + columns[k1].head_ink + 0.10)
+    end
+    tx2 = math.min(limit, math.max(tx2, tx1 + 0.28))
+    y3 = y0
+  end
+
+  if cut_left then
+    local bar_right
+    for k = first, k2 - 1 do
+      local col = columns[k]
+      if col.kind == "bar" and (#col.bar.strokes > 0 or col.bar.glyph) then
+        bar_right = math.max(bar_right or -math.huge, xs[k] + col.bar.ink_right)
+      end
+    end
+    if bar_right then
+      tx1 = math.max(bar_right + 0.18, tx2 - 1.35)
+    else
+      tx1 = math.max(options.prefix.edge + d.slur_start, tx2 - 1.5)
+    end
+    if tx1 > tx2 - 0.55 then
+      tx1 = math.max((bar_right or options.prefix.edge) + 0.15, tx2 - 0.60)
+    end
+    y0 = y3
+  end
+
+  local dot_pad = cut_right and 0.14 or 0.18
+  local dot_min_span = cut_right and 0.30 or 0.55
+  if dot_right and tx2 - (dot_right + dot_pad) >= dot_min_span then
+    tx1 = math.max(tx1, dot_right + dot_pad)
+  end
+
+  local obstacles = {}
+  if k1 then
+    local col1, x1_col = columns[k1], xs[k1]
+    for _, dot in ipairs(col1.dots or {}) do
+      if x1_col + dot.x2 > tx1 - 0.05 then
+        obstacles[#obstacles + 1] = {
+          x1 = x1_col + dot.x1, x2 = x1_col + dot.x2,
+          top = side > 0 and dot.top or -dot.bottom,
+        }
+      end
+    end
+    local y1_eff = side * col1.positions[1]
+    if math.abs(y1_eff) >= 3 then
+      local ledger = (y1_eff > 0 and math.floor(y1_eff) or -3) + lhalf
+      obstacles[#obstacles + 1] = { x1 = x1_col - col1.head_half - extension, x2 = x1_col + col1.head_ink + extension, top = ledger }
+    end
+  end
+  if k2 then
+    local col2, x2_col = columns[k2], xs[k2]
+    local y2_eff = side * col2.positions[1]
+    if math.abs(y2_eff) >= 3 then
+      local ledger = (y2_eff > 0 and math.floor(y2_eff) or -3) + lhalf
+      obstacles[#obstacles + 1] = { x1 = x2_col - col2.head_half - extension, x2 = x2_col + col2.head_ink + extension, top = ledger }
+    end
+  end
+  if k1 and k2 then
+    for k = k1 + 1, k2 do
+      for _, sign in ipairs(signs_at(columns, k, first, last, xs[k], width, d)) do
+        local size = sign.scale or 1
+        for _, step in ipairs(font:outline(sign.name, side)) do
+          obstacles[#obstacles + 1] = {
+            x1 = sign.x + step.x1 * size, x2 = sign.x + step.x2 * size, top = side * sign.y + step.top * size,
+          }
+        end
+      end
+    end
+  end
+
+  local curve = slur.fit_tie({ x = tx1, y = y0, cut = cut_left }, { x = tx2, y = y3, cut = cut_right }, obstacles, {
+    endpoint = defaults.tieEndpointThickness,
+    midpoint = defaults.tieMidpointThickness,
+    lines = { -2, -1, 0, 1, 2 },
+  })
+  if side < 0 then curve = slur.mirror(curve) end
+  curve.op = "curve"
+  curve.role = "tie"
+  curve.first = tie.from.id
+  curve.last = tie.to.id
+  curve.cut = cut_right and "right" or cut_left and "left" or nil
+  return curve
+end
+
+-- Fit one measured slur (or the part of one on this line), clearing noteheads,
+-- ledger lines, parentheses, accidentals, augmentation dots, rests, stems, flags,
+-- sloped beam polygons, tie curves, and clef/key/meter/courtesy/custos signs.
+local function fit_measured_slur(mslur, columns, first, last, xs, width, line_ties, options)
+  local d, font = options.metrics, options.font
+  local defaults = font.defaults
+  local extension, lhalf = defaults.legerLineExtension, defaults.legerLineThickness / 2
+  local from_idx, to_idx = mslur.from.index, mslur.to.index
+  local k_first, k_last
+  for k = first, last do
+    local col = columns[k]
+    if col.kind == "note" and not col.rest and col.event.index >= from_idx and col.event.index <= to_idx then
+      k_first = k_first or k
+      k_last = k
+    end
+  end
+  if not k_first then return nil end
+
+  local side = mslur.side_dir
+  local cut_left = columns[k_first].event.index > from_idx
+  local cut_right = columns[k_last].event.index < to_idx
+  local obs_from = cut_left and first or k_first
+  local obs_to = cut_right and last or k_last
+
+  local obstacles, anchors, highest = {}, {}, -math.huge
+  local opening, courtesy = -math.huge, -math.huge
+
+  local function add_glyph_outline(glyph, at, y_eff, scale)
+    local s = scale or 1
+    for _, step in ipairs(font:outline(glyph, side)) do
+      obstacles[#obstacles + 1] = { x1 = at + step.x1 * s, x2 = at + step.x2 * s, top = y_eff + step.top * s }
+    end
+  end
+
+  for k = obs_from, obs_to do
+    local col, x = columns[k], xs[k]
+    for _, sign in ipairs(signs_at(columns, k, first, last, x, width, d)) do
+      add_glyph_outline(sign.name, sign.x, side * sign.y, sign.scale)
+      if sign.courtesy and sign.x1 > x then
+        courtesy = math.max(courtesy, side > 0 and sign.top or -sign.bottom)
+      end
+    end
+    if k == last and cut_right and col.custos then
+      local c = col.custos
+      local cx2 = width - d.sign_end
+      local cx1 = cx2 - c.shape_width
+      local cy = side * c.y
+      local c_top = cy + (side > 0 and c.top or -c.bottom)
+      obstacles[#obstacles + 1] = { x1 = cx1, x2 = cx2, top = c_top }
+      courtesy = math.max(courtesy, c_top)
+      if math.abs(c.y) >= 3 then
+        local ledger = (cy > 0 and math.floor(cy) or -3) + lhalf
+        obstacles[#obstacles + 1] = { x1 = cx1 - extension, x2 = cx1 + c.head_width + extension, top = ledger }
+        courtesy = math.max(courtesy, ledger)
+      end
+      if c.accidental then
+        local abox = font:box(c.accidental)
+        local ax = cx1 - d.accidental_gap - abox.right
+        add_glyph_outline(c.accidental, ax, cy)
+        courtesy = math.max(courtesy, cy + (side > 0 and abox.top or -abox.bottom))
+      end
+    end
+    if col.kind == "note" and col.rest then
+      local y_eff = side * col.positions[1]
+      add_glyph_outline(col.glyph, x - col.head_half - col.head_box.left, y_eff)
+      for _, dot in ipairs(col.dots or {}) do
+        obstacles[#obstacles + 1] = { x1 = x + dot.x1, x2 = x + dot.x2, top = side > 0 and dot.top or -dot.bottom }
+      end
+    elseif col.kind == "note" then
+      local y_eff = side * col.positions[1]
+      local size = col.scale or 1
+      local head_top = y_eff + (side > 0 and col.box.top or -col.box.bottom)
+      if col.glyph then
+        add_glyph_outline(col.glyph, x - col.head_half - col.head_box.left, y_eff, size)
+      else
+        obstacles[#obstacles + 1] = {
+          x1 = x - col.head_half, x2 = x + col.head_ink,
+          top = y_eff + (side > 0 and col.head_box.top or -col.head_box.bottom),
+        }
+      end
+      if col.paren_left then
+        add_glyph_outline("noteheadParenthesisLeft", x + col.paren_left.x, y_eff, size)
+        add_glyph_outline("noteheadParenthesisRight", x + col.paren_right.x, y_eff, size)
+      end
+      if math.abs(y_eff) >= 3 then
+        local ledger = (y_eff > 0 and math.floor(y_eff) or -3) + lhalf
+        obstacles[#obstacles + 1] = { x1 = x - col.head_half - extension, x2 = x + col.head_ink + extension, top = ledger }
+        head_top = math.max(head_top, ledger)
+      end
+      local sign = col.accidentals[1]
+      if sign then add_glyph_outline(sign.name, x + sign.x, y_eff) end
+      for _, dot in ipairs(col.dots or {}) do
+        obstacles[#obstacles + 1] = { x1 = x + dot.x1, x2 = x + dot.x2, top = side > 0 and dot.top or -dot.bottom }
+      end
+      local st = resolved_stem(columns, k, xs, options)
+      local stem_top
+      if st then
+        stem_top = side > 0 and st.y2 or -st.y1
+        obstacles[#obstacles + 1] = { x1 = st.x1, x2 = st.x2, top = stem_top }
+      end
+      local flag_top
+      if col.flag and not (options.beam_stems and options.beam_stems[k]) then
+        flag_top = side > 0 and col.flag.top or -col.flag.bottom
+        obstacles[#obstacles + 1] = { x1 = x + col.flag.x1, x2 = x + col.flag.x2, top = flag_top }
+      end
+      local ax, atop
+      if st and st.dir == side then
+        ax = (st.x1 + st.x2) / 2
+        atop = stem_top
+        if flag_top then atop = math.max(atop, flag_top) end
+        for _, b in ipairs(options.line_beams or {}) do
+          if ax >= b.x1 - 0.05 and ax <= b.x2 + 0.05 then
+            atop = math.max(atop, beam_edge_at(b, ax, side))
+          end
+        end
+      else
+        ax = x + (col.head_ink - col.head_half) / 2
+        atop = head_top
+      end
+      anchors[k] = { x = ax, top = atop }
+      highest = math.max(highest, atop)
+    elseif col.kind == "bar" and k < k_first and (#col.bar.strokes > 0 or col.bar.glyph) then
+      opening = math.max(opening, side > 0 and col.bar.to or -col.bar.from)
+    end
+  end
+
+  local left = { x = anchors[k_first].x, top = anchors[k_first].top }
+  local right = { x = anchors[k_last].x, top = anchors[k_last].top }
+  if cut_left then
+    left = {
+      x = options.prefix.edge + d.slur_start,
+      top = math.max((anchors[k_first].top + highest) / 2 + d.slur_cut, opening),
+      cut = true,
+    }
+  end
+  if cut_right then
+    right = {
+      x = width,
+      top = math.max((anchors[k_last].top + highest) / 2 + d.slur_cut, courtesy),
+      cut = true,
+    }
+  end
+
+  -- Sample sloped beam polygons across their horizontal span inside the slur.
+  for _, b in ipairs(options.line_beams or {}) do
+    local bx1 = math.max(b.x1, left.x - 0.1)
+    local bx2 = math.min(b.x2, right.x + 0.1)
+    if bx2 > bx1 + 1e-6 then
+      local steps = math.max(4, math.ceil((bx2 - bx1) / 0.5))
+      for s = 0, steps - 1 do
+        local xa = bx1 + (bx2 - bx1) * s / steps
+        local xb = bx1 + (bx2 - bx1) * (s + 1) / steps
+        local btop = math.max(beam_edge_at(b, xa, side), beam_edge_at(b, xb, side))
+        obstacles[#obstacles + 1] = { x1 = xa, x2 = xb, top = btop }
+      end
+    end
+  end
+
+  -- Sample tie curves overlapping this slur so slurs cleanly clear ties.
+  for _, tc in ipairs(line_ties or {}) do
+    local tx1 = math.max(tc.x1, left.x - 0.2)
+    local tx2 = math.min(tc.x2, right.x + 0.2)
+    if tx2 > tx1 + 1e-6 then
+      local steps = 10
+      for s = 0, steps - 1 do
+        local xa = tx1 + (tx2 - tx1) * s / steps
+        local xb = tx1 + (tx2 - tx1) * (s + 1) / steps
+        local t_hi, t_lo = slur.extent(tc, xa, xb)
+        if t_hi then
+          local t_eff = side > 0 and t_hi or -t_lo
+          obstacles[#obstacles + 1] = { x1 = xa, x2 = xb, top = t_eff }
+        end
+      end
+    end
+  end
+
+  -- Ensure endpoints themselves clear any obstacle directly under them (e.g. beam or tie).
+  for _, o in ipairs(obstacles) do
+    if not cut_left and o.x1 - 0.05 <= left.x and o.x2 + 0.05 >= left.x then
+      left.top = math.max(left.top, o.top)
+    end
+    if not cut_right and o.x1 - 0.05 <= right.x and o.x2 + 0.05 >= right.x then
+      right.top = math.max(right.top, o.top)
+    end
+  end
+
+  local shape = {
+    endpoint = defaults.slurEndpointThickness,
+    midpoint = defaults.slurMidpointThickness,
+    lines = { -2, -1, 0, 1, 2 },
+  }
+  local curve = slur.fit(left, right, obstacles, shape)
+  if side < 0 then curve = slur.mirror(curve) end
+  curve.op = "curve"
+  curve.role = "slur"
+  curve.note = columns[k_first].event.id
+  curve.first = mslur.from.id
+  curve.last = mslur.to.id
+  curve.id = mslur.id
+  curve.cut = (cut_left and cut_right) and "both" or cut_right and "right" or cut_left and "left" or nil
+  curve.cut_left = cut_left or nil
+  curve.cut_right = cut_right or nil
+  return curve
+end
+
+-- Ties and measured slurs for one system in mode=measured.
+local function find_measured_curves(columns, first, last, xs, width, options)
+  local event_col = {}
+  for k = first, last do
+    if columns[k].kind == "note" then event_col[columns[k].event] = k end
+  end
+  local ties, curves = {}, {}
+  for _, tie in ipairs(options.score_ties or {}) do
+    local curve = fit_measured_tie(tie, columns, first, last, xs, width, event_col, options)
+    if curve then
+      ties[#ties + 1] = curve
+      curves[#curves + 1] = curve
+    end
+  end
+  for _, mslur in ipairs(options.score_measured_slurs or {}) do
+    local curve = fit_measured_slur(mslur, columns, first, last, xs, width, ties, options)
+    if curve then curves[#curves + 1] = curve end
+  end
+  return curves
+end
+
 -- The slurs of a system. Each group of two or more notes has one, or the part
 -- of it on this line: a cut group has a note on another line, so even a single
 -- note may have a part of a slur here. A long melisma has a phrasing slur on
@@ -1473,7 +1931,10 @@ end
 local function find_slurs(columns, first, last, xs, width, options)
   local d, defaults = options.metrics, options.font.defaults
   local found = {}
-  if options.mode == "measured" or options.neume_style == "spacing" then return found end
+  if options.mode == "measured" then
+    return find_measured_curves(columns, first, last, xs, width, options)
+  end
+  if options.neume_style == "spacing" then return found end
   local shape = {
     endpoint = defaults.slurEndpointThickness, midpoint = defaults.slurMidpointThickness, lines = { -2, -1, 0, 1, 2 },
   }
@@ -1855,7 +2316,8 @@ local function draw_system(columns, first, last, xs, width, options, stanzas)
     list[#list + 1] = curve
     top, slur_bottom = math.max(top, curve.top), math.min(slur_bottom, curve.bottom)
     objects[#objects + 1] = {
-      name = curve.role == "slur" and "a slur" or "a phrasing slur", x1 = curve.x1, x2 = curve.x2, curve = curve,
+      name = curve.role == "tie" and "a tie" or curve.role == "slur" and "a slur" or "a phrasing slur",
+      x1 = curve.x1, x2 = curve.x2, curve = curve,
     }
   end
   -- highest and lowest ink of an object from x1 to x2
@@ -2241,8 +2703,7 @@ function M.score(score, options)
           cloned[k].body = prev_r + cloned[k].left
         end
         if k < last then
-          local nxt = {}
-          for key, val in pairs(cloned[k + 1]) do nxt[key] = val end
+          local nxt = clone_column(cloned[k + 1])
           local cur_r = nxt.kind == "note" and cloned[k].rhythm_right or cloned[k].right
           nxt.body = cur_r + nxt.left
           cloned[k + 1] = nxt
@@ -2250,6 +2711,28 @@ function M.score(score, options)
       end
     end
     return cloned or row, singletons
+  end
+
+  local function apply_line_break_accidental(row, first, last, line_idx)
+    if line_idx <= 1 then return row end
+    for k = first, last do
+      local col = row[k]
+      if col.kind == "note" then
+        if col.break_accidental and not col.accidentals[1] then
+          local cloned = {}
+          for idx = first, last do cloned[idx] = row[idx] end
+          cloned[k] = apply_break_accidental(col)
+          if k > first then
+            local prev = cloned[k - 1]
+            local prev_r = prev.kind == "note" and prev.rhythm_right or prev.right
+            cloned[k].body = prev_r + cloned[k].left
+          end
+          return cloned
+        end
+        break
+      end
+    end
+    return row
   end
 
   local forced_unbeamed = {}
@@ -2260,8 +2743,9 @@ function M.score(score, options)
     })
     if not lines or options.mode ~= "measured" then break end
     local widened = false
-    for _, line in ipairs(lines) do
+    for li, line in ipairs(lines) do
       local first, last, row = line[1], line[2], line.columns
+      row = apply_line_break_accidental(row, first, last, li)
       local _, in_group = beam.group_line(row, first, last, metrical, options)
       local updated_row, singletons = restore_line_singletons(row, first, last, in_group)
       if #singletons > 0 then
@@ -2289,16 +2773,19 @@ function M.score(score, options)
     }
   end
 
-  local systems = {}
+  -- Pass 1: justify every system, compute beams and final stem directions across
+  -- the whole score so ties and measured slurs split across line breaks choose one
+  -- consistent side on every system.
+  local prepared, note_stem_dir, note_y = {}, {}, {}
   for i, line in ipairs(lines) do
     local first, last, row = line[1], line[2], line.columns
     local groups, in_group
     if options.mode == "measured" then
+      row = apply_line_break_accidental(row, first, last, i)
       groups, in_group = beam.group_line(row, first, last, metrical, options)
       row = restore_line_singletons(row, first, last, in_group)
     end
     local s, starts = 1, row[first].starts
-    options.prefix, options.line = row[first].prefix, { first = first, last = last, opened = line.opened }
     local xs, width = spacing.place(row, first, last, s, starts)
     local justified = true
     if line.ragged and width <= options.width then
@@ -2308,21 +2795,131 @@ function M.score(score, options)
       width = options.width
     end
     recentre_bars(row, first, last, xs, width, justified, options.mode == "measured")
-    options.beam_stems, options.line_beams = nil, nil
+    local beam_stems, line_beams
     if groups and #groups > 0 then
-      local beam_stems, line_beams = {}, {}
+      beam_stems, line_beams = {}, {}
       for _, g in ipairs(groups) do
         local res = beam.layout_group(g, row, xs, metrical, options.font, options.metrics)
         for k, st in pairs(res.stems) do beam_stems[k] = st end
         for _, b in ipairs(res.beams) do line_beams[#line_beams + 1] = b end
       end
-      options.beam_stems, options.line_beams = beam_stems, line_beams
     end
-    local system = draw_system(row, first, last, xs, width, options, score.stanzas)
-    system.stretch, system.first, system.last = s, first, last
+    if options.mode == "measured" then
+      for k = first, last do
+        local col = row[k]
+        if col.kind == "note" and not col.rest then
+          local st = (beam_stems and beam_stems[k]) or col.stem
+          note_stem_dir[col.event] = st and st.dir or 0
+          note_y[col.event] = col.positions[1]
+        end
+      end
+    end
+    prepared[i] = {
+      first = first, last = last, row = row, xs = xs, width = width, s = s,
+      prefix = row[first].prefix, opened = line.opened,
+      beam_stems = beam_stems, line_beams = line_beams,
+    }
+  end
+
+  -- Precompute tie and measured-slur side directions once across the whole score.
+  if options.mode == "measured" then
+    local score_ties = {}
+    for _, t in ipairs(score.ties or {}) do
+      local dir
+      if t.side == "above" then
+        dir = 1
+      elseif t.side == "below" then
+        dir = -1
+      else
+        local d1 = note_stem_dir[t.from] or 0
+        local d2 = note_stem_dir[t.to] or 0
+        if d1 ~= 0 and d1 == d2 then
+          dir = -d1
+        elseif d1 ~= 0 and d2 ~= 0 then
+          dir = 1
+        elseif d1 ~= 0 or d2 ~= 0 then
+          dir = -(d1 + d2)
+        else
+          local y = note_y[t.from] or 0
+          dir = y >= 0 and 1 or -1
+        end
+      end
+      score_ties[#score_ties + 1] = { from = t.from, to = t.to, side_dir = dir }
+    end
+
+    local function slur_side_for(from_ev, to_ev, explicit_side)
+      if explicit_side == "above" then return 1 end
+      if explicit_side == "below" then return -1 end
+      local common
+      for idx = from_ev.index, to_ev.index do
+        local ev = voice.events[idx]
+        if ev and ev.kind == "note" and not ev.rest then
+          local sd = note_stem_dir[ev] or 0
+          if sd ~= 0 then
+            if common == nil then common = sd
+            elseif common ~= sd then return 1 end
+          end
+        end
+      end
+      if common then return -common end
+      return 1
+    end
+
+    local score_slurs, covered = {}, {}
+    for _, s in ipairs(score.slurs or {}) do
+      if s.from and s.to then
+        local key = s.from.index .. ":" .. s.to.index
+        covered[key] = true
+        score_slurs[#score_slurs + 1] = {
+          id = not s.shorthand and s.id or nil,
+          from = s.from, to = s.to,
+          side_dir = slur_side_for(s.from, s.to, s.side),
+        }
+      end
+    end
+
+    -- Automatic vocal melisma slurs in mode=measured (when neume-style=slur and
+    -- melisma-slur ~= "none"), skipping pure tie chains and spans already covered
+    -- by an explicit slur.
+    if options.neume_style ~= "spacing" and options.melisma_slur ~= "none" then
+      local function is_pure_tie_chain(a, b)
+        local cur = a
+        while cur and cur ~= b do
+          if not cur.tie_to then return false end
+          cur = cur.tie_to
+        end
+        return cur == b
+      end
+      for _, syl in ipairs(score.syllables or {}) do
+        if syl.note and syl.last and syl.last ~= syl.note
+          and not syl.note.rest and not syl.last.rest
+          and syl.note.role ~= "recite" and syl.last.role ~= "recite" then
+          local key = syl.note.index .. ":" .. syl.last.index
+          if not covered[key] and not is_pure_tie_chain(syl.note, syl.last) then
+            covered[key] = true
+            score_slurs[#score_slurs + 1] = {
+              from = syl.note, to = syl.last,
+              side_dir = slur_side_for(syl.note, syl.last, "auto"),
+            }
+          end
+        end
+      end
+    end
+    options.score_ties = score_ties
+    options.score_measured_slurs = score_slurs
+  end
+
+  -- Pass 2: render every system.
+  local systems = {}
+  for i, p in ipairs(prepared) do
+    options.prefix, options.line = p.prefix, { first = p.first, last = p.last, opened = p.opened }
+    options.beam_stems, options.line_beams = p.beam_stems, p.line_beams
+    local system = draw_system(p.row, p.first, p.last, p.xs, p.width, options, score.stanzas)
+    system.stretch, system.first, system.last = p.s, p.first, p.last
     systems[i] = system
   end
   options.beam_stems, options.line_beams = nil, nil
+  options.score_ties, options.score_measured_slurs = nil, nil
   return systems, nil, columns
 end
 

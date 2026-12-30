@@ -31,6 +31,7 @@ local fallback = {
   stemThickness = 0.12, beamThickness = 0.5, beamSpacing = 0.25,
   thinBarlineThickness = 0.16, thickBarlineThickness = 0.5,
   slurEndpointThickness = 0.1, slurMidpointThickness = 0.22,
+  tieEndpointThickness = 0.1, tieMidpointThickness = 0.22,
   barlineSeparation = 0.4, thinThickBarlineSeparation = 0.4, repeatBarlineDotSeparation = 0.16,
 }
 

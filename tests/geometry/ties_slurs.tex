@@ -1,0 +1,135 @@
+% Geometry and visual proof of Phase 3 Part 3: ties (with accidental carry-over) and measured slurs.
+% Compiled for both Bravura and Leland by tests/all.sh.
+\pdfvariable compresslevel=0
+\pdfvariable objcompresslevel=0
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=18mm]{geometry}
+\usepackage{fontspec}
+\setmainfont{EB Garamond}
+\ifdefined\musicfont\else\def\musicfont{Bravura}\fi
+\usepackage[geometry]{utqueant}
+\edef\setup{\noexpand\utqsetup{music-font=\musicfont}}\setup
+\pagestyle{empty}\parindent0pt
+\begin{document}
+
+% Score 1: Tie sides (up-stem, down-stem, opposing stems, whole notes, explicit overrides), tie chain, dotted ties
+\begin{utqueant}[mode=measured]
+  \clef{treble} \meter{4/4}
+  \utqnote[id=u1]{g'2~} \utqnote[id=u2]{g'2}
+  \utqnote[id=d1]{c''2~} \utqnote[id=d2]{c''2}
+  \utqnote{c'8} \utqnote[id=op1]{b'8~} \utqnote[id=op2]{b'4} \utqnote[id=ch1]{a'4~} \utqnote[id=ch2]{a'4~}
+  \utqnote[id=ch3]{a'2} \utqnote[id=dt1]{g'4.~} \utqnote[id=dt2]{g'8}
+  \utqnote[id=dt3]{b'4.~} \utqnote[id=dt4]{b'8} \utqnote[id=fa1, tie=above]{g'4} \utqnote[id=fa2]{g'4}
+  \utqnote[id=w1]{b'1~} \utqnote[id=w2]{b'1}
+  \utqnote[id=wl1]{g'1~} \utqnote[id=wl2]{g'1}
+  \utqbar{final}
+\end{utqueant}
+
+% Score 2: Ties across barlines (same line accidental carry-over & scope reset) + key change under tie
+\begin{utqueant}[mode=measured]
+  \clef{treble} \meter{4/4}
+  \utqnote{c'2.} \utqnote[id=k1]{fis'4~}
+  \utqnote[id=k2]{fis'4} \utqnote[id=k3]{fis'4} \utqnote{g'4} \utqnote[id=k4]{bes'4~}
+  \key{-1}
+  \utqnote[id=k5]{bes'2.} \utqnote[id=k6]{bes'4~}
+  \key{0}
+  \utqnote[id=k7]{bes'1}
+  \utqbar{final}
+\end{utqueant}
+
+% Score 3: Forced line breaks across ties (barline break vs mid-measure break; reprinted accidentals)
+\begin{minipage}{95mm}
+\begin{utqueant}[mode=measured]
+  \clef{treble} \meter{4/4}
+  \utqnote{c'2.} \utqnote[id=fb1]{fis'4~} \scorebreak
+  \utqnote[id=fb2]{fis'4} \utqnote[id=fb3]{fis'4} \utqnote{g'2} \scorebreak
+  \utqnote[id=mm1]{cis'4~} \scorebreak
+  \utqnote[id=mm2]{cis'4} \utqnote[id=mm3]{cis'4} \utqnote{g'2}
+  \utqbar{final}
+\end{utqueant}
+\end{minipage}
+
+% Score 4: Automatic line break across tie with reprinted accidental and custos=true
+\begin{minipage}{42mm}
+\begin{utqueant}[mode=measured, custos=true]
+  \clef{treble} \meter{4/4}
+  \utqnote{c'2.} \utqnote[id=ab1]{fis'4~}
+  \utqnote[id=ab2]{fis'2} \utqnote{g'2}
+  \utqnote{a'1}
+  \utqbar{final}
+\end{utqueant}
+\end{minipage}
+
+% Score 5: Measured slurs (up-stem, down-stem, mixed-stem, sloped beam clearance above & below, dots/accidentals/flags)
+\begin{utqueant}[mode=measured]
+  \clef{treble} \meter{4/4}
+  \utqnote[id=su1]{e'4(} \utqnote{f'4} \utqnote{g'4} \utqnote[id=su4]{a'4)}
+  \utqnote[id=sd1]{b'4(} \utqnote{c''4} \utqnote{d''4} \utqnote[id=sd4]{c''4)}
+  \utqnote[id=sm1]{g'4(} \utqnote{d''4} \utqnote{a'4} \utqnote[id=sm4]{c''4)}
+  \utqnote[id=sb1]{e'8} \utqnote{f'8} \utqnote{g'8} \utqnote[id=sb4]{a'8}
+  \utqslur[id=overbeam, from=sb1, to=sb4, side=above]
+  \utqnote[id=db1]{c''8} \utqnote{d''8} \utqnote{e''8} \utqnote[id=db4]{f''8}
+  \slur[id=underbeam, from=db1, to=db4, side=below]
+  \utqnote[id=fl1, beam=none]{g'8.(} \utqnote[beam=none]{bes'16} \utqnote{c''4} \utqnote[id=fl4]{a'2)}
+  \utqbar{final}
+\end{utqueant}
+
+% Score 6: Vocal melisma slurs, pure-tie suppression, tie+melisma clearance, lyric ~ elision safety, marks & lyrics
+\begin{utqueant}[mode=measured]
+  \clef{treble} \meter{4/4}
+  \syl{et~in}{g'4~ g'4}
+  \syl{Glo-}{g'4~ g'8 a'8}
+  \syl{ri-}{a'8 b'8}
+  \syl{a}{g'4( a'4)}
+  \syl{la}{c'4( d'4 e'4 f'4)}
+  \scorebar[above=Fine, below=p]{final}
+\end{utqueant}
+
+% Score 7: Cross-barline & 3-line measured slur with courtesy meter change
+\begin{minipage}{90mm}
+\begin{utqueant}[mode=measured]
+  \clef{treble} \meter{4/4}
+  \utqnote[id=ml1]{g'2(} \utqnote{a'2} \meter{3/4} \scorebreak
+  \utqnote{a'4} \utqnote{g'4} \utqnote{f'4} \scorebreak
+  \utqnote{e'4} \utqnote{f'4} \utqnote[id=ml8]{g'4)}
+  \utqbar{final}
+\end{utqueant}
+\end{minipage}
+
+% Score 8: Flagged-note ties (syncopated auto opposing + explicit tie=above) & net-no-op key change under tie
+\begin{utqueant}[mode=measured]
+  \clef{treble} \meter{4/4}
+  \utqnote{c'4.} \utqnote[id=sf1]{a'8~} \utqnote[id=sf2]{a'8} \utqnote{f''8} \utqnote{g'4}
+  \utqnote[id=ef1, beam=none, tie=above]{g'8} \utqnote[id=ef2, beam=none]{g'8} \utqnote{c'2} \utqnote[id=nk1]{fis'4~}
+  \key{2} \key{0}
+  \utqnote[id=nk2]{fis'1}
+  \utqbar{final}
+\end{utqueant}
+
+% Score 9: repeat-both with tied break accidental, plus tight-width outgoing ties before dot & courtesy bass clef
+\begin{minipage}{60mm}
+\begin{utqueant}[mode=measured]
+  \clef{treble} \meter{4/4}
+  \utqnote{c'2.} \utqnote[id=rb1]{fis'4~} \utqbar{repeat-both} \scorebreak
+  \utqnote[id=rb2]{fis'1}
+  \utqbar{repeat-end}
+\end{utqueant}
+\end{minipage}
+\hspace{8mm}
+\begin{minipage}{30.5mm}
+\begin{utqueant}[mode=measured]
+  \clef{treble} \meter{4/4}
+  \utqnote{c'4} \utqnote{d'4} \utqnote{e'8} \utqnote[id=td1]{b'4.~} \scorebreak
+  \utqnote[id=td2]{b'1}
+\end{utqueant}
+\end{minipage}
+\hspace{8mm}
+\begin{minipage}{33mm}
+\begin{utqueant}[mode=measured]
+  \clef{treble} \meter{4/4}
+  \utqnote{c'4} \utqnote{d'4} \utqnote{e'4} \utqnote[id=tc1]{d''4~} \clef{bass} \scorebreak
+  \utqnote[id=tc2]{d''1}
+\end{utqueant}
+\end{minipage}
+
+\end{document}

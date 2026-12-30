@@ -354,7 +354,7 @@
 % ---- keys of the commands -----------------------------------------------
 
 \clist_map_inline:nn
-  { id, clef, key, meter, staff, voice, role, part, function, accent-group, beam, shape, stanza, note, last, neume, type, span, bar, side, align, place, affinity,
+  { id, clef, key, meter, staff, voice, role, part, function, accent-group, beam, tie, shape, stanza, note, last, neume, type, span, bar, side, align, place, affinity,
     from, to, strokes, style, base, justify, origin, format, sha256 }
   { \tl_new:c { l__utqueant_key_ #1 _tl } }
 
@@ -376,14 +376,15 @@
 
 \__utqueant_command_keys:nn { staff }    { id, clef, key, meter, origin }
 \__utqueant_command_keys:nn { voice }    { id, staff, origin }
-\__utqueant_command_keys:nn { note }     { id, voice, role, part, function, accent-group, beam, shape, neume, origin }
+\__utqueant_command_keys:nn { note }     { id, voice, role, part, function, accent-group, beam, tie, shape, neume, origin }
+\__utqueant_command_keys:nn { slur }     { id, voice, from, to, side, origin }
 \__utqueant_command_keys:nn { syllable } { stanza, note, last, bar, origin }
 \__utqueant_command_keys:nn { clef }     { id, voice, origin }
 \__utqueant_command_keys:nn { key }      { id, voice, origin }
 \__utqueant_command_keys:nn { meter }    { id, voice, origin }
 \__utqueant_command_keys:nn { partial }  { voice, origin }
 \__utqueant_command_keys:nn { break }    { id, voice, justify, origin }
-\__utqueant_command_keys:nn { syl }      { id, voice, role, function, accent-group, beam }
+\__utqueant_command_keys:nn { syl }      { id, voice, role, function, accent-group, beam, tie }
 \__utqueant_command_keys:nn { psalmpart } { voice }
 \__utqueant_command_keys:nn { bar }      { id, voice, span, origin }
 \__utqueant_command_keys:nn { mark }     { id, bar, side, align, place, affinity, origin }
@@ -452,6 +453,15 @@
       {
         \__utqueant_read_note:n {#1}
         \lua_now:e { utqueant.note { \__utqueant_table_note: text = \__utqueant_q:n {#2} } }
+      }
+  }
+
+\NewDocumentCommand \utqslur { O{} }
+  {
+    \__utqueant_inside:Nn \utqslur
+      {
+        \__utqueant_read_slur:n {#1}
+        \lua_now:e { utqueant.slur { \__utqueant_table_slur: } }
       }
   }
 
@@ -961,6 +971,7 @@
     \cs_set_eq:NN \meter \utqmeter
     \cs_set_eq:NN \partial \utqpartial
     \cs_set_eq:NN \syl \utqsyl
+    \cs_set_eq:NN \slur \utqslur
     \cs_set_eq:NN \psalmpart \utqpsalmpart
     \cs_set_eq:NN \scorebar \utqscorebar
     \cs_set_eq:NN \scorebreak \utqbreak

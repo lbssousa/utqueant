@@ -66,8 +66,24 @@ function M.parse(text)
       result.pitches[1] = pitch
     end
   end
-  local duration, ok, head, dots = parse_duration(rest)
+  local dur_part, markers = rest:match("^([^~()]*)(.*)$")
+  if markers ~= "" and markers:find("[^~()]") then
+    return nil, ("cannot read the duration '%s' in '%s'"):format(rest, token)
+  end
+  local duration, ok, head, dots = parse_duration(dur_part)
   if not ok then return nil, ("cannot read the duration '%s' in '%s'"):format(rest, token) end
+  if markers ~= "" then
+    for i = 1, #markers do
+      local ch = markers:sub(i, i)
+      if ch == "~" then
+        if result.tie then return nil, ("duplicate tie marker '~' in '%s'"):format(token) end
+        result.tie = true
+      else
+        result.slur_markers = result.slur_markers or {}
+        result.slur_markers[#result.slur_markers + 1] = ch
+      end
+    end
+  end
   result.duration, result.head, result.dots = duration, head, dots or 0
   return result
 end

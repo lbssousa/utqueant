@@ -84,8 +84,8 @@ do
   T.equal(#pdf_stems(sys), 8, "score 1: 8 stems in PDF")
   -- 1 single bar + 1 final bar (thin + thick) = 3 bar strokes; no auto bars added
   T.equal(#pdf_bar_strokes(sys), 3, "score 1: 3 bar strokes (single + final) in PDF")
-  -- Zero automatic chant slurs in measured mode
-  T.equal(#sys.curves, 0, "score 1: no chant slurs in measured mode")
+  -- 1 automatic vocal melisma slur on \syl{ri-}{a'8 b'} (no phrasing slurs)
+  T.equal(#sys.curves, 1, "score 1: 1 measured melisma slur in PDF")
   -- Lyrics present below lowest stem/flag
   local lines = P.lines(sys)
   T.equal(#lines, 1, "score 1: 1 lyric baseline")

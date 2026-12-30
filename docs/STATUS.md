@@ -1,6 +1,6 @@
 # Project status and handover
 
-> **Updated:** 2026-12-30, after part 2 of phase 3 (automatic and manual beaming). Update this file at the end of every step, and before stopping for any reason.
+> **Updated:** 2026-12-30, after part 3 of phase 3 (ties and measured slurs). Update this file at the end of every step, and before stopping for any reason.
 > It lets another session, with any AI tool, continue the work. The [specification](SPECIFICATION.md) has the rules and decisions; this file only says where the work stands.
 
 ## How to resume
@@ -68,7 +68,8 @@
 | `ca70ce4` | A2 editing-test kit, `CHANGELOG.md`, and version 0.1.0 (part 4 of phase 2c; tagged and released as `v0.1.0`) |
 | `e4d7c14` | Measured music foundation: meters, pickups, auto barlines, noteheads, dots, rests, stems, flags, measure accidentals, logarithmic spacing (part 1 of phase 3) |
 | `d9ac702` | Precompiled tagged PDF (`examples/chant/chant-booklet.pdf`) and links in READMEs |
-| the commit after it | Automatic and manual beaming (`lua/utqueant/beam.lua`), slope/stem-length scoring, secondary and fractional beams (part 2 of phase 3) |
+| `c4e580d` | Automatic and manual beaming (`lua/utqueant/beam.lua`), slope/stem-length scoring, secondary and fractional beams (part 2 of phase 3) |
+| the commit after it | Ties across barlines and line breaks with accidental carry-over, and measured slurs (part 3 of phase 3) |
 
 ## Review notes
 
@@ -134,6 +135,8 @@ Part 1 of phase 3 (measured music foundation: `\utqmeter`/`\meter`/`meter=`, `\u
 
 Part 2 of phase 3 (automatic and manual beaming in pure-Lua `lua/utqueant/beam.lua`, SMuFL `beamThickness`/`beamSpacing`, `auto-beam=true|false`, `beam=none|<name>`, meter-aware and meterless grouping, slope/stem-length/wedge scoring, obstacle clearance, secondary and fractional beams, and line-break singleton handling) was approved in its second review round. All five findings of the first round (one blocking — sloped beams colliding with tall accidentals on interior/upper notes; three important — compound meters with denominator 4 breaking 16th secondary beams at `1/8`, line-break singleton flag restoration violating `line_right >= 1.0` and `custos_gap >= 1.0`, and 2-note manual beams across a sub-beat boundary breaking into opposing stubs; and one minor — interior fractional beamlet direction in `16 + 16. + 32 + 16`) were accepted and resolved with unit and PDF geometry regression tests. None was withdrawn or disputed. The reviewer verified independent probes, 400 DPI zoomed crops, tagged PDF output, and the full suite with Nix (`unit: 546446 checks`, `beams Bravura: 2129 checks`, `beams Leland: 2123 checks`, `measured Bravura/Leland: 112 checks each`, `errors: 178 errors / 37 warnings`). Not run: the container. Proofs are in `build/review/3p2/beams-{Bravura,Leland}-{1,2}.png`.
 
+Part 3 of phase 3 (ties via `~` and `tie=false|true|above|below` across barlines and line breaks with accidental carry-over and line-break reprinting, explicit measured slurs via `\utqslur`/`\slur` and `(`/`)`, automatic vocal melisma slurs clearing beams and ties, SMuFL `tieEndpointThickness`/`tieMidpointThickness`, and two-pass cross-break side consistency) was approved in its second review round. All five findings of the first round (one blocking — `apply_break_accidental` cloning a metatable proxy column from `split_row` after `repeat-start`/`repeat-both` via `pairs()`; three important — ties above un-beamed up-stem flagged notes colliding with `flag*Up`, tight-line outgoing half-ties colliding with augmentation dots or courtesy signs, and cancelling consecutive key changes `\key{2}\key{0}` between tied notes printing a spurious sharp; and one minor — `docs/LIMITS.md:15` wording and stale proof crops) were accepted and resolved with unit and PDF geometry regression tests. None was withdrawn or disputed. The reviewer verified independent Bravura/Leland probes (including combined tight-width `b'4.~ \clef{bass}`, 8th/16th/32nd flagged ties, and tagged PDF mixing lyric and music `~`), regenerated 400 DPI zoomed crops, and the full suite with Nix (`unit: 546584 checks`, `ties_slurs Bravura/Leland: 512 checks each`, `measured: 112 each`, `beams: 2129/2123`, `errors: 208 errors / 37 warnings`). Not run: the container. Proofs are in `build/review/3p3/ties_slurs-{Bravura,Leland}-1.png`.
+
 ## Phase 1 is complete
 
 Every point of its criterion in the [plan](PLAN.md) has a test in the suite; four-line staves left the criterion (A44).
@@ -182,8 +185,8 @@ The maintainer approved this 5-part division on 2026-12-30 (with commit/push aut
 
 1. Time signatures, pickups, automatic barlines, noteheads (whole/half/black), augmentation dots, rests, stems, flags, measure-scoped accidentals, and logarithmic spacing with optical correction. **Done.**
 2. Automatic and manual beaming (`lua/utqueant/beam.lua`) with slope/stem-length scoring and secondary/fractional beams. **Done.**
-3. Ties (including across barlines and line breaks, with accidental carry-over) and measured slurs. **Next.**
-4. Tuplets (`\utqtuplet`/`\tuplet`, exact rational scaling, numerals and sloped brackets).
+3. Ties (including across barlines and line breaks, with accidental carry-over) and measured slurs. **Done.**
+4. Tuplets (`\utqtuplet`/`\tuplet`, exact rational scaling, numerals and sloped brackets). **Next.**
 5. Measured-music corpus, visual proofs for maintainer approval, and updated documentation (`SPECIFICATION.md`, `LIMITS.md`, `README.md`).
 
 ## Remote repository
@@ -197,7 +200,7 @@ The work moved again after phase 2a, on 2026-12-29. For another move, the reposi
 
 ## Queue
 
-1. **Phase 3 (Rhythm):** parts 3–5 above (ties & measured slurs, tuplets, corpus/proofs/docs).
+1. **Phase 3 (Rhythm):** parts 4–5 above (tuplets, corpus/proofs/docs).
 2. **Human evaluations (when convenient):** editing tests for Decision A2 ([`docs/evaluations/a2-editing-tests.md`](evaluations/a2-editing-tests.md)), printed evaluation A5 (`bar-text-offset=flexible`), and editorial checks V1–V5.
 3. Later phases are in the specification, section 7 (4a SATB, 4b Organ, 5 Version 1.0, and 6 Mixed systems with GregorioTeX).
 

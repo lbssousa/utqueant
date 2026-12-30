@@ -7,15 +7,15 @@
 
 ## 1. Musical features not engraved yet
 
-uTqueanT currently engraves a single voice on a five-line staff, in both free-rhythm chant (`mode=free`) and measured notation (`mode=measured`, phase 3 parts 1–2).
+uTqueanT currently engraves a single voice on a five-line staff, in both free-rhythm chant (`mode=free`) and measured notation (`mode=measured`, phase 3 parts 1–3).
 
 | Feature | Current state | Planned phase | Workaround |
 |---|---|---|---|
-| **Measured rhythm (ties, measured slurs and tuplets)** | Single-voice, single-staff `mode=measured` with time signatures, pickups, automatic barlines, noteheads/rests 1–64, dots, stems, flags, automatic and manual beaming (`auto-beam=`, `beam=`), measure-scoped accidentals and logarithmic spacing is engraved (phase 3 parts 1–2). Ties, measured slurs and tuplets are not implemented yet. | Phase 3 (parts 3–4) | None yet for ties, measured slurs or tuplets. |
+| **Measured rhythm (tuplets)** | Single-voice, single-staff `mode=measured` with time signatures, pickups, automatic barlines, noteheads/rests 1–64, dots, stems, flags, automatic and manual beaming (`auto-beam=`, `beam=`), ties (`~`, `tie=`, across barlines and line breaks with accidental carry-over), measured slurs (`\utqslur`/`\slur`, `(`/`)`, and vocal melisma slurs), measure-scoped accidentals and logarithmic spacing is engraved (phase 3 parts 1–3). Tuplets are not implemented yet. | Phase 3 (part 4) | None yet for tuplets. |
 | **Multiple staves and polyphony** (two voices per staff, chords, and rests in `mode=free`) | Read and validated with `render=false`; attempting to engrave raises an error. `span` on bars is accepted but has no effect on one staff. | Phase 4a | None yet. |
 | **Organ accompaniment** (system brace, organ-staff bars) | Not engraved yet (reciting-note sign for organ scores is still open). | Phase 4b | None in 0.x. |
 | **Volta brackets, *segno*, and *coda*** | Not implemented (`repeat-start`, `repeat-end`, and `repeat-both` bars are supported). | Later phase | Use bar marks (`\scorebar[above=...]{...}`) for simple labels. |
-| **Slurs between syllables, liquescence, and special note shapes other than *quilisma*** | Only neumatic group slurs, phrasing slurs within a syllable, and `shape=quilisma` are engraved. | Later phase | Use `/` for groups within a syllable and `shape=quilisma` / `w` for *quilismas*. |
+| **Chant slurs between syllables, liquescence, and special note shapes other than *quilisma*** | In `mode=free`, only neumatic group slurs, phrasing slurs within a syllable, and `shape=quilisma` are engraved (in `mode=measured`, cross-syllable slurs are supported via `\utqslur`/`\slur` and `(`/`)`). | Later phase | Use `/` for groups within a syllable and `shape=quilisma` / `w` for *quilismas*. |
 | **Automatic psalm syllable placement (Level 3)** | Only Level 1 (fully engraved verses) and Level 2 (reusable tones + pointed `utqverses`) are implemented. | After 1.0 ([psalmody design](proposals/psalmody.md)) | Use Level 1 (`\psalmpart`, `role=recite`) or Level 2 (`\utqdefinetonus` + `utqverses`). |
 | **Mixed systems** (GregorioTeX square notation above modern organ staves) | Not implemented (ordinary `gregoriotex` and `utqueant` scores already coexist in the same document). | Phase 6 (after 1.0) | Place `gregoriotex` and `utqueant` scores separately in the same document. |
 | **Outside version 1.0** | Tablature, percussion, chord diagrams, part extraction, MIDI, MusicXML, MEI, cross-staff notes, nested tuplets, and drawing four-line square notation directly (which stays with GregorioTeX). | Outside 1.0 | — |

@@ -234,6 +234,138 @@ function M.fit(left, right, obstacles, options)
   }
 end
 
+-- Fit a tie curve above the chord from left = { x, y, cut } to right = { x, y, cut }.
+-- Mirrors the same way as M.fit for ties below. Keeps tips and apex clear of staff
+-- lines and clears any interior obstacles (dots, ledger lines, change signs, etc.).
+function M.fit_tie(left, right, obstacles, options)
+  local lines = options.lines or {}
+  local endpoint, midpoint = options.endpoint, options.midpoint
+  local x0, x3 = left.x, right.x
+  local width = math.max(x3 - x0, 0.25)
+  local y0, y3 = left.y, right.y
+  local top_gap = options.top_gap or 0.24
+
+  -- Half-tie at a line break: monotonic concave quarter-arch with horizontal
+  -- tangent at the cut end and smooth entry/exit at the note end.
+  if left.cut ~= right.cut then
+    local clearance = options.clearance or 0.16
+    local vertical, beside = clearance + midpoint / 2, clearance + endpoint / 2
+    local rise = math.min(0.42, 0.28 + 0.10 * width)
+    local base = left.cut and y3 or y0
+    local y_cut = base + rise
+    local reach = 0.38 * width
+    -- Lift cleanly over any interior obstacle (e.g. a dot on an ultra-tight line).
+    for _, o in ipairs(obstacles or {}) do
+      if o.x2 + beside > x0 and o.x1 - beside < x3 then
+        local need_y = o.top + vertical
+        for _, ox in ipairs { math.max(x0, o.x1 - beside), math.min(x3, o.x2 + beside) } do
+          local u = (ox - x0) / width
+          local t = solve(0, 0.38, 0.62, 1, u)
+          local cur_y
+          if left.cut then
+            cur_y = bezier(y_cut, y_cut, base + 0.78 * rise, base, t)
+          else
+            cur_y = bezier(base, base + 0.78 * rise, y_cut, y_cut, t)
+          end
+          if cur_y < need_y then
+            local delta = need_y - cur_y
+            base = base + delta
+            y_cut = y_cut + delta
+          end
+        end
+      end
+    end
+    local line = near_line(y_cut, lines, top_gap)
+    if line then
+      if line - top_gap - base >= 0.26 then
+        local cand = line - top_gap
+        -- Only lower y_cut if no obstacle blocks the lower height.
+        local ok = true
+        for _, o in ipairs(obstacles or {}) do
+          if o.x2 + beside > x0 and o.x1 - beside < x3 and o.top + vertical > cand then ok = false break end
+        end
+        y_cut = ok and cand or (line + top_gap)
+      else
+        y_cut = line + top_gap
+      end
+      rise = y_cut - base
+    end
+    local c1, c2
+    if left.cut then
+      y0, y3 = y_cut, base
+      c1 = y_cut
+      c2 = base + 0.78 * rise
+    else
+      y0, y3 = base, y_cut
+      c1 = base + 0.78 * rise
+      c2 = y_cut
+    end
+    local outer, inner = outline(x0, y0, x0 + reach, c1, x3 - reach, c2, x3, y3, endpoint, midpoint)
+    return {
+      outer = outer, inner = inner,
+      top = peak(outer[2], outer[4], outer[6], outer[8]),
+      bottom = math.min(inner[2], inner[8], outer[2], outer[8]),
+      x1 = math.min(outer[1], inner[1]), x2 = math.max(outer[7], inner[7]),
+    }
+  end
+
+  local indent = math.min(0.28, 1.8 / width)
+  local reach = indent * width
+  local lean = 0
+  local preferred = 0.34 + 0.42 * (2 / math.pi) * math.atan(width / 2.2)
+
+  local clearance = options.clearance or 0.16
+  local vertical, beside = clearance + midpoint / 2, clearance + endpoint / 2
+  local points = {}
+  for _, o in ipairs(obstacles or {}) do
+    for _, x in ipairs { o.x1 - beside, o.x2 + beside } do
+      if x > x0 and x < x3 then
+        points[#points + 1] = { u = (x - x0) / width, y = o.top + vertical }
+      end
+    end
+  end
+  local corners = hull(points, y0, y3)
+  local least = 0
+  for _, corner in ipairs(corners) do
+    local t = solve(0, indent, 1 - indent, 1, corner.u)
+    local w1, w2 = 3 * (1 - t) ^ 2 * t, 3 * (1 - t) * t ^ 2
+    local need = corner.y - (y0 + (y3 - y0) * corner.u)
+    local denom = w1 * (1 + lean) + w2 * (1 - lean)
+    if denom > 1e-6 then least = math.max(least, need / denom) end
+  end
+
+  local h = math.max(least, preferred / 0.75)
+  local function apex(val)
+    return peak(y0, y0 + (y3 - y0) * indent + val * (1 + lean), y3 - (y3 - y0) * indent + val * (1 - lean), y3)
+  end
+  local top = apex(h)
+  local line = near_line(top, lines, top_gap)
+  if line then
+    local best_h, best_err = h, math.huge
+    for _, target in ipairs { line - top_gap, line + top_gap } do
+      local cand = h
+      for _ = 1, 6 do
+        cand = cand + (target - apex(cand)) / 0.75
+      end
+      if cand >= least and 0.75 * cand >= 0.30 then
+        local err = math.abs(0.75 * cand - preferred) + (target > line and 0.05 or 0)
+        if err < best_err then best_h, best_err = cand, err end
+      end
+    end
+    h = best_h
+  end
+
+  local c1 = y0 + (y3 - y0) * indent + h * (1 + lean)
+  local c2 = y3 - (y3 - y0) * indent + h * (1 - lean)
+  local outer, inner = outline(x0, y0, x0 + reach, c1, x3 - reach, c2, x3, y3, endpoint, midpoint)
+  return {
+    outer = outer, inner = inner,
+    top = peak(outer[2], outer[4], outer[6], outer[8]),
+    bottom = math.min(inner[2], inner[8], outer[2], outer[8]),
+    x1 = math.min(outer[1], inner[1]), x2 = math.max(outer[7], inner[7]),
+  }
+end
+
 -- The same curve upside down.
 function M.mirror(curve)
   local function flip(edge)
