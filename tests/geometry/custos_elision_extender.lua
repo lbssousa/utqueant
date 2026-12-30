@@ -169,39 +169,40 @@ do
   local ss, rep = score_systems(6)
   T.equal(#ss, 1, "score 6: 1 system")
   local sys = ss[1]
-  local sp = sys.space
   -- Note heads: 1: et~in, 2: et~[i]n, 3: a~e~i, 4: \textcolor{red}{et~in}, 5: {\red et~in},
-  -- 6: et~in-, 7: ter, 8-10: et~in (melisma), 11: a~b (literal), 12: a b (nobreakspace)
+  -- 6: et~in-, 7: ter, 8-10: et~in (melisma), 11: mathsurround et~in, 12: a~b (literal), 13: a b (nobreakspace)
   local heads = P.symbols(sys, 0xE0A4)
-  T.equal(#heads, 12, "score 6: 12 notes")
-  -- Elision curves are below the staff (distinguished from the melisma neume slur above notes 8-10)
-  local underties = {}
-  for _, c in ipairs(sys.curves) do
-    if c.outer[2] < sys.y - 2 * sp then underties[#underties + 1] = c end
-  end
-  table.sort(underties, function(a, b) return a.outer[1] < b.outer[1] end)
-  -- Expected: 1 (et~in) + 1 (et~[i]n) + 2 (a~e~i) + 1 (textcolor) + 1 (fontspec red) + 1 (et~in-) + 1 (et~in melisma) = 8!
-  T.equal(#underties, 8, "score 6: 8 elision undertie curves (none for \\textasciitilde or \\nobreakspace)")
+  T.equal(#heads, 13, "score 6: 13 notes")
+  local ties = P.ties(sys)
+  -- Expected: 1 (et~in) + 1 (et~[i]n) + 2 (a~e~i) + 1 (textcolor) + 1 (fontspec red) + 1 (et~in-) + 1 (et~in melisma) + 1 (mathsurround) = 9!
+  T.equal(#ties, 9, "score 6: 9 elision undertie glyphs (none for \\textasciitilde or \\nobreakspace)")
   local line = P.lines(sys)[1]
-  -- Check underties sit below the lyric baseline
-  for i, u in ipairs(underties) do
-    T.check(u.outer[2] <= line.y + 0.05 and u.outer[4] < line.y, ("score 6 undertie %d: curves below baseline"):format(i))
+  local em = line.glyphs[1].size -- 10 pt in EB Garamond
+  -- Check underties are \smile (0x5E), scaled to 0.7em, shifted -1ex below the lyric baseline
+  for i, u in ipairs(ties) do
+    T.equal(u.glyph, 0x5E, ("score 6 undertie %d: \\smile glyph"):format(i))
+    T.near(u.width, 0.7 * em, tolerance, ("score 6 undertie %d: width 0.7em"):format(i))
+    T.check(u.y < line.y - 2.0, ("score 6 undertie %d: shifted below baseline"):format(i))
   end
+  -- Check net advance width of undertie between 't' and 'i' in first syllable "et~in" is 0.20em
+  local t_glyph, i_glyph = line.glyphs[2], line.glyphs[4] -- e, t, [space=‿], i, n
+  T.near(i_glyph.x - (t_glyph.x + t_glyph.width), 0.20 * em, tolerance, "score 6: net advance width of undertie is 0.20em")
   -- 1st syllable (et~in): centered on midpoint of 1st undertie!
   local function head_center(g) local x1, x2 = P.ink(g); return (x1 + x2) / 2 end
-  local u1_mid = (underties[1].outer[1] + underties[1].outer[7]) / 2
-  T.near(u1_mid, head_center(heads[1]), tolerance, "score 6: et~in centered on elision undertie")
+  local function tie_mid(g) return g.x + g.width / 2 end
+  T.near(tie_mid(ties[1]), head_center(heads[1]), tolerance, "score 6: et~in centered on elision undertie")
   -- 2nd syllable (et~[i]n): manual [i] overrides elision (undertie is LEFT of note center!)
-  local u2_mid = (underties[2].outer[1] + underties[2].outer[7]) / 2
-  T.check(u2_mid < head_center(heads[2]) - 1.0, "score 6: et~[i]n manual [i] overrides elision centering")
-  -- 3rd syllable (a~e~i): centered on FIRST elision (underties[3])!
-  local u3_mid = (underties[3].outer[1] + underties[3].outer[7]) / 2
-  T.near(u3_mid, head_center(heads[3]), tolerance, "score 6: a~e~i centered on first elision")
+  T.check(tie_mid(ties[2]) < head_center(heads[2]) - 1.0, "score 6: et~[i]n manual [i] overrides elision centering")
+  -- 3rd syllable (a~e~i): centered on FIRST elision (ties[3])!
+  T.near(tie_mid(ties[3]), head_center(heads[3]), tolerance, "score 6: a~e~i centered on first elision")
   -- 4th & 5th: \textcolor{red}{et~in} and {\red et~in} both draw red undertie!
-  T.equal(underties[5].colour, "1 0 0", "score 6: \\textcolor{red} colours elision curve")
-  T.equal(underties[6].colour, "1 0 0", "score 6: fontspec Color=FF0000 colours elision curve")
+  T.equal(ties[5].colour, "1 0 0", "score 6: \\textcolor{red} colours elision glyph")
+  T.equal(ties[6].colour, "1 0 0", "score 6: fontspec Color=FF0000 colours elision glyph")
   -- 6th: normal black after red (no colour leak!)
-  T.check(underties[7].colour ~= "1 0 0", "score 6: colour does not leak after red elision")
+  T.check(ties[7].colour ~= "1 0 0", "score 6: colour does not leak after red elision")
+  -- 9th: nonzero \mathsurround does not distort width or centering!
+  T.near(ties[9].width, 0.7 * em, tolerance, "score 6: nonzero \\mathsurround keeps 0.7em width")
+  T.near(tie_mid(ties[9]), head_center(heads[11]), tolerance, "score 6: nonzero \\mathsurround keeps exact centering")
   -- JSON center_rule checks
   local syl_rules = {}
   for _, obj in ipairs(rep.systems[1].objects) do
@@ -227,8 +228,9 @@ do
   local head = P.symbols(sys, 0xE0A4)[1]
   local hx1, hx2 = P.ink(head)
   local hmid = (hx1 + hx2) / 2
-  local u = sys.curves[1]
-  local umid = (u.outer[1] + u.outer[7]) / 2
+  local ties = P.ties(sys)
+  T.equal(#ties, 1, "score 7: 1 undertie glyph")
+  local umid = ties[1].x + ties[1].width / 2
   -- In "abracadabra~x", the undertie is far to the right of the syllable middle!
   T.check(umid > hmid + 2 * sp, "score 7: lyric-centering=syllable centers whole syllable, not undertie")
 end
@@ -238,11 +240,7 @@ do
   local ss = score_systems(8)
   T.check(#ss >= 2, "score 8: reciting note breaks across lines in narrow minipage")
   for i, sys in ipairs(ss) do
-    local underties = 0
-    for _, c in ipairs(sys.curves) do
-      if c.outer[2] < sys.y - 2 * sys.space then underties = underties + 1 end
-    end
-    T.equal(underties, 0, ("score 8 line %d: zero elision curves on reciting note, bar text, or mark"):format(i))
+    T.equal(#P.ties(sys), 0, ("score 8 line %d: zero elision glyphs on reciting note, bar text, or mark"):format(i))
   end
   -- Verify no line broke inside "Dóminus~Dómino" (both words stay on line 1)
   local l1_text = P.lines(ss[1])[1].text
@@ -310,6 +308,103 @@ end
 do
   local ss = score_systems(12)
   T.equal(#extenders(ss[1]), 0, "score 12: melisma-extender=false draws zero extenders")
+end
+
+-- 13. lyric-tie=overtie, explicit \utqundertie and \utqdoubletie, and colour propagation
+do
+  local ss, rep = score_systems(13)
+  local sys = ss[1]
+  local heads = P.symbols(sys, 0xE0A4)
+  local line = P.lines(sys)[1]
+  local em = line.glyphs[1].size
+  local ties = P.ties(sys)
+  local function head_center(g) local x1, x2 = P.ink(g); return (x1 + x2) / 2 end
+  local function tie_mid(g) return g.x + g.width / 2 end
+  T.equal(#ties, 6, "score 13: 6 tie glyphs (3 overties + 1 undertie + 2 for doubletie)")
+  -- 1..3: overties (\frown, above baseline)
+  for i = 1, 3 do
+    T.equal(ties[i].glyph, 0x5F, ("score 13 tie %d: \\frown glyph"):format(i))
+    T.near(ties[i].width, 0.7 * em, tolerance, ("score 13 tie %d: width 0.7em"):format(i))
+    T.check(ties[i].y > line.y + 2.0, ("score 13 tie %d: shifted above baseline"):format(i))
+    T.near(tie_mid(ties[i]), head_center(heads[i]), tolerance, ("score 13 tie %d: centered on notehead"):format(i))
+  end
+  T.equal(ties[2].colour, "1 0 0", "score 13: \\textcolor{red} colours overtie")
+  T.equal(ties[3].colour, "1 0 0", "score 13: fontspec Color=FF0000 colours overtie")
+  -- 4: explicit \utqundertie (black, below baseline)
+  T.equal(ties[4].glyph, 0x5E, "score 13 tie 4: \\utqundertie draws \\smile")
+  T.check(ties[4].y < line.y - 2.0, "score 13 tie 4: below baseline")
+  T.check(ties[4].colour ~= "1 0 0", "score 13 tie 4: no colour leak after red overtie")
+  T.near(tie_mid(ties[4]), head_center(heads[4]), tolerance, "score 13 tie 4: centered on notehead")
+  -- 5 & 6: explicit \utqdoubletie (\smile below + \frown above at exact same x)
+  T.equal(ties[5].glyph, 0x5E, "score 13 tie 5: doubletie lower \\smile")
+  T.equal(ties[6].glyph, 0x5F, "score 13 tie 6: doubletie upper \\frown")
+  T.near(ties[5].x, ties[6].x, tolerance, "score 13 doubletie: \\smile and \\frown aligned at same x")
+  T.check(ties[5].y < line.y - 2.0 and ties[6].y > line.y + 2.0, "score 13 doubletie: spans below and above baseline")
+  T.near(tie_mid(ties[5]), head_center(heads[5]), tolerance, "score 13 doubletie: centered on notehead")
+  -- JSON source texts reflect actual tie characters
+  local sources = {}
+  for _, obj in ipairs(rep.systems[1].objects) do
+    if obj.role == "syllable" then
+      sources[#sources + 1] = obj.text
+      T.equal(obj.center_rule, "elision", "score 13 JSON: center_rule=elision for " .. obj.text)
+    end
+  end
+  T.equal(sources[1], "et\u{2040}in", "score 13 JSON: overtie source is et⁀in")
+  T.equal(sources[4], "a\u{203F}e", "score 13 JSON: undertie source is a‿e")
+  T.equal(sources[5], "a\u{2040}\u{203F}e", "score 13 JSON: doubletie source is a⁀‿e")
+end
+
+-- 14. lyric-tie=doubletie, explicit \utqovertie, and colour propagation
+do
+  local ss = score_systems(14)
+  local sys = ss[1]
+  local heads = P.symbols(sys, 0xE0A4)
+  local line = P.lines(sys)[1]
+  local ties = P.ties(sys)
+  local function head_center(g) local x1, x2 = P.ink(g); return (x1 + x2) / 2 end
+  local function tie_mid(g) return g.x + g.width / 2 end
+  T.equal(#ties, 7, "score 14: 7 tie glyphs (3 doubleties + 1 overtie)")
+  -- 1-2: black doubletie; 3-4: \textcolor{red} doubletie; 5-6: fontspec red doubletie; 7: black overtie
+  T.equal(ties[3].colour .. "|" .. ties[4].colour, "1 0 0|1 0 0", "score 14: \\textcolor{red} colours both arcs of doubletie")
+  T.equal(ties[5].colour .. "|" .. ties[6].colour, "1 0 0|1 0 0", "score 14: fontspec Color=FF0000 colours both arcs of doubletie")
+  T.equal(ties[7].glyph, 0x5F, "score 14 tie 7: explicit \\utqovertie draws \\frown")
+  T.check(ties[7].colour ~= "1 0 0", "score 14 tie 7: no colour leak after red doubletie")
+  T.near(tie_mid(ties[7]), head_center(heads[4]), tolerance, "score 14 tie 7: centered on notehead")
+  T.check(copied:find("et\u{2040}in", 1, true) ~= nil, "pdftotext copies overtie as et⁀in")
+  T.check(copied:find("et\u{2040}\u{203F}in", 1, true) ~= nil, "pdftotext copies doubletie as et⁀‿in")
+end
+
+-- 15. Multi-stanza clearance with overtie, undertie and doubletie
+do
+  local ss = score_systems(15)
+  local sys = ss[1]
+  local lines = P.lines(sys)
+  T.equal(#lines, 2, "score 15: 2 stanza baselines")
+  local ties = P.ties(sys)
+  T.equal(#ties, 5, "score 15: 5 tie glyphs across both stanzas")
+  -- Stanza 1 undertie y (lowest point of stanza 1) stays above stanza 2 overtie (highest point of stanza 2)
+  local s1_low, s2_high = math.huge, -math.huge
+  for _, g in ipairs(ties) do
+    if math.abs(g.y - lines[1].y) < math.abs(g.y - lines[2].y) then
+      s1_low = math.min(s1_low, g.y)
+    else
+      s2_high = math.max(s2_high, g.y + 0.35 * g.size)
+    end
+  end
+  T.check(s1_low > s2_high, ("score 15: stanza 1 undertie clears stanza 2 overtie (%.2f > %.2f)"):format(s1_low, s2_high))
+end
+
+-- 16. Running text and utqverses page: explicit tie commands work, ~ stays non-breaking space
+do
+  local pages = P.pages(arg[1])
+  local last_page = pages[#pages]
+  local ties = P.ties(last_page)
+  -- Running text: 1 + 1 + 2 = 4; utqverses: 1 + 1 + 2 = 4 (and 0 for Verse~space!)
+  T.equal(#ties, 8, "running text + utqverses: 8 tie glyphs (none for ~ in utqverses)")
+  T.check(copied:find("Running: et\u{203F}in et\u{2040}in et\u{2040}\u{203F}in", 1, true) ~= nil,
+    "pdftotext copies running text ties")
+  T.check(copied:find("Verse space et\u{203F}in et\u{2040}in et\u{2040}\u{203F}in.", 1, true) ~= nil,
+    "pdftotext copies utqverses ties and keeps ~ as space")
 end
 
 T.equal(offset, #systems, "all systems checked")

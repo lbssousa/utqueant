@@ -52,7 +52,8 @@
 --   * puts one pair of brackets around the runs with `centre`, which are consecutive.
 --     They are the forced centre, and all other brackets are boxed;
 --   * writes \utqsign{sign} for a run with `sign`;
---   * writes raw "~" for a run with `elision` (an elision undertie in a sung syllable);
+--   * writes raw "~" for a run with `elision == "tie"`, and \utqundertie{},
+--     \utqovertie{}, or \utqdoubletie{} for "undertie", "overtie", or "doubletie";
 --   * adds a "-" at the end if the syllable `continues`.
 
 local gabc = require("utqueant.gabc")
@@ -115,7 +116,7 @@ local specials = {
   ["V/"] = "℣", ["R/"] = "℟", ["*"] = "*", ["+"] = "†",
   ["\\"] = "\\", ["&"] = "&", ["#"] = "#", ["_"] = "_", ["%"] = "%", ["~"] = "~",
 }
-local other_ties = { ot = true, dt = true }
+local special_ties = { ut = "undertie", ot = "overtie", dt = "doubletie" }
 -- the signs written with letters, at the beginning of a text; A/. stays as it is
 local written = { V = "℣", R = "℟" }
 
@@ -176,12 +177,9 @@ function Reader:read_text(segments)
         list[#list].text, list[#list].sign = "A/", "antiphon"
       elseif segment.text == "-" then
         self:report("layout-ignored", segment, "the hyphen without width is left out")
-      elseif segment.text == "ut" then
+      elseif special_ties[segment.text] then
         self:add_characters(list, "~", segment)
-        list[#list].elision = true
-      elseif other_ties[segment.text] then
-        self:report("elision-ignored", segment, "the tie of an elision is not engraved; there is a space in its place")
-        self:add_characters(list, " ", segment)
+        list[#list].elision = special_ties[segment.text]
       elseif specials[segment.text] then
         self:add_characters(list, specials[segment.text], segment)
       else -- GregorioTeX prints it too
@@ -190,7 +188,7 @@ function Reader:read_text(segments)
       end
     elseif kind == "tie" then
       self:add_characters(list, "~", segment)
-      list[#list].elision = true
+      list[#list].elision = "tie"
     elseif kind == "open" or kind == "close" then
       read_tag(segment)
     elseif kind == "above" then

@@ -9,12 +9,13 @@ local pitch = require("utqueant.pitch")
 local header = "name: x;\n%%\n"
 
 -- A text in one line: «» around boxed characters, [] around the centre, / before an
--- italic run and ! before a bold one; ‿ for an elision undertie
+-- italic run and ! before a bold one; ‿ for ~, \ut/\ot/\dt for <sp>ut/ot/dt</sp>
+local elision_marks = { tie = "‿", undertie = "\\ut", overtie = "\\ot", doubletie = "\\dt" }
 local function show_text(element)
   local out, centre = {}, false
   local runs = element.text
   for i, run in ipairs(runs) do
-    local body = run.sign and "\\" .. run.sign or run.elision and ("‿"):rep(#run.text) or run.text
+    local body = run.sign and "\\" .. run.sign or run.elision and (elision_marks[run.elision] or "‿"):rep(#run.text) or run.text
     local text = (run.italic and "/" or "") .. (run.bold and "!" or "") .. (run.smallcaps and "^" or "")
       .. (run.typewriter and "=" or "") .. body
     if run.boxed then text = "«" .. text .. "»" end
@@ -60,11 +61,12 @@ local function check(source, expected, problems, options)
   return result
 end
 
+local elision_texts = { tie = "\u{203F}", undertie = "\u{203F}", overtie = "\u{2040}", doubletie = "\u{2040}\u{203F}" }
 -- What the engine sees in a text: see lyrics.lua
 local function measured(element)
   local all, plain = {}, ""
   for _, run in ipairs(element.text) do
-    all[#all + 1] = run.elision and ("‿"):rep(#run.text) or run.text
+    all[#all + 1] = run.elision and (elision_texts[run.elision] or "\u{203F}"):rep(#run.text) or run.text
     plain = plain .. ((run.boxed or run.sign or run.elision) and "\1" or run.text)
   end
   local source = table.concat(all)
@@ -169,13 +171,13 @@ check("(c4) <sp>'ae</sp><sp>oe</sp><sp>'oe</sp><sp>\\</sp><sp>&</sp><sp>~</sp><s
 check("(c4) <sp>V/</sp>. a(g) R/. b(g) <sp>A/</sp>. c(g) A/. d(g) e <sp>A/</sp>.(g) V/ f(g)",
   [[g' "℣. a" g' "℟. b" g' "A/. c" g' "A/. d" g' "e \antiphon." g' "V/ f"]])
 check("(c4) <sp>xy</sp>(g)", [[g' "xy"]], "unknown-special 3:6")
-check("(c4) a~o(g) a<sp>ut</sp>o(g) <e>e</e>t(g)", [[g' "a‿o" g' "a‿o" g' "et"]], "elision-ignored 3:30")
-check("(c4) a<sp>ot</sp>o(g) a<sp>dt</sp>o(g) a<sp>~</sp>o(g) a$~o(g)", [[g' "a o" g' "a o" g' "a~o" g' "a~o"]],
-  "elision-ignored 3:7, elision-ignored 3:24")
-check("(c4) <i>a~o</i>(g) a{~}o(g) a~{o}(g) a~~o(g)", [[g' "/a/‿/o" g' "a[‿]o" g' "a‿[o]" g' "a‿‿o"]])
-check("(c4) a~o(:) a<sp>ut</sp>o(:) ~(:) a(g) ~() b(h) a(g) ~Ps.(::) b(h)",
-  [[|maior "a o"| |maior "a o"| |maior g' "a" a' "b" g' "a" |finalis "Ps."| a' "b"]],
-  "elision-ignored 3:7, elision-ignored 3:14, elision-ignored 3:30, elision-ignored 3:40, elision-ignored 3:54")
+check("(c4) a~o(g) a<sp>ut</sp>o(g) <e>e</e>t(g)", [[g' "a‿o" g' "a\uto" g' "et"]], "elision-ignored 3:30")
+check("(c4) a<sp>ot</sp>o(g) a<sp>dt</sp>o(g) a<sp>~</sp>o(g) a$~o(g)", [[g' "a\oto" g' "a\dto" g' "a~o" g' "a~o"]])
+check("(c4) <i>a~o</i>(g) a{~}o(g) a~{o}(g) a~~o(g) a{<sp>ot</sp>}o(g) a{<sp>dt</sp>}o(g)",
+  [[g' "/a/‿/o" g' "a[‿]o" g' "a‿[o]" g' "a‿‿o" g' "a[\ot]o" g' "a[\dt]o"]])
+check("(c4) a~o(:) a<sp>ut</sp>o(:) a<sp>ot</sp>o(:) a<sp>dt</sp>o(:) ~(:) a(g) ~() b(h) a(g) ~Ps.(::) b(h)",
+  [[|maior "a o"| |maior "a o"| |maior "a o"| |maior "a o"| |maior g' "a" a' "b" g' "a" |finalis "Ps."| a' "b"]],
+  "elision-ignored 3:7, elision-ignored 3:14, elision-ignored 3:31, elision-ignored 3:48, elision-ignored 3:64, elision-ignored 3:74, elision-ignored 3:88")
 check("(c4) <i>a(g)b</i>c(h) <b>d</b><sc>e</sc><tt>f</tt>(g)", [[g' "/a-" a' "/bc" g' "!d^e=f"]])
 check("(c4) <ul>a</ul><c>b</c>(g)", [[g' "ab"]], "style-ignored 3:6, style-ignored 3:16")
 check("(c4) a{b}c(g) {<i>a</i>b}(g) a{}(g) <sp>V/</sp>{.}(g) {<sp>A/</sp>}(g) i{j}(,)", [=[g' "a[b]c" g' "[/ab]" g' "a" g' "℣[.]" g' "\antiphon" |minima "ij"|]=],
@@ -555,7 +557,7 @@ do
     .. "<v>\\x</v>lé<clear>i(g[ob:1{]h[ob:1}]!/G0) <alt>a</alt><e>i</e>~o[/](g+hz0i[nocustos]) <c>a</c><ul>b</ul>s<pr:.5>(gr!hr6ih!r0) "
     .. "<eu>a(,0?_)e</eu><nlba>o</nlba>(cb3g<nlba>h</nlba>!i) <sc>a</sc><tt>b</tt>(ix?[cs:x]i~'i) (|vi) x(9g[[h]]{i}[alt:x]g[oh{]h[oh}][nm1][gv:x]) "
     .. "a(g[ll:1]@hz-Goo1iXi##i#iyi) (f3Z) a(gss/hsss//ivv hr0.) (c2) a(-ixr@iyi) <sp>zz</sp>(g[oslur:0;1mm,1mm][shape:stroke][oll:1]) "
-    .. "a<sp>ut</sp>o(gr1/g[ocba:1{]hr[ocba:0}]) b<sp>ot</sp>o(::')"
+    .. "a<sp>ut</sp>o(gr1/g[ocba:1{]hr[ocba:0}]) b<sp>ot</sp>c<sp>dt</sp>d(g) e<sp>ot</sp>f(::')"
   for _, hn in ipairs { "ignore", "additional" } do
     local message = lost(gabc.read(sample, "sample"), { hollow_notes = hn })
     T.check(not message, ("nothing is lost in silence (%s): %s"):format(hn, tostring(message)))
@@ -608,7 +610,7 @@ do
     seed = (seed * 16807) % 2147483647
     return seed % n + 1
   end
-  local texts = { "a", "Dó", "* ", "†", "-", " ", "(*)", "<i>", "</i>", "V/.", "$[", "$]", "$-", "{e}", "<sp>A/</sp>.", "~", "<sp>ut</sp>", "ij.", "Ps.", "<i>Ps.</i>", "*", "✠", "" }
+  local texts = { "a", "Dó", "* ", "†", "-", " ", "(*)", "<i>", "</i>", "V/.", "$[", "$]", "$-", "{e}", "<sp>A/</sp>.", "~", "<sp>ut</sp>", "<sp>ot</sp>", "<sp>dt</sp>", "ij.", "Ps.", "<i>Ps.</i>", "*", "✠", "" }
   local notes = { "g", "h", "ixi", "iyi", "/", "//", " ", "!", "gss", "z", "Z", ",", ";", ":", "::", "`", "c4", "cb3", "f3", "i", "", "gw", "gr", "hr1", "g[ocba:1{]", "h[ocba:0}]", "k", "hz0" }
   local failed, engraved
   for trial = 1, 2500 do

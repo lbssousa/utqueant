@@ -456,7 +456,7 @@ do
   T.near(exts[2].x2, rp.x + font:box(rp.name).right, 1e-6, "extender ends at right parenthesis ink")
 end
 
--- ---- 3. Alternative text with elisions (U+203F) ----
+-- ---- 3. Alternative text with elisions (U+203F, U+2040, U+2040 U+203F) ----
 do
   local function alt(syllables)
     local s = model.new()
@@ -468,8 +468,12 @@ do
     T.check(s:finish(), "alt elision valid")
     return alternative.text(s, "", "Musical score")
   end
-  T.equal(alt { "et\u{203F}in", "ter-", "ra" }, "Musical score: et in terra", "elision becomes a word space")
-  T.equal(alt { "et\u{203F}in-", "ter" }, "Musical score: et inter", "elision with trailing hyphen")
-  T.equal(alt { "a\u{203F}e\u{203F}i" }, "Musical score: a e i", "multiple elisions become spaces")
-  T.equal(alt { "\u{203F}a", "b\u{203F}" }, "Musical score: a b", "leading and trailing elisions trimmed cleanly")
+  T.equal(alt { "et\u{203F}in", "ter-", "ra" }, "Musical score: et in terra", "undertie becomes a word space")
+  T.equal(alt { "et\u{2040}in", "ter-", "ra" }, "Musical score: et in terra", "overtie becomes a word space")
+  T.equal(alt { "et\u{2040}\u{203F}in", "ter-", "ra" }, "Musical score: et in terra", "doubletie becomes a single word space")
+  T.equal(alt { "et\u{203F}in-", "ter" }, "Musical score: et inter", "undertie with trailing hyphen")
+  T.equal(alt { "et\u{2040}in-", "ter" }, "Musical score: et inter", "overtie with trailing hyphen")
+  T.equal(alt { "et\u{2040}\u{203F}in-", "ter" }, "Musical score: et inter", "doubletie with trailing hyphen")
+  T.equal(alt { "a\u{203F}e\u{2040}i\u{2040}\u{203F}o" }, "Musical score: a e i o", "mixed ties become spaces")
+  T.equal(alt { "\u{203F}a", "b\u{2040}", "\u{2040}\u{203F}c" }, "Musical score: a b c", "leading and trailing ties trimmed cleanly")
 end

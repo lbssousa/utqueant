@@ -46,7 +46,7 @@
   \utqsyllable[note=a, last=d]{a}
 \end{utqueant}
 
-% 6. Elisions in ordinary syllables (vowel centering, manual override, multiple, colours, hyphen, melisma, escapes)
+% 6. Elisions in ordinary syllables (vowel centering, manual override, multiple, colours, hyphen, melisma, mathsurround, escapes)
 \begin{utqueant}
   \syl{et~in}{g'}
   \syl{et~[i]n}{a'}
@@ -55,6 +55,7 @@
   \syl{{\red et~in}}{a'}
   \syl{et~in-}{g'} \syl{ter}{a'}
   \syl{et~in}{g' a' b'}
+  \syl{{\mathsurround=8pt et~in}}{a'}
   \syl{a\textasciitilde b}{g'}
   \syl{a\nobreakspace b}{a'}
 \end{utqueant}
@@ -104,4 +105,37 @@
   \utqnote[id=x1]{g'} \utqnote[id=x2]{a'} \utqbar[id=xb]{maior} \utqsyllable[bar=xb]{ij.}
   \utqnote[id=x3]{b'} \utqnote[id=x4]{a'} \utqsyllable[note=x1, last=x4]{a}
 \end{utqueant}
+
+% 13. lyric-tie=overtie, explicit \utqundertie and \utqdoubletie, and colour propagation
+\begin{utqueant}[lyric-tie=overtie]
+  \syl{et~in}{g'}
+  \syl{\textcolor{red}{a~e}}{a'}
+  \syl{{\red a~e}}{b'}
+  \syl{a\utqundertie{}e}{a'}
+  \syl{a\utqdoubletie{}e}{g'}
+\end{utqueant}
+
+% 14. lyric-tie=doubletie, explicit \utqovertie, and colour propagation
+\begin{utqueant}[lyric-tie=doubletie]
+  \syl{et~in}{g'}
+  \syl{\textcolor{red}{a~e}}{a'}
+  \syl{{\red a~e}}{b'}
+  \syl{a\utqovertie{}e}{a'}
+\end{utqueant}
+
+% 15. Multi-stanza clearance with overtie, undertie and doubletie
+\begin{utqueant}
+  \utqnote[id=t1]{d'} \utqnote[id=t2]{c'}
+  \utqsyllable[note=t1, stanza=1]{et\utqovertie{}in}
+  \utqsyllable[note=t2, stanza=1]{et\utqundertie{}in}
+  \utqsyllable[note=t1, stanza=2]{et\utqovertie{}in}
+  \utqsyllable[note=t2, stanza=2]{et\utqdoubletie{}in}
+\end{utqueant}
+
+% 16. Running text and utqverses: explicit tie commands work; ~ stays non-breaking space
+\newpage
+Running: et\utqundertie{}in et\utqovertie{}in et\utqdoubletie{}in
+\begin{utqverses}
+  \psalmverse{Verse~space et\utqundertie{}in et\utqovertie{}in et\utqdoubletie{}in.}
+\end{utqverses}
 \end{document}

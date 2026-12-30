@@ -176,7 +176,7 @@ end
 -- lyric: a syllable under notes, and not another text
 function M.text_begin(lyric) lyrics.begin(lyric, settings.sign_font) end
 
--- The text of \utqsyllable. Returns through TeX whether ~ draws an elision undertie.
+-- The text of \utqsyllable. Returns through TeX whether ~ draws an elision tie.
 function M.syllable_begin(note, bar)
   local lyric = bar == ""
   local target = lyric and note ~= "" and score and score.ids[note]
@@ -186,15 +186,15 @@ function M.syllable_begin(note, bar)
 end
 
 -- The text of \syl. notes: its second argument, which may be a bar type.
--- Returns through TeX whether ~ draws an elision undertie.
+-- Returns through TeX whether ~ draws an elision tie.
 function M.shorthand_begin(notes, role)
   local lyric = not model.bar_type(notes)
   M.text_begin(lyric)
   tex.sprint(-2, tostring(lyric and role ~= "recite"))
 end
 
--- An elision undertie box in the active text font.
-function M.elision() node.write(lyrics.elision()) end
+-- A lyric tie box (undertie, overtie, or doubletie) in the active text font.
+function M.elision(register, kind) node.write(lyrics.elision(register, kind)) end
 function M.text_end(register)
   pending = lyrics.finish(register, settings.unit, settings.language)
 end

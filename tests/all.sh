@@ -202,13 +202,26 @@ copied() { # what another program reads in the signs of a PDF
   done
 }
 
-titles() { # the running head of the second page, and the bookmark
+titles() { # the running heads and the bookmarks
   tests/tex.sh tests/integration/titles.tex
   pdftotext -f 2 -l 2 build/titles.pdf - | grep -qF '℣. AND A/ IN A TITLE' \
     || { echo "  FAIL: the running head has no sign"; exit 1; }
+  pdftotext -f 4 -l 4 build/titles.pdf - | grep -qF 'ET‿IN ET⁀IN ET⁀‿IN' \
+    || { echo "  FAIL: the running head has no ties"; exit 1; }
   grep -qF '{\376\377\041\043\000.\000\040\000a\000n\000d\000\040\000A\000/' build/titles.out \
     || { echo "  FAIL: the bookmark has no sign"; exit 1; }
-  echo "titles: signs in the running head and in the bookmark"
+  grep -qF '\040\077\000i\000n\000\040\000e\000t\040\100\000i\000n\000\040\000e\000t\040\100\040\077' build/titles.out \
+    || { echo "  FAIL: the bookmark has no ties"; exit 1; }
+  echo "titles: signs and ties in the running heads and in the bookmarks"
+}
+
+tagged_ties() { # ties in tagged body text, headings, running heads, utqverses and scores
+  tests/tex.sh tests/integration/tagged_ties.tex
+  tests/tex.sh tests/integration/tagged_ties.tex
+  if grep -A3 'tagpdf Warning: Parent-Child' build/tagged_ties.log; then exit 1; fi
+  pdftotext -layout build/tagged_ties.pdf build/tagged_ties-layout.txt
+  pdftotext build/tagged_ties.pdf build/tagged_ties-plain.txt
+  texlua tests/integration/tagged_ties.lua build/tagged_ties
 }
 
 places() {
@@ -402,7 +415,7 @@ if [ $# -gt 0 ]; then "$@"; exit; fi
   echo lyric_line
   echo "above Bravura"
   echo "above Leland"
-  printf '%s\n' widths engraving equivalence determinism places titles slides report benchmark command_line
+  printf '%s\n' widths engraving equivalence determinism places titles tagged_ties slides report benchmark command_line
 } | xargs -P "${TEST_JOBS:-4}" -I{} sh -c '
   name=$(echo "{}" | tr " " -)
   if "$0" {} >"build/results/$name" 2>&1; then cat "build/results/$name"

@@ -3,6 +3,12 @@
 local gabc, transcribe = require("utqueant.gabc"), require("utqueant.transcribe")
 local latex = luatexbase.registernumber("catcodetable@latex")
 local styles = { { "italic", "textit" }, { "bold", "textbf" }, { "smallcaps", "textsc" }, { "typewriter", "texttt" } }
+local elisions = {
+  tie = "\\csname __utqueant_elision:\\endcsname",
+  undertie = "\\utqundertie{}",
+  overtie = "\\utqovertie{}",
+  doubletie = "\\utqdoubletie{}",
+}
 
 -- the bridge keeps its score and the last text for itself: they are taken on their way
 local score, text
@@ -45,7 +51,8 @@ local function typeset(element)
         code("\\utqsign{" .. run.sign .. "}")
         before = nil
       elseif run.elision then
-        for _ = 1, #run.text do code("\\csname __utqueant_elision:\\endcsname") end
+        local cmd = elisions[run.elision] or "\\csname __utqueant_elision:\\endcsname"
+        for _ = 1, #run.text do code(cmd) end
         before = nil
       else
         for _, c in utf8.codes(run.text) do

@@ -27,8 +27,9 @@ else
     { "Musical score: autem cathólica hæc est: ut unum Deum in Trinitáte, et Trinitátem in unitáte", 2 },
     { "Musical score: Dóminus Dómino meo", 1 },
     { "Musical score: Dóminus Dómino meo", 1 },
-    { "Musical score: et in terra", 2 },
-    { "Musical score: et in terra", 2 },
+    { "Musical score: et in et in et in", 2 },
+    { "Musical score: et in et in et in", 2 },
+    { "Ties: a\u{203F}e \u{2040} \u{2040}\u{203F}", 1 },
   }
 end
 

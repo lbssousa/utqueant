@@ -32,6 +32,12 @@ local joined = {}
 for _, pair in ipairs { "--", ",,", "<<", ">>", "''", "``", "!`", "?`" } do joined[pair] = true end
 
 local styles = { { "italic", "\\textit{" }, { "bold", "\\textbf{" }, { "smallcaps", "\\textsc{" }, { "typewriter", "\\texttt{" } }
+local elisions = {
+  tie = "~",
+  undertie = "\\utqundertie{}",
+  overtie = "\\utqovertie{}",
+  doubletie = "\\utqdoubletie{}",
+}
 
 -- The argument of \utqsyllable. A style that goes on is opened only once, so that
 -- the centre and the boxes in it do not divide it. The brackets of the centre are outside
@@ -62,7 +68,7 @@ function M.text(element)
       out[#out + 1] = "\\utqsign{" .. run.sign .. "}"
       before = nil
     elseif run.elision then
-      out[#out + 1] = run.text
+      out[#out + 1] = (elisions[run.elision] or "~"):rep(#run.text)
       before = nil
     else
       if run.boxed then out[#out + 1] = "\\mbox{" end

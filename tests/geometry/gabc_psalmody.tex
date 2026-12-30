@@ -31,4 +31,11 @@
 \utqscore[custos=true]{\gabcdir/gabc_psalmody-add.utq.tex}
 \utqscore[hollow-notes=additional,custos=true]{\gabcdir/gabc_psalmody.gabc}
 
+% Group 4: lyric-tie=overtie (feed, converted, and direct): ~ draws overtie while <sp>ut/ot/dt</sp> keep their explicit ties
+\begin{utqueant}[lyric-tie=overtie]
+  \directlua{feed("\gabcdir/gabc_psalmody.gabc", "respect", "ignore")}
+\end{utqueant}
+\utqscore[lyric-tie=overtie]{\gabcdir/gabc_psalmody-ign.utq.tex}
+\utqscore[lyric-tie=overtie]{\gabcdir/gabc_psalmody.gabc}
+
 \end{document}

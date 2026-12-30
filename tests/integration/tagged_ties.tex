@@ -1,0 +1,25 @@
+% Regression test: \utqundertie, \utqovertie, \utqdoubletie in a tagged PDF
+% outside scores (headings, running heads, running text, paragraph start,
+% \textcolor, fontspec Color= in Node and HarfBuzz modes, and utqverses)
+% as well as inside utqueant scores.
+\DocumentMetadata{tagging=on,lang=en,uncompress}
+\documentclass{article}
+\usepackage{fontspec,xcolor}
+\setmainfont{EB Garamond}
+\newfontfamily\redfont{EB Garamond}[Color=FF0000]
+\newfontfamily\redhb{EB Garamond}[Color=FF0000,Renderer=HarfBuzz]
+\usepackage{utqueant}
+\pagestyle{headings}
+\begin{document}
+\section{Heading et\utqundertie{}in et\utqovertie{}in et\utqdoubletie{}in}
+Running: et\utqundertie{}in et\utqovertie{}in et\utqdoubletie{}in after.\par
+\utqundertie{}start and \textcolor{red}{et\utqundertie{}in} and {\redfont et\utqovertie{}in} and {\redhb et\utqdoubletie{}in} tail.\par
+\begin{utqverses}
+  \psalmverse{Verse~space et\utqundertie{}in et\utqovertie{}in et\utqdoubletie{}in end.}
+\end{utqverses}
+\begin{utqueant}
+  \syl{et~in}{g'} \syl{et\utqovertie{}in}{a'} \syl{et\utqdoubletie{}in}{b'}
+\end{utqueant}
+\newpage
+Second page for running head.
+\end{document}

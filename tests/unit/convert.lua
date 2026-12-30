@@ -107,13 +107,19 @@ text([[V/. a(g)]], "℣. a")
 text([[<sp>+</sp> ij.(:)]], "† ij.")
 text([[a†b(g)]], [[a\mbox{†}b]])
 text([[et~in(g)]], [[et~in]])
-text([[et<sp>ut</sp>in(g)]], [[et~in]])
+text([[et<sp>ut</sp>in(g)]], [[et\utqundertie{}in]])
+text([[et<sp>ot</sp>in(g)]], [[et\utqovertie{}in]])
+text([[et<sp>dt</sp>in(g)]], [[et\utqdoubletie{}in]])
 text([[<i>et~in</i>(g)]], [[\textit{et~in}]])
+text([[<i>et<sp>ot</sp>in</i>(g)]], [[\textit{et\utqovertie{}in}]])
 text([[et{~}in(g)]], [[et[~]in]])
+text([[et{<sp>dt</sp>}in(g)]], [[et[\utqdoubletie{}]in]])
 text([[et<sp>~</sp>in(g)]], [[et\textasciitilde{}in]])
 text([[et$~in(g)]], [[et\textasciitilde{}in]])
 text([[et~<sp>~</sp>in(g)]], [[et~\textasciitilde{}in]])
 text([[et~in(:)]], [[et in]])
+text([[et<sp>ot</sp>in(:)]], [[et in]])
+text([[et<sp>dt</sp>in(:)]], [[et in]])
 
 -- The names of files: what \tl_to_str:n and utqueant.source make of them
 local function printed(name) -- as TeX: spaces after one another are one, but not after a \
@@ -172,13 +178,14 @@ local function compare(source, options)
 end
 compare(T.read(T.root .. "/examples/chant/populus-sion.gabc"))
 compare(T.read(T.root .. "/examples/chant/populus-sion.gabc"), { breaks = "auto" })
-compare("name: Psalm;\n%%\n(c4) Dó(g[ocba:1{])mi(hr)no(h[ocba:0}]) me(gr1)o:(h) <i>Ps.</i>(::) Et~in(g) a<sp>ut</sp>e(h) (::)", { hollow_notes = "additional" })
+compare("name: Psalm;\n%%\n(c4) Dó(g[ocba:1{])mi(hr)no(h[ocba:0}]) me(gr1)o:(h) <i>Ps.</i>(::) Et~in(g) a<sp>ut</sp>e(h) a<sp>ot</sp>e(i) a<sp>dt</sp>e(h) (::)", { hollow_notes = "additional" })
 
 -- No TeX code of a source is in the code, whatever field it is in: every \ that is left
 -- begins a command that the writer knows.
 do
   local known = {}
   for name in ("begin end utqsource utqstaff utqvoice utqnote utqbar utqbreak utqkey utqsyllable utqsign "
+    .. "utqundertie utqovertie utqdoubletie "
     .. "textbackslash textasciicircum textasciitilde textquotedbl textquotesingle textasciigrave textit textbf textsc texttt mbox kern"):gmatch("%a+") do known[name] = true end
   local fields = { "name", "book", "annotation", "mode", "def-m1", "user-field", "\\canary" }
   local lines = {}

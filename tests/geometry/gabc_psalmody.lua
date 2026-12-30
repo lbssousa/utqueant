@@ -11,7 +11,7 @@ local copied = T.read(arg[2])
 local scores = json.decode(T.read(arg[3])).scores
 local font_name = arg[4]
 
-T.equal(#scores, 8, font_name .. ": 8 scores")
+T.equal(#scores, 11, font_name .. ": 11 scores")
 
 local leaks = {}
 for _, op in ipairs(systems.leaks) do
@@ -32,6 +32,7 @@ end
 same_group(font_name .. " hollow-notes=additional", 1, 3)
 same_group(font_name .. " hollow-notes=ignore", 4, 3)
 same_group(font_name .. " custos=true", 7, 2)
+same_group(font_name .. " lyric-tie=overtie", 9, 3)
 
 local function classify_polygons(sys)
   local accents, braces, custodes = {}, {}, {}
@@ -43,19 +44,9 @@ local function classify_polygons(sys)
   return accents, braces, custodes
 end
 
-local function underties(sys)
-  local out = {}
-  for _, c in ipairs(sys.curves) do
-    if c.outer[2] < sys.y - 2 * sys.space then out[#out + 1] = c end
-  end
-  table.sort(out, function(a, b) return a.outer[1] < b.outer[1] end)
-  return out
-end
-
 -- Check Group 1 (direct inclusion, score 3 -> PDF systems 5 and 6)
 do
   local s1, s2 = systems[5], systems[6]
-  local sp = s1.space
   local accents, braces, custodes = classify_polygons(s1)
   T.equal(#braces, 1, font_name .. " add line 1: 1 curly brace for [ocba]")
   T.equal(#accents, 2, font_name .. " add line 1: 2 accents (over brace and over r1)")
@@ -69,21 +60,32 @@ do
   T.equal(#a2 + #b2 + #c2, 0, font_name .. " add line 2: no accents/braces/custodes")
   local l2 = P.lines(s2)[1]
   T.check(l2.text:find("Ps.", 1, true) ~= nil, font_name .. " add line 2: Ps. present on line 2")
-  local uts = underties(s2)
-  T.equal(#uts, 2, font_name .. " add line 2: 2 elision underties (~ and <sp>ut</sp>, none for <sp>~</sp>)")
+  local ties = P.ties(s2)
+  -- Expected: ~ (\smile) + <sp>ut</sp> (\smile) + <sp>ot</sp> (\frown) + <sp>dt</sp> (\smile + \frown) = 5 tie glyphs!
+  T.equal(#ties, 5, font_name .. " add line 2: 5 tie glyphs (~, ut, ot, dt; none for <sp>~</sp>)")
+  T.equal(ties[1].glyph, 0x5E, font_name .. " add line 2: ~ draws \\smile by default")
+  T.equal(ties[2].glyph, 0x5E, font_name .. " add line 2: <sp>ut</sp> draws \\smile")
+  T.equal(ties[3].glyph, 0x5F, font_name .. " add line 2: <sp>ot</sp> draws \\frown")
+  T.equal(ties[4].glyph, 0x5E, font_name .. " add line 2: <sp>dt</sp> lower \\smile")
+  T.equal(ties[5].glyph, 0x5F, font_name .. " add line 2: <sp>dt</sp> upper \\frown")
   local heads2 = P.symbols(s2, 0xE0A4)
-  T.equal(#heads2, 3, font_name .. " add line 2: 3 notes")
+  T.equal(#heads2, 5, font_name .. " add line 2: 5 notes")
   local function head_center(g) local x1, x2 = P.ink(g); return (x1 + x2) / 2 end
-  for i = 1, 2 do
-    local umid = (uts[i].outer[1] + uts[i].outer[7]) / 2
-    T.near(umid, head_center(heads2[i]), tolerance, ("%s add line 2: syllable %d centred on undertie"):format(font_name, i))
+  local tie_mids = {
+    ties[1].x + ties[1].width / 2,
+    ties[2].x + ties[2].width / 2,
+    ties[3].x + ties[3].width / 2,
+    ties[4].x + ties[4].width / 2,
+  }
+  for i = 1, 4 do
+    T.near(tie_mids[i], head_center(heads2[i]), tolerance, ("%s add line 2: syllable %d centred on tie"):format(font_name, i))
   end
   -- JSON center_rule checks on line 2 of score 3
   local rules = {}
   for _, obj in ipairs(scores[3].systems[2].objects) do
     if obj.role == "syllable" then rules[#rules + 1] = obj.center_rule end
   end
-  T.equal(table.concat(rules, " "), "elision elision glyphs", font_name .. " add line 2: center_rule values")
+  T.equal(table.concat(rules, " "), "elision elision elision elision glyphs", font_name .. " add line 2: center_rule values")
 end
 
 -- Check Group 2 (direct inclusion with hollow-notes=ignore, score 6 -> PDF systems 11 and 12)
@@ -109,10 +111,25 @@ do
   T.equal(#c2, 0, font_name .. " custos=true line 2: no custos on last line")
 end
 
+-- Check Group 4 (direct inclusion with lyric-tie=overtie, score 11 -> PDF systems 21 and 22)
+do
+  local s2 = systems[22]
+  local ties = P.ties(s2)
+  T.equal(#ties, 5, font_name .. " overtie line 2: 5 tie glyphs")
+  T.equal(ties[1].glyph, 0x5F, font_name .. " overtie line 2: ~ draws \\frown under lyric-tie=overtie")
+  T.equal(ties[2].glyph, 0x5E, font_name .. " overtie line 2: <sp>ut</sp> still draws \\smile")
+  T.equal(ties[3].glyph, 0x5F, font_name .. " overtie line 2: <sp>ot</sp> draws \\frown")
+  T.equal(ties[4].glyph, 0x5E, font_name .. " overtie line 2: <sp>dt</sp> lower \\smile")
+  T.equal(ties[5].glyph, 0x5F, font_name .. " overtie line 2: <sp>dt</sp> upper \\frown")
+end
+
 -- Check pdftotext output
 T.check(copied:find("Ps. Et\u{203F}in", 1, true) ~= nil, font_name .. ": pdftotext copies moved Ps. and ~ as Ps. Et‿in")
+T.check(copied:find("Ps. Et\u{2040}in", 1, true) ~= nil, font_name .. ": pdftotext copies ~ under lyric-tie=overtie as Ps. Et⁀in")
 T.check(copied:find("a\u{203F}e", 1, true) ~= nil, font_name .. ": pdftotext copies <sp>ut</sp> as a‿e")
+T.check(copied:find("a\u{2040}e", 1, true) ~= nil, font_name .. ": pdftotext copies <sp>ot</sp> as a⁀e")
+T.check(copied:find("a\u{2040}\u{203F}e", 1, true) ~= nil, font_name .. ": pdftotext copies <sp>dt</sp> as a⁀‿e")
 T.check(copied:find("a~b", 1, true) ~= nil, font_name .. ": pdftotext keeps literal <sp>~</sp> as a~b")
 
-T.equal(#systems, 16, font_name .. ": 16 systems total")
+T.equal(#systems, 22, font_name .. ": 22 systems total")
 T.finish("gabc_psalmody " .. font_name)

@@ -49,7 +49,7 @@ local function words(score, stanza)
     for _, event in ipairs(voice.events) do
       local syllable = event.syllables and event.syllables[stanza]
       local plain = syllable and syllable.text and syllable.text.plain or ""
-      local text, sign = without_signs((plain:gsub("\u{203F}", " ")))
+      local text, sign = without_signs((plain:gsub("\u{203F}", " "):gsub("\u{2040}", " ")))
       joined = joined and not sign
       if text ~= "" and event.kind == "bar" and joined and #out > 0 then
         waiting[#waiting + 1] = " " .. text

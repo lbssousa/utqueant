@@ -40,6 +40,7 @@
 \tl_new:N \l__utqueant_lyric_font_tl
 \tl_new:N \l__utqueant_language_tl
 \tl_new:N \l__utqueant_centering_tl
+\tl_new:N \l__utqueant_lyric_tie_tl
 \tl_new:N \l__utqueant_bar_style_tl
 \tl_new:N \l__utqueant_neume_style_tl
 \tl_new:N \l__utqueant_melisma_slur_tl
@@ -64,7 +65,10 @@
 \bool_new:N \l__utqueant_render_bool
 \bool_new:N \l__utqueant_geometry_bool
 \bool_new:N \l__utqueant_inside_bool
+\bool_new:N \l__utqueant_tie_tagged_bool
 \box_new:N \l__utqueant_text_box
+\box_new:N \l__utqueant_tie_box
+\box_new:N \l__utqueant_tie_glyph_box
 \box_new:N \l__utqueant_body_box
 \box_new:N \l__utqueant_system_box
 \int_new:N \l__utqueant_systems_int
@@ -110,6 +114,9 @@
     lyric-centering   .choices:nn = { vowel, syllable }
       { \tl_set_eq:NN \l__utqueant_centering_tl \l_keys_choice_tl },
     lyric-centering   .initial:n  = vowel,
+    lyric-tie         .choices:nn = { undertie, overtie, doubletie }
+      { \tl_set_eq:NN \l__utqueant_lyric_tie_tl \l_keys_choice_tl },
+    lyric-tie         .initial:n  = undertie,
     bar-style         .choices:nn = { gregorio, compact }
       { \tl_set_eq:NN \l__utqueant_bar_style_tl \l_keys_choice_tl },
     bar-style         .initial:n  = gregorio,
@@ -246,9 +253,68 @@
       { \msg_error:nnn { utqueant } { outside } { #1 } }
   }
 
-% Elision undertie for active ~ in ordinary sung syllables.
+% Lyric ties, matching GregorioTeX's \greundertie, \greovertie and \gredoubletie
+% (GregorioTeX, tex/gregoriotex-main.tex, Copyright (C) 2007-2026 The Gregorio Project,
+% SPDX-License-Identifier: GPL-3.0-or-later).
+\cs_new_protected:Npn \__utqueant_tie_glyph:n #1
+  {
+    \hbox_set:Nn \l__utqueant_tie_glyph_box { \dim_zero:N \tex_mathsurround:D $ #1 $ }
+    \box_resize_to_wd:Nn \l__utqueant_tie_glyph_box { 0.7em }
+  }
+\cs_new_protected:Npn \__utqueant_tie:n #1
+  {
+    \mode_leave_vertical:
+    \bool_set_false:N \l__utqueant_tie_tagged_bool
+    \cs_if_exist:NT \tag_if_active:T
+      {
+        \tag_if_active:T
+          {
+            \cs_if_exist:NT \tag_suspend:n
+              {
+                \bool_set_true:N \l__utqueant_tie_tagged_bool
+                \tag_suspend:n { utqueant-tie }
+              }
+          }
+      }
+    \hbox_set:Nn \l__utqueant_tie_box
+      {
+        \tex_kern:D -0.25em
+        \str_case:nn {#1}
+          {
+            { undertie }
+              {
+                \__utqueant_tie_glyph:n { \smile }
+                \box_move_down:nn { 1ex } { \box_use_drop:N \l__utqueant_tie_glyph_box }
+              }
+            { overtie }
+              {
+                \__utqueant_tie_glyph:n { \frown }
+                \box_move_up:nn { 1ex } { \box_use_drop:N \l__utqueant_tie_glyph_box }
+              }
+            { doubletie }
+              {
+                \__utqueant_tie_glyph:n { \smile }
+                \box_move_down:nn { 1ex } { \box_use_drop:N \l__utqueant_tie_glyph_box }
+                \tex_kern:D -0.7em
+                \__utqueant_tie_glyph:n { \frown }
+                \box_move_up:nn { 1ex } { \box_use_drop:N \l__utqueant_tie_glyph_box }
+              }
+          }
+        \tex_kern:D -0.25em
+      }
+    \bool_if:NT \l__utqueant_tie_tagged_bool
+      {
+        \tag_resume:n { utqueant-tie }
+        \cs_if_exist:NT \tag_mc_reset_box:N
+          { \tag_mc_reset_box:N \l__utqueant_tie_box }
+      }
+    \lua_now:e { utqueant.elision( \int_use:N \l__utqueant_tie_box , "#1" ) }
+  }
+\cs_generate_variant:Nn \__utqueant_tie:n { V }
+
+% Elision tie for active ~ in ordinary sung syllables.
 \cs_new_protected:Npn \__utqueant_elision:
-  { \lua_now:n { utqueant.elision() } }
+  { \__utqueant_tie:V \l__utqueant_lyric_tie_tl }
 
 % Typeset a text once; the Lua side takes the box. #1: the Lua call that prepares it
 \cs_new_protected:Npn \__utqueant_text:nn #1#2
@@ -259,7 +325,7 @@
   }
 
 % Typeset a syllable text; the Lua preparation call returns true when ~ draws an
-% elision undertie (ordinary sung note) and false when ~ stays a non-breaking space
+% elision tie (ordinary sung note) and false when ~ stays a non-breaking space
 % (reciting note or text under a bar).
 \cs_new_protected:Npn \__utqueant_syllable_text:nn #1#2
   {
@@ -445,6 +511,24 @@
 \text_declare_purify_equivalent:Nn \utqsign { \__utqueant_sign_text:n }
 \AddToHook { package/hyperref/after }
   { \pdfstringdefDisableCommands { \cs_set_eq:NN \utqsign \__utqueant_sign_text:n } }
+
+% Lyric ties, anywhere in the document (and inside scores).
+\NewDocumentCommand \utqundertie { } { \__utqueant_tie:n { undertie } }
+\NewDocumentCommand \utqovertie  { } { \__utqueant_tie:n { overtie } }
+\NewDocumentCommand \utqdoubletie { } { \__utqueant_tie:n { doubletie } }
+\AddToNoCaseChangeList { \utqundertie \utqovertie \utqdoubletie }
+\text_declare_purify_equivalent:Nn \utqundertie { ‿ }
+\text_declare_purify_equivalent:Nn \utqovertie  { ⁀ }
+\text_declare_purify_equivalent:Nn \utqdoubletie { ⁀‿ }
+\AddToHook { package/hyperref/after }
+  {
+    \pdfstringdefDisableCommands
+      {
+        \def \utqundertie { ‿ }
+        \def \utqovertie  { ⁀ }
+        \def \utqdoubletie { ⁀‿ }
+      }
+  }
 
 % ---- shorthands: the same linked elements, with automatic identifiers ----
 

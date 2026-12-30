@@ -32,7 +32,7 @@ local function normalize(score)
   visit(score)
   return json.encode(score)
 end
-T.equal(#report.scores, 58, "scores")
+T.equal(#report.scores, 62, "scores")
 local a, b, c = normalize(report.scores[1]), normalize(report.scores[2]), normalize(report.scores[3])
 T.check(a == b, "linked elements and shorthand agree")
 T.check(a == c, "a second inclusion agrees with the first")
@@ -220,5 +220,7 @@ do
   T.equal(elision_rule, "elision", "elision center_rule in report")
   T.equal(roles2.custos or 0, 0, "no custos on last line in report")
   T.equal(roles2.extender, 1, "extender in report on line 2")
+  T.check(normalize(report.scores[59]) == normalize(report.scores[60]), "lyric-tie=overtie ~ agrees with \\utqovertie")
+  T.check(normalize(report.scores[61]) == normalize(report.scores[62]), "lyric-tie=doubletie ~ agrees with \\utqdoubletie")
 end
 T.finish("equivalence")

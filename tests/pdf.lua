@@ -48,34 +48,113 @@ function P.font_ink(name, code)
   for glyph, char in pairs(chars) do if char[1] == code then return char, ink[glyph] end end
 end
 
--- Codes and advance widths (in thousandths) of a font with two-byte codes.
+-- Codes and advance widths (in thousandths) of a font (Type0 two-byte or Type1 single-byte).
 local function read_font(objects, number)
   local body = objects[number]
   local name = body:match("/BaseFont /[^+%s]*%+?(%S+)")
   local font = { name = name, chars = {}, widths = {} }
   local map = body:match("/ToUnicode (%d+) 0 R")
   local descendant = body:match("/DescendantFonts %[ *(%d+) 0 R")
-  if not map or not descendant then return font end
-  for code, text in objects[map]:gmatch("<(%x%x%x%x)> <(%x+)>") do
-    font.chars[tonumber(code, 16)] = utf16(text)
+  if descendant then
+    if not map then return font end
+    for code, text in objects[map]:gmatch("<(%x%x%x%x)> <(%x+)>") do
+      font.chars[tonumber(code, 16)] = utf16(text)
+    end
+    if name == "Bravura" or name == "Leland" then
+      font.chars, font.ink = music_characters(name)
+      font.music = true
+    elseif name == "greextra" then -- the signs, whose codes are private too
+      local _
+      _, font.ink, font.names = music_characters(name)
+      font.chars = {}
+    end
+    local widths = objects[objects[descendant]:match("/W (%d+) 0 R")]
+    for first, list in widths:match("%[(.*)%]"):gmatch("(%d+) %[([^%]]*)%]") do
+      local code = tonumber(first)
+      for width in list:gmatch("%S+") do
+        font.widths[code] = tonumber(width)
+        code = code + 1
+      end
+    end
+    return font
   end
-  if name == "Bravura" or name == "Leland" then
-    font.chars, font.ink = music_characters(name)
-    font.music = true
-  elseif name == "greextra" then -- the signs, whose codes are private too
-    local _
-    _, font.ink, font.names = music_characters(name)
-    font.chars = {}
-  end
-  local widths = objects[objects[descendant]:match("/W (%d+) 0 R")]
-  for first, list in widths:match("%[(.*)%]"):gmatch("(%d+) %[([^%]]*)%]") do
-    local code = tonumber(first)
+  local first = tonumber(body:match("/FirstChar (%d+)"))
+  local widths_ref = body:match("/Widths (%d+) 0 R")
+  local widths_body = widths_ref and objects[widths_ref] or body:match("/Widths (%b[])")
+  if first and widths_body then
+    font.single = true
+    local list = widths_body:match("%[(.*)%]") or ""
+    local code = first
     for width in list:gmatch("%S+") do
       font.widths[code] = tonumber(width)
       code = code + 1
     end
   end
+  if map and objects[map] then
+    for code, text in objects[map]:gmatch("<(%x%x)> <(%x+)>") do
+      font.chars[tonumber(code, 16)] = utf16(text)
+    end
+    for from, to, start in objects[map]:gmatch("<(%x%x)> <(%x%x)> <(%x%x%x%x)>") do
+      local base = tonumber(start, 16)
+      for c = tonumber(from, 16), tonumber(to, 16) do
+        font.chars[c] = { base + c - tonumber(from, 16) }
+      end
+    end
+  end
   return font
+end
+
+-- Scan a PDF array [...] starting at pos, respecting (...) literal strings.
+local function read_array(stream, pos)
+  local i, len = pos + 1, #stream
+  while i <= len do
+    local b = stream:byte(i)
+    if b == 93 then -- ']'
+      return stream:sub(pos, i), i + 1
+    elseif b == 40 then -- '('
+      local depth = 1
+      i = i + 1
+      while i <= len and depth > 0 do
+        local c = stream:byte(i)
+        if c == 92 then i = i + 2
+        elseif c == 40 then depth = depth + 1; i = i + 1
+        elseif c == 41 then depth = depth - 1; i = i + 1
+        else i = i + 1 end
+      end
+    else
+      i = i + 1
+    end
+  end
+  return stream:sub(pos), len + 1
+end
+
+-- Decode a PDF literal string (...) into byte codes.
+local literal_escapes = { n = 10, r = 13, t = 9, b = 8, f = 12 }
+local function decode_literal(s)
+  local codes, i, len = {}, 2, #s - 1
+  while i <= len do
+    local ch = s:sub(i, i)
+    if ch == "\\" then
+      local nxt = s:sub(i + 1, i + 1)
+      if nxt:find("[0-7]") then
+        local oct = s:match("^[0-7][0-7]?[0-7]?", i + 1)
+        codes[#codes + 1] = tonumber(oct, 8) % 256
+        i = i + 1 + #oct
+      elseif literal_escapes[nxt] then
+        codes[#codes + 1] = literal_escapes[nxt]
+        i = i + 2
+      elseif nxt == "\r" or nxt == "\n" then
+        i = i + (s:sub(i + 1, i + 2) == "\r\n" and 3 or 2)
+      else
+        codes[#codes + 1] = nxt:byte()
+        i = i + 2
+      end
+    else
+      codes[#codes + 1] = ch:byte()
+      i = i + 1
+    end
+  end
+  return codes
 end
 
 -- Operators that change the graphics state, or the clipping path.
@@ -96,19 +175,22 @@ end
 -- every q ... Q, except for the moves of the origin.
 local function read_page(stream, fonts, page)
   local items = { leaks = {} }
-  local x, y, stack, numbers = 0, 0, {}, {}
+  local ctm, stack, numbers = { 1, 0, 0, 1, 0, 0 }, {}, {}
   local line_width, from, to, font, size, pen_x, pen_y = 1
   local position = 1
   local path -- since the last "m": { operators, segments }
   local actual -- a text for the glyphs that follow: { text, first }
   local colour -- the last one set for filling, as its numbers
+  local function transform(px, py)
+    return (ctm[1] * px + ctm[3] * py + ctm[5]) * bp, (ctm[2] * px + ctm[4] * py + ctm[6]) * bp
+  end
   local function curve()
     local edges = {}
     for i, s in ipairs(path.segments) do
       edges[i] = {}
       for k = 1, 8, 2 do
         local j = i == 1 and k or 8 - k -- the second edge is drawn backwards
-        edges[i][k], edges[i][k + 1] = (x + s[j]) * bp, (y + s[j + 1]) * bp
+        edges[i][k], edges[i][k + 1] = transform(s[j], s[j + 1])
       end
     end
     items[#items + 1] = { kind = "curve", page = page, outer = edges[1], inner = edges[2], operators = path.operators, colour = colour }
@@ -118,7 +200,7 @@ local function read_page(stream, fonts, page)
       local item = { kind = "polygon", page = page, corners = {}, x1 = math.huge, x2 = -math.huge, y1 = math.huge, y2 = -math.huge }
       local area = 0
       for i, corner in ipairs(corners) do
-        local cx, cy = (x + corner[1]) * bp, (y + corner[2]) * bp
+        local cx, cy = transform(corner[1], corner[2])
         item.corners[i] = { cx, cy }
         item.x1, item.x2, item.y1, item.y2 = math.min(item.x1, cx), math.max(item.x2, cx), math.min(item.y1, cy), math.max(item.y2, cy)
         local after = corners[i + 1] or corners[1]
@@ -135,35 +217,72 @@ local function read_page(stream, fonts, page)
     items[#items + 1] = item
   end
   local function rule(x1, x2, y1, y2)
+    local px1, py1 = transform(x1, y1)
+    local px2, py2 = transform(x2, y2)
     items[#items + 1] = {
       kind = "rule", page = page,
-      x1 = (x + x1) * bp, x2 = (x + x2) * bp, y1 = (y + y1) * bp, y2 = (y + y2) * bp,
+      x1 = math.min(px1, px2), x2 = math.max(px1, px2), y1 = math.min(py1, py2), y2 = math.max(py1, py2),
     }
+  end
+  local function emit_glyph(code)
+    local width = (font.widths[code] or 0) * size / 1000
+    local gx, gy = transform(pen_x, pen_y)
+    local gx2 = transform(pen_x + width, pen_y)
+    local sx = math.sqrt(ctm[1] * ctm[1] + ctm[2] * ctm[2])
+    local sy = math.sqrt(ctm[3] * ctm[3] + ctm[4] * ctm[4])
+    items[#items + 1] = {
+      kind = "glyph", page = page, music = font.music, codes = font.chars[code] or {},
+      size = size * sy * bp, scale_x = sx, scale_y = sy,
+      x = gx, y = gy, width = gx2 - gx, ink = font.ink and font.ink[code],
+      font = font.name, name = font.names and font.names[code], glyph = code, colour = colour,
+    }
+    pen_x = pen_x + width
   end
   while true do
     position = stream:find("%S", position)
     if not position then break end
-    local token = stream:match("^%b[]", position) or stream:match("^[^%s%[]+", position) or stream:sub(position, position)
-    position = position + #token
+    local token
+    if stream:byte(position) == 91 then -- '['
+      token, position = read_array(stream, position)
+    else
+      token = stream:match("^[^%s%[]+", position) or stream:sub(position, position)
+      position = position + #token
+    end
     local value, n = tonumber(token), #numbers
     if value then
       numbers[n + 1] = value
     elseif token:sub(1, 1) == "[" then
       if font and stream:match("^%s*TJ", position) then
-        for sign, content in token:gmatch("([<%-%d])([^<>%s%]]*)") do
-          if sign == "<" then
-            for code in content:gmatch("%x%x%x%x") do
-              code = tonumber(code, 16)
-              local width = (font.widths[code] or 0) * size / 1000
-              items[#items + 1] = {
-                kind = "glyph", page = page, music = font.music, codes = font.chars[code] or {}, size = size * bp,
-                x = (x + pen_x) * bp, y = (y + pen_y) * bp, width = width * bp, ink = font.ink and font.ink[code],
-                font = font.name, name = font.names and font.names[code], glyph = code, colour = colour,
-              }
-              pen_x = pen_x + width
+        local i, len = 2, #token - 1
+        while i <= len do
+          local b = token:byte(i)
+          if b == 32 or b == 9 or b == 10 or b == 13 then
+            i = i + 1
+          elseif b == 60 then -- '<'
+            local close = token:find(">", i + 1, true) or len
+            local content = token:sub(i + 1, close - 1)
+            local pat = font.single and "%x%x" or "%x%x%x%x"
+            for code in content:gmatch(pat) do emit_glyph(tonumber(code, 16)) end
+            i = close + 1
+          elseif b == 40 then -- '('
+            local start, depth = i, 1
+            i = i + 1
+            while i <= len and depth > 0 do
+              local c = token:byte(i)
+              if c == 92 then i = i + 2
+              elseif c == 40 then depth = depth + 1; i = i + 1
+              elseif c == 41 then depth = depth - 1; i = i + 1
+              else i = i + 1 end
             end
+            for _, code in ipairs(decode_literal(token:sub(start, i - 1))) do emit_glyph(code) end
           else
-            pen_x = pen_x - tonumber(sign .. content) * size / 1000
+            local num = token:match("^[%+%-]?%d*%.?%d+", i)
+            if num then
+              pen_x = pen_x - tonumber(num) * size / 1000
+              i = i + #num
+            else
+              i = i + 1
+            end
           end
         end
       end
@@ -173,9 +292,20 @@ local function read_page(stream, fonts, page)
       if #stack == 0 and (state_operators[token] or moved) then
         items.leaks[#items.leaks + 1] = token
       end
-      if token == "q" then stack[#stack + 1] = { x, y, colour }
-      elseif token == "Q" then x, y, colour = table.unpack(table.remove(stack))
-      elseif token == "cm" then x, y = x + numbers[n - 1], y + numbers[n]
+      if token == "q" then
+        stack[#stack + 1] = { ctm[1], ctm[2], ctm[3], ctm[4], ctm[5], ctm[6], colour }
+      elseif token == "Q" then
+        local saved = table.remove(stack)
+        ctm = { saved[1], saved[2], saved[3], saved[4], saved[5], saved[6] }
+        colour = saved[7]
+      elseif token == "cm" then
+        local a, b, c, d, e, f = numbers[n - 5], numbers[n - 4], numbers[n - 3], numbers[n - 2], numbers[n - 1], numbers[n]
+        local ma, mb, mc, md, me, mf = ctm[1], ctm[2], ctm[3], ctm[4], ctm[5], ctm[6]
+        ctm = {
+          a * ma + b * mc, a * mb + b * md,
+          c * ma + d * mc, c * mb + d * md,
+          e * ma + f * mc + me, e * mb + f * md + mf,
+        }
       elseif token == "rg" then colour = table.concat(numbers, " ", n - 2, n)
       elseif token == "g" then colour = tostring(numbers[n])
       elseif token == "w" then line_width = numbers[n]
@@ -211,7 +341,7 @@ local function read_page(stream, fonts, page)
         and stream:sub(math.max(1, position - #token - 30), position - #token - 1):find("/ActualText", 1, true) then -- not /Alt, that of a score
         actual = { text = utf16(token:match("%x+"):sub(5)), first = #items + 1 }
       elseif token == "EMC" and actual then -- the last glyph gets the text, and the others nothing
-        for i = actual.first, #items do items[i].codes, items[i].sign = {}, true end
+        for i = actual.first, #items do items[i].codes, items[i].sign, items[i].actual = {}, true, actual.text end
         items[#items].codes = actual.text
         actual = nil
       elseif token:match("^/F%d+$") then font = fonts[token]
@@ -456,20 +586,38 @@ function P.symbols(system, ...)
   return found
 end
 
+-- Elision tie glyphs (\smile = 0x5E, \frown = 0x5F) drawn inside /ActualText spans,
+-- sorted left to right (and bottom to top when at the same x, as in doubletie).
+function P.ties(system)
+  local found = {}
+  for _, g in ipairs(system.text) do
+    if g.sign and g.font and g.font:find("^CMMI") and (g.glyph == 0x5E or g.glyph == 0x5F) then
+      found[#found + 1] = g
+    end
+  end
+  table.sort(found, function(a, b)
+    if math.abs(a.x - b.x) > 0.05 then return a.x < b.x end
+    return a.y < b.y
+  end)
+  return found
+end
+
 -- The text of a system by baseline, from top to bottom:
 -- { y, text, chars = { { glyph, index, count } } }, without spaces.
 function P.lines(system)
   local lines = {}
   for _, g in ipairs(system.text) do
-    local line
-    for _, l in ipairs(lines) do
-      if math.abs(l.y - g.y) < 0.05 then line = l end
+    if #g.codes > 0 then
+      local line
+      for _, l in ipairs(lines) do
+        if math.abs(l.y - g.y) < 0.05 then line = l end
+      end
+      if not line then
+        line = { y = g.y, glyphs = {} }
+        lines[#lines + 1] = line
+      end
+      line.glyphs[#line.glyphs + 1] = g
     end
-    if not line then
-      line = { y = g.y, glyphs = {} }
-      lines[#lines + 1] = line
-    end
-    line.glyphs[#line.glyphs + 1] = g
   end
   table.sort(lines, function(a, b) return a.y > b.y end)
   for _, line in ipairs(lines) do

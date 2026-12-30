@@ -1,6 +1,6 @@
 # Project status and handover
 
-> **Updated:** 2026-12-30, after part 6 of phase 2b. Update this file at the end of every step, and before stopping for any reason.
+> **Updated:** 2026-12-30, after reproducing GregorioTeX's lyric ties (`undertie`, `overtie`, `doubletie`). Update this file at the end of every step, and before stopping for any reason.
 > It lets another session, with any AI tool, continue the work. The [specification](SPECIFICATION.md) has the rules and decisions; this file only says where the work stands.
 
 ## How to resume
@@ -58,7 +58,8 @@
 | `b69f0be` | Rename public macros to `\utq...`, `utqverses` and Latin psalmody terms (A69) |
 | `23a3899` | *Custos*, elisions with `~`, and melisma extenders (part 5 of phase 2b) |
 | `5632f55` | Project name spelling `uTqueanT` (A70) |
-| the commit after it | GABC psalmody (`r1`, `[ocba]`, `r`), standalone *Ps.*, and `~` elisions (A57, A61; part 6 of phase 2b) |
+| `eed1b5a` | GABC psalmody (`r1`, `[ocba]`, `r`), standalone *Ps.*, and `~` elisions (A57, A61; part 6 of phase 2b) |
+| the commit after it | GregorioTeX-matching lyric ties (`\utqundertie`, `\utqovertie`, `\utqdoubletie`, `lyric-tie=`, GABC `<sp>ut/ot/dt</sp>`) |
 
 ## Review notes
 
@@ -110,6 +111,8 @@ Decision A70 (project name spelling `uTqueanT`, replacing `UtQueant` across docu
 
 Part 6 of phase 2b (GABC standalone *Ps.* moved to the next note [A57], keeping the limit for other texts after a line break [A61], `r1` → `function=accent`, range `[ocba:...]` → `accent-group=`, `r` → `function=additional` via `hollow-notes=ignore|additional`, `~`/`<sp>ut</sp>` elisions, and keeping `custos=false` by default) was approved in its first review round with one minor finding (`tests/integration/convert-feed.lua` wrapping each run separately in style commands, causing italic correction differences on styled elisions such as `<i>et~in</i>`), which the coordinator corrected and covered by updating `tests/integration/gabc_psalmody.gabc` with `<i>a<sp>ut</sp>e</i>`. The reviewer verified 28 additional Lua edge cases, hostile TeX catcode environments, rendered PNGs (including regenerated `examples/chant/populus-sion.utq.tex`), and ran the full suite with Nix. The developer also checked all 435 Gregorio trial files under both `hollow-notes=ignore` and `hollow-notes=additional` (386 valid, 0 `model.lua` errors). Not run: the container. Not checked: a printed edition.
 
+The follow-up reproducing GregorioTeX's exact undertie, overtie, and doubletie macros (`\kern-0.25em\raisebox{±1ex}{\resizebox{0.7em}{!}{$\smile$/$\frown$}}\kern-0.25em`, exposed as `\utqundertie`, `\utqovertie`, `\utqdoubletie`, `lyric-tie=undertie|overtie|doubletie` for `~`, and GABC `<sp>ut</sp>`, `<sp>ot</sp>`, `<sp>dt</sp>`) was approved in its second review round. The three findings of the first round (one blocking — `\utqundertie`/`\utqovertie`/`\utqdoubletie` outside scores in `\DocumentMetadata{tagging=on}` documents injecting `/Formula` MCIDs inside `/Span <</ActualText ...>>` and corrupting marked-content nesting and `pdftotext` extraction; and two minor — Gregorio copyright end year `2025` → `2026` and outdated "elision undertie" comments) were accepted and resolved, with a new 200-check tagged-PDF regression test (`tests/integration/tagged_ties.tex` / `tagged_ties.lua`). None was withdrawn or disputed. The full suite passed with Nix, and the reviewer verified exact TeX box metrics against GregorioTeX, `unicode-math`, `fontspec` `Color=`/`Opacity=`, coexistence with `gregoriotex`, and rendered comparison PNGs (`build/review/b5/undertie-overtie-comparison.png` and `custos-elision-extender-1.png`). Not run: the container. Not checked: real screen readers and a printed edition.
+
 ## Phase 1 is complete
 
 Every point of its criterion in the [plan](PLAN.md) has a test in the suite; four-line staves left the criterion (A44).
@@ -139,7 +142,7 @@ The maintainer approved this division on 2026-12-29, and the names `part`, `func
 4. Formula with verses: the tone once, then the other verses as text. **Done** (A68; Level 2 of the [design](proposals/psalmody.md)).
 5. *Custos*, elisions with `~`, melisma extenders. **Done.**
    - `custos` optional and `false` by default confirmed on 2026-12-30 (A61).
-   - Remaining provisional names, defaults and measures still **[P]** awaiting visual confirmation of `build/review/b5/custos-elision-extender-1.png` and `custos-elision-extender-2.png`: `melisma-extender` (default `true`), *custos* vector shape and `custos_gap` (`1.0`, tail flips downward from `y >= 1.5`), elision undertie arc (`0.42em` × `0.20em`, vowel centring on undertie midpoint), and extender measures (`0.07` thickness, `0.15` pad, `0.4` minimum length).
+   - Remaining provisional names, defaults and measures still **[P]** awaiting visual confirmation of `build/review/b5/custos-elision-extender-1.png`, `custos-elision-extender-2.png`, and `undertie-overtie-comparison.png`: `melisma-extender` (default `true`), `lyric-tie` (default `undertie`) and `\utqundertie`/`\utqovertie`/`\utqdoubletie`, *custos* vector shape and `custos_gap` (`1.0`, tail flips downward from `y >= 1.5`), and extender measures (`0.07` thickness, `0.15` pad, `0.4` minimum length). (Elision ties now reproduce GregorioTeX's exact `0.7em` scaled `$\smile$`/`$\frown$` shifted by `±1ex` with `-0.25em` side kerns.)
 6. GABC: standalone *Ps.* moved to the next note (A57), limit kept for other texts after a line break (A61), `r1`/`[ocba]`/`r` (`hollow-notes=ignore|additional`, section 4.1), and `~`/`<sp>ut</sp>` elisions. **Done** (A57, A61).
 
 **Still [P] until check V5:** the minimums between parts (3.2 and 2.5) and the costs of breaks, including inside a recited text. Printed evaluation of `bar-text-offset=flexible` (A5) remains open.

@@ -536,7 +536,8 @@ local function number_characters(head)
   local items = {} -- the glyphs, signs and elisions: { node, sign, elision }
   for n in node.traverse(head) do
     local sign = captured.signs[key(n)]
-    local elision = n.id == hlist_id and (node.getproperty(n) or {}).utqueant_elision or nil
+    local props = n.id == hlist_id and node.getproperty(n)
+    local elision = props and props.utqueant_elision and props.utqueant_text or nil
     if sign or elision or n.id == glyph_id then items[#items + 1] = { n, sign, elision } end
   end
   local list, source = {}, {}
@@ -568,11 +569,11 @@ local function number_characters(head)
       head = node.remove(head, n)
       node.free(n)
     else
-      source[#source + 1] = sign or (elision and "\u{203F}") or utf8.char(char)
+      source[#source + 1] = sign or elision or utf8.char(char)
       said[key(n)] = source[#source]
       -- a sign has a number only if the user marked it as the centre
       if not sign or inside then
-        list[#list + 1] = { char = elision and 0x203F or char or 0xFFFC, font = not elision and n.font or nil }
+        list[#list + 1] = { char = elision and utf8.codepoint(elision) or char or 0xFFFC, font = not elision and n.font or nil }
         node.set_attribute(n, attribute, #list)
         if elision and not captured.elision then captured.elision = #list end
         if inside then first, last = first or #list, #list end
@@ -653,80 +654,102 @@ end
 -- The kern between the box of the last M.sign and a full stop after it, or nil.
 function M.kern() return last and full_stop_kern(last[1], last[2]) end
 
--- An elision undertie (‿, U+203F) drawn as a filled Bézier arc scaled to the
--- active text font, independent of both the music font and the text font's glyph
--- repertoire. Wrapped with /ActualText so pdftotext copies U+203F.
-function M.elision()
+local tie_texts = {
+  undertie = "\u{203F}",
+  overtie = "\u{2040}",
+  doubletie = "\u{2040}\u{203F}",
+}
+
+local plain_fonts = {}
+
+-- An uncoloured instance of the active text font (without fontspec's Color=),
+-- used for the invisible baseline 0x20 glyph inside /ActualText so luaotfload
+-- does not inject untagged colour literals inside the span in tagged PDFs.
+local function uncoloured_font(id, data)
+  if not font_colour(data) then return id, data end
+  local file = data.specification and data.specification.filename
+    or data.filename and data.filename:gsub("^harfloaded:", "")
+  if not file then return id, data end
+  local name = file .. " " .. data.size
+  if plain_fonts[name] == nil then
+    plain_fonts[name] = false
+    local def = luaotfload.define_font(("[%s]:mode=base;utqueantplain=1"):format(file), data.size)
+    local fid = def
+    if type(def) == "table" then
+      fid = font.define(def)
+      fonts.definers.register(def, fid)
+    else
+      def = fid and font.getfont(fid)
+    end
+    if def then
+      if def.properties then def.properties.color_rgb, def.properties.color_a = nil, nil end
+      plain_fonts[name] = { id = fid, data = def }
+    end
+  end
+  local found = plain_fonts[name]
+  if found then return found.id, found.data end
+  return id, data
+end
+
+-- Wrap a constructed lyric tie box (undertie, overtie, or doubletie, matching
+-- GregorioTeX's \greundertie, \greovertie and \gredoubletie) with fontspec Color=
+-- propagation and /ActualText so pdftotext copies U+203F, U+2040, or U+2040 U+203F.
+function M.elision(register, kind)
+  local text = tie_texts[kind or "undertie"]
+  local inner = node.copy_list(tex.box[register])
   local id, attributes = font.current(), node.current_attr()
   local data = font_data(id)
-  local size = data.size
-  local width = math.floor(0.42 * size + 0.5)
-  local depth = math.floor(0.20 * size + 0.5)
-  local bp = size / 65536 * 72 / 72.27
-  local function coords(list)
-    local out = {}
-    for i, v in ipairs(list) do
-      local scaled = math.floor(v * bp * 1000 + 0.5)
-      out[i] = ("%s%d.%03d"):format(scaled < 0 and "-" or "", math.abs(scaled) // 1000, math.abs(scaled) % 1000)
-    end
-    return table.concat(out, " ")
-  end
-  local path = ("%s m %s c %s l %s c h f"):format(
-    coords { 0.04, -0.02 },
-    coords { 0.12, -0.24, 0.30, -0.24, 0.38, -0.02 },
-    coords { 0.36, 0.00 },
-    coords { 0.285, -0.16, 0.135, -0.16, 0.06, 0.00 }
-  )
   local rgb, alpha = font_colour(data)
-  if rgb then
-    path = "q " .. rgb .. (alpha and (" " .. alpha) or "") .. " " .. path .. " Q"
-  end
+  local space_id, space_data = uncoloured_font(id, data)
   local head, tail
   local function add(n)
     n.attr = attributes
     if tail then head, tail = node.insert_after(head, tail, n) else head, tail = n, n end
   end
-  local function lit(mode, text)
+  local function lit(s)
     local n = node.new("whatsit", "pdf_literal")
-    n.mode, n.data = mode, text
+    n.mode, n.data = 1, s
     add(n)
   end
-  lit(1, "/Span <</ActualText <FEFF203F>>> BDC")
-  lit(0, path)
-  local space_char = has(data, 0x20)
-  if space_char and space_char.width and space_char.width > 0 then
-    local sw = space_char.width
-    local count = math.max(1, math.ceil(width / sw))
-    local step = count > 1 and (width - sw) / (count - 1) or 0
-    local x = 0
-    for i = 1, count do
-      local target = i == count and (count > 1 and width - sw or 0) or math.floor((i - 1) * step + 0.5)
-      if target ~= x then
-        local k = node.new("kern", 1)
-        k.kern = target - x
-        add(k)
-        x = target
-      end
-      local g = node.new("glyph")
-      g.font, g.char, g.subtype = id, 0x20, 256
-      add(g)
-      x = x + g.width
-    end
-    if x ~= width then
-      local k = node.new("kern", 1)
-      k.kern = width - x
-      add(k)
-    end
-  else
+  local function kern(amount)
     local k = node.new("kern", 1)
-    k.kern = width
+    k.kern = amount
     add(k)
   end
-  lit(1, "EMC")
+  local width = inner.width
+  local space_char = has(space_data, 0x20)
+  local has_space = space_char and space_char.width and space_char.width > 0
+  local function space_glyph()
+    local g = node.new("glyph")
+    g.font, g.char, g.subtype = space_id, 0x20, 256
+    add(g)
+    return g.width
+  end
+  lit("/Span <</ActualText <FEFF" .. utf16(text) .. ">>> BDC")
+  if has_space then
+    local sw = space_glyph()
+    kern(-sw)
+  end
+  if rgb then
+    add(node.new("whatsit", "pdf_save"))
+    lit(rgb .. (alpha and (" " .. alpha) or ""))
+  end
+  add(inner)
+  kern(-width)
+  if rgb then
+    add(node.new("whatsit", "pdf_restore"))
+  end
+  if has_space then
+    local sw = space_glyph()
+    kern(width - sw)
+  else
+    kern(width)
+  end
+  lit("EMC")
   local box = node.new("hlist")
   box.attr, box.dir, box.head = attributes, "TLT", head
-  box.width, box.height, box.depth = width, 0, depth
-  node.setproperty(box, { utqueant_text = "\u{203F}", utqueant_elision = true })
+  box.width, box.height, box.depth = width, inner.height, inner.depth
+  node.setproperty(box, { utqueant_text = text, utqueant_elision = true })
   return box
 end
 
