@@ -6,7 +6,7 @@
 
 Modern music engraving inside LuaLaTeX, with the care GregorioTeX gives to square notation: syllables centred on their vowels, bars of any size, and symbols aligned with them.
 
-> **Experimental.** uTqueanT is in phase 2b. It engraves one voice of free-rhythm chant; commands may still change. See [what works today](docs/SPECIFICATION.md#11-what-works-today).
+> **Experimental.** uTqueanT is in phase 2c, approaching version 0.x. It engraves one voice of free-rhythm chant; commands may still change. See [what works today](docs/SPECIFICATION.md#11-what-works-today) and [known limits](docs/LIMITS.md).
 
 ```latex
 \documentclass{article}
@@ -23,7 +23,7 @@ Modern music engraving inside LuaLaTeX, with the care GregorioTeX gives to squar
 \end{document}
 ```
 
-The letter `w` after a note in `\syl` gives the zigzag of a *quilisma*, as in `\syl{a}{g' a'w b'}`. In ordinary sung syllables, `~` draws an elision undertie (`‿`) and centres the syllable on it; final syllables spanning two or more notes receive melisma extenders by default (`melisma-extender=false` disables them), and `custos=true` places a *custos* at the end of every line except the last.
+The letter `w` after a note in `\syl` gives the zigzag of a *quilisma*, as in `\syl{a}{g' a'w b'}`. In ordinary sung syllables, `~` draws an elision tie matching GregorioTeX (`lyric-tie=undertie|overtie|doubletie`, `undertie` by default) and centres the syllable on it; `\utqundertie`, `\utqovertie` and `\utqdoubletie` draw each tie explicitly anywhere in the document. Final syllables spanning two or more notes receive melisma extenders by default (`melisma-extender=false` disables them), and `custos=true` (optional and disabled by default) places a *custos* at the end of every line except the last.
 
 In psalmody, `\psalmpart` names the part of the tone that follows: `intonatio`, `tenor`, `flexa`, `mediatio` or `terminatio`. The parts are set apart by space, and lines end preferably after the *mediatio* or the *flexa*:
 
@@ -36,7 +36,7 @@ A recited text can be longer than a line: it breaks between words, and the recit
 
 Signs such as `†`, `*` and `V/.` are drawn with the font of the Gregorio project if the package `gregoriotex` is installed, and with the text font if it is not.
 
-Compile with `lualatex`. No shell escape or external program is needed, and no second run, except in a [tagged document](#accessibility). More examples are in [`examples/corpus`](examples/corpus).
+Compile with `lualatex`. No shell escape or external program is needed, and no second run, except in a [tagged document](#accessibility). A complete multi-page showcase booklet is in [`examples/chant/chant-booklet.tex`](examples/chant/chant-booklet.tex) (see [`examples/chant`](examples/chant)), and more examples are in [`examples/corpus`](examples/corpus).
 
 ### Accessibility
 
@@ -59,7 +59,8 @@ Use a tagged document, as above: without tagging, a reader may ignore the text. 
 \utqscore[breaks=auto, lyric-language=portuguese]{kyrie.gabc}
 ```
 
-- All settings of a score can be used. `breaks=auto` leaves out the line breaks of the source.
+- All settings of a score can be used. `breaks=auto` leaves out the line breaks of the source, `hollow-notes=additional` transcribes hollow puncta (`r`) as epenthetic additional notes (`function=additional`), and `custos=true` adds a *custos* at line ends (off by default).
+- GABC psalmody accents (`r1`) and accent braces (`[ocba:1{]...[ocba:0}]`), standalone `Ps.` (automatically attached to the next note), and elision ties (`~`, `<sp>ut</sp>`, `<sp>ot</sp>`, `<sp>dt</sp>`) are transcribed automatically.
 - If the file has errors, LaTeX lists them all with their lines and columns, and the score is not engraved. For warnings there is one line on the terminal, and the log has their places.
 
 To read or correct the music as LaTeX code, convert the file with the command line `utqueant`. The converted file gives the same score. The command needs only `texlua`, which comes with LuaTeX:
@@ -74,7 +75,7 @@ texlua scripts/utqueant.lua convert kyrie.gabc    # writes kyrie.utq.tex
 ```
 
 - The messages have the form `file:line:column: severity: text`. With errors nothing is written; with warnings the file is. `--info` also shows what makes no difference in modern notation, and `--report kyrie.json` writes everything to a file.
-- `-o` gives another name to the result. `--breaks auto` leaves out the line breaks of the source, and `--language` chooses the language of the lyrics. `--help` lists all options.
+- `-o` gives another name to the result. `--breaks auto` leaves out the line breaks of the source, `--hollow-notes additional` transcribes hollow puncta (`r`) as additional notes, and `--language` chooses the language of the lyrics. `--help` lists all options.
 - If you correct the converted file by hand, `convert` does not overwrite it without `--force`. If you change the source, the package reminds you to convert it again.
 - The converted file does not need the source or the command.
 - The *quilisma* is a zigzag in the place of the note. *Episema*, *mora*, liquescence and other special signs still give ordinary notes, with a warning.
@@ -86,7 +87,7 @@ docker run --rm -v "$PWD:/work" -v /path/to/utqueant:/utqueant:ro -w /work utque
   texlua /utqueant/scripts/utqueant.lua convert kyrie.gabc
 ```
 
-The section [Development](#development) says how to build the image and what Podman needs. [`examples/chant`](examples/chant) has a source and its result, and shows both ways. Section [2.1](docs/SPECIFICATION.md#21-generated-files) of the specification has the details.
+The section [Development](#development) says how to build the image and what Podman needs. [`examples/chant`](examples/chant) includes GABC sources, converted `.utq.tex` files, and the multi-page booklet [`examples/chant/chant-booklet.tex`](examples/chant/chant-booklet.tex) showing both workflows. See the [transcription guide](docs/TRANSCRIPTION.md) and [section 2.1](docs/SPECIFICATION.md#21-generated-files) of the specification for details.
 
 ## Mission
 
@@ -143,6 +144,8 @@ GitHub runs the full suite in both environments, with these commands, on every p
 
 ## Documentation
 
+- [Transcription guide](docs/TRANSCRIPTION.md): from GABC to a multi-page modern-notation PDF.
+- [Known limits](docs/LIMITS.md): current limits and practical workarounds.
 - [Specification](docs/SPECIFICATION.md): commands, settings and rules.
 - [Plan](docs/PLAN.md): reasons, roadmap and results.
 - [AI-assisted development](docs/AI_DEVELOPMENT.md): agents, review process and references.
@@ -150,4 +153,4 @@ GitHub runs the full suite in both environments, with these commands, on every p
 
 ## Licence
 
-GPL-3.0-or-later. The liturgical signs use the font `greextra` of the [Gregorio project](https://gregorio-project.github.io/), under the SIL Open Font License, if the package `gregoriotex` is installed; uTqueanT does not include it. The way of drawing `℣`, `℟` and the antiphon sign, a stroke over a letter, is Gregorio's too. The vowel rules come from [Gregorio](https://gregorio-project.github.io/) through the lbssousa/musixtex fork. Bravura and Leland are separate packages under the SIL Open Font License.
+GPL-3.0-or-later. The liturgical signs use the font `greextra` of the [Gregorio project](https://gregorio-project.github.io/), under the SIL Open Font License, if the package `gregoriotex` is installed; uTqueanT does not include it. The way of drawing `℣`, `℟` and the antiphon sign, a stroke over a letter, is Gregorio's too, and the undertie, overtie and doubletie formulas (`\utqundertie`, `\utqovertie`, `\utqdoubletie`) follow GregorioTeX (`tex/gregoriotex-main.tex`, GPL-3.0-or-later). The vowel rules come from [Gregorio](https://gregorio-project.github.io/) through the lbssousa/musixtex fork. Bravura and Leland are separate packages under the SIL Open Font License.

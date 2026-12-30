@@ -1,6 +1,6 @@
 # Project status and handover
 
-> **Updated:** 2026-12-30, after part 1 of phase 2c. Update this file at the end of every step, and before stopping for any reason.
+> **Updated:** 2026-12-30, after part 2 of phase 2c. Update this file at the end of every step, and before stopping for any reason.
 > It lets another session, with any AI tool, continue the work. The [specification](SPECIFICATION.md) has the rules and decisions; this file only says where the work stands.
 
 ## How to resume
@@ -62,7 +62,8 @@
 | `7028a4c` | GregorioTeX-matching lyric ties (`\utqundertie`, `\utqovertie`, `\utqdoubletie`, `lyric-tie=`, GABC `<sp>ut/ot/dt</sp>`) |
 | `b725a92` | Confirm GregorioTeX-matching lyric ties (A71); no change of code |
 | `0cdd266` | Confirm *custos* and melisma extenders (A72); no change of code |
-| the commit after it | Multi-page chant examples and automated booklet test (part 1 of phase 2c) |
+| `c823caa` | Multi-page chant examples and automated booklet test (part 1 of phase 2c) |
+| the commit after it | Transcription guide, known limits, and README update (part 2 of phase 2c) |
 
 ## Review notes
 
@@ -118,6 +119,8 @@ The follow-up reproducing GregorioTeX's exact undertie, overtie, and doubletie m
 
 Part 1 of phase 2c (multi-page accessible chant booklet `examples/chant/chant-booklet.tex`, GABC psalmody/elision example `examples/chant/psalm-tone.gabc` + `psalm-tone.utq.tex`, updated `examples/chant/README.md`, and `tests/integration/examples.lua` / `tests/all.sh examples`) was approved in its second review round. The two findings of the first round (both important — Section 1 prose claiming phrasing slurs in `populus-sion.gabc` when phrasing slurs appear in Section 5, and four Latin paroxytones in Sections 3 and 4 placing psalmody accents on the pre-tonic syllable) were accepted and resolved; none was withdrawn or disputed. The reviewer visually inspected all 4 re-rendered PNGs (`build/review/2c1/chant-booklet-{1..4}.png`), verified direct `lualatex -no-shell-escape` compilation from `examples/chant/`, verified geometry JSON and mutation checks, and ran the full suite with Nix (`examples: 81 checks, 0 failures`). Not run: the container. Not checked: external screen readers or PDF/UA validators.
 
+Part 2 of phase 2c (transcription guide `docs/TRANSCRIPTION.md`, user-facing known limits `docs/LIMITS.md`, cross-link in `docs/SPECIFICATION.md` section 11, and `README.md` update) was approved in its first review round with four minor findings (shortened Latin tenors in `docs/TRANSCRIPTION.md` Level 1 snippet, `--force` table row omitting `--report`, CLI path `examples/chant/populus-sion.gabc` in Section 1, and adding the wide-syllable spacing limit from section 5 of the specification to `docs/LIMITS.md`), all corrected by the coordinator. The reviewer verified every macro/option/default/CLI flag against the codebase, compiled all LaTeX snippets in LuaLaTeX (including the tagged Section 9 document), validated all Markdown links and anchors, and ran the full suite with Nix. Not run: the container.
+
 ## Phase 1 is complete
 
 Every point of its criterion in the [plan](PLAN.md) has a test in the suite; four-line staves left the criterion (A44).
@@ -156,8 +159,8 @@ The maintainer approved this division on 2026-12-29, and the names `part`, `func
 The maintainer approved this 4-part division on 2026-12-30 (with commit/push authorisation to `main` without creating tags or releases; `bar-text-offset=flexible` deferred past 0.1.0; A2 editing-test kit prepared for later human evaluation):
 
 1. Multi-page chant examples (`examples/chant/chant-booklet.tex`, `psalm-tone.gabc`/`.utq.tex`, `README.md`) with automated verification (`tests/integration/examples.lua`). **Done.**
-2. Transcription guide (`docs/TRANSCRIPTION.md`), user-facing known limits (`docs/LIMITS.md`), and `README.md` update. **Next.**
-3. Formal performance benchmark protocol (1 and 50 pages, 5 runs each + memory use) and single-font isolation tests (Bravura-only and Leland-only).
+2. Transcription guide (`docs/TRANSCRIPTION.md`), user-facing known limits (`docs/LIMITS.md`), and `README.md` update. **Done.**
+3. Formal performance benchmark protocol (1 and 50 pages, 5 runs each + memory use) and single-font isolation tests (Bravura-only and Leland-only). **Next.**
 4. Editing-test protocol and 10-piece kit for Decision A2, `CHANGELOG.md`, and version bump `0.0.1` → `0.1.0`.
 
 ## Remote repository
@@ -171,7 +174,7 @@ The work moved again after phase 2a, on 2026-12-29. For another move, the reposi
 
 ## Queue
 
-1. **Phase 2c (Version 0.x):** parts 2–4 above (transcription guide & known limits, formal benchmarks & single-font tests, A2 editing-test kit & version 0.1.0).
+1. **Phase 2c (Version 0.x):** parts 3–4 above (formal benchmarks & single-font tests, A2 editing-test kit & version 0.1.0).
 2. Later phases are in the specification, section 7 (plus `bar-text-offset=flexible` / printed evaluation A5 and check V5). The maintainer added phase 6, after version 1.0, on 2026-12-27: the chant in square notation, by a real integration with GregorioTeX, above organ staves in modern notation.
 
 ## Known limits, not scheduled

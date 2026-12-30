@@ -1,0 +1,81 @@
+# Known limits
+
+> This page consolidates the user-facing limits of **uTqueanT 0.x** across music engraving, GABC transcription, layout, and TeX/PDF accessibility.
+> The [specification](SPECIFICATION.md) is authoritative for every rule and roadmap phase; see also the [transcription guide](TRANSCRIPTION.md) and [what works today](SPECIFICATION.md#11-what-works-today).
+
+---
+
+## 1. Musical features not engraved yet
+
+uTqueanT 0.x engraves a single voice of free-rhythm chant on a five-line staff.
+
+| Feature | Current state | Planned phase | Workaround |
+|---|---|---|---|
+| **Measured rhythm** (`mode=measured`, durations, stems, beams, tuplets) | Read and validated with `render=false`; attempting to engrave raises an error. | Phase 3 | None for measured engraving in 0.x. |
+| **Multiple staves and polyphony** (two voices per staff, chords, rests) | Read and validated with `render=false`; attempting to engrave raises an error. `span` on bars is accepted but has no effect on one staff. | Phase 4a | None in 0.x. |
+| **Organ accompaniment** (system brace, organ-staff bars) | Not engraved yet (reciting-note sign for organ scores is still open). | Phase 4b | None in 0.x. |
+| **Volta brackets, *segno*, and *coda*** | Not implemented (`repeat-start`, `repeat-end`, and `repeat-both` bars are supported). | Later phase | Use bar marks (`\scorebar[above=...]{...}`) for simple labels. |
+| **Slurs between syllables, liquescence, and special note shapes other than *quilisma*** | Only neumatic group slurs, phrasing slurs within a syllable, and `shape=quilisma` are engraved. | Later phase | Use `/` for groups within a syllable and `shape=quilisma` / `w` for *quilismas*. |
+| **Automatic psalm syllable placement (Level 3)** | Only Level 1 (fully engraved verses) and Level 2 (reusable tones + pointed `utqverses`) are implemented. | After 1.0 ([psalmody design](proposals/psalmody.md)) | Use Level 1 (`\psalmpart`, `role=recite`) or Level 2 (`\utqdefinetonus` + `utqverses`). |
+| **Mixed systems** (GregorioTeX square notation above modern organ staves) | Not implemented (ordinary `gregoriotex` and `utqueant` scores already coexist in the same document). | Phase 6 (after 1.0) | Place `gregoriotex` and `utqueant` scores separately in the same document. |
+| **Outside version 1.0** | Tablature, percussion, chord diagrams, part extraction, MIDI, MusicXML, MEI, cross-staff notes, nested tuplets, and drawing four-line square notation directly (which stays with GregorioTeX). | Outside 1.0 | — |
+
+---
+
+## 2. GABC features not carried over
+
+All unsupported GABC items are reported with file, line, and column (`warning` or `info`); nothing is dropped silently.
+
+| GABC feature | Current behaviour | Workaround |
+|---|---|---|
+| **Rhythmic and expressive note signs** (*episema* `_`, *mora* `.`, *ictus* `'`, *circulus*, *semicirculus*, *musica ficta*, etc.) | Engraved as ordinary notes with a `note-sign-ignored` warning. | Polish the converted `.utq.tex` if you want editorial marks on bars. |
+| **Liquescence, *oriscus*, *stropha*, *initio debilis*, and special hollow shapes** (`r0`, `G0r`, `gwr`, `gvr`, `ixr`) | Engraved as ordinary notes (or repeated ordinary notes for *distropha*/*tristropha*) with `liquescence-ignored` or `shape-ignored`. | For epenthetic hollow puncta (`r`), enable `hollow-notes=additional` (or CLI `--hollow-notes additional`). |
+| **NABC, translations (`[...]`), above-staff text (`<alt>`, `[alt:...]`), choral signs (`[cs:...]`), GABC slurs/ledger lines, non-`ocba` braces** | Ignored with warnings (`nabc-ignored`, `translation-ignored`, `above-ignored`, `attribute-ignored`). | Convert to `.utq.tex` and add bar marks (`\utqmark`) or surrounding LaTeX text where needed. |
+| **Fixed-width `[ocba:1;6mm]` and malformed `[ocba:...]` ranges** | Only valid range forms (`[ocba:1{]...[ocba:0}]` covering ≥ 2 consecutive notes without a bar between them) produce `accent-group=`; all others emit `attribute-ignored`. | Convert `[ocba:1;...]` to range form `[ocba:1{]...[ocba:0}]` in the GABC source, or set `accent-group=` in `.utq.tex`. |
+| **Text colour (`<c>`) and underlining (`<ul>`)** | Ignored with `style-ignored` (italic, bold, small caps, and typewriter are kept). | Convert to `.utq.tex` and wrap syllables in `\textcolor{...}{...}` or `\underline{...}` by hand. |
+| **Elision tag `<e>...</e>`** | Letters are printed as ordinary text with `elision-ignored`. | Use `~` or `<sp>ut</sp>`, `<sp>ot</sp>`, `<sp>dt</sp>` in sung syllables for GregorioTeX-matching elision ties. |
+| **Manual/placed *custodes*** (`g+`, `z0`, `z+`, `z-`, `[nocustos]`) | Ignored with `custos-ignored` (`info`). | Enable `custos=true` on `\utqscore` (or `\utqsetup`) for automatic line-end *custodes*. |
+| **Texts without notes after a line break** (other than A51 versicle signs `V/.`/`R/.`/`A/.`/`℣`/`℟` and A57 standalone `Ps.`) | Stay at the end of the line *before* the break with `text-before-break`, because bars stay with the note before them (A43, A61). | Write the text in the syllable of the next note, or edit the converted `.utq.tex`. |
+| **TeX verbatim (`<v>...</v>`), GABC macros (`[nv:]`, `[gv:]`, `[ev:]`, `def-m`), and TeX in Gregorio headers** | Always dropped (`tex-ignored`) and never executed, for security and reproducibility. | Convert to `.utq.tex` and add LaTeX commands by hand in the converted file. |
+| **GABC `language:` header** | Never used automatically to choose vowel rules. | Pass `lyric-language=...` to `\utqscore` / `\utqsetup`, or `--language` to `utqueant convert`. |
+
+---
+
+## 3. Engraving, spacing, and layout limits
+
+- **`bar-text-offset=flexible` deferred past 0.1.0:** bar texts currently always use `bar-text-offset=strict` (the bar stays strictly centred between its neighbouring notes, pushing the notes apart when the text needs room). Printed evaluation of `flexible` (decision A5) comes after 0.1.0.
+- **Single-arch slurs and phrasing slurs:** every slur is a single arch, so wide melodic leaps inside a long melisma — or a full-height bar next to high notes (when a phrasing slur is below) or low notes (when above) — can produce a deep or lopsided curve.
+  *Workaround:* split long melismas into smaller groups with `/`, try `melisma-slur=above` or `melisma-slur=none`, or use `neume-style=spacing`.
+- **Narrow columns (long unsplit melismas and single-syllable last lines):** in narrow columns (for example 35–50 mm at 18 pt), a long melisma without `/` can leave one very loose line (or break inside a group), and a single syllable can occasionally be left alone on the last line. Very narrow columns (~20 mm or less at 18 pt, or ~26 mm under seven sharps, or where leading bars plus the first note do not fit) stop with a width-overflow error rather than shrinking margins or setting a bar-only line.
+  *Workaround:* divide long melismas with `/`, lower `staff-size`, or place a manual `\scorebreak`.
+- **Wide mark or text on an earlier bar in a multi-bar line ending:** when a line ends with several bars in a row and an earlier bar carries a wide mark or text that sets the line width, the last bar can sit further from its preceding signs than the `1.0` staff space of [section 3.3](SPECIFICATION.md#33-repeat-bars).
+- **Two consecutive bars:** two bars written back-to-back share the intra-group minimum distance (`0.35` spaces).
+- **Recited text spanning onto an ordinary note via `last=`:** if a recited text continues via `last=` onto an ordinary note directly before a bar, that bar can stand over the recited text.
+  *Workaround:* end the recitation on its reciting note (or notes) rather than spanning it with `last=` onto an ordinary note before a bar.
+- **Wide syllables vs inter-word spacing:** a wide syllable text pushes its note away from neighbouring notes, so two syllables can sit further apart than two words elsewhere on the line (the text never separates notes or neumatic groups inside a syllable).
+- **Very narrow syllables between words vs psalmody parts:** inter-word text whitespace is derived from note spacing; between very narrow syllables (such as *i* and *a*) on tight lines, it can approach or exceed the minimum inter-part text distance (`2.5` spaces).
+- **Ligature vowel division:** uTqueanT does not read OpenType ligature-caret tables yet; when a vowel falls inside a ligature such as `fi`, it uses a prefix-subtraction width estimate (check V2).
+  *Workaround:* if a ligature's alignment looks slightly off in a particular font, mark the centre explicitly with `[...]`.
+- **Uncalibrated provisional measures:** minimum distances, minimum room around bars, inter-part minimums, and line-break costs (including breaks inside recited text) are initial values awaiting printed calibration (check V5). The zigzag dimensions of the *quilisma* also await print evaluation.
+- **Single-staff bar keys:** `affinity` only affects a `repeat-both` bar split at a line break, and `ink-center` only differs from `center` on repeat bars.
+
+---
+
+## 4. TeX, typography, and accessibility limits
+
+- **`\href` inside a syllable:** placing a `hyperref` `\href` inside a sung syllable currently stops the score with a width error.
+  *Workaround:* place links in the surrounding prose rather than inside sung lyrics.
+- **Document typography and `babel` punctuation rules:** converted texts are read with standard LaTeX category codes, but active typographic rules of the document language still apply — for example, `babel`'s French option inserts spaces before `;`, `:`, `!`, and `?`.
+  *Workaround:* switch the active language around Latin scores (e.g. `\foreignlanguage{latin}{...}` or `\selectlanguage{latin}`).
+- **Boxed/alternate asterisk forms:** `\textsuperscript{*}` (a box, like `\mbox{*}`) and `\textasteriskcentered` (U+2217) are not recognised as liturgical `*` signs by the bar-text rules, so they remain allowed in marks or under notes.
+- **`\MakeUppercase` inside a user macro in `alt=`:** in a tagged document, after an `\includegraphics[alt=...]` image, `\MakeUppercase` hidden inside a user-defined macro no longer uppercases letters inside a score's `alt=` (LaTeX's `\pdf_purify:nN` alters `\MakeUppercase` globally).
+  *Workaround:* write `\MakeUppercase{...}` directly inside `alt=`, or type the uppercase letters directly.
+- **Untagged PDFs and screen readers:** without `\DocumentMetadata{tagging=on}`, uTqueanT writes marked content (`/Span` with `/Alt`), which lacks a PDF structure tree and may be ignored by screen readers.
+  *Workaround:* enable `\DocumentMetadata{tagging=on, lang=...}` before `\documentclass` and compile twice.
+- **Alternative text language:** `/Alt` inherits the document language (`lang=...`) even when `lyric-language` is another language, and `alt-prefix` does not translate automatically.
+  *Workaround:* set `alt-prefix=` for the document's language, or provide a custom `alt={...}` description.
+- **Internal score tagging:** each tagged score is currently exposed as a single `Figure` structure with `/Alt` (while keeping lyrics selectable/searchable as page text). Fine-grained internal structure tagging of scores is planned after version 1.0.
+- **Older LaTeX tagging engines:** on LaTeX releases that support tagging but lack the newer `tagpdf` interfaces required by `utqueant.sty`, scores are left untagged with a warning.
+- **TeX filename lookup quirks:** `\utqscore{foo.gabc}` resolves through TeX's file search, where `foo.gabc.tex` on `TEXINPUTS` can shadow `foo.gabc` (and TeX collapses consecutive spaces in filenames).
+  *Workaround:* avoid naming files `<name>.gabc.tex` or using consecutive spaces in filenames.
+- **CLI on Windows / case-insensitive filesystems:** the command-line preprocessor (`scripts/utqueant.lua`) has been tested on Linux (Nix and devcontainer); Windows and case-insensitive filesystems have not been verified yet.
