@@ -12,6 +12,7 @@ accessible booklet showcasing uTqueanT 0.x.
 | `psalm-tone.gabc` | GABC psalmody and elision example (*Laudáte Dóminum* and *Glória Patri*) demonstrating `r1` accents, `[ocba:1{]...[ocba:0}]` accent braces, hollow puncta (`r`), standalone `Ps.` before a bar, and elision ties (`~`, `<sp>ut</sp>`, `<sp>ot</sp>`, `<sp>dt</sp>`). |
 | `psalm-tone.utq.tex` | Preprocessed LaTeX score generated from `psalm-tone.gabc` with `--hollow-notes additional`. |
 | `chant-booklet.tex` | Multi-page tagged PDF (`\DocumentMetadata{tagging=on, lang=en}`) chant booklet demonstrating direct and converted GABC scores (across widths, fonts, and staff sizes), GABC psalmody and elisions, Level 1 fully engraved psalmody, Level 2 reusable tones and pointed verses (`utqverses`), multi-stanza chant with `custos=true`, melisma extenders, and accessibility controls (`alt=`, `artifact=true`). |
+| `chant-booklet.pdf` | Precompiled tagged PDF output of `chant-booklet.tex` (4 pages, two LuaLaTeX passes). |
 
 ## Compiling the booklet
 

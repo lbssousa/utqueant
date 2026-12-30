@@ -36,7 +36,7 @@ A recited text can be longer than a line: it breaks between words, and the recit
 
 Signs such as `†`, `*` and `V/.` are drawn with the font of the Gregorio project if the package `gregoriotex` is installed, and with the text font if it is not.
 
-Compile with `lualatex`. No shell escape or external program is needed, and no second run, except in a [tagged document](#accessibility). A complete multi-page showcase booklet is in [`examples/chant/chant-booklet.tex`](examples/chant/chant-booklet.tex) (see [`examples/chant`](examples/chant)), and more examples are in [`examples/corpus`](examples/corpus).
+Compile with `lualatex`. No shell escape or external program is needed, and no second run, except in a [tagged document](#accessibility). A complete multi-page showcase booklet is in [`examples/chant/chant-booklet.tex`](examples/chant/chant-booklet.tex) (precompiled PDF: [`examples/chant/chant-booklet.pdf`](examples/chant/chant-booklet.pdf); see [`examples/chant`](examples/chant)), and more examples are in [`examples/corpus`](examples/corpus).
 
 ### Accessibility
 
