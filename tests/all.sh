@@ -365,11 +365,28 @@ converted() { # converted files, their sources, and the same elements given to t
   echo "converted files: a warning when the source has changed"
 }
 
+examples() { # examples/chant/: byte-for-byte conversion and multi-page accessible booklet
+  mkdir -p build/examples
+  cp examples/chant/populus-sion.gabc build/examples/populus-sion.gabc
+  cp examples/chant/psalm-tone.gabc build/examples/psalm-tone.gabc
+  texlua scripts/utqueant.lua convert build/examples/populus-sion.gabc --force 2>/dev/null
+  texlua scripts/utqueant.lua convert build/examples/psalm-tone.gabc --hollow-notes additional --report build/examples/psalm-tone.json --force 2>/dev/null
+  cmp examples/chant/populus-sion.utq.tex build/examples/populus-sion.utq.tex
+  cmp examples/chant/psalm-tone.utq.tex build/examples/psalm-tone.utq.tex
+  rm -f build/chant-booklet.aux
+  tests/tex.sh examples/chant/chant-booklet.tex
+  tests/tex.sh examples/chant/chant-booklet.tex
+  if grep -A3 'tagpdf Warning: Parent-Child' build/chant-booklet.log; then exit 1; fi
+  pdftotext -layout build/chant-booklet.pdf build/chant-booklet-layout.txt
+  pdftotext build/chant-booklet.pdf build/chant-booklet-plain.txt
+  texlua tests/integration/examples.lua build/chant-booklet build/examples/psalm-tone.json
+}
+
 if [ $# -gt 0 ]; then "$@"; exit; fi
 
 {
   # the longest first, so that none is left alone at the end
-  printf '%s\n' unit direct converted
+  printf '%s\n' unit direct converted examples
   for part in 1 2 3 4 5; do echo "errors $part 5"; done
   for font in Bravura Leland; do
     for size in 14 18 22; do echo "bars $font $size gregorio"; echo "quilisma $font $size"; done

@@ -1,6 +1,6 @@
 # Project status and handover
 
-> **Updated:** 2026-12-30, after confirming *custos* and melisma extenders (A72). Update this file at the end of every step, and before stopping for any reason.
+> **Updated:** 2026-12-30, after part 1 of phase 2c. Update this file at the end of every step, and before stopping for any reason.
 > It lets another session, with any AI tool, continue the work. The [specification](SPECIFICATION.md) has the rules and decisions; this file only says where the work stands.
 
 ## How to resume
@@ -13,7 +13,7 @@
 ## Working agreements with the maintainer
 
 - Chat in Brazilian Portuguese; every string in the project in English.
-- One local commit for each part that the reviewer approves. The maintainer has authorised these commits, and pushing them to `main`, for phases 1, 2a and 2b, with the suite passing. For a later phase, ask first. [Remote repository](#remote-repository) says what may be pushed.
+- One local commit for each part that the reviewer approves. The maintainer has authorised these commits, and pushing them to `main`, for phases 1, 2a, 2b and 2c (without creating tags or releases), with the suite passing. For a later phase, ask first. [Remote repository](#remote-repository) says what may be pushed.
 - Design choices belong to the maintainer. New rules start as **[P]** and become **[D]** when confirmed. When a choice is visual, show images.
 - If the usage limit comes near, stop the tasks and update this file.
 
@@ -61,7 +61,8 @@
 | `eed1b5a` | GABC psalmody (`r1`, `[ocba]`, `r`), standalone *Ps.*, and `~` elisions (A57, A61; part 6 of phase 2b) |
 | `7028a4c` | GregorioTeX-matching lyric ties (`\utqundertie`, `\utqovertie`, `\utqdoubletie`, `lyric-tie=`, GABC `<sp>ut/ot/dt</sp>`) |
 | `b725a92` | Confirm GregorioTeX-matching lyric ties (A71); no change of code |
-| the commit after it | Confirm *custos* and melisma extenders (A72); no change of code |
+| `0cdd266` | Confirm *custos* and melisma extenders (A72); no change of code |
+| the commit after it | Multi-page chant examples and automated booklet test (part 1 of phase 2c) |
 
 ## Review notes
 
@@ -115,6 +116,8 @@ Part 6 of phase 2b (GABC standalone *Ps.* moved to the next note [A57], keeping 
 
 The follow-up reproducing GregorioTeX's exact undertie, overtie, and doubletie macros (`\kern-0.25em\raisebox{±1ex}{\resizebox{0.7em}{!}{$\smile$/$\frown$}}\kern-0.25em`, exposed as `\utqundertie`, `\utqovertie`, `\utqdoubletie`, `lyric-tie=undertie|overtie|doubletie` for `~`, and GABC `<sp>ut</sp>`, `<sp>ot</sp>`, `<sp>dt</sp>`) was approved in its second review round. The three findings of the first round (one blocking — `\utqundertie`/`\utqovertie`/`\utqdoubletie` outside scores in `\DocumentMetadata{tagging=on}` documents injecting `/Formula` MCIDs inside `/Span <</ActualText ...>>` and corrupting marked-content nesting and `pdftotext` extraction; and two minor — Gregorio copyright end year `2025` → `2026` and outdated "elision undertie" comments) were accepted and resolved, with a new 200-check tagged-PDF regression test (`tests/integration/tagged_ties.tex` / `tagged_ties.lua`). None was withdrawn or disputed. The full suite passed with Nix, and the reviewer verified exact TeX box metrics against GregorioTeX, `unicode-math`, `fontspec` `Color=`/`Opacity=`, coexistence with `gregoriotex`, and rendered comparison PNGs (`build/review/b5/undertie-overtie-comparison.png` and `custos-elision-extender-1.png`). Not run: the container. Not checked: real screen readers and a printed edition.
 
+Part 1 of phase 2c (multi-page accessible chant booklet `examples/chant/chant-booklet.tex`, GABC psalmody/elision example `examples/chant/psalm-tone.gabc` + `psalm-tone.utq.tex`, updated `examples/chant/README.md`, and `tests/integration/examples.lua` / `tests/all.sh examples`) was approved in its second review round. The two findings of the first round (both important — Section 1 prose claiming phrasing slurs in `populus-sion.gabc` when phrasing slurs appear in Section 5, and four Latin paroxytones in Sections 3 and 4 placing psalmody accents on the pre-tonic syllable) were accepted and resolved; none was withdrawn or disputed. The reviewer visually inspected all 4 re-rendered PNGs (`build/review/2c1/chant-booklet-{1..4}.png`), verified direct `lualatex -no-shell-escape` compilation from `examples/chant/`, verified geometry JSON and mutation checks, and ran the full suite with Nix (`examples: 81 checks, 0 failures`). Not run: the container. Not checked: external screen readers or PDF/UA validators.
+
 ## Phase 1 is complete
 
 Every point of its criterion in the [plan](PLAN.md) has a test in the suite; four-line staves left the criterion (A44).
@@ -146,7 +149,16 @@ The maintainer approved this division on 2026-12-29, and the names `part`, `func
    - Confirmed on 2026-12-30: `custos` optional and `false` by default (A61), GregorioTeX-matching lyric elision ties (`\utqundertie`, `\utqovertie`, `\utqdoubletie`, `lyric-tie=`, A71), and *custos* vector shape/measures and `melisma-extender` defaults/measures (A72).
 6. GABC: standalone *Ps.* moved to the next note (A57), limit kept for other texts after a line break (A61), `r1`/`[ocba]`/`r` (`hollow-notes=ignore|additional`, section 4.1), and `~`/`<sp>ut</sp>` elisions. **Done** (A57, A61).
 
-**Still [P] until check V5:** the minimums between parts (3.2 and 2.5) and the costs of breaks, including inside a recited text. Printed evaluation of `bar-text-offset=flexible` (A5) remains open.
+**Still [P] until check V5:** the minimums between parts (3.2 and 2.5) and the costs of breaks, including inside a recited text. Printed evaluation of `bar-text-offset=flexible` (A5) is deferred past version 0.1.0.
+
+## Phase 2c (Version 0.x), in progress
+
+The maintainer approved this 4-part division on 2026-12-30 (with commit/push authorisation to `main` without creating tags or releases; `bar-text-offset=flexible` deferred past 0.1.0; A2 editing-test kit prepared for later human evaluation):
+
+1. Multi-page chant examples (`examples/chant/chant-booklet.tex`, `psalm-tone.gabc`/`.utq.tex`, `README.md`) with automated verification (`tests/integration/examples.lua`). **Done.**
+2. Transcription guide (`docs/TRANSCRIPTION.md`), user-facing known limits (`docs/LIMITS.md`), and `README.md` update. **Next.**
+3. Formal performance benchmark protocol (1 and 50 pages, 5 runs each + memory use) and single-font isolation tests (Bravura-only and Leland-only).
+4. Editing-test protocol and 10-piece kit for Decision A2, `CHANGELOG.md`, and version bump `0.0.1` → `0.1.0`.
 
 ## Remote repository
 
@@ -159,8 +171,8 @@ The work moved again after phase 2a, on 2026-12-29. For another move, the reposi
 
 ## Queue
 
-1. **Phase 2c (Version 0.x):** examples, transcription guide, known limits, editing tests (A2), plus printed evaluation A5 (`bar-text-offset=flexible`) and check V5. Ask the maintainer before committing or pushing work for phase 2c.
-2. Later phases are in the specification, section 7. The maintainer added phase 6, after version 1.0, on 2026-12-27: the chant in square notation, by a real integration with GregorioTeX, above organ staves in modern notation.
+1. **Phase 2c (Version 0.x):** parts 2–4 above (transcription guide & known limits, formal benchmarks & single-font tests, A2 editing-test kit & version 0.1.0).
+2. Later phases are in the specification, section 7 (plus `bar-text-offset=flexible` / printed evaluation A5 and check V5). The maintainer added phase 6, after version 1.0, on 2026-12-27: the chant in square notation, by a real integration with GregorioTeX, above organ staves in modern notation.
 
 ## Known limits, not scheduled
 

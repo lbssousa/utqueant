@@ -1,0 +1,293 @@
+% chant-booklet.tex: multi-page accessible chant booklet showcasing uTqueanT 0.x.
+% Compile from the repository root with:
+%   just typeset examples/chant/chant-booklet.tex
+% or from examples/chant/ (with utqueant on TEXINPUTS/LUAINPUTS) with:
+%   lualatex -no-shell-escape chant-booklet.tex
+% Run twice so tagged PDF Figure /BBox entries and page references settle.
+\DocumentMetadata{tagging=on, lang=en}
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=24mm]{geometry}
+\usepackage{fontspec}
+\setmainfont{EB Garamond}
+\usepackage{utqueant}
+
+\pagestyle{headings}
+\setlength{\parskip}{4pt plus 1pt}
+\setlength{\parindent}{0pt}
+
+% Reusable illustrative psalm tone for Section 4 (not from a printed edition).
+\utqdefinetonus{tonus-viii}{
+  \psalmpart{intonatio}  \utqnote{g'} \utqnote{a'}
+  \psalmpart{tenor}      \utqnote[role=recite]{c''}
+  \psalmpart{flexa}      \utqnote[function=accent]{c''} \utqnote{a'}
+  \syl{†}{minima}
+
+  \psalmpart{tenor}      \utqnote[role=recite]{c''}
+  \psalmpart{mediatio}   \utqnote[function=accent, accent-group=med]{d''}
+                         \utqnote[function=additional, accent-group=med]{c''}
+                         \utqnote[accent-group=med]{c''}
+  \syl{*}{minor}
+
+  \psalmpart{tenor}      \utqnote[role=recite]{c''}
+  \psalmpart{terminatio} \utqnote[function=preparatory]{b'}
+                         \utqnote[function=preparatory]{c''}
+                         \utqnote[function=accent, accent-group=fin]{a'}
+                         \utqnote[function=additional, accent-group=fin]{a'}
+                         \utqnote[accent-group=fin]{g'}
+  \scorebar{finalis}
+}
+
+\begin{document}
+\thispagestyle{plain}
+
+{\LARGE\bfseries uTqueanT Chant Booklet\par}
+\vspace{2pt}
+{\large\itshape Multi-page engraving and accessibility showcase\par}
+\vspace{4pt}
+{\small\itshape
+  Set in LuaLaTeX with EB Garamond, Bravura, Leland, and tagged PDF output.
+  Except for the traditional introit \emph{Pópulus Sion} in Section~1, the
+  melodies below are illustrative examples on public-domain Latin texts and are
+  not transcribed from a printed edition.\par}
+\vspace{4pt}
+
+% ---------------------------------------------------------------------------
+\section{Introit from GABC: direct and converted}
+
+The introit \emph{Pópulus Sion} (Second Sunday of Advent) is engraved below
+directly from \texttt{populus-sion.gabc} in Bravura at full text width. Notice
+the \emph{quilisma} zigzags, neumatic group slurs, melisma extenders, and
+standalone \emph{Ps.}\ automatically attached to the psalm incipit \emph{Qui}.
+
+\utqscore{populus-sion.gabc}
+
+\medskip
+\noindent\begin{minipage}{\linewidth}
+The same score is engraved again from the preprocessed LaTeX file
+\texttt{populus-sion.utq.tex}, without running the preprocessor a second time,
+inside a narrower 130\,mm column with Leland at a 16\,pt staff size:
+
+\medskip
+\centering
+\begin{minipage}{130mm}
+  \utqscore[music-font=Leland, staff-size=16pt]{populus-sion.utq.tex}
+\end{minipage}
+\end{minipage}
+
+% ---------------------------------------------------------------------------
+\section{GABC psalmody and elisions}
+
+The file \texttt{psalm-tone.gabc} sets Psalm~116 (\emph{Laudáte Dóminum}) and
+the \emph{Glória Patri} on an illustrative melody. It combines GABC accent
+marks (\texttt{r1}), accent braces (\texttt{ocba} ranges), hollow puncta
+(\texttt{r}) transcribed as epenthetic additional notes, standalone
+\emph{Ps.}\ before a \emph{finalis}, and all four elision forms
+(\texttt{\textasciitilde}, \texttt{<sp>ut</sp>}, \texttt{<sp>ot</sp>}, and
+\texttt{<sp>dt</sp>}). Below is direct inclusion from the GABC source:
+
+\utqscore[
+  hollow-notes=additional,
+  accent-signs=true,
+  additional-notes=parentheses,
+  additional-size=small,
+]{psalm-tone.gabc}
+
+\medskip
+The preprocessed file \texttt{psalm-tone.utq.tex} engraves the same music
+without reading the GABC source:\par\nopagebreak
+
+\utqscore[
+  accent-signs=true,
+  additional-notes=parentheses,
+  additional-size=small,
+]{psalm-tone.utq.tex}
+
+By default, \texttt{\textasciitilde} in sung syllables draws an undertie;
+setting \texttt{lyric-tie=overtie} switches it to an overtie for a score:
+
+\begin{utqueant}[lyric-tie=overtie]
+  \clef{treble}
+  \syl{Lau-}{g'} \syl{dá-}{a'} \syl{te~e-}{c''} \syl{um}{c''}
+  \syl{o-}{b'} \syl{mnes}{c''} \syl{pó-}{a'} \syl{pu-}{a'} \syl{li.}{g'}
+  \scorebar{finalis}
+\end{utqueant}
+
+% ---------------------------------------------------------------------------
+\section{Psalmody Level 1: fully engraved verse}
+
+In Level~1 psalmody, a complete verse is written under the staff using
+\verb|\psalmpart| for the \texttt{intonatio}, \texttt{tenor}, \texttt{flexa},
+\texttt{mediatio}, and \texttt{terminatio}. With \texttt{recite-note=breve-wide},
+long recitations break between words across lines while repeating the reciting
+breve; \texttt{part-names=true} and \texttt{accent-signs=true} label the
+structure above the staff, and \utqsign{dagger} and \utqsign{star} sit centred
+under their division bars.
+
+\begin{utqueant}[
+  recite-note=breve-wide,
+  part-names=true,
+  accent-signs=true,
+]
+  \clef{treble}
+  \psalmpart{intonatio}
+    \syl{Dó-}{g'} \syl{nec}{a'}
+  \psalmpart{tenor}
+    \syl[role=recite]{ponam inimícos tuos in terra vivéntium et in consílio justórum atque in omni congregatióne}{c''}
+  \psalmpart{flexa}
+    \syl[function=accent]{Dó-}{c''} \syl{mi-}{a'} \syl{ni}{a'}
+    \syl{†}{minima}
+  \psalmpart{tenor}
+    \syl[role=recite]{scabéllum pedum tuórum per ómnia}{c''}
+  \psalmpart{mediatio}
+    \syl[function=accent]{sǽ-}{d''} \syl{cu-}{c''} \syl{la:}{c''}
+    \syl{*}{minor}
+  \psalmpart{tenor}
+    \syl[role=recite]{virgam virtútis tuæ emíttet Dóminus ex Sion: domináre in médio inimicórum tuórum in sǽcula}{c''}
+  \psalmpart{terminatio}
+    \syl[function=preparatory]{sæ-}{b'} \syl[function=preparatory]{cu-}{c''}
+    \syl[function=accent]{ló-}{a'} \syl{rum.}{g'}
+    \scorebar{finalis}
+\end{utqueant}
+
+% ---------------------------------------------------------------------------
+\section{Psalmody Level 2: reusable tone and pointed verses}
+
+In Level~2 psalmody, a reusable formula is declared once via
+\verb|\utqdefinetonus| and set with \verb|\utqtonus| (here using a filled wide
+reciting breve, accent signs, and small epentheses). Pointed verses follow in
+\texttt{utqverses} with automatic numbering, hanging continuation indents,
+\verb|\acc|, \verb|\prep|, \verb|\flexa|, \verb|\mediatio|, and an unnumbered
+doxology:
+
+\utqtonus[
+  recite-note=breve-wide-filled,
+  accent-signs=true,
+  additional-size=small,
+]{tonus-viii}
+
+\begin{utqverses}
+  \psalmverse{Dixit Dóminus Dómino \acc{me}o: \mediatio\ Sede a \prep{de}\prep{xtris} \acc{me}is.}
+  \psalmverse{Donec ponam inimícos tuos in terra vivéntium et in consílio jus\acc{tó}rum \flexa\ scabéllum pedum tu\acc{ó}rum: \mediatio\ virgam virtútis tuæ emíttet Dóminus ex Sion: domináre in médio inimicó\prep{rum} \prep{tu}\acc{ó}rum.}
+  \psalmverse{Tecum princípium in die virtútis tuæ in splendóribus sanc\acc{tó}rum: \mediatio\ ex útero ante lucí\prep{fe}\prep{rum} \acc{gé}nui te.}
+  \psalmverse{Jurávit Dóminus, et non pœnitébit \acc{e}um: \mediatio\ Tu es sacérdos in ætérnum secúndum órdi\prep{nem} \prep{Mel}\acc{chí}sedech.}
+  \psalmverse[number={}]{Glória Patri, et \acc{Fí}lio, \mediatio\ et Spirí\prep{tu}\prep{i} \acc{Sanc}to.}
+  \psalmverse[number={}]{Sicut erat in princípio, et nunc, et \acc{sem}per, \mediatio\ et in sǽcula sæcu\prep{ló}\prep{rum.} \acc{A}men.}
+\end{utqverses}
+
+% ---------------------------------------------------------------------------
+\section{Multi-stanza chant, custos, elisions, and accessibility}
+
+The \emph{custos} is off by default throughout this booklet and enabled
+explicitly here with \texttt{custos=true}. This illustrative two-stanza score
+combines all three Gregorio-style lyric ties (\texttt{\textasciitilde},
+\verb|\utqundertie|, \verb|\utqovertie|, and \verb|\utqdoubletie|), a phrasing
+slur over the three-group final melisma, baseline melisma extenders on final
+syllables, and an explicit \texttt{alt=} description for screen readers.
+
+\begin{utqueant}[
+  custos=true,
+  alt={Illustrative two-stanza Latin chant with custos, elision ties, and melisma extenders},
+]
+  \utqstaff[id=s1, clef=treble]
+  \utqvoice[id=v1, staff=s1]
+
+  % Phrase 1
+  \utqnote[id=n1]{g'} \utqnote[id=n2]{a'}
+  \utqnote[id=n3]{c''}
+  \utqnote[id=n4]{b'} \utqnote[id=n5]{c''}
+  \utqnote[id=n6]{d''}
+  \utqnote[id=n7]{c''} \utqnote[id=n8]{b'} \utqnote[id=n9]{a'}
+  \utqbar[id=b1]{minima}
+
+  % Phrase 2
+  \utqnote[id=n10]{a'}
+  \utqnote[id=n11]{c''} \utqnote[id=n12]{d''}
+  \utqnote[id=n13]{c''}
+  \utqnote[id=n14]{b'} \utqnote[id=n15]{a'}
+  \utqnote[id=n16]{g'}
+  \utqnote[id=n17]{a'} \utqnote[id=n18]{b'} \utqnote[id=n19]{c''}
+  \utqbar[id=b2]{minor}
+
+  % Phrase 3
+  \utqnote[id=n20]{c''}
+  \utqnote[id=n21]{d''}
+  \utqnote[id=n22]{c''} \utqnote[id=n23]{b'}
+  \utqnote[id=n24]{a'}
+  \utqnote[id=n25]{b'}
+  \utqnote[id=n26]{c''} \utqnote[id=n27]{a'} \utqnote[id=n28]{g'}
+  \utqbar[id=b3]{maior}
+
+  % Phrase 4 (final melisma with extender)
+  \utqnote[id=n29]{g'}
+  \utqnote[id=n30]{a'}
+  \utqnote[id=n31]{c''} \utqnote[id=n32]{b'}
+  \utqnote[id=n33, neume=m1]{a'} \utqnote[id=n34, neume=m1]{b'}
+  \utqnote[id=n35, neume=m2]{c''} \utqnote[id=n36, neume=m2]{b'}
+  \utqnote[id=n37, neume=m3]{a'} \utqnote[id=n38, neume=m3]{g'}
+  \utqbar[id=b4]{finalis}
+
+  % Stanza 1
+  \utqsyllable[stanza=1, note=n1, last=n2]{1.\ Can-}
+  \utqsyllable[stanza=1, note=n3]{tá-}
+  \utqsyllable[stanza=1, note=n4, last=n5]{te~e-}
+  \utqsyllable[stanza=1, note=n6]{i}
+  \utqsyllable[stanza=1, note=n7, last=n9]{cán-}
+  \utqsyllable[stanza=1, note=n10]{ti-}
+  \utqsyllable[stanza=1, note=n11, last=n12]{cum}
+  \utqsyllable[stanza=1, note=n13]{no-}
+  \utqsyllable[stanza=1, note=n14, last=n15]{vum,}
+  \utqsyllable[stanza=1, note=n16]{om-}
+  \utqsyllable[stanza=1, note=n17, last=n19]{nis}
+  \utqsyllable[stanza=1, bar=b2]{*}
+  \utqsyllable[stanza=1, note=n20]{ter-}
+  \utqsyllable[stanza=1, note=n21]{ra\utqundertie{}in}
+  \utqsyllable[stanza=1, note=n22, last=n23]{vo-}
+  \utqsyllable[stanza=1, note=n24]{ce}
+  \utqsyllable[stanza=1, note=n25]{lau-}
+  \utqsyllable[stanza=1, note=n26, last=n28]{dis}
+  \utqsyllable[stanza=1, note=n29]{al-}
+  \utqsyllable[stanza=1, note=n30]{le-}
+  \utqsyllable[stanza=1, note=n31, last=n32]{lú-}
+  \utqsyllable[stanza=1, note=n33, last=n38]{ia.}
+
+  % Stanza 2
+  \utqsyllable[stanza=2, note=n1, last=n2]{2.\ Ma-}
+  \utqsyllable[stanza=2, note=n3]{gna}
+  \utqsyllable[stanza=2, note=n4, last=n5]{gló-}
+  \utqsyllable[stanza=2, note=n6]{ri-}
+  \utqsyllable[stanza=2, note=n7, last=n9]{a\utqovertie{}e-}
+  \utqsyllable[stanza=2, note=n10]{jus}
+  \utqsyllable[stanza=2, note=n11, last=n12]{su-}
+  \utqsyllable[stanza=2, note=n13]{per}
+  \utqsyllable[stanza=2, note=n14, last=n15]{cæ-}
+  \utqsyllable[stanza=2, note=n16]{los}
+  \utqsyllable[stanza=2, note=n17, last=n19]{est:}
+  \utqsyllable[stanza=2, bar=b2]{*}
+  \utqsyllable[stanza=2, note=n20]{laus}
+  \utqsyllable[stanza=2, note=n21]{et}
+  \utqsyllable[stanza=2, note=n22, last=n23]{in}
+  \utqsyllable[stanza=2, note=n24]{sǽ-}
+  \utqsyllable[stanza=2, note=n25]{cu-}
+  \utqsyllable[stanza=2, note=n26, last=n28]{lo\utqdoubletie{}in}
+  \utqsyllable[stanza=2, note=n29]{pa-}
+  \utqsyllable[stanza=2, note=n30]{ce}
+  \utqsyllable[stanza=2, note=n31, last=n32]{A-}
+  \utqsyllable[stanza=2, note=n33, last=n38]{men.}
+\end{utqueant}
+
+Finally, a purely decorative motif whose content is already described in the
+surrounding prose can be marked \texttt{artifact=true}, leaving it out of the
+tagged PDF structure tree:
+
+\medskip
+\begin{center}
+\begin{minipage}{65mm}
+  \begin{utqueant}[artifact=true, staff-size=15pt]
+    \clef{treble}
+    \syl{}{g' a' c'' / b' a' g'}
+    \scorebar{finalis}
+  \end{utqueant}
+\end{minipage}
+\end{center}
+
+\end{document}
