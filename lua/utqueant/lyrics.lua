@@ -533,17 +533,18 @@ end
 -- which only says that the word continues. A hyphen that is the whole text is text.
 local function number_characters(head)
   head = place_signs(head)
-  local items = {} -- the glyphs and the signs: { node, sign }
+  local items = {} -- the glyphs, signs and elisions: { node, sign, elision }
   for n in node.traverse(head) do
     local sign = captured.signs[key(n)]
-    if sign or n.id == glyph_id then items[#items + 1] = { n, sign } end
+    local elision = n.id == hlist_id and (node.getproperty(n) or {}).utqueant_elision or nil
+    if sign or elision or n.id == glyph_id then items[#items + 1] = { n, sign, elision } end
   end
   local list, source = {}, {}
   local first, last
   local manual_open, manual_close
   if captured.lyric then
     for i, item in ipairs(items) do
-      local char = not item[2] and item[1].char
+      local char = not item[2] and not item[3] and item[1].char
       if char == 91 and not manual_open then
         manual_open = i
       elseif char == 93 and manual_open and i > manual_open + 1 then
@@ -556,8 +557,8 @@ local function number_characters(head)
   -- opening: "sign" after a sign that opens the text, "stop" after its full stop
   local opening
   for i, item in ipairs(items) do
-    local n, sign = item[1], item[2]
-    local char = not sign and n.char
+    local n, sign, elision = item[1], item[2], item[3]
+    local char = not sign and not elision and n.char
     local drop = manual_close and (i == manual_open or i == manual_close)
     local inside = manual_close and i > manual_open and i < manual_close
     if captured.lyric and i == #items and char == 45 and (i > 1 or box_before(n)) then
@@ -567,12 +568,13 @@ local function number_characters(head)
       head = node.remove(head, n)
       node.free(n)
     else
-      source[#source + 1] = sign or utf8.char(char)
+      source[#source + 1] = sign or (elision and "\u{203F}") or utf8.char(char)
       said[key(n)] = source[#source]
       -- a sign has a number only if the user marked it as the centre
       if not sign or inside then
-        list[#list + 1] = { char = char or 0xFFFC, font = n.font }
+        list[#list + 1] = { char = elision and 0x203F or char or 0xFFFC, font = not elision and n.font or nil }
         node.set_attribute(n, attribute, #list)
+        if elision and not captured.elision then captured.elision = #list end
         if inside then first, last = first or #list, #list end
       end
       if sign and #source == 1 then
@@ -650,6 +652,83 @@ end
 
 -- The kern between the box of the last M.sign and a full stop after it, or nil.
 function M.kern() return last and full_stop_kern(last[1], last[2]) end
+
+-- An elision undertie (‿, U+203F) drawn as a filled Bézier arc scaled to the
+-- active text font, independent of both the music font and the text font's glyph
+-- repertoire. Wrapped with /ActualText so pdftotext copies U+203F.
+function M.elision()
+  local id, attributes = font.current(), node.current_attr()
+  local data = font_data(id)
+  local size = data.size
+  local width = math.floor(0.42 * size + 0.5)
+  local depth = math.floor(0.20 * size + 0.5)
+  local bp = size / 65536 * 72 / 72.27
+  local function coords(list)
+    local out = {}
+    for i, v in ipairs(list) do
+      local scaled = math.floor(v * bp * 1000 + 0.5)
+      out[i] = ("%s%d.%03d"):format(scaled < 0 and "-" or "", math.abs(scaled) // 1000, math.abs(scaled) % 1000)
+    end
+    return table.concat(out, " ")
+  end
+  local path = ("%s m %s c %s l %s c h f"):format(
+    coords { 0.04, -0.02 },
+    coords { 0.12, -0.24, 0.30, -0.24, 0.38, -0.02 },
+    coords { 0.36, 0.00 },
+    coords { 0.285, -0.16, 0.135, -0.16, 0.06, 0.00 }
+  )
+  local rgb, alpha = font_colour(data)
+  if rgb then
+    path = "q " .. rgb .. (alpha and (" " .. alpha) or "") .. " " .. path .. " Q"
+  end
+  local head, tail
+  local function add(n)
+    n.attr = attributes
+    if tail then head, tail = node.insert_after(head, tail, n) else head, tail = n, n end
+  end
+  local function lit(mode, text)
+    local n = node.new("whatsit", "pdf_literal")
+    n.mode, n.data = mode, text
+    add(n)
+  end
+  lit(1, "/Span <</ActualText <FEFF203F>>> BDC")
+  lit(0, path)
+  local space_char = has(data, 0x20)
+  if space_char and space_char.width and space_char.width > 0 then
+    local sw = space_char.width
+    local count = math.max(1, math.ceil(width / sw))
+    local step = count > 1 and (width - sw) / (count - 1) or 0
+    local x = 0
+    for i = 1, count do
+      local target = i == count and (count > 1 and width - sw or 0) or math.floor((i - 1) * step + 0.5)
+      if target ~= x then
+        local k = node.new("kern", 1)
+        k.kern = target - x
+        add(k)
+        x = target
+      end
+      local g = node.new("glyph")
+      g.font, g.char, g.subtype = id, 0x20, 256
+      add(g)
+      x = x + g.width
+    end
+    if x ~= width then
+      local k = node.new("kern", 1)
+      k.kern = width - x
+      add(k)
+    end
+  else
+    local k = node.new("kern", 1)
+    k.kern = width
+    add(k)
+  end
+  lit(1, "EMC")
+  local box = node.new("hlist")
+  box.attr, box.dir, box.head = attributes, "TLT", head
+  box.width, box.height, box.depth = width, 0, depth
+  node.setproperty(box, { utqueant_text = "\u{203F}", utqueant_elision = true })
+  return box
+end
 
 local function advance(char)
   local data = font.getfont(char.font) or font.fonts[char.font]
@@ -810,7 +889,10 @@ function M.finish(register, unit, language)
   if captured.lyric and text.source ~= "" then
     local first, last = captured.first, captured.last
     text.rule = "manual"
-    if not first then
+    if not first and captured.elision then
+      first, last = captured.elision, captured.elision
+      text.rule = "elision"
+    elseif not first then
       local rules = vowels.rules(language)
       if not rules then
         texio.write_nl("term and log", "Package utqueant Warning: no vowel rules for the language '"
@@ -824,7 +906,8 @@ function M.finish(register, unit, language)
       local left, right, rule = measure(box, #source, first, last)
       if left and right then
         text.center = (left + right) / 2 / unit
-        text.rule = text.rule and (text.rule .. "/" .. rule) or rule
+        text.rule = text.rule == "elision" and "elision"
+          or text.rule and (text.rule .. "/" .. rule) or rule
       end
     end
     text.rule = text.center and text.rule or "syllable"

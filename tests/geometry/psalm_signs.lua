@@ -103,7 +103,7 @@ for _, case in ipairs { { "ledger normal", 1 }, { "ledger small", 0.75 } } do
     local hx1, hx2 = P.ink(h)
     local ledgers = {}
     for _, r in ipairs(sys.rules) do
-      if r.x2 - r.x1 > 2 * (r.y2 - r.y1) and r.x1 < hx2 and r.x2 > hx1 then ledgers[#ledgers + 1] = r end
+      if not P.is_extender(sys, r) and r.x2 - r.x1 > 2 * (r.y2 - r.y1) and r.x1 < hx2 and r.x2 > hx1 then ledgers[#ledgers + 1] = r end
     end
     T.equal(#ledgers, 1, case[1] .. ": note " .. i .. " has 1 ledger line")
     if ledgers[1] then

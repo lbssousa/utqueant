@@ -175,8 +175,25 @@ end
 -- lyric: a syllable under notes, and not another text
 function M.text_begin(lyric) lyrics.begin(lyric, settings.sign_font) end
 
+-- The text of \utqsyllable. Returns through TeX whether ~ draws an elision undertie.
+function M.syllable_begin(note, bar)
+  local lyric = bar == ""
+  local target = lyric and note ~= "" and score and score.ids[note]
+  local recite = target and target.kind == "note" and target.role == "recite"
+  M.text_begin(lyric)
+  tex.sprint(-2, tostring(lyric and not recite))
+end
+
 -- The text of \syl. notes: its second argument, which may be a bar type.
-function M.shorthand_begin(notes) M.text_begin(not model.bar_type(notes)) end
+-- Returns through TeX whether ~ draws an elision undertie.
+function M.shorthand_begin(notes, role)
+  local lyric = not model.bar_type(notes)
+  M.text_begin(lyric)
+  tex.sprint(-2, tostring(lyric and role ~= "recite"))
+end
+
+-- An elision undertie box in the active text font.
+function M.elision() node.write(lyrics.elision()) end
 function M.text_end(register)
   pending = lyrics.finish(register, settings.unit, settings.language)
 end
@@ -292,6 +309,7 @@ function M.finish(width, stray)
         width = width / settings.unit, font = font, hyphens = hyphens,
         bar_style = settings.bar_style, neume_style = settings.neume_style, centering = settings.centering,
         recite_note = settings.recite_note, melisma_slur = settings.melisma_slur, melisma_groups = settings.melisma_groups,
+        melisma_extender = settings.melisma_extender, custos = settings.custos,
         additional_notes = settings.additional_notes, additional_size = settings.additional_size,
         accent_signs = settings.accent_signs, part_names = settings.part_names and part_names or nil,
         ragged_last = settings.ragged_last, warn = warn,

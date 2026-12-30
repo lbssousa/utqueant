@@ -209,7 +209,7 @@ local function figure(label, position, width, before, filled)
   end
   local ledgers = {}
   for _, r in ipairs(system.rules) do
-    if r.x2 - r.x1 > 2 * (r.y2 - r.y1) and r.x1 < head.x2 and r.x2 > head.x1 then ledgers[#ledgers + 1] = r end
+    if not P.is_extender(system, r) and r.x2 - r.x1 > 2 * (r.y2 - r.y1) and r.x1 < head.x2 and r.x2 > head.x1 then ledgers[#ledgers + 1] = r end
   end
   table.sort(ledgers, function(a, b) return math.abs(a.y1 - system.y) < math.abs(b.y1 - system.y) end)
   T.equal(#ledgers, math.max(0, math.floor(math.abs(position)) - 2), label .. ": ledger lines")

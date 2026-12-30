@@ -122,6 +122,14 @@ psalm_signs() { # font
   texlua tests/geometry/psalm_signs.lua "build/$job.pdf" "$1"
 }
 
+custos_elision_extender() { # font
+  job="custos_elision_extender-$1"
+  printf '\\def\\musicfont{%s}\\input{geometry/custos_elision_extender.tex}\n' "$1" >"build/$job.tex"
+  tests/tex.sh "build/$job.tex"
+  pdftotext -layout "build/$job.pdf" "build/$job.txt"
+  texlua tests/geometry/custos_elision_extender.lua "build/$job.pdf" "build/$job.txt" "build/$job.utqgeom.json" "$1"
+}
+
 verses() { # untagged, hidden, tagged or memoir
   job="verses-$1"
   prefix=
@@ -361,6 +369,8 @@ if [ $# -gt 0 ]; then "$@"; exit; fi
   echo "recite Leland"
   echo "psalm_signs Bravura"
   echo "psalm_signs Leland"
+  echo "custos_elision_extender Bravura"
+  echo "custos_elision_extender Leland"
   for variant in untagged hidden tagged memoir; do echo "verses $variant"; done
   echo "ends Bravura"
   echo "ends Leland"

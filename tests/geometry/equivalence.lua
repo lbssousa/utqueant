@@ -32,7 +32,7 @@ local function normalize(score)
   visit(score)
   return json.encode(score)
 end
-T.equal(#report.scores, 56, "scores")
+T.equal(#report.scores, 58, "scores")
 local a, b, c = normalize(report.scores[1]), normalize(report.scores[2]), normalize(report.scores[3])
 T.check(a == b, "linked elements and shorthand agree")
 T.check(a == c, "a second inclusion agrees with the first")
@@ -202,5 +202,23 @@ do
   T.equal(roles["accent-brace"], 1, "one accent-brace in report")
   T.equal(roles.accent, 2, "two accents in report")
   T.equal(roles["part-name"], 2, "two part-names in report")
+end
+-- custos, elision ~, and melisma extenders, by both ways
+do
+  T.check(normalize(report.scores[57]) == normalize(report.scores[58]), "custos/elision/extender shorthand and linked agree")
+  local sys1, sys2 = report.scores[57].systems[1], report.scores[57].systems[2]
+  local roles1, roles2 = {}, {}
+  local elision_rule
+  for _, o in ipairs(sys1.objects) do
+    roles1[o.role] = (roles1[o.role] or 0) + 1
+    if o.role == "syllable" then elision_rule = o.center_rule end
+  end
+  for _, o in ipairs(sys2.objects) do roles2[o.role] = (roles2[o.role] or 0) + 1 end
+  T.equal(roles1.custos, 1, "custos in report on line 1")
+  T.equal(roles1["custos-accidental"], 1, "custos-accidental in report on line 1")
+  T.equal(roles1.extender, 1, "extender in report on line 1")
+  T.equal(elision_rule, "elision", "elision center_rule in report")
+  T.equal(roles2.custos or 0, 0, "no custos on last line in report")
+  T.equal(roles2.extender, 1, "extender in report on line 2")
 end
 T.finish("equivalence")

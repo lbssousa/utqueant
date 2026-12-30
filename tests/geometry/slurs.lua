@@ -74,7 +74,8 @@ local function check_slurs(name, system, wanted, cut_left, cut_right)
       for _, g in ipairs(symbols) do least = math.min(least, glyph_distance(g, space, p.x, p.y)) end
       local function to(r) return math.sqrt(math.max(r.x1 - p.x, p.x - r.x2, 0) ^ 2 + math.max(r.y1 - p.y, p.y - r.y2, 0) ^ 2) end
       for _, r in ipairs(system.rules) do
-        if r.x2 - r.x1 > r.y2 - r.y1 then ledger = math.min(ledger, to(r)) else bars = math.min(bars, to(r)) end
+        if P.is_extender(system, r) then texts = math.min(texts, to(r))
+        elseif r.x2 - r.x1 > r.y2 - r.y1 then ledger = math.min(ledger, to(r)) else bars = math.min(bars, to(r)) end
       end
       for _, g in ipairs(system.text) do
         texts = math.min(texts, to { x1 = g.x, x2 = g.x + g.width, y1 = g.y, y2 = g.y + 0.4 * g.size })

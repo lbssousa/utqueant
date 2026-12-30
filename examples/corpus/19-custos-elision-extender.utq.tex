@@ -1,0 +1,18 @@
+% Multi-line chant demonstrating custos=true, elisions with ~, and melisma
+% extenders (including across a line break and with an accidental on the custos).
+% The melody was written for this test. It is not a transcription.
+\begin{utqueant}[custos=true]
+  \clef{treble}
+  \syl{Ad~te}{f' g'} \syl{le-}{a'} \syl{vá-}{a' b' / c'' b'} \syl{vi}{a' g'}
+  \scorebar{minor} \scorebreak
+  \utqnote[id=a1]{fis'} \utqnote[id=a2]{g'} \utqnote[id=a3]{a'}
+  \utqsyllable[note=a1, last=a3]{á-}
+  \syl{ni-}{g'} \syl{mam~me-}{a' b'}
+  \utqnote[id=m1, neume=p]{c''} \utqnote[id=m2, neume=p]{b'}
+  \utqbreak
+  \utqnote[id=m3, neume=q]{a'} \utqnote[id=m4, neume=q]{g'}
+  \utqsyllable[note=m1, last=m4]{am:}
+  \scorebar{maior}
+  \syl{De-}{g'} \syl{us~me-}{a' b'} \syl{us}{a' g'}
+  \scorebar{finalis}
+\end{utqueant}

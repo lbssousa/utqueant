@@ -198,6 +198,8 @@ expect addnotes "Key 'utqueant/additional-notes' accepts only a fixed set" "$(en
 expect addsize "Key 'utqueant/additional-size' accepts only a fixed set" "$(env "\\syl{a}{g'}" '[additional-size=tiny]')"
 expect accentsigns "Key 'utqueant/accent-signs' accepts boolean values only" "$(env "\\syl{a}{g'}" '[accent-signs=yes]')"
 expect partnames "Key 'utqueant/part-names' accepts boolean values only" "$(env "\\syl{a}{g'}" '[part-names=maybe]')"
+expect custosbool "Key 'utqueant/custos' accepts boolean values only" "$(env "\\syl{a}{g'}" '[custos=maybe]')"
+expect extenderbool "Key 'utqueant/melisma-extender' accepts boolean values only" "$(env "\\syl{a}{g'}" '[melisma-extender=never]')"
 expect agapart "the notes of the accent-group 'x' are not consecutive" "$(env "\\utqnote[accent-group=x]{g'}\\utqnote{a'}\\utqnote[accent-group=x]{b'}" '[render=false]')"
 expect agbar "the notes of the accent-group 'x' are not consecutive" "$(env "\\utqnote[accent-group=x]{g'}\\scorebar{minima}\\utqnote[accent-group=x]{a'}" '[render=false]')"
 expect agvoice "the accent-group 'x' belongs to the voice 'v', not to 'w'" "$(env "\\utqvoice[id=v]\\utqnote[accent-group=x]{g'}\\utqvoice[id=w]\\utqnote[accent-group=x]{a'}" '[render=false]')"

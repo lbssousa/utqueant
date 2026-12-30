@@ -1,0 +1,107 @@
+% Custos, elisions with ~, and melisma extenders.
+% custos_elision_extender.lua measures the PDF, pdftotext output, and JSON report.
+\documentclass{article}
+\pdfvariable compresslevel=0 \pdfvariable objcompresslevel=0
+\usepackage[a4paper,margin=20mm]{geometry}
+\usepackage{fontspec,xcolor}\setmainfont{EB Garamond}
+\newfontfamily\red{EB Garamond}[Color=FF0000]
+\ifdefined\musicfont\else\def\musicfont{Bravura}\fi
+\usepackage[geometry]{utqueant}
+\edef\setup{\noexpand\utqsetup{music-font=\musicfont}}\setup
+\pagestyle{empty}\parindent0pt
+\begin{document}
+% 1. Custos on every non-final line: normal, high (>=1.5), sharp, low ledger, high ledgers; omitted on last line
+\begin{utqueant}[custos=true]
+  \syl{a}{g'} \scorebreak
+  \syl{b}{a'} \scorebreak
+  \syl{c}{e''} \scorebreak
+  \syl{d}{fis'} \scorebreak
+  \syl{e}{c'} \scorebreak
+  \syl{f}{c'''}
+\end{utqueant}
+
+% 2. One-line score with custos=true: no custos
+\begin{utqueant}[custos=true]
+  \syl{a}{g'} \syl{b}{a'} \syl{c}{b'}
+\end{utqueant}
+
+% 3. Custos with courtesy clef/key change and repeat-both across breaks
+\begin{utqueant}[custos=true]
+  \syl{a}{g'} \clef{bass} \key{1} \scorebreak
+  \syl{b}{fis} \scorebar{repeat-both} \scorebreak
+  \syl{c}{f} \scorebar{repeat-end}
+\end{utqueant}
+
+% 4. Custos on multi-line reciting note (shows repeated bes' with flat)
+\begin{minipage}{45mm}
+\begin{utqueant}[custos=true]
+  \syl[role=recite]{Díxit Dóminus Dómino meo: sede a dextris meis}{bes'} \syl{fi-}{a'} \syl{nis}{g'}
+\end{utqueant}
+\end{minipage}\par
+
+% 5. Custos cleared by cut slur at end of line
+\begin{utqueant}[custos=true]
+  \utqnote[id=a, neume=n]{g'} \utqnote[id=b, neume=n]{a'} \utqbreak
+  \utqnote[id=c, neume=n]{b'} \utqnote[id=d, neume=n]{a'}
+  \utqsyllable[note=a, last=d]{a}
+\end{utqueant}
+
+% 6. Elisions in ordinary syllables (vowel centering, manual override, multiple, colours, hyphen, melisma, escapes)
+\begin{utqueant}
+  \syl{et~in}{g'}
+  \syl{et~[i]n}{a'}
+  \syl{a~e~i}{b'}
+  \syl{\textcolor{red}{et~in}}{g'}
+  \syl{{\red et~in}}{a'}
+  \syl{et~in-}{g'} \syl{ter}{a'}
+  \syl{et~in}{g' a' b'}
+  \syl{a\textasciitilde b}{g'}
+  \syl{a\nobreakspace b}{a'}
+\end{utqueant}
+
+% 7. Elision with lyric-centering=syllable
+\begin{utqueant}[lyric-centering=syllable]
+  \syl{abracadabra~x}{g'}
+\end{utqueant}
+
+% 8. ~ stays non-breaking space on reciting notes, bar texts, and marks
+\begin{minipage}{42mm}
+\begin{utqueant}
+  \syl[role=recite]{Dóminus~Dómino meo~sede dextris~meis}{a'}
+  \syl{et~in}{maior}
+  \scorebar[above={a~b}]{minor}
+  \syl{a}{g'}
+\end{utqueant}
+\end{minipage}\par
+
+% 9. Melisma extenders: final melisma, hyphenated melisma, wide syllable omitted, bar text splits extender
+\begin{utqueant}
+  \syl{a}{g' a' b'}
+  \syl{Ky-}{g' a'} \syl{ri-}{b'} \syl{e}{a'}
+  \syl{strengths}{g' a'}
+  \utqnote[id=m1]{g'} \utqnote[id=m2]{a'} \utqbar[id=mb]{maior} \utqsyllable[bar=mb]{ij.}
+  \utqnote[id=m3]{b'} \utqnote[id=m4]{a'} \utqsyllable[note=m1, last=m4]{a}
+\end{utqueant}
+
+% 10. Multi-line melisma extender across break (including 1 note on continuation line)
+\begin{utqueant}
+  \utqnote[id=c1]{g'} \utqnote[id=c2]{a'} \utqbreak
+  \utqnote[id=c3]{b'} \utqbreak
+  \utqnote[id=c4]{a'} \utqnote[id=c5]{g'}
+  \utqsyllable[note=c1, last=c5]{a}
+\end{utqueant}
+
+% 11. Multi-stanza independent extenders
+\begin{utqueant}
+  \utqnote[id=s1]{g'} \utqnote[id=s2]{a'} \utqnote[id=s3]{b'}
+  \utqsyllable[note=s1, last=s2, stanza=1]{a} \utqsyllable[note=s3, stanza=1]{b}
+  \utqsyllable[note=s1, stanza=2]{c} \utqsyllable[note=s2, last=s3, stanza=2]{d}
+\end{utqueant}
+
+% 12. melisma-extender=false suppresses all extenders
+\begin{utqueant}[melisma-extender=false]
+  \syl{a}{g' a' b'}
+  \utqnote[id=x1]{g'} \utqnote[id=x2]{a'} \utqbar[id=xb]{maior} \utqsyllable[bar=xb]{ij.}
+  \utqnote[id=x3]{b'} \utqnote[id=x4]{a'} \utqsyllable[note=x1, last=x4]{a}
+\end{utqueant}
+\end{document}

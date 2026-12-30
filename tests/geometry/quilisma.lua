@@ -72,7 +72,7 @@ local function check(index, places)
       -- its ledger lines
       local ledgers, y = 0, math.abs(tonumber(place))
       for _, r in ipairs(system.rules) do
-        if r.x1 < note.x1 and r.x2 > note.x2 and r.x2 - r.x1 < 4 * space then
+        if not P.is_extender(system, r) and r.x1 < note.x1 and r.x2 > note.x2 and r.x2 - r.x1 < 4 * space then
           ledgers = ledgers + 1
           T.near((r.x1 + r.x2) / 2, (note.x1 + note.x2) / 2, tolerance, name .. ": centre of a ledger line")
           T.near(r.x2 - r.x1, note.x2 - note.x1 + 2 * extension * space, tolerance, name .. ": width of a ledger line")

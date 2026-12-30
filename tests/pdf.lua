@@ -111,7 +111,7 @@ local function read_page(stream, fonts, page)
         edges[i][k], edges[i][k + 1] = (x + s[j]) * bp, (y + s[j + 1]) * bp
       end
     end
-    items[#items + 1] = { kind = "curve", page = page, outer = edges[1], inner = edges[2], operators = path.operators }
+    items[#items + 1] = { kind = "curve", page = page, outer = edges[1], inner = edges[2], operators = path.operators, colour = colour }
   end
   local function polygon()
     local function loop(corners)
@@ -173,8 +173,8 @@ local function read_page(stream, fonts, page)
       if #stack == 0 and (state_operators[token] or moved) then
         items.leaks[#items.leaks + 1] = token
       end
-      if token == "q" then stack[#stack + 1] = { x, y }
-      elseif token == "Q" then x, y = table.unpack(table.remove(stack))
+      if token == "q" then stack[#stack + 1] = { x, y, colour }
+      elseif token == "Q" then x, y, colour = table.unpack(table.remove(stack))
       elseif token == "cm" then x, y = x + numbers[n - 1], y + numbers[n]
       elseif token == "rg" then colour = table.concat(numbers, " ", n - 2, n)
       elseif token == "g" then colour = tostring(numbers[n])
@@ -307,6 +307,12 @@ function P.pages(name)
     out[page] = { page = page, items = items, text = text }
   end
   return out
+end
+
+-- Melisma extenders: thin horizontal rules on a lyric baseline below the staff.
+function P.is_extender(system, r)
+  local w, h = r.x2 - r.x1, r.y2 - r.y1
+  return w > h and h < 0.11 * system.space and r.y1 < system.y - 2 * system.space
 end
 
 -- Bar strokes of a system, from left to right.

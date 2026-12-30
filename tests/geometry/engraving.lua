@@ -18,7 +18,7 @@ local function check_notes(name, system, positions, signs)
   local found, ledgers = heads(system), {}
   signs = signs or {}
   for _, r in ipairs(system.rules) do
-    if r.x2 - r.x1 > r.y2 - r.y1 then ledgers[#ledgers + 1] = r end
+    if r.x2 - r.x1 > r.y2 - r.y1 and not P.is_extender(system, r) then ledgers[#ledgers + 1] = r end
   end
   local wanted, accidentals = 0, P.symbols(system, flat, sharp, double_sharp, double_flat)
   local next_sign = 1

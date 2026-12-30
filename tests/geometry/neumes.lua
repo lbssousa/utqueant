@@ -74,7 +74,7 @@ local function check_score(name, kinds, width, least_lines, full)
         -- the ledger line of this note, if any
         local own
         for _, r in ipairs(system.rules) do
-          if r.x1 < left and r.x2 > right and r.x2 - r.x1 < 3 * space then own = r end
+          if not P.is_extender(system, r) and r.x1 < left and r.x2 > right and r.x2 - r.x1 < 3 * space then own = r end
         end
         if edge and kind == "b" then
           local found = check_bar(("%s, note %d"):format(label, count), system, edge, sign or left, left, not width)

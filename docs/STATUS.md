@@ -1,6 +1,6 @@
 # Project status and handover
 
-> **Updated:** 2026-12-29, after the naming revision to `\utq...` and Latin psalmody terms (A69). Update this file at the end of every step, and before stopping for any reason.
+> **Updated:** 2026-12-29, after part 5 of phase 2b. Update this file at the end of every step, and before stopping for any reason.
 > It lets another session, with any AI tool, continue the work. The [specification](SPECIFICATION.md) has the rules and decisions; this file only says where the work stands.
 
 ## How to resume
@@ -55,7 +55,8 @@
 | `a05538c` | Confirm the names, measures and rules of part 3 of phase 2b (A67); no change of code |
 | `ea59704` | Reusable psalm tones and pointed verses (part 4 of phase 2b) |
 | `ef8dc48` | Confirm the commands, options and rules of part 4 of phase 2b (A68); no change of code |
-| the commit after it | Rename public macros to `\utq...`, `utqverses` and Latin psalmody terms (A69) |
+| `b69f0be` | Rename public macros to `\utq...`, `utqverses` and Latin psalmody terms (A69) |
+| the commit after it | *Custos*, elisions with `~`, and melisma extenders (part 5 of phase 2b) |
 
 ## Review notes
 
@@ -101,6 +102,8 @@ Part 4 of phase 2b (reusable psalm tones with `\utqueantdefinetone`/`\utqueantto
 
 The naming revision (A69: all public macros prefixed with `\utq`, `utqverses` environment, Latin psalmody macros `\utqdefinetonus`/`\utqtonus`/`\utqflexa`/`\flexa`/`\utqmediatio`/`\mediatio`, `tonus=`/`tonus-options=` keys, Latin `part=` values `intonatio`/`tenor`/`flexa`/`mediatio`/`terminatio` and Latin part-name labels, with no legacy aliases) was approved in its first review round with no findings. The reviewer verified all 24 removed names are undefined, confirmed `examples/chant/populus-sion.utq.tex` matches fresh `convert` output byte for byte with valid SHA-256 hashes, checked `hyperref` bookmarks and `/Alt` with `\utqsign`, visually inspected Latin part names, and ran the full suite with Nix. Not run: the container.
 
+Part 5 of phase 2b (*custos*, elisions with `~`, and melisma extenders) was approved in its first review round with one minor finding (whitespace-only/spacer syllables like `\syl{ }{...}` drawing a floating extender), which the coordinator corrected together with a unit test. The suite passed with Nix, and the reviewer verified extensive edge cases and rendered PNGs across Bravura, Leland, EB Garamond, HarfBuzz, and Latin Modern. Not run: the container. Not checked: a printed edition. The proof is in `build/review/b5/custos-elision-extender-1.png` and `custos-elision-extender-2.png`.
+
 ## Phase 1 is complete
 
 Every point of its criterion in the [plan](PLAN.md) has a test in the suite; four-line staves left the criterion (A44).
@@ -128,8 +131,9 @@ The maintainer approved this division on 2026-12-29, and the names `part`, `func
    - The sign in organ scores stays open for phase 4b.
 3. Additional notes (epenthesis) in parentheses, optionally smaller; accent signs over a note, or over a brace for a group; optional names of the parts. **Done** (A67; section 4.1 of the [design](proposals/psalmody.md)).
 4. Formula with verses: the tone once, then the other verses as text. **Done** (A68; Level 2 of the [design](proposals/psalmody.md)).
-5. *Custos*, elisions with `~`, melisma extenders. **In progress.**
-6. GABC: *Ps.* under a bar and other texts after a line break (A57, A61).
+5. *Custos*, elisions with `~`, melisma extenders. **Done.**
+   - Provisional names, defaults and measures still **[P]** awaiting confirmation of `build/review/b5/custos-elision-extender-1.png` and `custos-elision-extender-2.png`: `custos` (default `false`), `melisma-extender` (default `true`), *custos* vector shape and `custos_gap` (`1.0`, tail flips downward from `y >= 1.5`), elision undertie arc (`0.42em` × `0.20em`, vowel centring on undertie midpoint), and extender measures (`0.07` thickness, `0.15` pad, `0.4` minimum length).
+6. GABC: *Ps.* under a bar and other texts after a line break (A57, A61), plus `r1`/`[ocba]`/`r` (section 4.1) and `~` elisions. **Next.**
 
 **Still [P] until check V5:** the minimums between parts (3.2 and 2.5) and the costs of breaks, including inside a recited text.
 

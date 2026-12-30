@@ -23,7 +23,7 @@ Modern music engraving inside LuaLaTeX, with the care GregorioTeX gives to squar
 \end{document}
 ```
 
-The letter `w` after a note in `\syl` gives the zigzag of a *quilisma*, as in `\syl{a}{g' a'w b'}`.
+The letter `w` after a note in `\syl` gives the zigzag of a *quilisma*, as in `\syl{a}{g' a'w b'}`. In ordinary sung syllables, `~` draws an elision undertie (`‿`) and centres the syllable on it; final syllables spanning two or more notes receive melisma extenders by default (`melisma-extender=false` disables them), and `custos=true` places a *custos* at the end of every line except the last.
 
 In psalmody, `\psalmpart` names the part of the tone that follows: `intonatio`, `tenor`, `flexa`, `mediatio` or `terminatio`. The parts are set apart by space, and lines end preferably after the *mediatio* or the *flexa*:
 

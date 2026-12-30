@@ -27,7 +27,7 @@ local function measure(system, signs)
   end
   line.ledgers = 0
   for _, r in ipairs(system.rules) do
-    if r.x2 - r.x1 > r.y2 - r.y1 then
+    if r.x2 - r.x1 > r.y2 - r.y1 and not P.is_extender(system, r) then
       line.ledgers = line.ledgers + 1
       T.check(r.x1 > edge and r.x2 < system.x2 - 0.5 * system.space, "a ledger line outside the room at the ends")
     end

@@ -27,6 +27,8 @@ else
     { "Musical score: autem cathólica hæc est: ut unum Deum in Trinitáte, et Trinitátem in unitáte", 2 },
     { "Musical score: Dóminus Dómino meo", 1 },
     { "Musical score: Dóminus Dómino meo", 1 },
+    { "Musical score: et in terra", 2 },
+    { "Musical score: et in terra", 2 },
   }
 end
 
@@ -93,8 +95,8 @@ end
 -- A system has five long lines, and its texts are written with TJ.
 local function lines(content)
   local count = 0
-  for length in content:gmatch("0 0 m ([%d.]+) 0 l S") do
-    if tonumber(length) > 20 then count = count + 1 end
+  for w, length in content:gmatch("([%d.]+) w 0 0 m ([%d.]+) 0 l S") do
+    if tonumber(w) > 0.45 and tonumber(length) > 20 then count = count + 1 end
   end
   return count
 end

@@ -60,6 +60,10 @@ M.defaults = {
   -- Additional notes (epenthesis), accent signs/braces, and part names in psalm tones.
   additional_scale = 0.75, paren_gap = 0.08,
   accent_gap = 0.6, brace_accent_gap = 0.18, part_name_gap = 0.6,
+  -- Custos at the end of non-final lines (provisional).
+  custos_gap = 1,
+  -- Melisma extenders on stanza baselines (provisional).
+  extender_thickness = 0.07, extender_pad = 0.15, extender_min = 0.4,
   mark_gap = 0.6, stack_gap = 0.35,
   lyric_gap = 0.7, stanza_gap = 0.25,
   -- Where a line break cuts a slur: the second part begins this far after the
@@ -182,6 +186,60 @@ local function quilisma(d, size)
     at(0), h, at(1), -h, at(1) + t, -h, at(2) + t / 2, h - notch, at(3), -h, at(3) + t, -h, w, h, -- below
     at(4), h, at(3) + t / 2, notch - h, at(2) + t, h, at(2), h, at(1) + t / 2, notch - h, at(0) + t, h, -- and back
   }, { left = -w, right = w, bottom = -h, top = h }
+end
+
+-- Classic wavy/check-shaped custos polygon around (0, 0) (head left at x = 0,
+-- centered vertically at y = 0). Tail points up when y < 1.5 and down when y >= 1.5.
+-- Returns counter-clockwise points, total width, head width (for ledger lines), bottom, top.
+local function custos_polygon(y)
+  local dir = y >= 1.5 and -1 or 1
+  local raw = {
+    { 0.00, -0.06 },
+    { 0.08, -0.24 },
+    { 0.25,  0.08 },
+    { 0.54, -0.40 },
+    { 0.64, -0.40 },
+    { 0.92,  1.15 },
+    { 0.84,  1.15 },
+    { 0.56, -0.04 },
+    { 0.26,  0.40 },
+  }
+  local points = {}
+  if dir == 1 then
+    for _, v in ipairs(raw) do points[#points + 1], points[#points + 2] = v[1], v[2] end
+    return points, 0.92, 0.78, -0.40, 1.15
+  else
+    for i = #raw, 1, -1 do points[#points + 1], points[#points + 2] = raw[i][1], -raw[i][2] end
+    return points, 0.92, 0.78, -1.15, 0.40
+  end
+end
+
+-- The custos showing the pitch (and accidental, if any) of the next line's first note.
+local function build_custos(next_note, font, d)
+  local y = next_note.positions[1]
+  local points, shape_width, head_width, bottom, top = custos_polygon(y)
+  local sign = next_note.accidentals[1]
+  local acc_name, width = sign and sign.name or nil, shape_width
+  if acc_name then
+    local box = font:box(acc_name)
+    width = (box.right - box.left) + d.accidental_gap + shape_width
+  end
+  return {
+    note = next_note.event.id, y = y, points = points,
+    shape_width = shape_width, head_width = head_width, width = width,
+    bottom = bottom, top = top, accidental = acc_name,
+  }
+end
+
+-- Additional ending room needed to reserve space for a custos at the end of `column`.
+local function custos_extra_ending(column, custos, d)
+  if column.courtesy or (column.ending and column.ending > 0) then
+    return d.custos_gap + custos.width
+  elseif column.kind == "bar" and column.after then
+    return d.custos_gap + custos.width + d.sign_end
+  else
+    return (d.custos_gap - d.line_right) + custos.width + d.sign_end
+  end
 end
 
 local recite_notes = {
@@ -358,7 +416,17 @@ local function recite_piece(column, from, to, base, options)
       end
     end
   end
-  if to then piece.courtesy, piece.ending = false, false end -- they come after the whole text
+  if to then
+    piece.courtesy = false -- courtesy signs come after the whole text
+    if options.custos then
+      local d = options.metrics
+      local custos = build_custos(column, options.font, d)
+      piece.custos = custos
+      piece.ending = (d.custos_gap - d.line_right) + custos.width + d.sign_end
+    else
+      piece.ending = false
+    end
+  end
   return piece
 end
 
@@ -835,6 +903,20 @@ local function build_columns(voice, options, stanzas)
       end
       local line_break = next_column.line_break
       if at and line_break then columns[at].forced, columns[at].ragged = true, line_break.ragged end
+      if at and options.custos then
+        local split = columns[at].split
+        local target
+        if split then
+          target = split.closing and split.closing[split.closing.last] or columns[at - 1]
+        else
+          target = columns[at]
+        end
+        if target then
+          local custos = build_custos(next_column, font, d)
+          target.custos = custos
+          target.ending = (target.ending or 0) + custos_extra_ending(target, custos, d)
+        end
+      end
     end
   end
   local row, has_text = {}, false
@@ -935,7 +1017,7 @@ end
 -- The signs of the changes around the column k of a line, with their places. At
 -- the end of the line they are courtesy signs; those before the first note are
 -- not needed, because the line begins with the new clef and signature.
-local function signs_at(columns, k, first, last, x, width)
+local function signs_at(columns, k, first, last, x, width, d)
   local found, column = {}, columns[k]
   if column.signs and (k > first or column.kind == "bar") then add_signs(found, column.signs, x) end
   if column.kind == "bar" and #found > 0 then
@@ -945,7 +1027,8 @@ local function signs_at(columns, k, first, last, x, width)
   end
   if k == last and column.courtesy then
     local before = #found
-    add_signs(found, column.courtesy, width)
+    local shift = column.custos and (d.custos_gap + column.custos.width) or 0
+    add_signs(found, column.courtesy, width - shift)
     for i = before + 1, #found do found[i].courtesy = true end
   end
   return found
@@ -965,7 +1048,7 @@ local function fit_slur(columns, from, to, xs, width, side, cut_left, cut_right,
   local courtesy = -math.huge -- the highest courtesy sign after the last note
   for k = from, to do
     local column, x = columns[k], xs[k]
-    for _, sign in ipairs(signs_at(columns, k, line.first, line.last, x, width)) do
+    for _, sign in ipairs(signs_at(columns, k, line.first, line.last, x, width, d)) do
       local size = sign.scale or 1
       for _, step in ipairs(font:outline(sign.name, side)) do
         obstacles[#obstacles + 1] = {
@@ -973,6 +1056,28 @@ local function fit_slur(columns, from, to, xs, width, side, cut_left, cut_right,
         }
       end
       if sign.courtesy and sign.x1 > x then courtesy = math.max(courtesy, side > 0 and sign.top or -sign.bottom) end
+    end
+    if k == line.last and column.custos then
+      local c = column.custos
+      local cx2 = width - d.sign_end
+      local cx1 = cx2 - c.shape_width
+      local cy = side * c.y
+      local c_top = cy + (side > 0 and c.top or -c.bottom)
+      obstacles[#obstacles + 1] = { x1 = cx1, x2 = cx2, top = c_top }
+      courtesy = math.max(courtesy, c_top)
+      if math.abs(c.y) >= 3 then
+        local ledger = (cy > 0 and math.floor(cy) or -3) + thickness
+        obstacles[#obstacles + 1] = { x1 = cx1 - extension, x2 = cx1 + c.head_width + extension, top = ledger }
+        courtesy = math.max(courtesy, ledger)
+      end
+      if c.accidental then
+        local abox = font:box(c.accidental)
+        local ax = cx1 - d.accidental_gap - abox.right
+        for _, step in ipairs(font:outline(c.accidental, side)) do
+          obstacles[#obstacles + 1] = { x1 = ax + step.x1, x2 = ax + step.x2, top = cy + step.top }
+        end
+        courtesy = math.max(courtesy, cy + (side > 0 and abox.top or -abox.bottom))
+      end
     end
     if column.kind == "note" then
       first, last = first or k, k
@@ -1194,6 +1299,20 @@ local function brace_polygon(l, r, y_min)
   return points, l, r, min_y, max_y
 end
 
+-- Subtract [a, b] from a list of horizontal intervals { { x1, x2 }, ... }.
+local function subtract_interval(segments, a, b)
+  local out = {}
+  for _, seg in ipairs(segments) do
+    if b <= seg[1] or a >= seg[2] then
+      out[#out + 1] = seg
+    else
+      if a > seg[1] then out[#out + 1] = { seg[1], a } end
+      if b < seg[2] then out[#out + 1] = { b, seg[2] } end
+    end
+  end
+  return out
+end
+
 local function draw_system(columns, first, last, xs, width, options, stanzas)
   local d, font = options.metrics, options.font
   local list = {}
@@ -1210,7 +1329,7 @@ local function draw_system(columns, first, last, xs, width, options, stanzas)
   end
   for k = first, last do
     local column, x = columns[k], xs[k]
-    for _, sign in ipairs(signs_at(columns, k, first, last, x, width)) do
+    for _, sign in ipairs(signs_at(columns, k, first, last, x, width, d)) do
       list[#list + 1] = {
         op = "glyph", name = sign.name, scale = sign.scale, x = sign.x, y = sign.y,
         role = sign.role, id = sign.id, courtesy = sign.courtesy,
@@ -1292,6 +1411,51 @@ local function draw_system(columns, first, last, xs, width, options, stanzas)
         end
       end
     end
+  end
+
+  -- Optional custos at the end of a non-final system.
+  local custos = columns[last].custos
+  if custos then
+    local cx2 = width - d.sign_end
+    local cx1 = cx2 - custos.shape_width
+    local cy = custos.y
+    local extension, half = font.defaults.legerLineExtension, font.defaults.legerLineThickness / 2
+    if math.abs(cy) >= 3 then
+      local lx1, lx2 = cx1 - extension, cx1 + custos.head_width + extension
+      for leger = 3, math.floor(cy) do
+        rule(list, lx1, lx2, leger - half, leger + half, "leger")
+        top = math.max(top, leger + half)
+        objects[#objects + 1] = { name = "a custos", x1 = lx1, x2 = lx2, top = leger + half, bottom = leger - half }
+      end
+      for leger = -3, math.ceil(cy), -1 do
+        rule(list, lx1, lx2, leger - half, leger + half, "leger")
+        bottom = math.min(bottom, leger - half)
+        objects[#objects + 1] = { name = "a custos", x1 = lx1, x2 = lx2, top = leger + half, bottom = leger - half }
+      end
+    end
+    if custos.accidental then
+      local box = font:box(custos.accidental)
+      local ax = cx1 - d.accidental_gap - box.right
+      list[#list + 1] = {
+        op = "glyph", name = custos.accidental, x = ax, y = cy,
+        role = "custos-accidental", note = custos.note,
+      }
+      top, bottom = math.max(top, cy + box.top), math.min(bottom, cy + box.bottom)
+      objects[#objects + 1] = {
+        name = "a custos", x1 = ax + box.left, x2 = ax + box.right,
+        top = cy + box.top, bottom = cy + box.bottom,
+      }
+    end
+    local moved = {}
+    for j, value in ipairs(custos.points) do moved[j] = value + (j % 2 == 1 and cx1 or cy) end
+    list[#list + 1] = {
+      op = "polygon", x = cx1, y = cy, points = moved,
+      role = "custos", note = custos.note,
+    }
+    top, bottom = math.max(top, cy + custos.top), math.min(bottom, cy + custos.bottom)
+    objects[#objects + 1] = {
+      name = "a custos", x1 = cx1, x2 = cx2, top = cy + custos.top, bottom = cy + custos.bottom,
+    }
   end
 
   local slur_bottom = math.huge
@@ -1543,6 +1707,7 @@ local function draw_system(columns, first, last, xs, width, options, stanzas)
     local extent = options.stanza_extents[stanza] or { height = 0, depth = 0 }
     local y = edge - extent.height
     local previous
+    local boxes = {}
     for k = first, last do
       local column = columns[k]
       local lane = column.lanes[stanza]
@@ -1563,6 +1728,7 @@ local function draw_system(columns, first, last, xs, width, options, stanzas)
           note = not bar and column.event.id or nil, bar = bar, center = xs[k], variant = bar and column.bar.variant,
           repeated = column.repeated,
         }
+        boxes[#boxes + 1] = { x1 = x1, x2 = xs[k] + lane.right, syllable = lane.syllable }
         if text.continues then previous = xs[k] + lane.right end
       end
     end
@@ -1571,6 +1737,43 @@ local function draw_system(columns, first, last, xs, width, options, stanzas)
         op = "text", text = options.hyphens[stanza], x = previous + d.hyphen_pad, y = y,
         role = "hyphen", stanza = stanza,
       }
+    end
+    if options.melisma_extender and options.extenders and options.extenders[stanza] then
+      for _, ext in ipairs(options.extenders[stanza]) do
+        local k_first, k_last
+        for k = first, last do
+          local col = columns[k]
+          if col.kind == "note" and col.event.index >= ext.first and col.event.index <= ext.last then
+            k_first = k_first or k
+            k_last = k
+          end
+        end
+        if k_first then
+          local raw_x1
+          if columns[k_first].event == ext.syllable.note then
+            raw_x1 = xs[k_first] + columns[k_first].lanes[stanza].right + d.extender_pad
+          else
+            raw_x1 = xs[k_first] - columns[k_first].half
+          end
+          local raw_x2 = xs[k_last] + columns[k_last].ink
+          if raw_x2 - raw_x1 >= d.extender_min then
+            local segments = { { raw_x1, raw_x2 } }
+            for _, b in ipairs(boxes) do
+              if b.syllable ~= ext.syllable then
+                segments = subtract_interval(segments, b.x1 - d.extender_pad, b.x2 + d.extender_pad)
+              end
+            end
+            for _, seg in ipairs(segments) do
+              if seg[2] - seg[1] >= d.extender_min then
+                list[#list + 1] = {
+                  op = "rule", x1 = seg[1], x2 = seg[2], y1 = y, y2 = y + d.extender_thickness,
+                  role = "extender", note = ext.syllable.note.id, last = ext.syllable.last.id, stanza = stanza,
+                }
+              end
+            end
+          end
+        end
+      end
     end
     edge = y - extent.depth - d.stanza_gap
     bottom = y - extent.depth
@@ -1599,18 +1802,29 @@ function M.score(score, options)
   options.warn = options.warn or function() end
   options.hyphens = options.hyphens or {}
   options.melisma_groups = options.melisma_groups or 3
+  if options.melisma_extender == nil then options.melisma_extender = true end
   local columns, extra = build_columns(voice, options, score.stanzas)
   if not columns then return nil, extra end
   options.melismas = extra
 
-  local extents = {}
+  local extents, extenders = {}, {}
   local function measure(stanza, text)
     local e = extents[stanza] or { height = 0, depth = 0 }
     e.height, e.depth = math.max(e.height, text.height), math.max(e.depth, text.depth)
     extents[stanza] = e
   end
-  for _, syllable in ipairs(score.syllables) do measure(syllable.stanza, syllable.text) end
+  for _, syllable in ipairs(score.syllables) do
+    measure(syllable.stanza, syllable.text)
+    if syllable.note and syllable.note.role ~= "recite" and syllable.last ~= syllable.note
+      and not syllable.text.continues and syllable.text.width > 0
+      and (syllable.text.plain == nil or syllable.text.plain:match("%S") ~= nil) then
+      local list = extenders[syllable.stanza]
+      if not list then list = {}; extenders[syllable.stanza] = list end
+      list[#list + 1] = { syllable = syllable, first = syllable.note.index, last = syllable.last.index }
+    end
+  end
   options.stanza_extents = extents
+  options.extenders = extenders
   options.mark_baseline = mark_baseline(score, options)
 
   local lines, column, needed = breaking.choose(columns, {

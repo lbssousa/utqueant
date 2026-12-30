@@ -119,4 +119,11 @@
 \begin{utqueant}[additional-notes=parentheses, additional-size=small, accent-signs=true, part-names=true]\linkedpsalmsigns\end{utqueant}
 \begin{utqueant}[render=false]\shortpsalmsigns\end{utqueant}
 \begin{utqueant}[render=false]\linkedpsalmsigns\end{utqueant}
+% custos, elision ~, and melisma extenders, by both ways
+\newcommand\shortcee{\syl{et~in}{g' a' b'}\scorebreak\syl{et~[i]n-}{fis'}\syl{ter}{g' a'}}
+\newcommand\linkedcee{\utqnote[id=a]{g'}\utqnote[id=b]{a'}\utqnote[id=c]{b'}\utqbreak%
+  \utqnote[id=d]{fis'}\utqnote[id=e]{g'}\utqnote[id=f]{a'}%
+  \utqsyllable[note=a, last=c]{et~in}\utqsyllable[note=d]{et~[i]n-}\utqsyllable[note=e, last=f]{ter}}
+\begin{utqueant}[custos=true]\shortcee\end{utqueant}
+\begin{utqueant}[custos=true]\linkedcee\end{utqueant}
 \end{document}

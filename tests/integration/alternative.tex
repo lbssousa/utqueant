@@ -65,4 +65,9 @@
 \newcommand\psalmalt{\psalmpart{tenor}\syl[role=recite]{Dóminus}{a'}\psalmpart{mediatio}\syl[function=accent,accent-group=g]{Dó-}{bes'}\syl[function=additional,accent-group=g]{mi-}{a'}\syl{no}{a'}\syl[function=accent]{me-}{g'}\syl{o}{a'}\syl{*}{minor}}
 \begin{utqueant}\psalmalt\end{utqueant}
 \begin{utqueant}[additional-notes=parentheses,additional-size=small,accent-signs=true,part-names=true]\psalmalt\end{utqueant}
+% elision ~ becomes a word space; custos and melisma-extender do not alter alternative text
+\newpage
+\newcommand\elidealt{\syl{et~in}{g' a' b'}\scorebreak\syl{ter-}{a'}\syl{ra}{g' a'}}
+\begin{utqueant}[custos=true,melisma-extender=true]\elidealt\end{utqueant}
+\begin{utqueant}[custos=false,melisma-extender=false]\elidealt\end{utqueant}
 \end{document}

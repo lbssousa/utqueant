@@ -87,7 +87,10 @@ local function check(label, system, wanted, groups, side, cuts)
         least[what] = math.min(least[what], math.sqrt(math.max(a1 - p.x, p.x - a2, 0) ^ 2 + math.max(b1 - p.y, p.y - b2, 0) ^ 2))
       end
       for _, g in ipairs(symbols) do least.sign = math.min(least.sign, glyph_distance(g, space, p.x, p.y)) end
-      for _, r in ipairs(system.rules) do to("rule", r.x1, r.x2, r.y1, r.y2) end
+      for _, r in ipairs(system.rules) do
+        if P.is_extender(system, r) then to("text", r.x1, r.x2, r.y1, r.y2)
+        else to("rule", r.x1, r.x2, r.y1, r.y2) end
+      end
       for _, g in ipairs(P.symbols(system, 0xE050)) do to("clef", P.ink(g)) end
       -- the letters of this test: "a" is as high as 0.4 of the size, "b" as 0.72
       for _, g in ipairs(system.text) do
@@ -113,7 +116,7 @@ local function check(label, system, wanted, groups, side, cuts)
       reach = math.max(reach, side * notes[k].y)
     end
     for _, r in ipairs(system.rules) do
-      if r.x1 > x1 and r.x2 < x2 then
+      if not P.is_extender(system, r) and r.x1 > x1 and r.x2 < x2 then
         reach = math.max(reach, side > 0 and r.y2 or -r.y1)
         for _, p in ipairs(points) do
           if p.x > r.x1 and p.x < r.x2 then T.check(side > 0 and p.y > r.y2 or side < 0 and p.y < r.y1, name .. ": it crosses a bar or a ledger line") end

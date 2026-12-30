@@ -347,6 +347,8 @@ Validity of accidentals:
 | `part-names` **[D]** | names of the parts of a psalm tone above the staff: `true`, `false`; see section 2.3 | `false` |
 | `melisma-slur` | place of the phrasing slur of a long melisma: `below`, `above`, `none`; see section 5.1 | `below` |
 | `melisma-groups` | how many groups make a melisma long: a whole number from 2 | `3` |
+| `melisma-extender` **[P]** | horizontal baseline extender under a final syllable spanning two or more notes: `true`, `false`; see section 4 | `true` |
+| `custos` **[P]** | guide sign at the end of every line except the last showing the next line's first note: `true`, `false`; see section 5.2 | `false` |
 | `bar-text-offset` | `strict`; `flexible` comes in phase 2b | `strict` |
 | `breaks` **[D]** | `respect`, `auto`: the line breaks of a GABC source that `\utqscore` reads directly; see section 6. It has no effect on other scores | `respect` |
 | `system-skip` | space between systems | `10pt plus 4pt minus 2pt` |
@@ -387,6 +389,7 @@ They can be given to the package, to `\utqsetup`, to `\utqscore` or to one envir
 - **[D]** `alt-prefix` changes the first words, as in `alt-prefix=Partitura`. They do not follow the language of the document. **[D]** An empty prefix, or one with only punctuation, gives the default one. A colon follows the prefix, unless it ends with punctuation of its own: `alt-prefix={Partition :}`.
 - **[D]** Only the punctuation of ASCII counts in these rules: `alt-prefix=Part…` gives `Part…: a`, and `«*»` leaves `«»`.
 - **[D]** Characters from the private area of a font mean nothing to a reader and are left out.
+- **[P]** An elision undertie (`‿`, U+203F) is read as a word space in automatic alternative text, so `et~in` gives `et in`. *Custodes* and melisma extenders do not alter the alternative text.
 
 **[D]** **Commands in `alt` and `alt-prefix`** are reduced to plain characters, in the same way with and without `\DocumentMetadata`:
 
@@ -649,7 +652,9 @@ UtQueant reads the font directly. It does not load `gregoriosyms`, which defines
 - **[3]** Each stanza has a fixed baseline across the system.
 - **[D]** The lyrics stay at least 0.7 spaces below the notes and other signs of the system, and 0.4 below its slurs. If a slur needs more room, all the lyrics of that system move down together, just enough for it, with their hyphens and the texts under bars. Other systems do not change.
 - **[D]** `role=recite` marks a reciting note, which carries a whole passage of text. **[D]** The text starts at the left edge of the note, which is drawn as a double whole note, unless `recite-note` gives it another sign (A64). A text longer than its line goes on over the next one. Section 4.1 has both rules.
-- **[3]** Elisions with `~`, automatic hyphens and melisma extenders are supported.
+- **[3]** Elisions with `~`, automatic hyphens and melisma extenders are supported:
+  - **Elisions with `~`** **[P]**: in a syllable of an ordinary sung note (not `role=recite`, not a text under a bar, not a mark and not `utqverses`), `~` draws a filled Bézier undertie arc just below the baseline (0.42 em wide, 0.20 em deep, scaled to the active text font and taking its colour from `\textcolor` or `fontspec`'s `Color=`), independent of both the music font and the text font's glyph repertoire. Copied text gives `‿` (U+203F); automatic alternative text turns it into a space (section 2.5). On reciting notes (`role=recite`), under bars, in marks and in `utqverses`, `~` stays TeX's non-breaking space (preserving section 4.1). `\textasciitilde` still prints `~` and `\nobreakspace` still gives a non-breaking space everywhere. With `lyric-centering=vowel`, a syllable with `~` and no explicit `[...]` is centred on the middle of the first elision undertie (JSON `center_rule = "elision"`); explicit `[...]` and `lyric-centering=syllable` override this.
+  - **Melisma extenders** **[P]**: when `melisma-extender=true` (the default), any non-empty syllable of an ordinary note (`role ~= "recite"`, not a bar text) that does not end with a hyphen (`not continues`) and spans two or more notes (`last ~= note`) receives a horizontal rule (0.07 staff spaces thick, sitting on the stanza's baseline, JSON `role = "extender"`, `note`, `last`, `stanza`). On the syllable's first line it runs from 0.15 spaces after the end of the text to the right ink edge of the melisma's last note on that line (including parentheses, *quilisma* or wide heads); on each continuation line it runs from the left ink edge of the first melisma note on that line to the right ink edge of the last. Any lyric text in the same stanza (such as *ij.* under a bar inside the melisma, or an overhanging next syllable) cuts out its width padded by 0.15 spaces on each side, and segments shorter than 0.4 spaces are omitted. No extender is ever printed beside `†` or `*` (section 3.4).
 
 ### 4.1 Reciting notes
 
@@ -851,12 +856,19 @@ UtQueant reads the font directly. It does not load `gregoriosyms`, which defines
 - **Slurs.** A change inside a group does not cut its slur, which passes over the signs (under them with `melisma-slur=above`), and the phrasing slur passes on its own side. **[D]** Both clear the signs like the accidentals of the group. A part that is cut at the end of a line passes the courtesy signs too, and ends beyond them: above them, or below them for a slur under the notes.
 - **[D]** Marks with `place=auto` and the lyrics clear the signs as they clear the first clef. A mark with a chosen place that touches one gives a warning.
 
+**Custos** **[P]**. With `custos=true` (`false` by default), every system except the last ends with a *custos* showing the pitch of the next line's first note (including a repeated reciting note on a multi-line recitation). A one-line score and the last line of any score have none (section 6).
+
+- **Shape.** Drawn by UtQueant as a vector polygon (identical across Bravura, Leland and every music font): a wavy check-shaped head 0.80 staff spaces high centred vertically at the pitch `y` (0.78 spaces wide for ledger lines, 0.92 wide including the slender tail), with the tail pointing upward to `y + 1.15` when `y < 1.5` and downward to `y - 1.15` when `y >= 1.5`.
+- **Accidental and ledger lines.** Positioned in the clef of the next line; shows a normal-size accidental (`0.2` spaces before the head) if and only if the next line's first note prints one (its alteration differs from the next line's key signature). When `|y| >= 3`, ledger lines span the head with `legerLineExtension`.
+- **Place and spacing.** Stands at the end of the staff, `0.5` spaces (`sign_end`) before the right margin and at least `1.0` space (`custos_gap`) after the last note, bar or courtesy sign(s). When courtesy clef/key changes appear at the break, they stay in their order above and the *custos* follows them. Line breaking and justification reserve the real width of the *custos* (and its accidental), so it never collides or passes the margin.
+- **Clearance and report.** Cut slurs, marks above/below, accents/braces, part names and lyrics clear the *custos* (with its accidental and ledger lines), and system `top`/`bottom` include it. The JSON report gives `role = "custos"` (`op = "polygon"`, `points`, `note = next_first_note_id`) and, when present, `role = "custos-accidental"` (`note = next_first_note_id`). Alternative text ignores it.
+
 ## 6. GABC
 
 - **[3]** One reader, with the same options for conversion and direct inclusion. Both ways must give the same geometry.
 - **[D]** Default: `neume-style=slur`, as in every score (A28). The alternative is `spacing`: the notes of a neume are only closer.
 - **[3]** Default: `breaks=respect`. The alternative is `auto`.
-- **[3]** The *custos* is optional and omitted on the last line.
+- **[3]** The *custos* is optional (`custos=true`, section 5.2) and omitted on the last line.
 - **[3]** TeX commands inside GABC are never executed. All special characters of imported text are neutralised, and a fixed table recognises the common liturgical symbols.
 - **[3]** Whatever is not supported, NABC included, goes to a report with file, line and column. Nothing is lost silently.
 - **[D]** Lines and columns start from 1. A column counts characters (code points of UTF-8), not bytes.
@@ -1078,7 +1090,7 @@ Tablature, percussion, chord diagrams, part extraction, MIDI, MusicXML and MEI, 
 
 ## 11. What works today
 
-**Engraved:** one free-rhythm voice on one staff, with its clef and key signature and their changes, neumatic groups with their slurs, phrasing slurs over long melismas, the *quilisma*, all chant divisions, `single`, `double` and `final` bars, repeat bars, marks on bars, texts of the lyrics under bars, liturgical signs from the Gregorio fonts, several stanzas, vowel centring, hyphens, reciting notes with their four signs and with texts over several lines, the space between the parts of a psalm tone, additional notes in parentheses (normal or small), accent signs and curly braces over accented groups, optional names of the parts of a psalm tone, reusable psalm tones (`\utqdefinetonus`, `\utqtonus`) and pointed psalm verses (`utqverses`), justification, global line breaking and line breaks chosen by the user. Every score has an alternative text for screen readers (section 2.5).
+**Engraved:** one free-rhythm voice on one staff, with its clef and key signature and their changes, neumatic groups with their slurs, phrasing slurs over long melismas, the *quilisma*, all chant divisions, `single`, `double` and `final` bars, repeat bars, marks on bars, texts of the lyrics under bars, liturgical signs from the Gregorio fonts, several stanzas, vowel centring, elisions with `~`, hyphens, melisma extenders, optional *custos*, reciting notes with their four signs and with texts over several lines, the space between the parts of a psalm tone, additional notes in parentheses (normal or small), accent signs and curly braces over accented groups, optional names of the parts of a psalm tone, reusable psalm tones (`\utqdefinetonus`, `\utqtonus`) and pointed psalm verses (`utqverses`), justification, global line breaking and line breaks chosen by the user. Every score has an alternative text for screen readers (section 2.5).
 
 **GABC files:** converted with `utqueant check` and `utqueant convert` (section 2.1), or included directly with `\utqscore` (section 6). The result has the elements of section 6.1.
 
@@ -1088,7 +1100,7 @@ Tablature, percussion, chord diagrams, part extraction, MIDI, MusicXML and MEI, 
 
 - the structure inside a score, such as its lyrics, in a tagged document (after 1.0);
 - volta brackets, *segno* and *coda*;
-- `bar-text-offset=flexible`, elisions with `~`, melisma extenders and *custos* (phase 2b);
+- `bar-text-offset=flexible` and GABC transcription of `~` elisions (phase 2b);
 - slurs between syllables, liquescence and special note shapes other than the *quilisma*;
 - in psalm tones, automatic syllable placement (level 3 of the [design](proposals/psalmody.md), planned after version 1.0);
 - a rare case at the end of a line: a wide mark or text on an earlier bar can decide the width of a line that ends with several bars. The last bar then goes to the margin, further from the signs before it than the 1.0 of section 3.3;

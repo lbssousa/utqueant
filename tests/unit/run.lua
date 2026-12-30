@@ -3272,6 +3272,7 @@ assert(loadfile(T.root .. "/tests/unit/quilisma.lua"))(T, font)
 assert(loadfile(T.root .. "/tests/unit/parts.lua"))(T, font)
 assert(loadfile(T.root .. "/tests/unit/recite.lua"))(T, font)
 assert(loadfile(T.root .. "/tests/unit/psalm_signs.lua"))(T, font)
+assert(loadfile(T.root .. "/tests/unit/custos_extender.lua"))(T, font)
 
 -- GABC
 assert(loadfile(T.root .. "/tests/unit/gabc.lua"))(T)
