@@ -108,6 +108,7 @@ These are goals, and most of the work is still ahead:
 | Neumes | Groups shown by distance, as in the [model edition](docs/references/nova-organi-harmonia.md), and by a slur, several in one syllable; a phrasing slur over long melismas; the zigzag of the *quilisma* | Other note shapes |
 | Psalmody | Reciting notes, signs such as `†` and `*` aligned with the bars, recitations over several lines, the parts of the tone (with optional names), additional notes in parentheses, accent signs and braces, and reusable tones with pointed verses | Automatic syllable placement, after version 1.0, as [designed](docs/proposals/psalmody.md) |
 | Organ | Read and checked, not engraved | Phase 4b, before version 1.0 |
+| ABC notation (`.abc`) | Nothing yet | Phase 4c, before version 1.0 (`check`/`convert` and direct `\utqscore{file.abc}`) |
 | Mixed systems: square notation by GregorioTeX above modern organ staves | Nothing yet | Phase 6, after version 1.0 |
 
 ## AI-assisted development

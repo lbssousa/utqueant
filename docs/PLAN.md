@@ -109,6 +109,7 @@ On 1 page, about 0.86 s of the 1.22 s wall-clock time is fixed LuaLaTeX and `fon
 | **3. Rhythm** | Measured melodies approved in the visual review |
 | **4a. SATB** | One hymn on two and on four staves, with the same content |
 | **4b. Organ** | One complete accompaniment of a chant |
+| **4c. ABC input** | Both ways of using ABC (`convert` to `.utq.tex` and direct `\utqscore{file.abc}` without shell escape) produce the same model and geometry for single-voice melodies, lyrics, chords, and multi-voice SATB/organ, and no event is lost without a warning |
 | **5. Version 1.0** | Every test passes in a clean installation, and the external review is complete |
 | **6. Mixed systems** | One accompaniment with the chant in square notation by GregorioTeX, its notes aligned with the organ staves on every line |
 

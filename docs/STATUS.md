@@ -69,7 +69,8 @@
 | `e4d7c14` | Measured music foundation: meters, pickups, auto barlines, noteheads, dots, rests, stems, flags, measure accidentals, logarithmic spacing (part 1 of phase 3) |
 | `d9ac702` | Precompiled tagged PDF (`examples/chant/chant-booklet.pdf`) and links in READMEs |
 | `c4e580d` | Automatic and manual beaming (`lua/utqueant/beam.lua`), slope/stem-length scoring, secondary and fractional beams (part 2 of phase 3) |
-| the commit after it | Ties across barlines and line breaks with accidental carry-over, and measured slurs (part 3 of phase 3) |
+| `58e7ce8` | Ties across barlines and line breaks with accidental carry-over, and measured slurs (part 3 of phase 3) |
+| the commit after it | Add Phase 4c (ABC notation input) to roadmap (Decision A73); no change of code |
 
 ## Review notes
 
@@ -202,7 +203,7 @@ The work moved again after phase 2a, on 2026-12-29. For another move, the reposi
 
 1. **Phase 3 (Rhythm):** parts 4–5 above (tuplets, corpus/proofs/docs).
 2. **Human evaluations (when convenient):** editing tests for Decision A2 ([`docs/evaluations/a2-editing-tests.md`](evaluations/a2-editing-tests.md)), printed evaluation A5 (`bar-text-offset=flexible`), and editorial checks V1–V5.
-3. Later phases are in the specification, section 7 (4a SATB, 4b Organ, 5 Version 1.0, and 6 Mixed systems with GregorioTeX).
+3. Later phases are in the specification, section 7 (4a SATB, 4b Organ, 4c ABC input [A73], 5 Version 1.0, and 6 Mixed systems with GregorioTeX).
 
 ## Known limits, not scheduled
 

@@ -1009,6 +1009,7 @@ The headers are only in comments, where nothing needs an escape. TeX code is dro
 | **3. Rhythm** | Measures, stems, beams, tuplets, the other slurs |
 | **4a. SATB** | Simultaneous voices, on two and on four staves |
 | **4b. Organ** | Brace, divisions on the vocal staff only by default, accompaniment of free chant |
+| **4c. ABC input** | Preprocessor (`check` and `convert` to `.utq.tex`) and direct inclusion (`\utqscore{file.abc}`, without shell escape) for modern music in ABC notation (melodies, lyrics, chords, and multi-voice SATB/organ) |
 | **5. Version 1.0** | Manual, CTAN packages (`utqueant` and one per font), `texlive-nix` integration |
 | **6. Mixed systems** | The chant in square notation, set by GregorioTeX, above organ staves in modern notation |
 
@@ -1116,6 +1117,7 @@ On 2026-12-26, unless the decision has another date.
 | A70 | Project name spelling (2026-12-29) | The project name is spelled `uTqueanT` (replacing `UtQueant`) across documentation, comments, messages and generated file headers. No stylized `\uTqueanT` macro is defined for now. The package (`utqueant`), Lua modules (`lua/utqueant/`), CLI (`utqueant`), score environment (`utqueant`), `\utq...` macros and file extensions (`.utq.tex`, `.utqgeom.json`) keep their names |
 | A71 | Lyric elision ties matching GregorioTeX (2026-12-30) | The GregorioTeX-matching undertie, overtie and doubletie drawing (`$\smile$`/`$\frown$` scaled to `0.7em`, shifted by `±1ex`, `-0.25em` side kerns and `-0.7em` inter-arc kern), commands `\utqundertie`, `\utqovertie`, `\utqdoubletie`, setting `lyric-tie=undertie\|overtie\|doubletie` (default `undertie`) for `~` in ordinary sung syllables, vowel centring on the first tie midpoint, `/ActualText` (`‿`, `⁀`, `⁀‿`) and automatic alternative text rules are confirmed (`build/review/b5/undertie-overtie-comparison.png` and `custos-elision-extender-1.png`) |
 | A72 | *Custos* and melisma extenders (2026-12-30) | The names, defaults, shapes and measures of part 5 of phase 2b are confirmed (`build/review/b5/custos-elision-extender-1.png` and `custos-elision-extender-2.png`): `custos` (`false` by default), vector *custos* shape (`0.80` height, `0.78`/`0.92` width, tail flipping downward from `y >= 1.5`), `custos_gap` (`1.0`), `melisma-extender` (`true` by default), extender measures (`0.07` thickness, `0.15` pad, `0.4` minimum length), and alternative text ignoring both |
+| A73 | ABC notation input (2026-12-30) | Support for ABC notation (`.abc`) for modern music is added to the roadmap as **phase 4c** (after phase 4b Organ and before phase 5 Version 1.0), offering both the command-line preprocessor (`utqueant check` / `utqueant convert` generating `.utq.tex`) and direct inclusion via `\utqscore{file.abc}` without shell escape (mirroring the GABC workflow), covering single-voice measured melodies, lyrics, chords, and multi-voice SATB/organ |
 | S1 | Notes | `{g'4}`: the number is the duration |
 | S2 | Syllables | `\utqsyl` is the shorthand, `\utqsyllable` the linked element (prefix updated in A69) |
 | S3 | Bar type | Mandatory argument: `{minima}` |
