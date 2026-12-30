@@ -1,6 +1,6 @@
 # uTqueanT: specification
 
-> **Status:** draft 27, 2026-12-30. Phases 0, 1, 2a and 2b are implemented; [section 11](#11-what-works-today) lists what works.
+> **Status:** draft 28, 2026-12-30. Phases 0, 1, 2a, 2b and 2c (version 0.1.0) are implemented; [section 11](#11-what-works-today) lists what works.
 > **Purpose:** the rules every part of the project follows. If another document disagrees, this one prevails.
 
 It consolidates three design plans, called alfa, beta and gama.
@@ -62,7 +62,7 @@ A `.gabc` file can also go straight to the package, which then makes the same La
 **[D]** The form of a generated file:
 
 ```latex
-% uTqueanT score, format 1, written by utqueant 0.0.1 from kyrie.gabc
+% uTqueanT score, format 1, written by utqueant 0.1.0 from kyrie.gabc
 % To change the music, change the source and convert it again. If this file is
 % changed by hand, 'utqueant convert' overwrites it only with --force.
 % body-sha256: 697861ee...
@@ -1085,7 +1085,7 @@ On 2026-12-26, unless the decision has another date.
 
 ### 9.2 Planned evaluations
 
-**Editing tests (A2)**, by phase 2c. On ten pieces, reviewers correct a pitch, insert a bar with a mark and add a stanza, using each candidate form in alternating order. Our own notation is adopted only if it lowers the median time without raising the number of errors. In a tie, LaTeX commands and GABC remain.
+**Editing tests (A2)**, by phase 2c. On ten pieces, reviewers correct a pitch, insert a bar with a mark and add a stanza, using each candidate form in alternating order. Our own notation is adopted only if it lowers the median time without raising the number of errors. In a tie, LaTeX commands and GABC remain. See the [editing-test protocol and kit](evaluations/a2-editing-tests.md).
 
 **Printed evaluation (A5)**, in phase 2b. The same phrase in 12 proofs: two bar styles, `strict` and `flexible`, three widths. `strict` stays until a new decision is recorded.
 

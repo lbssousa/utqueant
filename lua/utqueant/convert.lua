@@ -12,7 +12,7 @@ local sha256 = require("utqueant.sha256")
 
 local M = {}
 
-M.version = "0.0.1" -- that of utqueant.sty
+M.version = "0.1.0" -- that of utqueant.sty
 M.format = 1        -- see \utqsource there
 
 ---------------------------------------------------------------------------

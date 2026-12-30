@@ -6,7 +6,7 @@
 
 Modern music engraving inside LuaLaTeX, with the care GregorioTeX gives to square notation: syllables centred on their vowels, bars of any size, and symbols aligned with them.
 
-> **Experimental.** uTqueanT is in phase 2c, approaching version 0.x. It engraves one voice of free-rhythm chant; commands may still change. See [what works today](docs/SPECIFICATION.md#11-what-works-today) and [known limits](docs/LIMITS.md).
+> **Experimental (version 0.1.0).** uTqueanT engraves one voice of free-rhythm chant; commands may still change before 1.0. See [what works today](docs/SPECIFICATION.md#11-what-works-today), [known limits](docs/LIMITS.md) and the [changelog](CHANGELOG.md).
 
 ```latex
 \documentclass{article}
@@ -144,8 +144,10 @@ GitHub runs the full suite in both environments, with these commands, on every p
 
 ## Documentation
 
+- [Changelog](CHANGELOG.md): release history and highlights of version 0.1.0.
 - [Transcription guide](docs/TRANSCRIPTION.md): from GABC to a multi-page modern-notation PDF.
 - [Known limits](docs/LIMITS.md): current limits and practical workarounds.
+- [Editing tests (A2)](docs/evaluations/a2-editing-tests.md): 10-piece protocol and recording sheet for deciding whether to add a `.utq` notation.
 - [Specification](docs/SPECIFICATION.md): commands, settings and rules.
 - [Plan](docs/PLAN.md): reasons, roadmap and results.
 - [AI-assisted development](docs/AI_DEVELOPMENT.md): agents, review process and references.
