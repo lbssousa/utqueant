@@ -2,6 +2,7 @@
 -- Part of uTqueanT. Copyright (C) 2026 Laercio de Sousa.
 -- SPDX-License-Identifier: GPL-3.0-or-later
 
+local chord = require("utqueant.chord")
 local M = {}
 
 -- Work on the final system: the number may replace a bracket only when
@@ -22,6 +23,8 @@ local function draw_one(group, columns, a, b, xs, options, objects, extent, list
   end
   local side = balance < 0 and -1 or 1
   local left, right = xs[a] - columns[a].head_half, xs[b] + columns[b].head_ink
+  if columns[a].chord then left = xs[a] - columns[a].half end
+  if columns[b].chord then right = xs[b] + columns[b].base_ink end
   if beam then left, right = beam.x1, beam.x2 end
   local mid = (left + right) / 2
 
@@ -39,7 +42,7 @@ local function draw_one(group, columns, a, b, xs, options, objects, extent, list
   -- Even a two-event tuplet at minimum spacing needs two visible shoulders.
   local scale = math.min(1, (right - left - (beam and 0 or 1.2)) / width)
   local half, height = width * scale / 2, (hi - lo) * scale / 2
-  local dy = columns[b].positions[1] - columns[a].positions[1]
+  local dy = chord.tip(columns[b].positions, side) - chord.tip(columns[a].positions, side)
   local rise = math.max(-1.5, math.min(1.5, dy * 0.55))
   local slope = math.max(-0.25, math.min(0.25, rise / (right - left)))
   -- Fit in mirrored coordinates. A high obstacle matters only in the

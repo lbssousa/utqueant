@@ -71,6 +71,12 @@ function M.alteration(key, step)
   return 0
 end
 
+-- Does another note of the chord have the same step as note i, with another alteration?
+function M.altered_unison(pitches, i)
+  local function same(other) return other and other.step == pitches[i].step end
+  return same(pitches[i - 1]) or same(pitches[i + 1]) or false
+end
+
 -- Which notes show a sign. events: those of one voice, in order; key: the one
 -- in force before them, up to the first event that changes it; mode: "free"
 -- (default) or "measured". Returns, per note event, { [index of the pitch] =
@@ -82,7 +88,8 @@ end
 -- across a barline on the same line carries its accidental without reprinting
 -- it, and does not extend that accidental to later untied notes in the new
 -- measure; a key change between tied notes prints the accidental if and only
--- if the pitch differs from the new key signature.
+-- if the pitch differs from the new key signature. In a chord with two
+-- alterations of one step both show their signs, and so does the next note there.
 function M.signs(events, key, mode)
   local shown = {}
   local measured = mode == "measured"
@@ -99,7 +106,9 @@ function M.signs(events, key, mode)
       local signs = {}
       if not event.rest then
         for i, pitch in ipairs(event.pitches) do
-          if measured then
+          if measured and M.altered_unison(event.pitches, i) then
+            if not event.tie_from or key_changed then signs[i], active[pitch.step] = pitch.alter, false end
+          elseif measured then
             if event.tie_from then
               if key_changed then
                 if pitch.alter ~= M.alteration(key, pitch.step) then

@@ -55,6 +55,13 @@ function M.parse(text)
     table.sort(result.pitches, function(a, b)
       return a.step < b.step or (a.step == b.step and a.alter < b.alter)
     end)
+    if #result.pitches == 0 then return nil, ("the chord '%s' has no notes"):format(token) end
+    for i = 2, #result.pitches do
+      local a, b = result.pitches[i - 1], result.pitches[i]
+      if a.step == b.step and a.alter == b.alter then
+        return nil, ("the chord '%s' has the same note twice"):format(token)
+      end
+    end
   else
     local name
     name, rest = token:match("^([a-z',]+)(.*)$")

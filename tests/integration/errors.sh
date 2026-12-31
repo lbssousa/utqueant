@@ -84,7 +84,9 @@ expect partialbad "cannot read the partial duration '3'" "$(env "\\meter{4/4}\\p
 expect partialnometer "\\partial requires an active meter" "$(env "\\partial{4}\\syl{a}{g'4}" '[mode=measured,render=false]')"
 expect partialfull "shorter than one full measure" "$(env "\\meter{3/4}\\partial{2.}\\syl{a}{g'4}" '[mode=measured,render=false]')"
 expect partiallate "\\partial must come before the first note or rest" "$(env "\\meter{4/4}\\syl{a}{g'4}\\partial{4}" '[mode=measured,render=false]')"
-expect measuredchord "chords are not supported yet" "$(env "\\syl{a}{<g' b'>4}" '[mode=measured]')"
+expect chordtwice "the chord '<g' g'>4' has the same note twice" "$(env "\\syl{a}{<g' g'>4}" '[mode=measured,render=false]')"
+expect chordempty "the chord '< >4' has no notes" "$(env "\\utqnote{< >4}" '[mode=measured,render=false]')"
+expect chordcluster "has three notes within a second" "$(env "\\utqnote{<g' ges' aes'>4}" '[mode=measured]')"
 expect measuredmultistaff "two voices per staff" "$(env "\\utqstaff[id=a]\\utqstaff[id=b]\\utqvoice[id=v,staff=a]\\utqnote[voice=v]{g'4}" '[mode=measured]')"
 warns measuredoverflow "overflows the 1/1 measure" "$(env "\\meter{4/4}\\utqnote{c'2}\\utqnote{d'4}\\utqnote{e'2}\\utqnote{f'1}" '[mode=measured]')"
 warns measuredmidbar "falls mid-measure" "$(env "\\meter{4/4}\\utqnote{c'2}\\scorebar{single}\\utqnote{d'1}" '[mode=measured]')"
@@ -183,7 +185,7 @@ expect sylid "names a bar, and 'g'' is not a bar type" "$(env "\\syl[id=x]{a}{g'
 expect syltype "and 'minma' is not a bar type" "$(env "\\syl{a}{g'}\\syl{†}{minma}")"
 expect newbarnotes "cannot be called 'fis', because that can be read as notes" '\utqnewbar{fis}{base=maior}'
 expect newbarquilisma "cannot be called 'aw', because that can be read as notes" '\utqnewbar{aw}{base=maior}'
-expect chord "chords are not supported yet" "$(env "\\syl{a}{<g' a'>}")"
+expect chord "chords are not supported yet when mode=free" "$(env "\\syl{a}{<g' a'>}")"
 expect nonote "the syllable needs note=" "$(env "\\utqnote{g'}\\utqsyllable{a}")"
 expect nobar "the mark needs bar=" "$(env "\\syl{a}{g'}\\scorebar{maior}\\utqmark{x}")"
 expect empty "the score has no notes" "$(env '')"

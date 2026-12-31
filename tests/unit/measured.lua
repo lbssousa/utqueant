@@ -55,6 +55,7 @@ local mfont = smufl.from_metadata(json.encode {
     timeSig1 = { bBoxSW = { 0.08, -1.0 }, bBoxNE = { 1.256, 1.0 } },
     timeSig2 = { bBoxSW = { 0.08, -1.028 }, bBoxNE = { 1.704, 1.016 } },
     timeSig3 = { bBoxSW = { 0.08, -1.004 }, bBoxNE = { 1.604, 0.996 } },
+    tuplet3 = { bBoxSW = { 0, -0.04 }, bBoxNE = { 1.1, 1.5 } },
     timeSig4 = { bBoxSW = { 0.08, -1.0 }, bBoxNE = { 1.8, 1.004 } },
     timeSig5 = { bBoxSW = { 0.08, -1.004 }, bBoxNE = { 1.532, 0.984 } },
     timeSig6 = { bBoxSW = { 0.08, -0.996 }, bBoxNE = { 1.656, 1.004 } },
@@ -477,7 +478,7 @@ do
   T.equal(line1_notes, 8, "line 1 ends at measure barline (8 notes = 2 full measures)")
 end
 
--- 11. Multi-staff and chords still rejected in mode=measured
+-- 11. Multi-staff still rejected in mode=measured (chords: tests/unit/chords.lua)
 do
   local s = model.new { mode = "measured" }
   s:add_staff { id = "s1" }
@@ -487,12 +488,6 @@ do
   s:finish()
   local res, err = layout.score(s, { width = 100, font = mfont })
   T.check(not res and err.message:find("two voices per staff", 1, true), "incomplete two-staff formation rejected")
-
-  s = model.new { mode = "measured" }
-  s:add_note { text = "<c' e'>4" }
-  s:finish()
-  res, err = layout.score(s, { width = 100, font = mfont })
-  T.check(not res and err.message:find("chords are not supported", 1, true), "chords rejected in mode=measured")
 end
 
 -- 12. Regression: repeat-start and repeat-both carrying a meter change at a line break
@@ -575,4 +570,5 @@ end
 -- Four parts use the same test font as the single voice above.
 assert(loadfile(T.root .. "/tests/unit/four_staves.lua"))(T, mfont)
 assert(loadfile(T.root .. "/tests/unit/two_staves.lua"))(T, mfont)
+assert(loadfile(T.root .. "/tests/unit/chords.lua"))(T, mfont)
 assert(loadfile(T.root .. "/tests/unit/choir.lua"))(T, mfont)

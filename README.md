@@ -69,6 +69,8 @@ Every system of several staves begins with a vertical line and a sign: a brace o
 
 When a group bar or mensurstrich crosses a syllable anchored under a bar, the stroke stops 0.25 staff spaces above the text and resumes the same distance below. Use `\utqsetup{bar-text-padding=0.5}` for half a space on each side. To fit the interruption to the text box in one score, use `\begin{utqueant}[mode=measured,bar-text-padding=0]`. The next score inherits the setup value again. A hyphen or an extender nearer than `bar-text-distance` (0.25) interrupts the stroke too. A mensurstrich leaves the automatic bars of the other voices, unless you set `mensurstrich-hides-bars`.
 
+A chord is written between angle brackets, with one duration: `\syl{A-}{<c' e' g'>4.}` or `\utqnote{<c' e' g'>4~}`. The `~` ties every note of the chord. Chords work where a voice has a staff to itself. See the [chord exercise](examples/corpus/25-chords.utq.tex).
+
 The [measured corpus](examples/corpus/README.md#measured-melodies) includes five studies and a printable proof sheet, and [a complete hymn](examples/corpus/README.md#a-hymn-on-two-and-four-staves) on two and on four staves. See [section 2.3](docs/SPECIFICATION.md#23-notes) for the notation and [known limits](docs/LIMITS.md#1-musical-features-not-engraved-yet) for restrictions.
 
 ### Accessibility
@@ -140,7 +142,7 @@ These are goals, and most of the work is still ahead:
 |---|---|---|
 | Neumes | Groups shown by distance, as in the [model edition](docs/references/nova-organi-harmonia.md), and by a slur, several in one syllable; a phrasing slur over long melismas; the zigzag of the *quilisma* | Other note shapes |
 | Psalmody | Reciting notes, signs such as `†` and `*` aligned with the bars, recitations over several lines, the parts of the tone (with optional names), additional notes in parentheses, accent signs and braces, and reusable tones with pointed verses | Automatic syllable placement, after version 1.0, as [designed](docs/proposals/psalmody.md) |
-| Measured music | Melodies, tuplets and SATB on two or four staves on the development branch, with [one hymn in both arrangements](examples/corpus/README.md#a-hymn-on-two-and-four-staves) | Organ accompaniment and chord symbols in phase 4b |
+| Measured music | Melodies, chords, tuplets and SATB on two or four staves on the development branch, with [one hymn in both arrangements](examples/corpus/README.md#a-hymn-on-two-and-four-staves) | Chords on a shared staff, organ accompaniment and chord symbols in phase 4b |
 | Organ | Read and checked, not engraved | Phase 4b, before version 1.0 |
 | ABC notation (`.abc`) | Nothing yet | Phase 4c, before version 1.0 (`check`/`convert` and direct `\utqscore{file.abc}`) |
 | Mixed systems: square notation by GregorioTeX above modern organ staves | Nothing yet | Phase 6, after version 1.0 |

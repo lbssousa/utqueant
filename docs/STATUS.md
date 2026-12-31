@@ -1,6 +1,6 @@
 # Project status and handover
 
-> **Updated:** 2026-12-31, after phase 4a part 5 (the hymn on two and four staves). Update this file at the end of every step, and before stopping for any reason.
+> **Updated:** 2026-12-31, after phase 4b part 1 (chords). Update this file at the end of every step, and before stopping for any reason.
 > It lets another session, with any AI tool, continue the work. The [specification](SPECIFICATION.md) has the rules and decisions; this file only says where the work stands.
 
 ## How to resume
@@ -76,6 +76,7 @@
 | `a808e82` | Synchronise measured voices on a shared timeline (part 1 of phase 4a) |
 | `0be681e` | Four aligned staves, shared breaks and configurable bar text clearance (part 2 of phase 4a) |
 | `eefc391` | Two voices per staff, with their lyrics and slurs (parts 3 and 4 of phase 4a) |
+| `1b7a058` | One hymn on two and four staves, with the signs, spacing and repeated lyrics of several staves (part 5 of phase 4a) |
 
 ## Review notes
 
@@ -234,15 +235,21 @@ The maintainer approved the following sequence on 2026-12-30, using the existing
 
    The review found six defects in all, two of them in the hymn's tests and one important in the engine (copied lyrics added slurs that nobody wrote). All were accepted and resolved or, for the text of the hymn, left to an edition; none was disputed. The last check approved with two minor points in the documents, both corrected. The full suite passed with Nix (547902 unit checks; 15719 `choir` and 546200 `hymn` checks per font), and single-voice documents are identical to those of `eefc391`. The container was not run. Proofs are in `build/review/4a5/`. The maintainer authorised the commit of this part and its push to `main`.
 
-## Phase 4b (organ), next
+## Phase 4b (organ), in progress
 
 The maintainer approved this division into seven parts on 2026-12-31. Criterion: one complete accompaniment of a chant.
 
-1. Engrave chords: several notes on one stem, with accidentals, dots and seconds.
+1. Engrave chords: several notes on one stem, with accidentals, dots and seconds. **Done** for one voice per staff in measured music (`chord.lua`, test group `chords`, corpus piece 25). Chords in free chant (part 4) and on a staff shared by two voices (part 5) remain errors.
+
+   The first review found one important defect (chord ties across a clef change became huge loops) and four minor ones; all were accepted and corrected. The second round approved with three minor points. The coordinator sent one back, because the new code overrode an explicit `tie=above` or `tie=below` against a **[D]** rule; the reviewer then approved. Nothing was disputed. The full suite passed with Nix (552556 unit checks), and the reviewer compared scores without chords with `1b7a058` and found them identical. The container was not run, and no engraving manual was consulted. Proofs are in `build/review/4b1/`.
+
+   Decided on 2026-12-31 (**[D]**): three notes within a second in one chord are an error, and the *custos* before a chord shows its highest note. The other new rules stay **[P]**. Two questions wait for the maintainer, both recommended by the coordinator: accidentals an octave apart in a chord share a column when that needs no extra column; and automatic ties of single notes across a clef change, up to 12.6 spaces deep, are corrected in the separate task on accidentals below.
 2. Engrave three staves in measured music: a vocal staff and two organ staves, aligned, with the brace on the organ staves only (corpus piece 10).
+   Decided on 2026-12-31 (**[D]**): the organ staves are declared with `group=organ` in `\utqstaff`. The group brings the brace on those staves and the organ bars by default, and the initial line joins all three staves. A staff without `group=` stands alone, so scores on two and four staves do not change. Three staves without a group remain an error, whose message explains how to declare the organ.
 3. Engrave chord symbols written by the author.
 4. Engrave free chant with organ: align the chords with chant notes that have no measured duration, and draw the organ bars (A7, A29). Before starting, bring the maintainer a proposal for how the source links chords to chant notes.
 5. Engrave several voices, ties, slurs and reciting notes on the organ staves. The maintainer chooses the reciting sign from images.
+   Decided on 2026-12-31 (**[D]**): `<c' e'~ g'>4` ties only that note, and `<c' e' g'>4~` ties the notes common to the next chord, as in LilyPond.
 6. Generate chord symbols automatically from the harmony in the staves.
 7. Present one complete accompaniment, with chord symbols, for visual review. The maintainer chooses the chant and says whether the harmony is written for the corpus.
 
@@ -258,7 +265,7 @@ Rules approved for chord symbols (every value is a configurable default):
 
 ABC input (phase 4c) can reuse the authored symbols.
 
-Commits and pushes of this phase still need the maintainer's authorisation.
+The maintainer authorised one commit for part 1 and one for part 2, and their push to `main`, once the reviewer approves each and the suite passes. After the push of part 1, start part 2. Commits of the other parts still need authorisation.
 
 ## Remote repository
 
@@ -271,9 +278,17 @@ The work moved again after phase 2a, on 2026-12-29. For another move, the reposi
 
 ## Queue
 
-1. **Phase 4b (organ):** part 1 above (chords).
+1. **Phase 4b (organ):** part 2 above (three staves in measured music).
 2. **Human evaluations (when convenient):** editing tests for Decision A2 ([`docs/evaluations/a2-editing-tests.md`](evaluations/a2-editing-tests.md)), printed evaluation A5 (`bar-text-offset=flexible`), and editorial checks V1–V5.
-3. Later phases are in the specification, section 7 (4b Organ, 4c ABC input [A73], 5 Version 1.0, and 6 Mixed systems with GregorioTeX).
+3. Later phases are in the specification, section 7 (4b Organ, then relative octaves as described below, 4c ABC input [A73], 5 Version 1.0, and 6 Mixed systems with GregorioTeX).
+
+## Separate task: accidentals near ledger lines
+
+The maintainer decided on 2026-12-31 that the accidental of a single note keeps clear of its ledger line, as in chords. It changes scores that exist today, so it needs its own task, review and commit, with images before and after.
+
+## Future input: relative octaves
+
+On 2026-12-31 the maintainer decided that the project will have a mechanism like LilyPond's `\relative`, so that octave marks need not be repeated on every note. It comes between phases 4b and 4c. Absolute octaves remain valid. Proposed: the rules of LilyPond (nearest octave to the previous note, accidentals ignored; in a chord, the first note follows the first of the previous chord), an optional mode, and a model that keeps only absolute pitches. The syntax is not decided: bring the maintainer a proposal first, for the shorthand and the long commands.
 
 ## Future engraving settings
 

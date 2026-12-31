@@ -1,0 +1,197 @@
+-- utqueant/chord.lua: several notes on one stem.
+-- Part of uTqueanT. Copyright (C) 2026 Laercio de Sousa.
+-- SPDX-License-Identifier: GPL-3.0-or-later
+
+--
+-- Everything is in staff spaces, relative to the origin of the column: the middle
+-- of the main heads. Positions go from the lowest note to the highest, as the
+-- pitches of an event do. The direction of the stem always comes from outside.
+
+local M = {}
+
+-- The notes at the two ends of the stem.
+function M.tip(positions, dir) return dir == 1 and positions[#positions] or positions[1] end
+function M.root(positions, dir) return dir == 1 and positions[1] or positions[#positions] end
+
+-- Can the heads stand on the two sides of one stem? Three notes need a third.
+function M.fits(positions)
+  for i = 3, #positions do
+    if positions[i] - positions[i - 2] < 1 - 1e-6 then return false end
+  end
+  return true
+end
+
+-- Which heads stand on the other side of the stem. In a run of seconds they
+-- alternate, from the end where the stem begins, so the first is on the usual side.
+function M.displaced(positions, dir)
+  local out, n = {}, #positions
+  local first, last = 1, n
+  if dir ~= 1 then first, last = n, 1 end
+  for i = first, last, dir do
+    local before = positions[i - dir]
+    local close = i ~= first and math.abs(positions[i] - before) < 1 - 1e-6
+    out[i] = close and not out[i - dir]
+  end
+  return out
+end
+
+-- The heights of the augmentation dots, one per note, in different spaces and in the
+-- order of the notes, as near to them as possible. A note on a line prefers the space
+-- above; the note of a second that finds it taken uses the one below.
+function M.dot_heights(positions)
+  local n = #positions
+  local best -- the cheapest way to give a dot to each note so far, by the place of the last dot
+  for i = 1, n do
+    local y, now = positions[i], {}
+    for k = -n - 1, n + 1 do
+      local dot = math.floor(y + 1e-6) + 0.5 + k -- from the space of the note, or the one above its line
+      local away = dot - y
+      local cost = away * away + (away < 0 and 0.01 or 0)
+      local from
+      for _, item in ipairs(best or { { cost = 0 } }) do
+        if (not item.dot or item.dot < dot - 1e-6) and (not from or item.cost < from.cost - 1e-9) then from = item end
+      end
+      if from then now[#now + 1] = { cost = from.cost + cost, dot = dot, before = from.dot and from } end
+    end
+    best = now
+  end
+  local last = best[1]
+  for _, item in ipairs(best) do if item.cost < last.cost - 1e-9 then last = item end end
+  local heights = {}
+  for i = n, 1, -1 do heights[i], last = last.dot, last.before end
+  return heights
+end
+
+local function meet(a, b, clear) return a.bottom < b.top + clear - 1e-6 and b.bottom < a.top + clear - 1e-6 end
+
+-- Put each sign, in the given order, in the first column with room for it.
+local function first_fit(order)
+  local columns = {}
+  for _, sign in ipairs(order) do
+    local place
+    for c, column in ipairs(columns) do
+      local free = true
+      for _, other in ipairs(column) do free = free and not meet(sign, other, 0) end
+      if free then place = c break end
+    end
+    place = place or #columns + 1
+    columns[place] = columns[place] or {}
+    table.insert(columns[place], sign)
+  end
+  return columns
+end
+
+-- Distribute the accidentals over columns, the first one next to the heads. signs:
+-- { top, bottom, ... } from the highest to the lowest. The highest goes first, then
+-- the lowest, and so on towards the middle. If going down the chord needs fewer
+-- columns, that is used: for intervals it always gives the least number.
+-- Unlike LilyPond, it does not keep signs an octave apart in one column.
+function M.stack(signs)
+  local order, a, b = {}, 1, #signs
+  while a <= b do
+    order[#order + 1] = signs[a]
+    if b > a then order[#order + 1] = signs[b] end
+    a, b = a + 1, b - 1
+  end
+  local usual, least = first_fit(order), first_fit(signs)
+  return #least < #usual and least or usual
+end
+
+-- Ledger lines, as { y, x1, x2 }: each is as wide as the heads on or beyond it.
+local function ledgers(positions, dx, half, extension)
+  local out = {}
+  for side = -1, 1, 2 do
+    for line = 3, math.floor(math.max(side * positions[1], side * positions[#positions]) + 1e-6) do
+      local x1, x2 = math.huge, -math.huge
+      for i, y in ipairs(positions) do
+        if side * y >= line - 1e-6 then x1, x2 = math.min(x1, dx[i]), math.max(x2, dx[i]) end
+      end
+      out[#out + 1] = { y = side * line, x1 = x1 - half - extension, x2 = x2 + half + extension }
+    end
+  end
+  return out
+end
+
+-- Arrange heads, ledger lines and accidentals of a column for a stem direction. The
+-- names of the accidentals are in column.accidentals. The tables of the column are
+-- replaced and not changed, because copies of the column share them.
+-- shift: how far the displaced heads are from the others, to the right if positive.
+function M.arrange(column, dir, shift, font, d)
+  local positions, half, box = column.positions, column.head_half, column.head_box
+  local displaced, dx, left, right = M.displaced(positions, dir), {}, half, half
+  for i in ipairs(positions) do
+    dx[i] = displaced[i] and shift or 0
+    left, right = math.max(left, half - dx[i]), math.max(right, half + dx[i])
+  end
+  local lines = ledgers(positions, dx, half, font.defaults.legerLineExtension)
+  column.chord = { dx = dx, dir = dir, displaced = displaced, ledgers = lines }
+  column.half, column.base_ink = left, right
+
+  local signs = {}
+  for i = #positions, 1, -1 do
+    local sign = column.accidentals[i]
+    if sign then
+      local ink = font:box(sign.name)
+      signs[#signs + 1] = { i = i, name = sign.name, ink = ink, top = positions[i] + ink.top, bottom = positions[i] + ink.bottom }
+    end
+  end
+  local placed, edge = {}, left
+  column.accidentals = {}
+  for _, group in ipairs(M.stack(signs)) do
+    local x = -half - d.accidental_gap -- the right edge that all signs of the column share
+    for _, sign in ipairs(group) do
+      for i, y in ipairs(positions) do
+        if meet(sign, { top = y + box.top, bottom = y + box.bottom }, d.chord_sign_clear) then
+          x = math.min(x, dx[i] - half - d.accidental_gap)
+        end
+      end
+      for _, line in ipairs(lines) do
+        if meet(sign, { top = line.y, bottom = line.y }, d.chord_sign_clear) then x = math.min(x, line.x1 - d.accidental_ledger_gap) end
+      end
+      for _, other in ipairs(placed) do
+        if meet(sign, other, d.chord_sign_clear) then x = math.min(x, other.x1 - d.accidental_column_gap) end
+      end
+    end
+    for _, sign in ipairs(group) do
+      sign.x1 = x - (sign.ink.right - sign.ink.left)
+      placed[#placed + 1] = sign
+      edge = math.max(edge, -sign.x1)
+      column.accidentals[sign.i] = { name = sign.name, x = x - sign.ink.right }
+    end
+  end
+  column.base_left = edge
+end
+
+-- Where the ties of a chord begin and end. All of them share these places, beyond
+-- every head, ledger line, flag, dot and accidental.
+function M.tie_start(column)
+  local x = column.base_ink + 0.15
+  if column.flag then x = math.max(x, column.flag.x2 + 0.15) end
+  for _, line in ipairs(column.chord.ledgers) do x = math.max(x, line.x2 + 0.08) end
+  for _, dot in ipairs(column.dots or {}) do x = math.max(x, dot.x2 + 0.14) end
+  return x
+end
+
+function M.tie_end(column)
+  local x = -column.base_left - 0.15
+  for _, line in ipairs(column.chord.ledgers) do x = math.min(x, line.x1 - 0.08) end
+  return x
+end
+
+-- The side of the tie of each note: the upper ones above and the lower ones below,
+-- divided at the second nearest to the middle, or else in halves. The middle
+-- note of an odd number goes above if it is on or above the middle line.
+function M.tie_sides(positions)
+  local n, best, split = #positions, math.huge, nil
+  for s = 1, n - 1 do -- the lowest s notes have their ties below
+    local close = positions[s + 1] - positions[s] < 1 - 1e-6
+    local cost = math.abs(s - n / 2) + (close and 0 or n)
+    local middle = positions[math.ceil(n / 2)]
+    if cost < best - 1e-6 or cost < best + 1e-6 and middle < 0 then best, split = cost, s end
+  end
+  local sides = {}
+  for i = 1, n do sides[i] = i > split and 1 or -1 end
+  return sides
+end
+
+return M

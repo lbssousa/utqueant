@@ -1,0 +1,94 @@
+% Chords: several notes on one stem (phase 4b, part 1). Compiled for both Bravura and
+% Leland by tests/all.sh. What each chord must look like is written in chords.lua.
+\pdfvariable compresslevel=0
+\pdfvariable objcompresslevel=0
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=15mm]{geometry}
+\usepackage{fontspec}
+\setmainfont{EB Garamond}
+\ifdefined\musicfont\else\def\musicfont{Bravura}\fi
+\usepackage[geometry]{utqueant}
+\edef\setup{\noexpand\utqsetup{music-font=\musicfont}}\setup
+\utqsetup{mode=measured}
+\pagestyle{empty}\parindent0pt
+\newcommand\n[2][]{\utqnote[#1]{#2}}
+\begin{document}
+% 1: heads on both sides of the stem, for both directions and without a stem; ledger lines
+\begin{utqueant}
+  \n{<c' e' g'>4} \n{<g' a'>4} \n{<c'' b'>4} \n{<c' d' e' f'>2} \n{<c'' d'' e''>2} \n{<g'' a'' b''>2}
+  \n{<g' a'>1} \n{<c'' d''>1} \n{<g a c' d'>4} \n{<g'' a'' b'' c'''>4} \n{<g' d''>4} \n{<e' g' f''>4}
+\end{utqueant}
+
+% 2: accidentals, valid to the end of the measure, and two alterations of one step
+\begin{utqueant}
+  \utqstaff[meter=4/4]
+  \n{<fis' ais' cis''>4} \n{<fis' ais' cis'' fis''>4} \n{<f' a' c'' f''>4} \n{<cis'' dis''>4}
+  \n{<ees' g' bes' des''>2} \n{<ees' des''>2}
+  \n{<fis' f'>4} \n{<f' a'>4} \n{fis'4} \n{<c' g' e'' c'''>4}
+\end{utqueant}
+
+\begin{utqueant}
+  \utqstaff[meter=4/4]
+  \n{<cis' dis' eis'>4} \n{<gis b dis' fis' ais'>2} \n{<bis gisis''>4}
+  \n{<b' bes'>4} \n{<fis' fisis'>4} \n{<ges' ees''>4} \n{<aeses' b' cisis''>4}
+  \n{<c'' ces''>1} \n{<gis'' ais'' bis'' cisis'''>1}
+\end{utqueant}
+
+% 3: dots, and flags with displaced heads
+\begin{utqueant}
+  \n{<c' e' g'>4.} \n{<g' a'>4.} \n{<e' f' g' a'>2..} \n{<b' c''>4.} \n{<f' g' a'>4.} \scorebar{single}
+  \n{<c' cis'>2.} \n{<f' fis'>2.} \scorebar{single} \n{<c' g' e'' c'''>4.}
+\end{utqueant}
+
+\begin{utqueant}[auto-beam=false]
+  \n{<g' a'>8.} \n{<g' a'>16.} \n{<g' a'>32.} \n{<g' a'>64.} \n{<c'' d''>8.} \n{<c'' d''>16.} \n{<c'' d''>32.} \n{<c'' d''>64.}
+  \n{<c' e' g'>8} \n{<c' bes' ces''>8}
+\end{utqueant}
+
+% 4: beams with chords and notes, a tuplet, slurs and lyrics
+\begin{utqueant}
+  \utqstaff[meter=4/4]
+  \syl{Can-}{<c' e'>8} \syl{ta-}{<d' f'>8} \syl{te}{e'8( <g' a'>8)} \syl{Do-}{<c'' d'' f''>8} \syl{mi-}{b'8} \syl{no}{<a' cis''>16 <g' a'>8.}
+  \utqtuplet{3/2}{\syl{can-}{<c' e'>4} \syl{ti-}{<e' f'>4} \syl{cum}{<g' c''>4}} \syl{no-}{<b' d''>4( <c'' e''>4)}
+  \syl{vum}{<g' a' c''>1} \scorebar{final}
+\end{utqueant}
+
+% 5: ties, across bars and lines; signs repeated at the start of a line
+\begin{utqueant}
+  \utqstaff[meter=4/4]
+  \n{<c' e' g'>2~} \n{<c' e' g'>2~} \n{<c' e' g'>2.} \n{<g' a'>4~} \n{<g' a'>4} \n[tie=above]{<e' g' b'>4} \n{<e' g' b'>4.}
+  \n[tie=below]{<c'' e''>8} \n{<c'' e''>4} \n{<g b d' g'>4.~} \n{<g b d' g'>8} \n{<cis' e' ais'>4~} \scorebreak
+  \n{<cis' e' ais'>4} \n{<cis' ais'>4} \n{<fis' a' b' d''>4.~} \n{<fis' a' b' d''>8} \n{<f' fis'>1~} \scorebreak
+  \n{<f' fis'>4} \n{<c'' d'' e''>4.~} \n{<c'' d'' e''>4.}
+\end{utqueant}
+
+% 6: bass clef, a signature and very wide chords
+\begin{utqueant}
+  \utqstaff[clef=bass,key=-3]
+  \syl{Glo-}{<ees, bes, g>4} \syl{ri-}{<c ees g>4( <d f a>4)} \syl{a}{<aes,, ees c' aes'>2.} \syl{Pa-}{<bes, c d>8} \syl{tri}{<c d g>1}
+  \scorebar{final}
+\end{utqueant}
+
+% 7: four staves, each with chords in its voice
+\begin{utqueant}[repeat-lyrics=false]
+  \utqstaff[id=s1,meter=3/4] \utqstaff[id=s2,meter=3/4] \utqstaff[id=s3,clef=treble_8,meter=3/4] \utqstaff[id=s4,clef=bass,meter=3/4]
+  \utqvoice[id=v1,staff=s1] \syl{San-}{<e'' g''>4} \syl{ctus}{<c'' d'' f''>2} \scorebreak \syl{Do-}{<cis'' e''>4.} \syl{mi-}{<b' d''>8} \syl{nus}{c''4}
+  \utqvoice[id=v2,staff=s2] \n{<g' a'>4~} \n{<g' a'>2} \n{<e' ais'>2.}
+  \utqvoice[id=v3,staff=s3] \n{r4} \n{<g a>2~} \n{<g a>4} \n{<gis b>2}
+  \utqvoice[id=v4,staff=s4] \n{<c, c>2.} \n{<a, b, cis e>2.}
+\end{utqueant}
+
+% 8: as tight as the lines allow
+\begin{minipage}{44mm}
+\begin{utqueant}[justify-last]
+  \utqstaff[meter=2/4]
+  \n{<gis b dis' eis'>4.~} \n{<gis b dis' eis'>8} \n{<cis''' dis''' fis'''>8.~} \n{<cis''' dis''' fis'''>16} \n{<bes' ces''>4}
+\end{utqueant}
+\end{minipage}
+
+% 9: ties across a change of clef, in both directions
+\begin{utqueant}
+  \n{<c' e' g'>2~} \utqclef{bass} \n{<c' e' g'>2~} \utqclef{treble} \n{<c' e' g'>2}
+  \utqclef{bass} \n{<c e g>2~} \utqclef{treble} \n{<c e g>2} \n{<a' b' cis''>2~} \utqclef{alto} \n{<a' b' cis''>2}
+\end{utqueant}
+\end{document}

@@ -237,7 +237,19 @@ end
 -- Fit a tie curve above the chord from left = { x, y, cut } to right = { x, y, cut }.
 -- Mirrors the same way as M.fit for ties below. Keeps tips and apex clear of staff
 -- lines and clears any interior obstacles (dots, ledger lines, change signs, etc.).
+-- With options.steep, the arch may lean towards an obstacle near one end, if that
+-- makes it lower.
 function M.fit_tie(left, right, obstacles, options)
+  if options.steep and left.cut == right.cut then
+    local best, lowest
+    for _, lean in ipairs { 0, 0.3, -0.3, 0.6, -0.6, 0.85, -0.85 } do
+      local set = setmetatable({ steep = false, lean = lean }, { __index = options })
+      local curve = M.fit_tie(left, right, obstacles, set)
+      local height = curve.top + 0.5 * math.abs(lean)
+      if not lowest or height < lowest - 1e-6 then best, lowest = curve, height end
+    end
+    return best
+  end
   local lines = options.lines or {}
   local endpoint, midpoint = options.endpoint, options.midpoint
   local x0, x3 = left.x, right.x
@@ -311,7 +323,7 @@ function M.fit_tie(left, right, obstacles, options)
 
   local indent = math.min(0.28, 1.8 / width)
   local reach = indent * width
-  local lean = 0
+  local lean = options.lean or 0
   local preferred = 0.34 + 0.42 * (2 / math.pi) * math.atan(width / 2.2)
 
   local clearance = options.clearance or 0.16
@@ -364,6 +376,28 @@ function M.fit_tie(left, right, obstacles, options)
     bottom = math.min(inner[2], inner[8], outer[2], outer[8]),
     x1 = math.min(outer[1], inner[1]), x2 = math.max(outer[7], inner[7]),
   }
+end
+
+-- The least distance between two edges of curves, the second one raised by dy.
+function M.gap(a, b, dy)
+  local function points(edge, rise)
+    local out = {}
+    for i = 0, 30 do
+      local t = i / 30
+      out[i + 1] = { bezier(edge[1], edge[3], edge[5], edge[7], t), bezier(edge[2], edge[4], edge[6], edge[8], t) + rise }
+    end
+    return out
+  end
+  local least, first, second = math.huge, points(a, 0), points(b, dy)
+  for _, p in ipairs(first) do
+    for k = 1, #second - 1 do -- from the point to each short piece of the other curve
+      local x, y = second[k][1], second[k][2]
+      local dx, dz = second[k + 1][1] - x, second[k + 1][2] - y
+      local s = math.max(0, math.min(1, ((p[1] - x) * dx + (p[2] - y) * dz) / math.max(dx * dx + dz * dz, 1e-9)))
+      least = math.min(least, math.sqrt((x + s * dx - p[1]) ^ 2 + (y + s * dz - p[2]) ^ 2))
+    end
+  end
+  return least
 end
 
 -- The same curve upside down.

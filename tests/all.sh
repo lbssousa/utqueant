@@ -151,6 +151,19 @@ measured() { # font
   texlua tests/geometry/measured.lua "build/$job.pdf" "build/$job.utqgeom.json" "$1"
 }
 
+chords() { # font
+  job="chords-$1"
+  printf '\\def\\musicfont{%s}\\input{geometry/chords.tex}\n' "$1" >"build/$job.tex"
+  tests/tex.sh "build/$job.tex"
+  texlua tests/geometry/chords.lua "build/$job.pdf" "build/$job.utqgeom.json" "$1"
+  texlua tests/geometry/chords_random.lua "$1"
+  job="chord_study-$1"
+  printf '\\def\\musicfont{%s}\\input{corpus/chords.tex}\n' "$1" >"build/$job.tex"
+  tests/tex.sh "build/$job.tex"
+  if grep -E 'utqueant Warning|Overfull|Missing character' "build/$job.log"; then exit 1; fi
+  texlua tests/geometry/chords.lua "build/$job.pdf" "build/$job.utqgeom.json" "$1" study
+}
+
 beams() { # font
   job="beams-$1"
   printf '\\def\\musicfont{%s}\\input{geometry/beams.tex}\n' "$1" >"build/$job.tex"
@@ -501,6 +514,8 @@ if [ $# -gt 0 ]; then "$@"; exit; fi
   echo "gabc_psalmody Leland"
   echo "measured Bravura"
   echo "measured Leland"
+  echo "chords Bravura"
+  echo "chords Leland"
   echo "beams Bravura"
   echo "beams Leland"
   echo "ties_slurs Bravura"

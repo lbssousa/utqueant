@@ -11,6 +11,7 @@ local fraction = require("utqueant.fraction")
 local bars = require("utqueant.bars")
 local meter = require("utqueant.meter")
 local pitch = require("utqueant.pitch")
+local chord = require("utqueant.chord")
 
 local M = {}
 
@@ -302,8 +303,10 @@ function M.group_events(voice, states, carried, metrical, options, skip_events)
   local predicted = {}
   for _, group in ipairs(groups) do
     local positions = {}
-    for i, item in ipairs(group.items) do
-      positions[i] = pitch.position(item.event.pitches[1], states[item.event].clef)
+    for _, item in ipairs(group.items) do
+      for _, p in ipairs(item.event.pitches) do
+        positions[#positions + 1] = pitch.position(p, states[item.event].clef)
+      end
     end
     local dir = options.voice_dir or M.group_direction(positions)
     local count = #group.items
@@ -448,6 +451,22 @@ local function make_beam_poly(x_left, x_right, sx1, y0, slope, dir, level, bt, b
   }
 end
 
+-- The direction of a beam on its line, from all of its notes. The heads of a chord
+-- are arranged for the direction of the whole beam before the lines are known,
+-- so a beam with chords keeps it when a line break divides it.
+function M.line_direction(group, columns)
+  local first = columns[group.indices[1]]
+  if first.voice_dir then return first.voice_dir end
+  local positions, chords, predicted = {}, false, nil
+  for _, k in ipairs(group.indices) do
+    local col = columns[k]
+    for _, y in ipairs(col.positions) do positions[#positions + 1] = y end
+    chords = chords or col.chord ~= nil
+    predicted = predicted or col.beamed_pred and col.stem.dir
+  end
+  return chords and predicted or M.group_direction(positions)
+end
+
 -- Compute full geometry (direction, slope, y0, stems, primary/secondary/fractional
 -- beam polygons) for a single beam group on a justified line.
 function M.layout_group(group, columns, xs, metrical, font, d)
@@ -461,14 +480,14 @@ function M.layout_group(group, columns, xs, metrical, font, d)
 
   local positions, levs, max_L = {}, {}, 1
   local all_outside = true
+  local dir = M.line_direction(group, columns)
   for i = 1, n do
     local col = columns[indices[i]]
-    positions[i] = col.positions[1]
+    positions[i] = chord.tip(col.positions, dir) -- the note nearest to the beam
     levs[i] = M.levels(col.event.head)
     if levs[i] > max_L then max_L = levs[i] end
   end
 
-  local dir = columns[indices[1]].voice_dir or M.group_direction(positions)
   for i = 1, n do
     if dir * positions[i] >= -2 then all_outside = false end
   end
@@ -477,7 +496,8 @@ function M.layout_group(group, columns, xs, metrical, font, d)
   local sx, stem_x1, stem_x2, stem_y0 = {}, {}, {}, {}
   for i = 1, n do
     local k = indices[i]
-    local col, x_col, y = columns[k], xs[k], positions[i]
+    local col, x_col = columns[k], xs[k]
+    local y = chord.root(col.positions, dir)
     local size = col.scale or 1
     local gx = x_col - col.head_half - col.head_box.left
     if dir == 1 then
@@ -559,16 +579,18 @@ function M.layout_group(group, columns, xs, metrical, font, d)
   end
   for i = 1, n do
     local k = indices[i]
-    local col, x_col, y = columns[k], xs[k], positions[i]
-    -- Notehead (and parentheses if present)
-    add_obstacle(x_col - col.half, x_col + col.base_ink,
-      dir == 1 and (y + col.box.top) or (y + col.box.bottom))
-    -- Accidental (especially tall flats/double-flats to the left of interior/last notes)
-    local sign = col.accidentals[1]
-    if sign then
-      local abox = font:box(sign.name)
-      add_obstacle(x_col + sign.x + abox.left, x_col + sign.x + abox.right,
-        dir == 1 and (y + abox.top) or (y + abox.bottom))
+    local col, x_col = columns[k], xs[k]
+    for p, y in ipairs(col.positions) do
+      local edge = dir == 1 and (y + col.box.top) or (y + col.box.bottom)
+      -- Notehead (and parentheses if present; in a chord, both sides of the stem)
+      add_obstacle(x_col - col.half, x_col + col.base_ink, edge)
+      -- Accidental (especially tall flats/double-flats to the left of interior/last notes)
+      local sign = col.accidentals[p]
+      if sign then
+        local abox = font:box(sign.name)
+        add_obstacle(x_col + sign.x + abox.left, x_col + sign.x + abox.right,
+          dir == 1 and (y + abox.top) or (y + abox.bottom))
+      end
     end
     -- Augmentation dots
     for _, dot in ipairs(col.dots or {}) do

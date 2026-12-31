@@ -114,7 +114,8 @@ On 1 page, about 0.86 s of the 1.22 s wall-clock time is fixed LuaLaTeX and `fon
 | **2c. Version 0.x** | Transcribers take a GABC file to a score of several pages; decision on our own notation |
 | **3. Rhythm** | Measured melodies approved in the visual review |
 | **4a. SATB** | One hymn on two and on four staves, with the same content: [piece 24](../examples/corpus/README.md#a-hymn-on-two-and-four-staves), accepted by the maintainer on 2026-12-31 |
-| **4b. Organ** | One complete accompaniment of a chant |
+| **4b. Organ** | One complete accompaniment of a chant, with chord symbols |
+| **Relative octaves** (after 4b) | The same score with relative and with absolute octaves gives the same model and geometry |
 | **4c. ABC input** | Both ways of using ABC (`convert` to `.utq.tex` and direct `\utqscore{file.abc}` without shell escape) produce the same model and geometry for single-voice melodies, lyrics, chords, and multi-voice SATB/organ, and no event is lost without a warning |
 | **5. Version 1.0** | Every test passes in a clean installation, and the external review is complete |
 | **6. Mixed systems** | One accompaniment with the chant in square notation by GregorioTeX, its notes aligned with the organ staves on every line |

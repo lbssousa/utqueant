@@ -20,6 +20,7 @@ local spacing = require("utqueant.spacing")
 local breaking = require("utqueant.breaking")
 local slur = require("utqueant.slur")
 local model = require("utqueant.model")
+local chord = require("utqueant.chord")
 
 local M = {}
 
@@ -74,6 +75,13 @@ M.defaults = {
   breve_side = 0.13, breve_height = 0.56, breve_bar = 1, breve_stroke = 0.12, breve_pad = 1,
   hyphen_pad = 0.12, word_pad = 0.9,
   accidental_gap = 0.2,
+  -- Chords: the white between two columns of accidentals, and from a ledger line to an
+  -- accidental; how near in height two of these can be without counting as side by
+  -- side; from a flag to a head on its side of the stem; and the least length of a tie
+  -- between two chords, and of a part of one between a chord and a bar.
+  accidental_column_gap = 0.12, accidental_ledger_gap = 0.1, chord_sign_clear = 0.1,
+  flag_head_gap = 0.15, chord_tie_length = 0.9, chord_tie_cut = 0.7, chord_tie_clef = 0.8,
+  tie_clef_depth = 3, tie_clef_stagger = 0.1, tie_clef_gap = 0.14, tie_clef_move = 1.5,
   -- The zigzag of a quilisma (decision A54), drawn in the place of the head: the width
   -- and the height of its ink, and the width of a stroke, measured along the staff.
   quilisma_width = 1.75, quilisma_height = 0.84, quilisma_stroke = 0.34,
@@ -297,9 +305,10 @@ end
 
 -- The custos showing the pitch (and accidental, if any) of the next line's first note.
 local function build_custos(next_note, font, d)
-  local y = next_note.positions[1]
+  local highest = #next_note.positions -- the highest note of a chord
+  local y = next_note.positions[highest]
   local points, shape_width, head_width, bottom, top = custos_polygon(y)
-  local sign = next_note.accidentals[1] or next_note.break_accidental
+  local sign = next_note.accidentals[highest] or next_note.break_accidentals and next_note.break_accidentals[highest]
   local acc_name, width = sign and sign.name or nil, shape_width
   if acc_name then
     local box = font:box(acc_name)
@@ -313,13 +322,15 @@ local function build_custos(next_note, font, d)
 end
 
 -- Additional ending room needed to reserve space for a custos at the end of `column`.
-local function custos_extra_ending(column, custos, d)
+local function custos_extra_ending(column, custos, d, extension)
   if column.courtesy or (column.ending and column.ending > 0) then
     return d.custos_gap + custos.width
   elseif column.kind == "bar" and column.after then
     return d.custos_gap + custos.width + d.sign_end
   else
-    return (d.custos_gap - d.line_right) + custos.width + d.sign_end
+    local tied = column.chord and column.event.tie_to
+    local ledger = tied and math.abs(custos.y) >= 3 and extension + 0.1 or 0 -- see fit_measured_tie
+    return (d.custos_gap - d.line_right) + custos.width + d.sign_end + ledger
   end
 end
 
@@ -338,13 +349,28 @@ local function apply_measured_parts(column, font, d, beamed_info)
   local head, raw_box, head_box = column.glyph, column.font_box, column.head_box
   local head_half = column.head_half
   local size = column.scale or 1
+  local dir = column.voice_dir or beamed_info and beamed_info.dir or beam.group_direction(column.positions)
+  if #column.positions > 1 then
+    -- Heads on the other side of the stem share its thickness with the main ones. Without
+    -- a stem they overlap as much, but two heads at one height only touch.
+    local width = head_box.right - head_box.left
+    local shift = width - font.defaults.stemThickness
+    if note.head >= 2 then
+      local anchor = font:anchor(head, dir == 1 and "stemUpSE" or "stemDownNW")
+      if anchor then shift = shift - (dir == 1 and raw_box.right - anchor[1] or anchor[1] - raw_box.left) end
+    else
+      for i = 2, #column.positions do
+        if column.positions[i] == column.positions[i - 1] then shift = width end
+      end
+    end
+    chord.arrange(column, dir, dir * shift, font, d)
+  end
   local base_ink, base_left = column.base_ink, column.base_left
   local right_ink, left = base_ink, base_left
   column.rhythm_right = base_ink
   column.stem, column.flag, column.dots = nil, nil, nil
   if note.role ~= "recite" and note.head and note.head >= 2 then
-    local y = column.positions[1]
-    local dir = column.voice_dir or beamed_info and beamed_info.dir or (y < 0 and 1 or -1)
+    local y, root = chord.tip(column.positions, dir), chord.root(column.positions, dir)
     local thickness = font.defaults.stemThickness
     local gx = -head_half - head_box.left
     local stem_x1, stem_x2, stem_y_start
@@ -352,12 +378,12 @@ local function apply_measured_parts(column, font, d, beamed_info)
       local anchor = font:anchor(head, "stemUpSE") or { raw_box.right, 0 }
       stem_x2 = gx + anchor[1] * size
       stem_x1 = stem_x2 - thickness
-      stem_y_start = y + anchor[2] * size
+      stem_y_start = root + anchor[2] * size
     else
       local anchor = font:anchor(head, "stemDownNW") or { raw_box.left, 0 }
       stem_x1 = gx + anchor[1] * size
       stem_x2 = stem_x1 + thickness
-      stem_y_start = y + anchor[2] * size
+      stem_y_start = root + anchor[2] * size
     end
     local flag_name, flag_anchor
     if not beamed_info then
@@ -374,6 +400,13 @@ local function apply_measured_parts(column, font, d, beamed_info)
       or d.stem_length
     local stem_len = flag_anchor and math.max(base_len, d.stem_length + dir * flag_anchor[2]) or base_len
     local y_tip = dir == 1 and math.max(0, y + stem_len) or math.min(0, y - stem_len)
+    if flag_name and dir == 1 and column.chord then -- the flag ends above the heads on its side
+      for i, position in ipairs(column.positions) do
+        if column.chord.displaced[i] then
+          y_tip = math.max(y_tip, position + head_box.top + d.flag_head_gap + flag_anchor[2] - font:box(flag_name).bottom)
+        end
+      end
+    end
     column.stem = {
       x1 = stem_x1, x2 = stem_x2,
       y1 = math.min(stem_y_start, y_tip), y2 = math.max(stem_y_start, y_tip),
@@ -396,27 +429,29 @@ local function apply_measured_parts(column, font, d, beamed_info)
     end
   end
   if note.dots and note.dots > 0 then
-    local y = column.positions[1]
-    local on_line = math.abs(y - math.floor(y + 0.5)) < 1e-6
-    local dot_y = on_line and (y + 0.5) or y
     local dot_box = font:box("augmentationDot")
     local dot_w = dot_box.right - dot_box.left
     local dot_start = base_ink + d.dot_gap
+    local heights = chord.dot_heights(column.positions)
     if column.flag and column.stem.dir == 1 then
-      local dot_bottom, dot_top = dot_y + dot_box.bottom, dot_y + dot_box.top
-      if column.flag.bottom < dot_top + d.flag_dot_gap and column.flag.top > dot_bottom - d.flag_dot_gap then
-        dot_start = math.max(dot_start, column.flag.x2 + d.flag_dot_gap)
+      for _, dot_y in ipairs(heights) do
+        local dot_bottom, dot_top = dot_y + dot_box.bottom, dot_y + dot_box.top
+        if column.flag.bottom < dot_top + d.flag_dot_gap and column.flag.top > dot_bottom - d.flag_dot_gap then
+          dot_start = math.max(dot_start, column.flag.x2 + d.flag_dot_gap)
+        end
       end
     end
     column.dots = {}
-    local x_dot = dot_start
-    for i = 1, note.dots do
-      column.dots[i] = {
-        x = x_dot - dot_box.left, y = dot_y,
-        x1 = x_dot, x2 = x_dot + dot_w,
-        bottom = dot_y + dot_box.bottom, top = dot_y + dot_box.top,
-      }
-      x_dot = x_dot + dot_w + d.dot_gap
+    for p, dot_y in ipairs(heights) do
+      local x_dot = dot_start
+      for _ = 1, note.dots do
+        column.dots[#column.dots + 1] = {
+          x = x_dot - dot_box.left, y = dot_y, pitch = column.chord and p or nil,
+          x1 = x_dot, x2 = x_dot + dot_w,
+          bottom = dot_y + dot_box.bottom, top = dot_y + dot_box.top,
+        }
+        x_dot = x_dot + dot_w + d.dot_gap
+      end
     end
     right_ink = math.max(right_ink, column.dots[#column.dots].x2)
     column.rhythm_right = math.max(column.rhythm_right, column.dots[#column.dots].x2)
@@ -439,9 +474,9 @@ end
 
 -- Materialize a reprinted accidental on a tied-to note that starts a new line.
 local function apply_break_accidental(orig)
-  if not orig or not orig.break_accidental or orig.accidentals[1] then return orig end
+  if not orig or not orig.break_accidentals then return orig end
   local col = clone_column(orig)
-  col.accidentals = { [1] = orig.break_accidental }
+  col.accidentals, col.break_accidentals = orig.break_accidentals, false
   local sign_room = orig.signs and (orig.left - orig.own_left) or 0
   col.base_left = math.max(orig.base_left or orig.half, orig.break_left)
   col.own_left = math.max(orig.own_left or orig.half, orig.break_left)
@@ -456,17 +491,29 @@ local function apply_break_accidental(orig)
   return col
 end
 
+-- The room that a note needs up to the end of the staff.
+local function note_room(column, d)
+  local room = column.right + d.line_right
+  if column.chord and column.event.tie_to then room = math.max(room, chord.tie_start(column) + d.chord_tie_cut + 0.08) end
+  return room
+end
+
 -- Restore a predicted-beamed note column to a normal un-beamed flagged note when
 -- a line break splits its beam group into a singleton.
-local function restore_flagged_column(orig, font, d)
+-- beamed: the column goes on in a beam, whose direction is not the predicted one.
+local function restore_flagged_column(orig, font, d, beamed)
   local col = clone_column(orig)
   local sign_room = orig.signs and (orig.left - orig.own_left) or 0
-  apply_measured_parts(col, font, d, nil)
-  col.beamed_pred = false
+  apply_measured_parts(col, font, d, beamed)
+  col.beamed_pred = beamed ~= nil
   col.beamed_first = nil
   col.own_left = col.left
   if sign_room > 0 then col.left = col.own_left + sign_room end
-  col.room = col.right + d.line_right
+  if col.chord and col.signs then -- the signs of a change stay before the accidentals
+    col.signs = {}
+    add_signs(col.signs, orig.signs, orig.own_left - col.own_left)
+  end
+  col.room = note_room(col, d)
   if orig.singleton_extra then
     local rest = (orig.ending or 0) - orig.singleton_extra
     col.ending = rest > 1e-9 and rest or nil
@@ -584,6 +631,12 @@ local function note_column(note, signs, font, clef, options, parenthesized, beam
   column.rhythm_right = ink
   column.left = left
   if measured then
+    if #note.pitches > 1 then
+      for i in ipairs(note.pitches) do
+        local name = accidentals[signs[i]]
+        column.accidentals[i] = name and { name = name } or nil
+      end
+    end
     column.voice_dir = options.voice_dir
     column.beamed_pred = beamed_info ~= nil
     column.beamed_first = beamed_info and beamed_info.first or nil
@@ -876,6 +929,9 @@ local function follow_bar(column, previous, d, measured)
     local clef, before = column.begins == "clef-change", previous.after
     pad, column.gap = clef and d.virgula_clef or before.small and d.small_bar_key or d.bar_key, 0
   end
+  if previous and previous.chord and previous.event.tie_to then -- half of each tie can end the line here
+    pad = math.max(pad, chord.tie_start(previous) - previous.right + d.chord_tie_cut + 0.1)
+  end
   column.lanes.staff = { left = column.left, right = column.right, pad = pad }
   -- After a recited text, see spacing.lua
   local recited = previous and previous.kind == "note" and previous.recited
@@ -961,7 +1017,7 @@ local function split_row(columns, prefix, options)
   else
     opening[index + 1] = setmetatable(next_col, { __index = following })
   end
-  if columns[last].break_accidental then
+  if columns[last].break_accidentals then
     local base_note = opening[last] or columns[last]
     local with_acc = apply_break_accidental(base_note)
     local prev_col = opening[last - 1] or columns[last - 1]
@@ -1048,7 +1104,16 @@ local function build_columns(voice, options, stanzas, skip_beams)
         return nil, { origin = event.origin, message = "rests are not supported yet when mode=free" }
       end
       if #event.pitches > 1 then
-        return nil, { origin = event.origin, message = "chords are not supported yet" }
+        local problem = not measured and "chords are not supported yet when mode=free"
+          or options.voice_dir and "chords are not supported yet on a staff shared by two voices"
+          or event.role == "recite" and "a reciting note cannot be a chord yet"
+        if problem then return nil, { origin = event.origin, message = problem } end
+        local positions = {}
+        for i, p in ipairs(event.pitches) do positions[i] = pitch.position(p, states[event].clef) end
+        if not chord.fits(positions) then
+          return nil, { origin = event.origin, message =
+            ("the chord '%s' has three notes within a second, which do not fit on the two sides of one stem"):format(event.id) }
+        end
       end
       local parenthesized = false
       if event["function"] == "additional" then
@@ -1064,6 +1129,9 @@ local function build_columns(voice, options, stanzas, skip_beams)
             end
           end
         end
+      end
+      if parenthesized and #event.pitches > 1 then
+        return nil, { origin = event.origin, message = "an additional note in parentheses cannot be a chord yet" }
       end
       column = note_column(event, signs[event], font, states[event].clef, options, parenthesized, predicted_beams and predicted_beams[event] or nil)
       if event.part and event.part ~= prev_part then column.starts_part = event.part end
@@ -1139,23 +1207,44 @@ local function build_columns(voice, options, stanzas, skip_beams)
       end
       local own_left = column.left
       column.own_left = own_left
-      if measured and event.tie_from and not signs[event][1] then
-        local p = event.pitches[1]
-        if p and p.alter ~= keys.alteration(states[event].key, p.step) then
-          local acc_name = accidentals[p.alter]
-          if acc_name then
-            local abox = font:box(acc_name)
-            column.break_accidental = { name = acc_name, x = -column.half - d.accidental_gap - abox.right }
+      if measured and event.tie_from then
+        local missing, reminders = false, {}
+        for i, p in ipairs(event.pitches) do
+          local name = accidentals[p.alter]
+          if name and (p.alter ~= keys.alteration(states[event].key, p.step) or keys.altered_unison(event.pitches, i)) then
+            reminders[i], missing = { name = name }, missing or not column.accidentals[i]
+          end
+        end
+        if missing then
+          if column.chord then
+            local again = clone_column(column)
+            again.accidentals = reminders
+            apply_measured_parts(again, font, d, predicted_beams[event])
+            column.break_accidentals, column.break_left = again.accidentals, again.left
+          else
+            local abox = font:box(reminders[1].name)
+            reminders[1].x = -column.half - d.accidental_gap - abox.right
+            column.break_accidentals = reminders
             column.break_left = math.max(own_left, column.half + d.accidental_gap + abox.right - abox.left)
           end
+        end
+      end
+      if column.chord and event.tie_from and previous then -- room for the ties
+        local after = chord.tie_end(column) + column.left
+        if previous.kind == "bar" then
+          pad = math.max(pad, d.chord_tie_cut + 0.15 - after)
+        else
+          pad = math.max(pad, chord.tie_start(previous) - previous.right + d.chord_tie_length - after)
         end
       end
       if carried[event] then
         local list, room
         list, room, previous.courtesy, previous.ending = change_before(carried[event], options, not measured and link == "neume" and previous.kind == "note")
+        local beside = own_left
+        if column.chord and event.tie_from then beside = beside + d.chord_tie_clef end -- for the end of the arch
         column.signs = {}
-        add_signs(column.signs, list, -own_left - room)
-        column.left = own_left + room
+        add_signs(column.signs, list, -beside - room)
+        column.left = beside + room
       elseif not measured and previous and previous.sign_pad then
         pad = previous.sign_pad
       end
@@ -1189,7 +1278,7 @@ local function build_columns(voice, options, stanzas, skip_beams)
         column.after_wide = true
         column.lanes.figure = { left = column.left, first = 0, right = -column.half, pad = d.breve_pad }
       end
-      column.room = column.right + d.line_right
+      column.room = note_room(column, d)
       if not event.rest and event.role == "recite" and wide_recite[options.recite_note] then
         local texts = {}
         for stanza, syllable in pairs(event.syllables or {}) do texts[stanza] = syllable.text end
@@ -1278,7 +1367,7 @@ local function build_columns(voice, options, stanzas, skip_beams)
         if target then
           local custos = build_custos(next_column, font, d)
           target.custos = custos
-          target.ending = (target.ending or 0) + custos_extra_ending(target, custos, d)
+          target.ending = (target.ending or 0) + custos_extra_ending(target, custos, d, font.defaults.legerLineExtension)
         end
       end
     end
@@ -1292,6 +1381,7 @@ local function build_columns(voice, options, stanzas, skip_beams)
       if column.kind == "note" and column.beamed_first then
         local flagged = restore_flagged_column(column, font, d)
         local extra = flagged.room - column.room
+        if column.chord then extra = extra + math.max(0, flagged.left - column.left) end
         if extra > 1e-9 then
           column.singleton_extra = extra
           column.ending = (column.ending or 0) + extra
@@ -1563,13 +1653,14 @@ local function companion_ink(options, obstacles, side, left, right)
   end
 end
 
--- Fit one tie (or half-tie at a line break) in mode=measured.
+-- Fit one tie (or half-tie at a line break) in mode=measured. In a chord, tie.pitch is
+-- the number of the note.
 local function fit_measured_tie(tie, columns, first, last, xs, width, event_col, options)
   local d, font = options.metrics, options.font
   local defaults = font.defaults
   local k1, k2 = event_col[tie.from], event_col[tie.to]
   if not k1 and not k2 then return nil end
-  local side = tie.side_dir
+  local side, index = tie.side_dir, tie.pitch or 1
   local cut_left, cut_right = (k1 == nil), (k2 == nil)
   local extension, lhalf = defaults.legerLineExtension, defaults.legerLineThickness / 2
 
@@ -1581,9 +1672,9 @@ local function fit_measured_tie(tie, columns, first, last, xs, width, event_col,
   local tx1, y0, tx2, y3, dot_right
   if k1 then
     local col1, x1_col = columns[k1], xs[k1]
-    local y1_eff = side * col1.positions[1]
+    local y1_eff = side * col1.positions[index]
     y0 = end_y(y1_eff)
-    tx1 = x1_col + col1.head_ink + 0.15
+    tx1 = x1_col + (col1.chord and chord.tie_start(col1) or col1.head_ink + 0.15)
     local st1 = resolved_stem(columns, k1, xs, options)
     if st1 and st1.dir == side and st1.x2 + 0.15 > tx1 then tx1 = st1.x2 + 0.15 end
     -- Un-beamed flag on the tie side: start cleanly past the flag ink.
@@ -1593,7 +1684,7 @@ local function fit_measured_tie(tie, columns, first, last, xs, width, event_col,
         tx1 = math.max(tx1, x1_col + col1.flag.x2 + 0.15)
       end
     end
-    for _, dot in ipairs(col1.dots or {}) do
+    for _, dot in ipairs(not col1.chord and col1.dots or {}) do
       if side * dot.y >= y1_eff - 0.15 then
         dot_right = math.max(dot_right or -math.huge, x1_col + dot.x2)
       end
@@ -1602,10 +1693,12 @@ local function fit_measured_tie(tie, columns, first, last, xs, width, event_col,
 
   if k2 then
     local col2, x2_col = columns[k2], xs[k2]
-    local y2_eff = side * col2.positions[1]
+    local y2_eff = side * col2.positions[index]
     y3 = end_y(y2_eff)
     local sign2 = col2.accidentals[1]
-    if sign2 then
+    if col2.chord then
+      tx2 = x2_col + chord.tie_end(col2)
+    elseif sign2 then
       local abox = font:box(sign2.name)
       tx2 = x2_col + sign2.x + abox.left - 0.15
     else
@@ -1625,6 +1718,9 @@ local function fit_measured_tie(tie, columns, first, last, xs, width, event_col,
     local custos = columns[last].custos
     if custos then
       limit = math.min(limit, width - d.sign_end - custos.width - 0.18)
+      if columns[k1].chord and math.abs(custos.y) >= 3 then -- the ties of a chord are at any height
+        limit = math.min(limit, width - d.sign_end - custos.shape_width - extension - 0.08)
+      end
     end
     local bar_x1
     for k = k1 + 1, last do
@@ -1648,7 +1744,7 @@ local function fit_measured_tie(tie, columns, first, last, xs, width, event_col,
     end
     -- On ultra-tight lines before a courtesy sign, nudge tx1 slightly closer to the
     -- head (never less than +0.10) rather than crossing `limit`.
-    if tx2 - tx1 < 0.35 and not dot_right and not (columns[k1].flag and not (options.beam_stems and options.beam_stems[k1])) then
+    if tx2 - tx1 < 0.35 and not dot_right and not columns[k1].chord and not (columns[k1].flag and not (options.beam_stems and options.beam_stems[k1])) then
       tx1 = math.min(tx1, xs[k1] + columns[k1].head_ink + 0.10)
     end
     tx2 = math.min(limit, math.max(tx2, tx1 + 0.28))
@@ -1685,8 +1781,10 @@ local function fit_measured_tie(tie, columns, first, last, xs, width, event_col,
     tx1 = math.max(tx1, dot_right + dot_pad)
   end
 
+  if tie.inset then tx1, tx2 = tx1 + tie.inset, tx2 - tie.inset end
+
   local obstacles = {}
-  if k1 then
+  if k1 and not columns[k1].chord then
     local col1, x1_col = columns[k1], xs[k1]
     for _, dot in ipairs(col1.dots or {}) do
       if x1_col + dot.x2 > tx1 - 0.05 then
@@ -1702,7 +1800,7 @@ local function fit_measured_tie(tie, columns, first, last, xs, width, event_col,
       obstacles[#obstacles + 1] = { x1 = x1_col - col1.head_half - extension, x2 = x1_col + col1.head_ink + extension, top = ledger }
     end
   end
-  if k2 then
+  if k2 and not columns[k2].chord then
     local col2, x2_col = columns[k2], xs[k2]
     local y2_eff = side * col2.positions[1]
     if math.abs(y2_eff) >= 3 then
@@ -1739,7 +1837,7 @@ local function fit_measured_tie(tie, columns, first, last, xs, width, event_col,
   local curve = slur.fit_tie({ x = tx1, y = y0, cut = cut_left }, { x = tx2, y = y3, cut = cut_right }, obstacles, {
     endpoint = defaults.tieEndpointThickness,
     midpoint = defaults.tieMidpointThickness,
-    lines = { -2, -1, 0, 1, 2 },
+    lines = { -2, -1, 0, 1, 2 }, steep = tie.over_clef,
   })
   if side < 0 then curve = slur.mirror(curve) end
   curve.op = "curve"
@@ -1747,6 +1845,7 @@ local function fit_measured_tie(tie, columns, first, last, xs, width, event_col,
   curve.first = tie.from.id
   curve.last = tie.to.id
   curve.cut = cut_right and "right" or cut_left and "left" or nil
+  curve.pitch = tie.pitch
   return curve
 end
 
@@ -1819,10 +1918,21 @@ local function fit_measured_slur(mslur, columns, first, last, xs, width, line_ti
         obstacles[#obstacles + 1] = { x1 = x + dot.x1, x2 = x + dot.x2, top = side > 0 and dot.top or -dot.bottom }
       end
     elseif col.kind == "note" then
-      local y_eff = side * col.positions[1]
+      local y_eff = side * chord.tip(col.positions, side)
       local size = col.scale or 1
       local head_top = y_eff + (side > 0 and col.box.top or -col.box.bottom)
-      if col.glyph then
+      if col.chord then
+        local gx = x - col.head_half - col.head_box.left
+        for i, position in ipairs(col.positions) do
+          add_glyph_outline(col.glyph, gx + col.chord.dx[i], side * position)
+          local sign = col.accidentals[i]
+          if sign then add_glyph_outline(sign.name, x + sign.x, side * position) end
+        end
+        for _, line in ipairs(col.chord.ledgers) do
+          obstacles[#obstacles + 1] = { x1 = x + line.x1, x2 = x + line.x2, top = side * line.y + lhalf }
+          if math.abs(side * line.y + lhalf - head_top) < 0.5 then head_top = math.max(head_top, side * line.y + lhalf) end
+        end
+      elseif col.glyph then
         add_glyph_outline(col.glyph, x - col.head_half - col.head_box.left, y_eff, size)
       else
         obstacles[#obstacles + 1] = {
@@ -1834,12 +1944,12 @@ local function fit_measured_slur(mslur, columns, first, last, xs, width, line_ti
         add_glyph_outline("noteheadParenthesisLeft", x + col.paren_left.x, y_eff, size)
         add_glyph_outline("noteheadParenthesisRight", x + col.paren_right.x, y_eff, size)
       end
-      if math.abs(y_eff) >= 3 then
+      if math.abs(y_eff) >= 3 and not col.chord then
         local ledger = (y_eff > 0 and math.floor(y_eff) or -3) + lhalf
         obstacles[#obstacles + 1] = { x1 = x - col.head_half - extension, x2 = x + col.head_ink + extension, top = ledger }
         head_top = math.max(head_top, ledger)
       end
-      local sign = col.accidentals[1]
+      local sign = not col.chord and col.accidentals[1]
       if sign then add_glyph_outline(sign.name, x + sign.x, y_eff) end
       for _, dot in ipairs(col.dots or {}) do
         obstacles[#obstacles + 1] = { x1 = x + dot.x1, x2 = x + dot.x2, top = side > 0 and dot.top or -dot.bottom }
@@ -1867,6 +1977,7 @@ local function fit_measured_slur(mslur, columns, first, last, xs, width, line_ti
         end
       else
         ax = x + (col.head_ink - col.head_half) / 2
+        if col.chord then ax = ax + chord.tip(col.chord.dx, side) end
         atop = head_top
       end
       anchors[k] = { x = ax, top = atop }
@@ -1962,6 +2073,85 @@ local function fit_measured_slur(mslur, columns, first, last, xs, width, line_ti
   return curve
 end
 
+-- The next tie of a chord on the same side: the same curve, moved from note to note. So
+-- they stay apart, however short. Two notes at one height count as a second.
+local function parallel_tie(inner, tie, column)
+  local positions, side = column.positions, tie.side_dir
+  local dy = side * math.max(0.5, math.abs(positions[tie.pitch] - positions[inner.pitch]) - (inner.moved or 0))
+  local function moved(edge)
+    local out = {}
+    for i, value in ipairs(edge) do out[i] = i % 2 == 0 and value + dy or value end
+    return out
+  end
+  local curve = {}
+  for field, value in pairs(inner) do curve[field] = value end
+  curve.outer, curve.inner = moved(inner.outer), moved(inner.inner)
+  curve.top, curve.bottom, curve.pitch = inner.top + dy, inner.bottom + dy, tie.pitch
+  -- how far the tie is from the usual place beside its note
+  curve.moved = math.abs(dy) + (inner.moved or 0) - math.abs(positions[tie.pitch] - positions[inner.pitch])
+  return curve
+end
+
+-- The same for a tie that passes a new clef. Where the arch is steep, curves that are
+-- apart in height still come close, so the outer one is also wider at both ends, and it
+-- moves on until the free space between them is enough.
+local function wider_tie(inner, tie, column, d)
+  local curve = parallel_tie(inner, tie, column)
+  local function widen_edge(edge)
+    edge[1], edge[3] = edge[1] - d.tie_clef_stagger, edge[3] - d.tie_clef_stagger
+    edge[5], edge[7] = edge[5] + d.tie_clef_stagger, edge[7] + d.tie_clef_stagger
+  end
+  widen_edge(curve.outer)
+  widen_edge(curve.inner)
+  curve.x1, curve.x2 = curve.x1 - d.tie_clef_stagger, curve.x2 + d.tie_clef_stagger
+  local missing = 0
+  while missing < d.tie_clef_move and slur.gap(inner.outer, curve.inner, missing * tie.side_dir) < d.tie_clef_gap do
+    missing = missing + 0.05
+  end
+  local dy = missing * tie.side_dir
+  for _, edge in ipairs { curve.outer, curve.inner } do
+    for i = 2, 8, 2 do edge[i] = edge[i] + dy end
+  end
+  curve.top, curve.bottom, curve.moved = curve.top + dy, curve.bottom + dy, curve.moved + missing
+  return curve
+end
+
+-- How far a tie goes beyond the further one of its two ends.
+local function tie_depth(curve, side)
+  local y1, y2 = side * curve.outer[2], side * curve.outer[8]
+  return (side > 0 and curve.top or -curve.bottom) - math.max(y1, y2)
+end
+
+-- A change of clef between two tied chords gives them different heights, and the new clef
+-- stands beside the second one. All ties of the chord then turn to the same side: the one
+-- that the user asks for, always, or else the one towards the second chord, unless the
+-- arch is too deep there and less on the other side.
+local function fit_ties_over_clef(tie, columns, from, to, fit, options)
+  local count = #columns[from].positions
+  local function build(side)
+    local list, depth = {}, 0
+    for i = side == 1 and 1 or count, side == 1 and count or 1, side do
+      local item = { from = tie.from, to = tie.to, side_dir = side, pitch = i, over_clef = true,
+        inset = (count - 1) * options.metrics.tie_clef_stagger }
+      local curve = #list > 0 and wider_tie(list[#list], item, columns[from], options.metrics) or fit(item)
+      list[#list + 1] = curve
+      depth = math.max(depth, tie_depth(curve, side), 2 * (curve.moved or 0))
+    end
+    return list, depth
+  end
+  local wanted = tie.explicit or columns[to].positions[1] > columns[from].positions[1] and 1 or -1
+  local list, depth = build(wanted)
+  if depth <= options.metrics.tie_clef_depth then return list end
+  if tie.explicit then
+    local name = wanted == 1 and "above" or "below"
+    options.warn(tie.from.origin, ("the ties from '%s' to '%s' pass the new clef with a deep arch; without tie=%s, the side is chosen automatically")
+      :format(tie.from.id, tie.to.id, name))
+    return list
+  end
+  local other, other_depth = build(-wanted)
+  return other_depth < depth - 1e-6 and other or list
+end
+
 -- Ties and measured slurs for one system in mode=measured.
 local function find_measured_curves(columns, first, last, xs, width, options)
   local event_col = {}
@@ -1970,12 +2160,22 @@ local function find_measured_curves(columns, first, last, xs, width, options)
   end
   local ties, curves = {}, {}
   for _, tie in ipairs(options.score_ties or {}) do
-    local curve = fit_measured_tie(tie, columns, first, last, xs, width, event_col, options)
-    if curve then
+    local from, to = event_col[tie.from], event_col[tie.to]
+    local at, list = from or to, nil
+    local function fit(item) return fit_measured_tie(item, columns, first, last, xs, width, event_col, options) end
+    if from and to and tie.pitch and columns[from].positions[1] ~= columns[to].positions[1] then
+      list = tie.leading and fit_ties_over_clef(tie, columns, from, to, fit, options) or {}
+    elseif tie.nested and at then
+      list = { parallel_tie(ties[#ties], tie, columns[at]) }
+    else
+      list = { fit(tie) }
+    end
+    for _, curve in ipairs(list) do
       ties[#ties + 1] = curve
       curves[#curves + 1] = curve
     end
   end
+  for _, curve in ipairs(ties) do curve.moved = nil end
   for _, mslur in ipairs(options.score_measured_slurs or {}) do
     local curve = fit_measured_slur(mslur, columns, first, last, xs, width, ties, options)
     if curve then curves[#curves + 1] = curve end
@@ -2219,15 +2419,25 @@ local function draw_system(columns, first, last, xs, width, options, stanzas)
         }
       end
     elseif column.kind == "note" then
+      local arranged = column.chord
+      for _, l in ipairs(arranged and arranged.ledgers or {}) do
+        local half = font.defaults.legerLineThickness / 2
+        rule(list, x + l.x1, x + l.x2, l.y - half, l.y + half, "leger")
+        objects[#objects + 1] = { name = "a note", x1 = x + l.x1, x2 = x + l.x2, top = l.y + half, bottom = l.y - half }
+      end
       for i, y in ipairs(column.positions) do
+        local column_x = x
+        local x = arranged and x + arranged.dx[i] or x -- of this head
         local head_top, head_bottom = y + column.head_box.top, y + column.head_box.bottom
         local note_top, note_bottom = y + column.box.top, y + column.box.bottom
         top, bottom = math.max(top, note_top), math.min(bottom, note_bottom)
         local extension, half = font.defaults.legerLineExtension, font.defaults.legerLineThickness / 2
         local x1, x2 = x - column.head_half - extension, x + column.head_ink + extension -- as long as the figure needs
-        for leger = 3, math.floor(y) do rule(list, x1, x2, leger - half, leger + half, "leger") end
-        for leger = -3, math.ceil(y), -1 do rule(list, x1, x2, leger - half, leger + half, "leger") end
-        if math.abs(y) < 3 then x1, x2 = x1 + extension, x2 - extension end
+        if not arranged then
+          for leger = 3, math.floor(y) do rule(list, x1, x2, leger - half, leger + half, "leger") end
+          for leger = -3, math.ceil(y), -1 do rule(list, x1, x2, leger - half, leger + half, "leger") end
+        end
+        if math.abs(y) < 3 or arranged then x1, x2 = x1 + extension, x2 - extension end
         objects[#objects + 1] = { name = "a note", x1 = x1, x2 = x2, top = head_top, bottom = head_bottom }
         if column.paren_left then
           local lp, rp = column.paren_left, column.paren_right
@@ -2236,11 +2446,14 @@ local function draw_system(columns, first, last, xs, width, options, stanzas)
         end
         local sign = column.accidentals[i]
         if sign then
-          list[#list + 1] = { op = "glyph", name = sign.name, x = x + sign.x, y = y, role = "accidental" }
+          list[#list + 1] = {
+            op = "glyph", name = sign.name, x = column_x + sign.x, y = y, role = "accidental",
+            note = arranged and column.event.id or nil, pitch = arranged and i or nil,
+          }
           local box = font:box(sign.name)
           top, bottom = math.max(top, y + box.top), math.min(bottom, y + box.bottom)
           objects[#objects + 1] = {
-            name = "an accidental", x1 = x + sign.x + box.left, x2 = x + sign.x + box.right,
+            name = "an accidental", x1 = column_x + sign.x + box.left, x2 = column_x + sign.x + box.right,
             top = y + box.top, bottom = y + box.bottom,
           }
         end
@@ -2258,6 +2471,7 @@ local function draw_system(columns, first, last, xs, width, options, stanzas)
           part = column.event.part, ["function"] = column.event["function"],
           accent_group = column.event.accent_group and column.event.accent_group.name,
           parenthesized = column.parenthesized, repeated = column.repeated,
+          pitch = arranged and i or nil, displaced = arranged and arranged.displaced[i] or nil,
         }
         if column.points then
           local function moved(points)
@@ -2304,7 +2518,7 @@ local function draw_system(columns, first, last, xs, width, options, stanzas)
       for _, dot in ipairs(column.dots or {}) do
         list[#list + 1] = {
           op = "glyph", name = "augmentationDot",
-          x = x + dot.x, y = dot.y, role = "dot", note = column.event.id,
+          x = x + dot.x, y = dot.y, role = "dot", note = column.event.id, pitch = dot.pitch,
         }
         top, bottom = math.max(top, dot.top), math.min(bottom, dot.bottom)
         objects[#objects + 1] = {
@@ -2772,7 +2986,7 @@ local function apply_line_break_accidental(row, first, last, line_idx)
   for k = first, last do
     local col = row[k]
     if col.kind == "note" then
-      if col.break_accidental and not col.accidentals[1] then
+      if col.break_accidentals then
         local cloned = {}
         for idx = first, last do cloned[idx] = row[idx] end
         cloned[k] = apply_break_accidental(col)
@@ -2790,12 +3004,40 @@ local function apply_line_break_accidental(row, first, last, line_idx)
 end
 
 
+-- The heads of a chord follow the stem. When a beam on this line has another direction than
+-- the one its chords were arranged for, arrange them again.
+local function turn_chords(row, first, last, groups, options)
+  local turned
+  for _, group in ipairs(groups) do
+    local dir = beam.line_direction(group, row)
+    for _, k in ipairs(group.indices) do
+      if row[k].chord and row[k].stem.dir ~= dir then
+        if not turned then
+          turned = {}
+          for i = first, last do turned[i] = row[i] end
+        end
+        turned[k] = restore_flagged_column(row[k], options.font, options.metrics, { dir = dir })
+      end
+    end
+  end
+  for k = first, turned and last or 0 do
+    local before = turned[k - 1]
+    if before and (turned[k] ~= row[k] or before ~= row[k - 1]) then
+      if turned[k] == row[k] then turned[k] = clone_column(row[k]) end
+      local right = before.kind == "note" and turned[k].kind == "note" and before.rhythm_right or before.right
+      turned[k].body = right + turned[k].left
+    end
+  end
+  return turned or row
+end
+
 -- Each common break can change the flags and accidentals on a given staff.
 -- Prepare these before taking the maximum spacing requirements of all parts.
 local function prepare_row(row, first, last, continuation, metrical, options)
   row = apply_line_break_accidental(row, first, last, continuation and 2 or 1)
   local groups, in_group = beam.group_line(row, first, last, metrical, options)
-  return restore_line_singletons(row, first, last, in_group, options), groups
+  row = restore_line_singletons(row, first, last, in_group, options)
+  return turn_chords(row, first, last, groups, options), groups
 end
 
 local function render_lines(score, options, voice, columns, metrical, lines)
@@ -2832,6 +3074,7 @@ local function render_lines(score, options, voice, columns, metrical, lines)
       row = apply_line_break_accidental(row, first, last, i)
       groups, in_group = beam.group_line(row, first, last, metrical, options)
       row = restore_line_singletons(row, first, last, in_group, options)
+      row = turn_chords(row, first, last, groups, options)
     end
     local xs, width, s = line.xs, line.width, line.stretch
     if not xs then
@@ -2860,7 +3103,7 @@ local function render_lines(score, options, voice, columns, metrical, lines)
         if col.kind == "note" and not col.rest then
           local st = (beam_stems and beam_stems[k]) or col.stem
           note_stem_dir[col.event] = st and st.dir or 0
-          note_y[col.event] = col.positions[1]
+          note_y[col.event] = #col.positions > 1 and col.positions or col.positions[1]
         end
       end
     end
@@ -2892,11 +3135,28 @@ local function render_lines(score, options, voice, columns, metrical, lines)
         elseif d1 ~= 0 or d2 ~= 0 then
           dir = -(d1 + d2)
         else
-          local y = note_y[t.from] or 0
+          local y = #t.from.pitches == 1 and note_y[t.from] or 0 -- a chord has a rule of its own, below
           dir = y >= 0 and 1 or -1
         end
       end
-      score_ties[#score_ties + 1] = { from = t.from, to = t.to, side_dir = dir }
+      local asked = (t.side == "above" or t.side == "below") and dir or nil
+      if #t.from.pitches == 1 then
+        score_ties[#score_ties + 1] = { from = t.from, to = t.to, side_dir = dir }
+      else
+        -- One for each note, on both sides of the chord, from the inside to the outside.
+        local sides = chord.tie_sides(note_y[t.from])
+        local explicit = asked or score.direction
+        local leading = true -- the first of the chord
+        for _, side in ipairs { -1, 1 } do
+          local nested
+          for i = side == 1 and 1 or #sides, side == 1 and #sides or 1, side do
+            if (explicit or sides[i]) == side then
+              score_ties[#score_ties + 1] = { from = t.from, to = t.to, side_dir = side, pitch = i, nested = nested, explicit = asked, leading = leading }
+              nested, leading = true, false
+            end
+          end
+        end
+      end
     end
 
     local function slur_side_for(from_ev, to_ev, explicit_side)

@@ -1,6 +1,6 @@
 # Test corpus
 
-Twenty-four test pieces. A selection also appears in the [editing tests for decision A2](../../docs/evaluations/a2-editing-tests.md).
+Twenty-five test pieces. A selection also appears in the [editing tests for decision A2](../../docs/evaluations/a2-editing-tests.md).
 
 - **Melodies are not editorial sources.** Piece 01 was written from memory and has not been compared with an edition. The tune of piece 24 was written from memory too, and has to be compared with an edition. The other melodies are test phrases.
 - **Texts** are traditional Latin texts in the public domain.
@@ -52,3 +52,15 @@ What to check:
 - The brace on two staves, the bracket on four and the vertical line, at the beginning of each system, and whether the systems read apart.
 - The passing eighth notes with beams and slurs, in both voices of the lower staff at once at *et*.
 - The C sharp of the bass at *-men-*.
+
+## Chords
+
+Piece 25 is an original exercise written for this corpus. Run `just typeset examples/corpus/chords.tex` from the repository root to produce `build/chords.pdf`. The [proof sheet](chords.tex) uses Bravura at 18 pt by default.
+
+What to check in [25 · Alleluia](25-chords.utq.tex):
+
+- One stem for each chord, and a beam with chords only.
+- The seconds in measures 3 and 7, with one head on the other side of the stem.
+- The accidentals, one for the note that has it, and the dots in one column.
+- The tie of a whole chord across the line break, with a curve for each note: the upper one turns up, the others down.
+- The syllables under the main heads, also where a head is displaced.
