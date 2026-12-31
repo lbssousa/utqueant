@@ -18,6 +18,9 @@ local mfont = smufl.from_metadata(json.encode {
     barlineSeparation = 0.4, thinThickBarlineSeparation = 0.4, repeatBarlineDotSeparation = 0.16,
   },
   glyphBBoxes = {
+    brace = { bBoxSW = { 0, 0 }, bBoxNE = { 0.25, 4 } },
+    bracketTop = { bBoxSW = { 0, 0 }, bBoxNE = { 1.9, 1.2 } },
+    bracketBottom = { bBoxSW = { 0, -1.2 }, bBoxNE = { 1.9, 0 } },
     gClef = { bBoxSW = { 0, -2.6 }, bBoxNE = { 2.7, 4.4 } },
     gClef8vb = { bBoxSW = { 0, -3.5 }, bBoxNE = { 2.7, 4.4 } },
     gClefChange = { bBoxSW = { 0.1, -1.8 }, bBoxNE = { 1.8, 2.8 } },
@@ -572,3 +575,4 @@ end
 -- Four parts use the same test font as the single voice above.
 assert(loadfile(T.root .. "/tests/unit/four_staves.lua"))(T, mfont)
 assert(loadfile(T.root .. "/tests/unit/two_staves.lua"))(T, mfont)
+assert(loadfile(T.root .. "/tests/unit/choir.lua"))(T, mfont)

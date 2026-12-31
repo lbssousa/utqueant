@@ -6,6 +6,7 @@ local json = require("utqueant.json")
 local M = {}
 
 M.codepoints = {
+  brace = 0xE000, bracketTop = 0xE003, bracketBottom = 0xE004,
   gClef = 0xE050, gClef8vb = 0xE052, cClef = 0xE05C, fClef = 0xE062,
   gClefChange = 0xE07A, cClefChange = 0xE07B, fClefChange = 0xE07C,
   timeSig0 = 0xE080, timeSig1 = 0xE081, timeSig2 = 0xE082, timeSig3 = 0xE083, timeSig4 = 0xE084,
@@ -35,6 +36,7 @@ local fallback = {
   thinBarlineThickness = 0.16, thickBarlineThickness = 0.5,
   slurEndpointThickness = 0.1, slurMidpointThickness = 0.22,
   tieEndpointThickness = 0.1, tieMidpointThickness = 0.22,
+  bracketThickness = 0.5,
   barlineSeparation = 0.4, thinThickBarlineSeparation = 0.4, repeatBarlineDotSeparation = 0.16,
 }
 

@@ -9,6 +9,8 @@
 \usepackage[geometry]{utqueant}
 \ifdefined\musicfont\else\def\musicfont{Bravura}\fi
 \edef\setup{\noexpand\utqsetup{music-font=\musicfont}}\setup
+% without what joins the staves and without repeated lyrics: see choir.tex
+\utqsetup{system-sign=none,system-line=false,repeat-lyrics=false}
 \pagestyle{empty}
 \parindent0pt
 \parskip\bigskipamount

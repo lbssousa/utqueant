@@ -173,6 +173,14 @@ studies() { # font, staff size
   texlua tests/geometry/studies.lua "build/$job.pdf" "build/$job.utqgeom.json" "$1" "$2"
 }
 
+hymn() { # font
+  job="hymn-$1"
+  printf '\\def\\musicfont{%s}\\input{corpus/hymn.tex}\n' "$1" >"build/$job.tex"
+  tests/tex.sh "build/$job.tex"
+  if grep -E 'utqueant Warning|Overfull|Missing character' "build/$job.log"; then exit 1; fi
+  texlua tests/geometry/hymn.lua "build/$job.pdf" "build/$job.utqgeom.json" "$1"
+}
+
 four_staves() { # font
   job="four_staves-$1"
   printf '\\def\\musicfont{%s}\\input{geometry/four_staves.tex}\n' "$1" >"build/$job.tex"
@@ -192,6 +200,14 @@ shared_ink() { # font
   printf '\\def\\musicfont{%s}\\input{geometry/shared_ink.tex}\n' "$1" >"build/$job.tex"
   tests/tex.sh "build/$job.tex"
   texlua tests/geometry/shared_ink.lua "build/$job.pdf" "$1"
+}
+
+choir() { # font
+  job="choir-$1"
+  printf '\\def\\musicfont{%s}\\input{geometry/choir.tex}\n' "$1" >"build/$job.tex"
+  tests/tex.sh "build/$job.tex"
+  if grep -E 'utqueant Warning|Overfull|Missing character' "build/$job.log"; then exit 1; fi
+  texlua tests/geometry/choir.lua "build/$job.pdf" "$1"
 }
 
 two_staves() { # font
@@ -493,6 +509,10 @@ if [ $# -gt 0 ]; then "$@"; exit; fi
   echo "tuplets Leland"
   echo "four_staves Bravura"
   echo "four_staves Leland"
+  echo "choir Bravura"
+  echo "choir Leland"
+  echo "hymn Bravura"
+  echo "hymn Leland"
   echo "satb_lyrics Bravura"
   echo "satb_lyrics Leland"
   echo "shared_ink Bravura"

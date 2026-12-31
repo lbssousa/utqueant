@@ -1,6 +1,6 @@
 # Project status and handover
 
-> **Updated:** 2026-12-31, after phase 4a part 4 (lyrics and slurs). Update this file at the end of every step, and before stopping for any reason.
+> **Updated:** 2026-12-31, after phase 4a part 5 (the hymn on two and four staves). Update this file at the end of every step, and before stopping for any reason.
 > It lets another session, with any AI tool, continue the work. The [specification](SPECIFICATION.md) has the rules and decisions; this file only says where the work stands.
 
 ## How to resume
@@ -13,7 +13,7 @@
 ## Working agreements with the maintainer
 
 - Chat in Brazilian Portuguese; every string in the project in English.
-- One local commit for each part that the reviewer approves. The maintainer has authorised these commits, and pushing them to `main`, for phases 1, 2a, 2b, 2c and 3 (without creating tags or releases), with the suite passing. On 2026-12-31 the maintainer authorised one commit with parts 3 and 4 of phase 4a and its push. For later parts, ask first. [Remote repository](#remote-repository) says what may be pushed.
+- One local commit for each part that the reviewer approves. The maintainer has authorised these commits, and pushing them to `main`, for phases 1, 2a, 2b, 2c and 3 (without creating tags or releases), with the suite passing. On 2026-12-31 the maintainer authorised commits and pushes for parts 3 to 5 of phase 4a. For later parts, ask first. [Remote repository](#remote-repository) says what may be pushed.
 - Design choices belong to the maintainer. New rules start as **[P]** and become **[D]** when confirmed. When a choice is visual, show images.
 - If the usage limit comes near, stop the tasks and update this file.
 
@@ -75,6 +75,7 @@
 | `2240c9f` | Measured melody studies and visual proofs (part 5 of phase 3) |
 | `a808e82` | Synchronise measured voices on a shared timeline (part 1 of phase 4a) |
 | `0be681e` | Four aligned staves, shared breaks and configurable bar text clearance (part 2 of phase 4a) |
+| `eefc391` | Two voices per staff, with their lyrics and slurs (parts 3 and 4 of phase 4a) |
 
 ## Review notes
 
@@ -154,11 +155,11 @@ Part 3 of phase 4a (two voices per staff) had two review rounds. The developer a
 
 Part 4 of phase 4a (lyrics and slurs of the voices) was approved in the second review round. The developer accepted all five findings: one blocking (ties on a shared staff arched over the other voice's barlines), two important (rules without a test; marks and tuplets that ignored the other voice) and two minor (one of two simultaneous bars with different spans lost; a hyphen touching a group stroke). No findings were withdrawn or disputed. The new test group `shared_ink` fails under each mutation the reviewer tried. The full suite passed with Nix (546916 unit checks; 821 `satb_lyrics` checks per font; 678 `shared_ink` checks in Bravura and 565 in Leland), and the geometry of five earlier test documents is identical to that of `0be681e`. The container was not run. Accents and part names on shared staves have no automatic test; the reviewer only looked at them in a probe. Proofs are in `build/review/4a4/`.
 
-Rules of part 4 that await the maintainer:
+The maintainer confirmed these points of part 4 on 2026-12-31:
 
-- **[P]** A group stroke is interrupted within 0.25 staff spaces of a hyphen or extender.
-- **[P]** On a shared staff, a mensurstrich declared in one voice no longer hides the other voice's automatic bar, as on four staves.
-- With explicit sides turned inwards in both voices, simultaneous ties pass beyond the other voice's notes and look exchanged. This is recorded in the limits and not corrected.
+- **[D]** A group stroke is interrupted within 0.25 staff spaces of a hyphen or extender.
+- **[D]** On a shared staff, a mensurstrich declared in one voice does not hide the other voice's automatic bar, as on four staves. To hide it, declare the mensurstrich in both voices.
+- With explicit sides turned inwards in both voices, simultaneous ties pass beyond the other voice's notes and look exchanged. This stays as a documented limit.
 
 ## Phase 1 is complete
 
@@ -212,7 +213,7 @@ The maintainer approved this 5-part division on 2026-12-30 (with commit/push aut
 4. Tuplets (`\utqtuplet`/`\tuplet`, exact rational scaling, numerals and sloped brackets). **Done.** The maintainer confirmed `\tuplet{3/2}{...}` (same arguments for the long form), keeping the group on one line, always showing the numeral and omitting the bracket only when a beam delimits the group exactly.
 5. Measured-music corpus, visual proofs for maintainer approval, and updated documentation (`SPECIFICATION.md`, `LIMITS.md`, `README.md`). **Done.** The maintainer approved the six visual proofs on 2026-12-30.
 
-## Phase 4a (SATB), in progress
+## Phase 4a (SATB) is complete
 
 The maintainer approved the following sequence on 2026-12-30, using the existing commands.
 
@@ -220,7 +221,44 @@ The maintainer approved the following sequence on 2026-12-30, using the existing
 2. Engrave four staves with common line breaks. **Done.** On 2026-12-31 the maintainer approved common breaks that do not cut notes, rests or tuplets, with an error for incompatible manual breaks. The maintainer approved declaration order, at least 10 spaces between staff centres and 2 between ink extents, no brace or initial vertical line, declared bar spans and existing per-staff lyric and slur rules. The group final bar clears the last note by at least 1.2 spaces. Interrupt strokes for centred lyrics, including text on a simultaneous local bar. The maintainer chose `bar-text-padding` in `\utqsetup` and the score options for the additional space above and below the text (default 0.25 staff spaces, zero allowed).
 3. Engrave two voices on each of two staves. **Done.** The maintainer chose upward stems for the first voice declared on each staff and downward stems for the second, including crossings. Separate rests vertically. Share unison heads only when pitch, alteration and duration agree. While both voices are active, require identical simultaneous clef, key and meter changes and draw each once. Share accidental memory on each staff and print the accidental again after a conflict.
 4. Set lyrics and slurs for the voices. **Done.** The maintainer chose lyric blocks below each staff in voice declaration order, without duplicating text entered once. On a shared staff, automatic ties and slurs go above the first voice and below the second. Honour explicit sides and preserve the side across breaks.
-5. Present the same hymn on two and four staves for visual review. **Next.** The maintainer asked to start it after the push of part 4.
+5. Present the same hymn on two and four staves for visual review. **Done.** Corpus piece 24 has the content in one file for both arrangements. After seeing the first proofs on 2026-12-31 the maintainer asked for the following, each configurable in `\utqsetup` and per score, and accepted the option names. The defaults are **[D]**:
+   - `system-skip=auto`: 24pt between systems of several staves, 10pt with one staff;
+   - `system-sign=auto`: a brace on two staves and a bracket from four up (or `brace`, `bracket`, `none`);
+   - `system-line=true`: an initial vertical line;
+   - `repeat-lyrics=auto`: the lyrics repeated under every voice from four staves up. A voice with lyrics of its own receives no copy, and nothing is copied when several voices have their own;
+   - `bar-text-distance=0.25`;
+   - `mensurstrich-hides-bars=false`;
+   - `voice-seconds=upper-left`: the upper note of a second on the left. Crossed seconds and unisons that cannot share a head keep the earlier placement.
+
+   The maintainer also confirmed that copied lyrics bring no slurs and that the space around a score stays at 10pt. The rules still marked **[P]** in sections 2.3 and 2.4 wait for the maintainer. Tune, text, comma and syllable division of the hymn have to be compared with an edition.
+
+   The review found six defects in all, two of them in the hymn's tests and one important in the engine (copied lyrics added slurs that nobody wrote). All were accepted and resolved or, for the text of the hymn, left to an edition; none was disputed. The last check approved with two minor points in the documents, both corrected. The full suite passed with Nix (547902 unit checks; 15719 `choir` and 546200 `hymn` checks per font), and single-voice documents are identical to those of `eefc391`. The container was not run. Proofs are in `build/review/4a5/`. The maintainer authorised the commit of this part and its push to `main`.
+
+## Phase 4b (organ), next
+
+The maintainer approved this division into seven parts on 2026-12-31. Criterion: one complete accompaniment of a chant.
+
+1. Engrave chords: several notes on one stem, with accidentals, dots and seconds.
+2. Engrave three staves in measured music: a vocal staff and two organ staves, aligned, with the brace on the organ staves only (corpus piece 10).
+3. Engrave chord symbols written by the author.
+4. Engrave free chant with organ: align the chords with chant notes that have no measured duration, and draw the organ bars (A7, A29). Before starting, bring the maintainer a proposal for how the source links chords to chant notes.
+5. Engrave several voices, ties, slurs and reciting notes on the organ staves. The maintainer chooses the reciting sign from images.
+6. Generate chord symbols automatically from the harmony in the staves.
+7. Present one complete accompaniment, with chord symbols, for visual review. The maintainer chooses the chant and says whether the harmony is written for the corpus.
+
+Rules approved for chord symbols (every value is a configurable default):
+
+- Letter names (`C`, `Dm`, `G7`, `F7M`) above the highest staff of the system; other forms, such as `Fmaj7`, are configurable.
+- A font of their own, independent of the text and sans serif, as in LilyPond. Proposed, to be confirmed with images in part 3: `\sffamily` of the document by default, options for font and size, accidentals from the music font.
+- Automatic generation is off by default, and a symbol written by the author always prevails.
+- It considers the notes sounding together, held ones included, and their spelling. A bass other than the root gives a slash symbol (`D/F#`).
+- When the same notes allow two or more symbols, the function of the chord in the phrase decides (the maintainer revised the earlier rule of the simplest symbol on 2026-12-31). The maintainer approved this method; its weights are to be judged in part 6 with examples: compare whole sequences of candidates over a phrase, weighing the cadence, the motion of the roots, the key and the bass; between readings of equal function take the simplest (no slash, fewest added or altered notes, shortest symbol). Phrases end at divisions, double and final bars. An option sets the kind of analysis: modal chant has weights of its own, with the cadence on the *finalis* and no dominant assumed. The log lists the places where two readings were nearly equal.
+- A symbol is repeated only when the chord changes. Notes that form no known chord give no symbol and a warning in the log.
+- One option sets the rhythm of the analysis (every attack, beat or measure) and another the staves it reads.
+
+ABC input (phase 4c) can reuse the authored symbols.
+
+Commits and pushes of this phase still need the maintainer's authorisation.
 
 ## Remote repository
 
@@ -233,7 +271,7 @@ The work moved again after phase 2a, on 2026-12-29. For another move, the reposi
 
 ## Queue
 
-1. **Phase 4a (SATB):** part 5 above (the same hymn on two and four staves).
+1. **Phase 4b (organ):** part 1 above (chords).
 2. **Human evaluations (when convenient):** editing tests for Decision A2 ([`docs/evaluations/a2-editing-tests.md`](evaluations/a2-editing-tests.md)), printed evaluation A5 (`bar-text-offset=flexible`), and editorial checks V1–V5.
 3. Later phases are in the specification, section 7 (4b Organ, 4c ABC input [A73], 5 Version 1.0, and 6 Mixed systems with GregorioTeX).
 

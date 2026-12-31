@@ -505,7 +505,8 @@ end
 
 -- Edges of the ink of a music glyph: x1, x2, y1, y2.
 function P.ink(g)
-  return g.x + g.ink[1] * g.size, g.x + g.ink[3] * g.size, g.y + g.ink[2] * g.size, g.y + g.ink[4] * g.size
+  local wide = g.size * g.scale_x / g.scale_y -- the size is that of the height
+  return g.x + g.ink[1] * wide, g.x + g.ink[3] * wide, g.y + g.ink[2] * g.size, g.y + g.ink[4] * g.size
 end
 
 -- Edges of a glyph of a text: its ink if it is a sign of the font greextra, which

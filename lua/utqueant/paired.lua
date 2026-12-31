@@ -142,9 +142,64 @@ local function move_rest(col, dir, other)
   col.positions[1] = target
 end
 
+-- What lies around the note of a column, before it is changed for one candidate.
+local function own_lanes(col)
+  local lanes = {}
+  for lane, extent in pairs(col.lanes) do lanes[lane] = extent end
+  lanes.staff = setmetatable({}, { __index = lanes.staff })
+  col.lanes = lanes
+end
+
+-- Move the accidental of a column, and the signs before it, to the left.
+local function move_accidental(col, move)
+  local sign = col.accidentals[1]
+  col.accidentals = { { name = sign.name, x = sign.x - move } }
+  own_lanes(col)
+  col.base_left, col.own_left = col.base_left + move, col.own_left + move
+  col.left = col.left + move
+  col.lanes.staff.left, col.lanes.staff.first = col.left, col.own_left
+  if col.signs then
+    local shifted = {}
+    for j, item in ipairs(col.signs) do
+      shifted[j] = setmetatable({ x = item.x - move, x1 = item.x1 - move, x2 = item.x2 - move },
+        { __index = item })
+    end
+    col.signs = shifted
+  end
+end
+
+local function move_dots(col, dx, dy)
+  local dots = {}
+  for j, dot in ipairs(col.dots) do
+    dots[j] = { x = dot.x + dx, x1 = dot.x1 + dx, x2 = dot.x2 + dx, y = dot.y + dy, top = dot.top + dy, bottom = dot.bottom + dy }
+  end
+  col.dots = dots
+  if dx > 0 then
+    own_lanes(col)
+    local right = dots[#dots].x2
+    if col.room then col.room = col.room + math.max(0, right - col.right) end
+    col.ink, col.right, col.rhythm_right = math.max(col.ink, right), math.max(col.right, right), math.max(col.rhythm_right, right)
+    col.lanes.staff.right = math.max(col.lanes.staff.right, right)
+  end
+end
+
+-- A second with the upper note, whose stem goes up, on the left. The heads touch,
+-- so the two stems stand side by side. a: the upper note, b: the lower one. The flag
+-- of the upper note ends above the other head, since the stem has the room for it.
+local function arrange_second(a, b, d)
+  local dx = a.base_ink + b.half
+  b.voice_offset = dx
+  -- the accidentals stand before both heads, that of the upper note next to them
+  if b.accidentals[1] then move_accidental(b, a.own_left + dx - b.half) end
+  -- the dots stand after both heads, and never between the two notes
+  if b.dots and math.abs(b.dots[1].y - a.positions[1]) < 1e-6 then move_dots(b, 0, -1) end
+  if a.dots then move_dots(a, math.max(0, dx + b.base_ink + d.dot_gap - a.dots[1].x1), 0) end
+end
+
 -- Keep the lower voice on the time axis and move the upward stem to
 -- the outside of colliding heads. Reserve this room before breaking.
-local function arrange_notes(a, b, d, font)
+local function arrange_notes(a, b, options)
+  local d, font = options.metrics, options.font
   local distance = a.positions[1] - b.positions[1]
   local upper, lower = a.event, b.event
   local unison = distance == 0 and upper.pitches[1].alter == lower.pitches[1].alter
@@ -152,29 +207,16 @@ local function arrange_notes(a, b, d, font)
     b.shared_head = upper
     return
   end
-  if distance < 1 then
+  if distance == 0.5 and options.voice_seconds ~= "lower-left" then
+    arrange_second(a, b, d)
+  elseif distance < 1 then
     a.voice_offset = b.right + d.accidental_gap + a.own_left
   elseif a.accidentals[1] and b.accidentals[1] then
     -- Keep the heads aligned when only the accidental boxes overlap.
     local high, low = a.accidentals[1], b.accidentals[1]
     local top, bottom = font:box(high.name), font:box(low.name)
     if distance + top.bottom < bottom.top + d.accidental_gap then
-      local move = low.x + bottom.right + d.accidental_gap - high.x - top.left
-      a.accidentals = { { name = high.name, x = high.x - move } }
-      local lanes = {}
-      for lane, extent in pairs(a.lanes) do lanes[lane] = extent end
-      lanes.staff = setmetatable({}, { __index = lanes.staff })
-      a.lanes = lanes
-      a.base_left, a.own_left, a.left = a.base_left + move, a.own_left + move, a.left + move
-      a.lanes.staff.left, a.lanes.staff.first = a.left, a.own_left
-      if a.signs then
-        local shifted = {}
-        for j, sign in ipairs(a.signs) do
-          shifted[j] = setmetatable({ x = sign.x - move, x1 = sign.x1 - move, x2 = sign.x2 - move },
-            { __index = sign })
-        end
-        a.signs = shifted
-      end
+      move_accidental(a, low.x + bottom.right + d.accidental_gap - high.x - top.left)
     end
   end
 end
@@ -200,7 +242,7 @@ function M.arrange(entries, options)
     local a, b = pair[i], pair[i+1]
     if a and a.rest then move_rest(a, 1, b) end
     if b and b.rest then move_rest(b, -1, a) end
-    if a and b and not a.rest and not b.rest then arrange_notes(a, b, options.metrics, options.font) end
+    if a and b and not a.rest and not b.rest then arrange_notes(a, b, options) end
   end
 end
 

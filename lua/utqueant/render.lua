@@ -37,6 +37,12 @@ local function coordinates(list, x, y, unit)
   return table.concat(out, " ")
 end
 
+-- A positive number for the PDF, whatever the decimal sign of the locale.
+local function number(value)
+  local n = math.floor(value * 100000 + 0.5)
+  return ("%d.%05d"):format(n // 100000, n % 100000)
+end
+
 -- A filled shape. No operator here may change the graphics state, colour included.
 local function literal(data)
   local n = node.new("whatsit", "pdf_literal")
@@ -62,6 +68,17 @@ local function polygon(corners, hole, x, y, unit)
   return literal(loop(corners) .. (hole and loop(hole) or "") .. "f")
 end
 
+-- A glyph with a scale for each direction, from its origin.
+local function stretched(glyph, sx, sy)
+  local box = node.new("hlist")
+  box.dir, box.head = "TLT", glyph
+  box.width, box.height, box.depth = 0, 0, 0
+  local save, matrix, restore = node.new("whatsit", "pdf_save"), node.new("whatsit", "pdf_setmatrix"), node.new("whatsit", "pdf_restore")
+  matrix.data = ("%s 0 0 %s"):format(number(sx), number(sy))
+  save.next, matrix.next, box.next = matrix, box, restore
+  return save
+end
+
 -- unit: staff space in sp; music_font: font id; scaled_fonts: table of
 -- scale -> font id (or a single font id) for scaled glyphs. Returns an hlist node.
 function M.system(system, unit, music_font, scaled_fonts)
@@ -79,6 +96,7 @@ function M.system(system, unit, music_font, scaled_fonts)
       local f = op.scale and (type(scaled_fonts) == "table" and scaled_fonts[op.scale] or scaled_fonts) or music_font
       content.font, content.char = f, smufl.codepoints[op.name]
       content.subtype = 256
+      if op.scale_x then content = stretched(content, op.scale_x, op.scale_y) end
       x, y = sp(op.x), sp(op.y)
     elseif op.op == "curve" then
       content = shape(op.outer, op.inner, op.outer[1], op.outer[2], unit)

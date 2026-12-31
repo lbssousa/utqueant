@@ -12,6 +12,8 @@ local keys = require("utqueant.keys")
 local meter = require("utqueant.meter")
 local tuplet = require("utqueant.tuplet")
 local ensemble = require("utqueant.ensemble")
+local start = require("utqueant.start")
+local repeated = require("utqueant.repeated")
 local beam = require("utqueant.beam")
 local changes = require("utqueant.changes")
 local spacing = require("utqueant.spacing")
@@ -83,6 +85,9 @@ M.defaults = {
   -- Melisma extenders on stanza baselines (provisional).
   extender_thickness = 0.07, extender_pad = 0.15, extender_min = 0.4,
   mark_gap = 0.6, stack_gap = 0.35,
+  -- the sign at the start of a system: the width of a brace is brace_width and
+  -- brace_width_staff for each staff
+  brace_width = 1, brace_width_staff = 0.2, brace_gap = 0.3, bracket_gap = 0.4, bracket_overhang = 0.25,
   lyric_gap = 0.7, stanza_gap = 0.25,
   -- Where a line break cuts a slur: the second part begins this far after the
   -- clef or the signature. A cut end is this far above the middle between the
@@ -2928,7 +2933,7 @@ local function render_lines(score, options, voice, columns, metrical, lines)
 
     -- Automatic vocal melisma slurs in mode=measured (when neume-style=slur and
     -- melisma-slur ~= "none"), skipping pure tie chains and spans already covered
-    -- by an explicit slur.
+    -- by an explicit slur. Repeated lyrics (repeated.lua) bring none: nobody wrote it.
     if options.neume_style ~= "spacing" and options.melisma_slur ~= "none" then
       local function is_pure_tie_chain(a, b)
         local cur = a
@@ -2939,7 +2944,7 @@ local function render_lines(score, options, voice, columns, metrical, lines)
         return cur == b
       end
       for _, syl in ipairs(score.syllables or {}) do
-        if syl.note and syl.last and syl.last ~= syl.note
+        if syl.note and syl.last and syl.last ~= syl.note and not syl.copied
           and not syl.note.rest and not syl.last.rest
           and syl.note.role ~= "recite" and syl.last.role ~= "recite" then
           local key = syl.note.index .. ":" .. syl.last.index
@@ -2973,18 +2978,43 @@ local function render_lines(score, options, voice, columns, metrical, lines)
   return systems, nil, columns
 end
 
--- Also used by the LaTeX bridge when render=false.
-function M.bar_text_padding(value)
+-- The settings that are a distance in staff spaces, 0.25 by default. Also used by
+-- the LaTeX bridge when render=false.
+M.distances = { bar_text_padding = "bar-text-padding", bar_text_distance = "bar-text-distance" }
+function M.distance(field, value)
   if value == nil then return 0.25 end
   local n = tonumber(value)
   if n and n >= 0 and n < math.huge then return n end
-  return nil, ("bar-text-padding must be a non-negative number, not '%s'"):format(tostring(value))
+  return nil, ("%s must be a non-negative number, not '%s'"):format(M.distances[field], tostring(value))
 end
 
--- options: width, font (smufl), hyphens, bar_style, bar_text_padding (0.25), neume_style, recite_note
+-- The settings of several staves: the default and the check of each one.
+local function staff_settings(options)
+  if options.system_sign == nil then options.system_sign = "auto" end
+  if options.voice_seconds == nil then options.voice_seconds = "upper-left" end
+  if options.system_line == nil then options.system_line = true end
+  if options.repeat_lyrics == nil then options.repeat_lyrics = "auto" end
+  if options.mensurstrich_hides_bars == nil then options.mensurstrich_hides_bars = false end
+  if not start.signs[options.system_sign] then
+    return ("system-sign must be auto, brace, bracket or none, not '%s'"):format(tostring(options.system_sign))
+  end
+  if not repeated.values[options.repeat_lyrics] then
+    return ("repeat-lyrics must be auto, true or false, not '%s'"):format(tostring(options.repeat_lyrics))
+  end
+  if options.voice_seconds ~= "upper-left" and options.voice_seconds ~= "lower-left" then
+    return ("voice-seconds must be upper-left or lower-left, not '%s'"):format(tostring(options.voice_seconds))
+  end
+  for field, name in pairs { system_line = "system-line", mensurstrich_hides_bars = "mensurstrich-hides-bars" } do
+    if type(options[field]) ~= "boolean" then
+      return ("%s must be true or false, not '%s'"):format(name, tostring(options[field]))
+    end
+  end
+end
+
+-- options: width, font (smufl), hyphens, bar_style, bar_text_padding (0.25), bar_text_distance (0.25), neume_style, recite_note
 -- (double-whole by default), melisma_slur
 -- (below by default), melisma_groups (3), centering, ragged_last,
--- warn(origin, message). Returns a list of systems, or nil and an error.
+-- warn(origin, message); for several staves, those of staff_settings. Returns a list of systems, or nil and an error.
 function M.score(score, options)
   local empty = true
   for _, voice in ipairs(score.voices) do
@@ -3009,9 +3039,13 @@ function M.score(score, options)
   if type(options.auto_beam) ~= "boolean" then
     return nil, { message = ("auto-beam must be true or false, not '%s'"):format(tostring(options.auto_beam)) }
   end
-  local padding, message = M.bar_text_padding(options.bar_text_padding)
-  if not padding then return nil, { message = message } end
-  options.bar_text_padding = padding
+  for field in pairs(M.distances) do
+    local value, message = M.distance(field, options[field])
+    if not value then return nil, { message = message } end
+    options[field] = value
+  end
+  local wrong = staff_settings(options)
+  if wrong then return nil, { message = wrong } end
   options.ensemble = multiple
   if multiple then
     return ensemble.score(score, options, build_columns, build_prefix, prepare_row, render_lines)

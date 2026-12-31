@@ -12,7 +12,7 @@ local function four(meter)
 end
 local function engrave(s, width)
   T.check(s:finish(), "valid measured voices")
-  return layout.score(s, { width = width or 80, font = font })
+  return layout.score(s, { width = width or 80, font = font, system_sign = "none", repeat_lyrics = "false" })
 end
 for _, kind in ipairs { "c'2", "r2", "tuplet" } do
   local s = four()
@@ -137,7 +137,7 @@ do
   s:add_bar { type = "maior-dotted", voice = "v1", id = "dots", span = "mensurstrich" }
   s:add_syllable { bar = "dots", text = T.text(2) }
   T.check(s:finish(), "dotted bar with text")
-  local line = assert(layout.score(s, { width = 80, font = font, metrics = { lyric_gap = 0.3 } }))[1]
+  local line = assert(layout.score(s, { width = 80, font = font, system_sign = "none", repeat_lyrics = "false", metrics = { lyric_gap = 0.3 } }))[1]
   local letter
   for _, op in ipairs(line.ops) do
     if op.bar == "dots" then letter = op end
@@ -158,7 +158,7 @@ do
   s:add_syllable { bar = "cross", text = T.text(2) }
   T.check(s:finish(), "custom bar padding")
   local function render(value)
-    return layout.score(s, { width = 80, font = font, bar_text_padding = value })
+    return layout.score(s, { width = 80, font = font, system_sign = "none", repeat_lyrics = "false", bar_text_padding = value })
   end
   for _, value in ipairs { 0, 0.375, 100 } do
     local letter, bars = nil, {}

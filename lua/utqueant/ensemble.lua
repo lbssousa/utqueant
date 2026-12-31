@@ -5,11 +5,13 @@
 local breaking = require("utqueant.breaking")
 local spacing = require("utqueant.spacing")
 local paired = require("utqueant.paired")
+local repeated = require("utqueant.repeated")
+local start = require("utqueant.start")
 local M = {}
 
 -- Reuse the ordinary engraving of each voice, keeping its event indices,
 -- lyrics, ties and slurs local. Staff order is independent of voice order.
-local function parts_for(score, options, build_columns, build_prefix)
+local function parts_for(score, options, copies, build_columns, build_prefix)
   local parts, by_voice = {}, {}
   local shared = #score.staves == 2
   for row, staff in ipairs(score.staves) do
@@ -35,10 +37,12 @@ local function parts_for(score, options, build_columns, build_prefix)
     local ok, problem = paired.prepare(parts, score.timeline)
     if not ok then return nil, problem end
   end
-  for _, syl in ipairs(score.syllables) do
-    local part = by_voice[(syl.note or syl.bar).voice]
-    part.syllables[#part.syllables + 1] = syl
-    part.stanzas = math.max(part.stanzas, syl.stanza)
+  for _, list in ipairs { score.syllables, copies } do
+    for _, syl in ipairs(list) do
+      local part = by_voice[(syl.note or syl.bar).voice]
+      part.syllables[#part.syllables + 1] = syl
+      part.stanzas = math.max(part.stanzas, syl.stanza)
+    end
   end
   for _, name in ipairs { "ties", "slurs", "marks" } do
     for _, item in ipairs(score[name]) do
@@ -319,10 +323,22 @@ local function translate(op, dy)
   end
 end
 
--- A stroke this close to a hyphen or an extender is interrupted as if it crossed it.
-local near = 0.25
+local function move_right(op, dx)
+  for _, field in ipairs { "x", "x1", "x2", "center" } do
+    if op[field] then op[field] = op[field] + dx end
+  end
+  for _, field in ipairs { "points", "hole", "outer", "inner" } do
+    local points = op[field]
+    if points then
+      for j = 1, #points, 2 do points[j] = points[j] + dx end
+    end
+  end
+end
 
-local function assemble(parts, score, index, padding)
+-- indent: the room for the sign, to the left of the staves
+local function assemble(parts, score, index, options, indent)
+  -- near: a stroke this close to a hyphen or an extender is interrupted as if it crossed it
+  local padding, near = options.bar_text_padding, options.bar_text_distance
   local first = parts[1].systems[index]
   local system = { ops = {}, width = first.width, stretch = first.stretch, top = first.top }
   local y = { 0 }
@@ -341,7 +357,7 @@ local function assemble(parts, score, index, padding)
   for i, part in ipairs(parts) do
     for _, op in ipairs(part.systems[index].ops) do
       local bar = op.role == "bar" and score.ids[op.id]
-      if bar and bar.span == "group" and op.op == "rule" then covered[tostring(bar.time)] = true end
+      if bar and op.op == "rule" and (bar.span == "group" or bar.span == "mensurstrich" and options.mensurstrich_hides_bars) then covered[tostring(bar.time)] = true end
       if op.role == "syllable" or op.role == "hyphen" then
         local baseline = op.y + y[i]
         interruptions[#interruptions+1] = {
@@ -397,11 +413,22 @@ local function assemble(parts, score, index, padding)
       end
     end
   end
+  for _, op in ipairs(system.ops) do move_right(op, indent) end
+  system.width = system.width + indent
+  local top, bottom = y[1] + 2, y[#parts] - 2
+  if options.system_line then append(start.line(indent, top, bottom, options)) end
+  for _, op in ipairs(start.sign(options.system_sign, indent, top, bottom, #parts, options)) do
+    append(op)
+    system.top, system.bottom = math.max(system.top, op.top or top), math.min(system.bottom, op.bottom or bottom)
+  end
   return system
 end
 
-function M.score(score, options, build_columns, build_prefix, prepare_row, render_lines)
-  local parts, problem = parts_for(score, options, build_columns, build_prefix)
+local function engrave(score, options, copies, build_columns, build_prefix, prepare_row, render_lines)
+  local sign = start.resolve(options.system_sign, #score.staves)
+  local indent = start.room(sign, #score.staves, options)
+  options = setmetatable({ width = options.width - indent, system_sign = sign }, { __index = options })
+  local parts, problem = parts_for(score, options, copies, build_columns, build_prefix)
   if not parts then return nil, problem end
   local cuts, err = boundaries(score.timeline, parts, options)
   if not cuts then return nil, err end
@@ -434,8 +461,15 @@ function M.score(score, options, build_columns, build_prefix, prepare_row, rende
     for _, part in ipairs(parts) do part.systems = render(part) end
   end
   local systems = {}
-  for i in ipairs(parts[1].systems) do systems[i] = assemble(parts, score, i, options.bar_text_padding) end
+  for i in ipairs(parts[1].systems) do systems[i] = assemble(parts, score, i, options, indent) end
   return systems
+end
+
+function M.score(score, options, ...)
+  local copies, remove = repeated.add(score, options.repeat_lyrics, options.warn)
+  local systems, problem = engrave(score, options, copies, ...)
+  remove()
+  return systems, problem
 end
 
 return M

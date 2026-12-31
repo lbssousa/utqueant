@@ -1,0 +1,12 @@
+% The hymn of 24-hymn.utq.tex on four staves, one voice per staff.
+\begin{utqueant}[mode=measured, justify-last=true]
+  \utqstaff[id=s, clef=treble, key=1, meter=4/4]
+  \utqstaff[id=a, clef=treble, key=1, meter=4/4]
+  \utqstaff[id=t, clef=treble_8, key=1, meter=4/4]
+  \utqstaff[id=b, clef=bass, key=1, meter=4/4]
+  \utqvoice[id=soprano, staff=s]
+  \utqvoice[id=alto, staff=a]
+  \utqvoice[id=tenor, staff=t]
+  \utqvoice[id=bass, staff=b]
+  \input{corpus/24-hymn-content.tex}
+\end{utqueant}

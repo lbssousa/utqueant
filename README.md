@@ -63,11 +63,13 @@ For [SATB on four staves](examples/corpus/09-satb-four.utq.tex), declare four st
 
 For [SATB on two staves](examples/corpus/09-satb.utq.tex), declare soprano before alto on the upper staff and tenor before bass on the lower one. On each staff the first voice takes upward stems, the second downward. They share accidentals and one head for matching unisons. Enter each mid-score clef, key or meter change in both active voices at the same time.
 
-Attach lyrics by note ID, for example `\utqsyllable[note=s1,last=s3,stanza=2]{Sing}`. Write shared text once. To give another voice its own words, use that voice’s note IDs. On a shared staff, stanzas follow voice order below the music. Automatic ties and slurs go above the first voice and below the second, even across a break. See the [same sung phrase in both arrangements](tests/geometry/satb_lyrics.tex).
+Attach lyrics by note ID, for example `\utqsyllable[note=s1,last=s3,stanza=2]{Sing}`. Write shared text once: on four staves it is repeated under every voice whose rhythm allows it (words, hyphens and extenders, but no slurs; `repeat-lyrics=false` turns this off, and `repeat-lyrics=true` also does it on two staves). To give another voice its own words, use that voice’s note IDs; nothing is then repeated. On a shared staff, stanzas follow voice order below the music. Automatic ties and slurs go above the first voice and below the second, even across a break. See the [same sung phrase in both arrangements](tests/geometry/satb_lyrics.tex).
 
-When a group bar or mensurstrich crosses a syllable anchored under a bar, the stroke stops 0.25 staff spaces above the text and resumes the same distance below. Use `\utqsetup{bar-text-padding=0.5}` for half a space on each side. To fit the interruption to the text box in one score, use `\begin{utqueant}[mode=measured,bar-text-padding=0]`. The next score inherits the setup value again.
+Every system of several staves begins with a vertical line and a sign: a brace on two staves, a bracket on four. Use `system-sign=brace`, `bracket` or `none`, and `system-line=false`, to change them. The space between these systems is larger than between those of one staff; a length given to `system-skip` replaces both. In a second between two voices of a staff the upper note stands on the left (`voice-seconds=lower-left` puts it on the right). All these settings work in `\utqsetup` and in one score.
 
-The [measured corpus](examples/corpus/README.md#measured-melodies) includes five studies and a printable proof sheet. See [section 2.3](docs/SPECIFICATION.md#23-notes) for the notation and [known limits](docs/LIMITS.md#1-musical-features-not-engraved-yet) for restrictions.
+When a group bar or mensurstrich crosses a syllable anchored under a bar, the stroke stops 0.25 staff spaces above the text and resumes the same distance below. Use `\utqsetup{bar-text-padding=0.5}` for half a space on each side. To fit the interruption to the text box in one score, use `\begin{utqueant}[mode=measured,bar-text-padding=0]`. The next score inherits the setup value again. A hyphen or an extender nearer than `bar-text-distance` (0.25) interrupts the stroke too. A mensurstrich leaves the automatic bars of the other voices, unless you set `mensurstrich-hides-bars`.
+
+The [measured corpus](examples/corpus/README.md#measured-melodies) includes five studies and a printable proof sheet, and [a complete hymn](examples/corpus/README.md#a-hymn-on-two-and-four-staves) on two and on four staves. See [section 2.3](docs/SPECIFICATION.md#23-notes) for the notation and [known limits](docs/LIMITS.md#1-musical-features-not-engraved-yet) for restrictions.
 
 ### Accessibility
 
@@ -138,7 +140,7 @@ These are goals, and most of the work is still ahead:
 |---|---|---|
 | Neumes | Groups shown by distance, as in the [model edition](docs/references/nova-organi-harmonia.md), and by a slur, several in one syllable; a phrasing slur over long melismas; the zigzag of the *quilisma* | Other note shapes |
 | Psalmody | Reciting notes, signs such as `†` and `*` aligned with the bars, recitations over several lines, the parts of the tone (with optional names), additional notes in parentheses, accent signs and braces, and reusable tones with pointed verses | Automatic syllable placement, after version 1.0, as [designed](docs/proposals/psalmody.md) |
-| Measured music | Melodies, tuplets and SATB on two or four staves on the development branch | SATB hymn comparison in phase 4a |
+| Measured music | Melodies, tuplets and SATB on two or four staves on the development branch, with [one hymn in both arrangements](examples/corpus/README.md#a-hymn-on-two-and-four-staves) | Organ accompaniment and chord symbols in phase 4b |
 | Organ | Read and checked, not engraved | Phase 4b, before version 1.0 |
 | ABC notation (`.abc`) | Nothing yet | Phase 4c, before version 1.0 (`check`/`convert` and direct `\utqscore{file.abc}`) |
 | Mixed systems: square notation by GregorioTeX above modern organ staves | Nothing yet | Phase 6, after version 1.0 |

@@ -14,9 +14,9 @@ end
 local function music(s, v, ...)
   for _, n in ipairs { ... } do s:add_note { text = n, voice = v } end
 end
-local function engrave(s)
+local function engrave(s, seconds)
   T.check(s:finish(), "valid SATB model")
-  return layout.score(s, { width = 100, font = font })
+  return layout.score(s, { width = 100, font = font, system_sign = "none", voice_seconds = seconds })
 end
 local function ink(sys, role, staff)
   local result = {}
@@ -46,7 +46,12 @@ do
   T.check(top[3].center > top[6].center + 1.18, "crossing voices")
   local low = ink(sys, "note", "low")
   T.equal(#low, 3, "aligned second then a shared head")
-  T.check(low[1].center > low[3].center + 1.18, "second clear")
+  T.near(low[3].center - low[1].center, 1.18, 1e-6, "the upper note of a second stands on the left")
+  s = choir()
+  music(s, "T", "c'4")
+  music(s, "B", "b4")
+  low = ink(assert(engrave(s, "lower-left"))[1], "note")
+  T.check(low[1].center > low[2].center + 1.18, "and on the right with voice-seconds=lower-left")
   local rests = ink(sys, "rest")
   T.equal(#rests, 4, "both voices keep their rests")
   T.check(rests[1].y - rests[3].y > 3, "quarter rests have distinct spaces")
@@ -197,7 +202,7 @@ do
   s:add_syllable { note = "S1", last = "S4", stanza = 2, text = T.text(1) }
   s:add_slur { from = "T1", to = "T4", side = "below" }
   T.check(s:finish(), "crossing voices with text")
-  local systems = assert(layout.score(s, { width = 65, font = font, melisma_extender = true }))
+  local systems = assert(layout.score(s, { width = 65, font = font, system_sign = "none", melisma_extender = true }))
   T.equal(#systems, 2, "common break")
   for i, sys in ipairs(systems) do
     local arcs = ink(sys, "slur", "top")
@@ -217,5 +222,45 @@ do
     local tie = ink(sys, "tie", "low")[1]
     T.check(explicit.outer[4] < explicit.outer[2] or explicit.outer[6] < explicit.outer[8], "explicit lower side")
     T.check(tie.outer[4] < tie.outer[2] or tie.outer[6] < tie.outer[8], "automatic lower tie")
+  end
+end
+
+-- A change before a second: its signs, the accidentals and the heads, from left to right
+do
+  local usual -- the space after the signs of the change
+  for _, sharp in ipairs { "both", "upper", "lower" } do
+    local s = choir()
+    music(s, "S", "g'4")
+    music(s, "A", "e'4")
+    for _, v in ipairs { "S", "A" } do s:set_key("2", { voice = v }) end
+    music(s, "S", sharp == "lower" and "a'8." or "ais'8.")
+    music(s, "A", sharp == "upper" and "g'8." or "gis'8.")
+    local sys = assert(engrave(s))[1]
+    local edge = -math.huge
+    local function after(op, what)
+      local box = font:box(op.name)
+      T.check(op.x + box.left > edge, what .. " with sharps in " .. sharp)
+      edge = op.x + box.right
+    end
+    local heads, signs = ink(sys, "note", "top"), ink(sys, "accidental")
+    table.sort(signs, function(a, b) return a.x < b.x end)
+    table.sort(heads, function(a, b) return a.x < b.x end)
+    edge = heads[2].x + font:box(heads[2].name).right
+    for _, op in ipairs(ink(sys, "key-change")) do after(op, "a sign of the key") end
+    T.equal(#signs, sharp == "both" and 2 or 1, "sharps before the second")
+    local room = signs[1].x + font:box(signs[1].name).left - edge
+    usual = usual or room
+    T.near(room, usual, 1e-6, "the same space after the change with sharps in " .. sharp)
+    for _, op in ipairs(signs) do after(op, "a sharp") end
+    after(heads[3], "the upper note")
+    T.check(heads[3].y > heads[4].y, "the upper note is on the left")
+    T.near(heads[4].x - heads[3].x, 1.18, 1e-6, "the heads touch")
+    local dots = ink(sys, "dot")
+    T.equal(#dots, 2, "a dot for each note")
+    for _, op in ipairs(dots) do
+      T.check(op.x + font:box("augmentationDot").left > heads[4].x + 1.18 + 0.1, "the dots stand after both heads")
+    end
+    local flags = ink(sys, "flag")
+    T.equal(#flags, 2, "two flags")
   end
 end

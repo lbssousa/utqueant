@@ -1,0 +1,23 @@
+% Proof of one hymn on two and on four staves. Run with just typeset examples/corpus/hymn.tex.
+\pdfvariable compresslevel=0
+\pdfvariable objcompresslevel=0
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=18mm]{geometry}
+\usepackage{fontspec}
+\setmainfont{EB Garamond}
+\usepackage[geometry]{utqueant}
+\ifdefined\musicfont\else\def\musicfont{Bravura}\fi
+\ifdefined\staffsize\else\def\staffsize{18pt}\fi
+\edef\setup{\noexpand\utqsetup{music-font=\musicfont,staff-size=\staffsize}}\setup
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\newcommand\arrangement[2]{%
+  {\Large\textbf{Te lucis ante terminum}}\hfill uTqueanT\quad\musicfont\quad\staffsize\par
+  \smallskip\hrule\medskip
+  {\large\textbf{24}\quad #1}\hfill\textit{Old Hundredth, Genevan Psalter, 1551}\par\bigskip
+  \utqscore{corpus/#2.utq.tex}}
+\begin{document}
+\arrangement{Two staves, two voices on each}{24-hymn}
+\newpage
+\arrangement{Four staves, one voice on each}{24-hymn-four}
+\end{document}

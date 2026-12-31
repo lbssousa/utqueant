@@ -1,9 +1,10 @@
 # Test corpus
 
-Twenty-three test pieces. A selection also appears in the [editing tests for decision A2](../../docs/evaluations/a2-editing-tests.md).
+Twenty-four test pieces. A selection also appears in the [editing tests for decision A2](../../docs/evaluations/a2-editing-tests.md).
 
-- **Melodies are not editorial sources.** Piece 01 was written from memory and has not been compared with an edition. The other melodies are test phrases.
+- **Melodies are not editorial sources.** Piece 01 was written from memory and has not been compared with an edition. The tune of piece 24 was written from memory too, and has to be compared with an edition. The other melodies are test phrases.
 - **Texts** are traditional Latin texts in the public domain.
+- The text of piece 24 was also written from memory and has to be compared with an edition.
 - Piece 02 has two files with the same music, one with linked elements and one with the shorthand. Both must give the same geometry.
 - Piece 11 has melismas of several neumatic groups, three of them long enough for a phrasing slur. Its melody was written for the test and is not a transcription.
 - Piece 12 has clef and key changes with and without bars, one of them inside a melisma. Its melody was written for the test too.
@@ -27,3 +28,27 @@ Run `just typeset examples/corpus/measured.tex` from the repository root to prod
 | [21 · Compound beats](21-compound-beats.utq.tex) | Two dotted beats per measure, secondary and fractional beams, a tie, rests and repeat bars. |
 | [22 · Dividing the beat](22-dividing-the-beat.utq.tex) | A manually beamed pair, beamed triplet and quintuplet, a bracketed quarter-note triplet and a triplet with a rest. |
 | [23 · Changing register](23-changing-register.utq.tex) | The bass clef gives way to treble, common time to 3/4. Check the courtesy signs and the repeated sharp on the tied C at the start of the second line. |
+
+## A hymn on two and four staves
+
+Piece 24 is a complete hymn for four voices, with two stanzas. Run `just typeset examples/corpus/hymn.tex` from the repository root to produce `build/hymn.pdf`. The [proof sheet](hymn.tex) has one page for each arrangement, in Bravura at 18 pt by default.
+
+| File | What it has |
+|---|---|
+| [24-hymn-content.tex](24-hymn-content.tex) | All the content, written once: notes, pickup, ties, slurs, line break, final bar and lyrics |
+| [24-hymn.utq.tex](24-hymn.utq.tex) | Two staves with two voices each |
+| [24-hymn-four.utq.tex](24-hymn-four.utq.tex) | Four staves with one voice each |
+
+- **Sources.** The tune is Old Hundredth (Genevan Psalter, 1551). The text is two stanzas of *Te lucis ante terminum*. Both are in the public domain. They were written from memory and have to be compared with an edition, the division of the syllables and the punctuation included (a comma after *Creator*, for example). As far as we remember, the words *pro tua clementia sis praesul et custodia* belong to the text revised under Urban VIII (1632), and the older text has *ut solita clementia sis praesul ad custodiam*. We have not confirmed this in an edition either.
+- **Harmony.** It was written for this corpus and comes from no edition.
+- **Lyrics.** They belong to the soprano. On two staves they stand between the staves. On four, the engine repeats them under every voice (`repeat-lyrics`), with extenders where a voice has more notes than syllables.
+- **Line break.** Each system has two of the four verses, so the break falls inside a measure.
+
+What to check:
+
+- The one-beat pickup complements the three-beat final measure.
+- The soprano and the alto share a head at *-tor*, *ut* and *-men-*, and the tenor and the bass at *re-*, *Cre-* and *-sto-*.
+- The suspension at *ut pro*: the tie of the alto starts at a shared head, crosses the barline and ends beside the soprano, a second higher. The soprano stands on the left (`voice-seconds`), and the two stems nearly align.
+- The brace on two staves, the bracket on four and the vertical line, at the beginning of each system, and whether the systems read apart.
+- The passing eighth notes with beams and slurs, in both voices of the lower staff at once at *et*.
+- The C sharp of the bass at *-men-*.

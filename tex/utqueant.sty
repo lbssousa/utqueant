@@ -43,6 +43,10 @@
 \tl_new:N \l__utqueant_lyric_tie_tl
 \tl_new:N \l__utqueant_bar_style_tl
 \tl_new:N \l__utqueant_bar_text_padding_tl
+\tl_new:N \l__utqueant_bar_text_distance_tl
+\tl_new:N \l__utqueant_system_sign_tl
+\tl_new:N \l__utqueant_repeat_lyrics_tl
+\tl_new:N \l__utqueant_voice_seconds_tl
 \tl_new:N \l__utqueant_neume_style_tl
 \tl_new:N \l__utqueant_melisma_slur_tl
 \tl_new:N \l__utqueant_melisma_groups_tl
@@ -58,6 +62,10 @@
 \tl_new:N \l__utqueant_file_tl
 \dim_new:N \l__utqueant_staff_size_dim
 \skip_new:N \l__utqueant_system_skip
+\skip_new:N \l__utqueant_around_skip
+\bool_new:N \l__utqueant_system_skip_auto_bool
+\bool_new:N \l__utqueant_system_line_bool
+\bool_new:N \l__utqueant_mensurstrich_hides_bars_bool
 \bool_new:N \l__utqueant_accent_signs_bool
 \bool_new:N \l__utqueant_part_names_bool
 \bool_new:N \l__utqueant_custos_bool
@@ -124,6 +132,10 @@
     bar-style         .initial:n  = gregorio,
     bar-text-padding  .tl_set:N   = \l__utqueant_bar_text_padding_tl,
     bar-text-padding  .initial:n  = 0.25,
+    bar-text-distance .tl_set:N   = \l__utqueant_bar_text_distance_tl,
+    bar-text-distance .initial:n  = 0.25,
+    mensurstrich-hides-bars .bool_set:N = \l__utqueant_mensurstrich_hides_bars_bool,
+    mensurstrich-hides-bars .initial:n  = false,
     neume-style       .choices:nn = { slur, spacing }
       { \tl_set_eq:NN \l__utqueant_neume_style_tl \l_keys_choice_tl },
     neume-style       .initial:n  = slur,
@@ -163,8 +175,29 @@
     hollow-notes      .choices:nn = { ignore, additional }
       { \tl_set_eq:NN \l__utqueant_hollow_notes_tl \l_keys_choice_tl },
     hollow-notes      .initial:n  = ignore,
-    system-skip       .skip_set:N = \l__utqueant_system_skip,
-    system-skip       .initial:n  = 10pt~plus~4pt~minus~2pt,
+    % auto: \__utqueant_set_skips: chooses when the number of staves is known
+    system-skip       .code:n     =
+      {
+        \str_if_eq:nnTF {#1} { auto }
+          { \bool_set_true:N \l__utqueant_system_skip_auto_bool }
+          {
+            \bool_set_false:N \l__utqueant_system_skip_auto_bool
+            \skip_set:Nn \l__utqueant_system_skip {#1}
+          }
+      },
+    system-skip       .initial:n  = auto,
+    system-sign       .choices:nn = { auto, brace, bracket, none }
+      { \tl_set_eq:NN \l__utqueant_system_sign_tl \l_keys_choice_tl },
+    system-sign       .initial:n  = auto,
+    system-line       .bool_set:N = \l__utqueant_system_line_bool,
+    system-line       .initial:n  = true,
+    voice-seconds     .choices:nn = { upper-left, lower-left }
+      { \tl_set_eq:NN \l__utqueant_voice_seconds_tl \l_keys_choice_tl },
+    voice-seconds     .initial:n  = upper-left,
+    repeat-lyrics     .choices:nn = { auto, true, false }
+      { \tl_set_eq:NN \l__utqueant_repeat_lyrics_tl \l_keys_choice_tl },
+    repeat-lyrics     .default:n  = true,
+    repeat-lyrics     .initial:n  = auto,
     justify-last      .bool_set_inverse:N = \l__utqueant_ragged_last_bool,
     justify-last      .initial:n  = false,
     render            .bool_set:N = \l__utqueant_render_bool,
@@ -952,6 +985,12 @@
           centering = \__utqueant_q:N \l__utqueant_centering_tl ,
           bar_style = \__utqueant_q:N \l__utqueant_bar_style_tl ,
           bar_text_padding = \__utqueant_q:N \l__utqueant_bar_text_padding_tl ,
+          bar_text_distance = \__utqueant_q:N \l__utqueant_bar_text_distance_tl ,
+          mensurstrich_hides_bars = \__utqueant_b:N \l__utqueant_mensurstrich_hides_bars_bool ,
+          system_sign = \__utqueant_q:N \l__utqueant_system_sign_tl ,
+          system_line = \__utqueant_b:N \l__utqueant_system_line_bool ,
+          voice_seconds = \__utqueant_q:N \l__utqueant_voice_seconds_tl ,
+          repeat_lyrics = \__utqueant_q:N \l__utqueant_repeat_lyrics_tl ,
           neume_style = \__utqueant_q:N \l__utqueant_neume_style_tl ,
           melisma_slur = \__utqueant_q:N \l__utqueant_melisma_slur_tl ,
           melisma_groups = \__utqueant_q:N \l__utqueant_melisma_groups_tl ,
@@ -1009,11 +1048,25 @@
     \lua_now:n { utqueant.close() }
   }
 
+% The space between the systems, and around the score. A given system-skip is both.
+\cs_new_protected:Npn \__utqueant_set_skips:
+  {
+    \bool_if:NTF \l__utqueant_system_skip_auto_bool
+      {
+        \skip_set:Nn \l__utqueant_around_skip { 10pt~plus~4pt~minus~2pt }
+        \str_if_eq:eeTF { \lua_now:n { utqueant.several_staves() } } { true }
+          { \skip_set:Nn \l__utqueant_system_skip { 24pt~plus~8pt~minus~4pt } }
+          { \skip_set_eq:NN \l__utqueant_system_skip \l__utqueant_around_skip }
+      }
+      { \skip_set_eq:NN \l__utqueant_around_skip \l__utqueant_system_skip }
+  }
+
 \cs_new_protected:Npn \__utqueant_place_systems:
   {
     \__utqueant_load_scaled_fonts:
+    \__utqueant_set_skips:
     \__utqueant_alt_begin:
-    \skip_vertical:N \l__utqueant_system_skip
+    \skip_vertical:N \l__utqueant_around_skip
     \int_step_inline:nn \l__utqueant_systems_int
       {
         \lua_now:e { utqueant.fetch( ##1 , \int_use:N \l__utqueant_system_box ) }
@@ -1027,7 +1080,7 @@
         \tex_moveright:D \@totalleftmargin \box_use_drop:N \l__utqueant_system_box
       }
     \__utqueant_alt_end:
-    \skip_vertical:N \l__utqueant_system_skip
+    \skip_vertical:N \l__utqueant_around_skip
   }
 
 % Include a generated or handwritten score, or a GABC file. #1: settings, #2: file

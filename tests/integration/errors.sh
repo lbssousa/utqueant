@@ -223,6 +223,23 @@ expect neumesyllable "the neume 'x' crosses a syllable" "$(env "\\utqnote[id=a,n
 expect neumelast "comes after the last note of the syllable in stanza 1" "$(env "\\utqnote[id=a,neume=x]{g'}\\utqnote[neume=x]{g'}\\utqsyllable[note=a]{a}")"
 expect barpaddingnegative "bar-text-padding must be a non-negative number, not '-0.1'" "$(env "\\syl{a}{g'}" '[bar-text-padding=-0.1,render=false]')"
 expect barpaddingunit "bar-text-padding must be a non-negative number, not '1pt'" "$(env "\\syl{a}{g'}" '[bar-text-padding=1pt]')"
+expect bardistancenegative "bar-text-distance must be a non-negative number, not '-1'" "$(env "\\syl{a}{g'}" '[bar-text-distance=-1,render=false]')"
+expect bardistanceunit "bar-text-distance must be a non-negative number, not '2pt'" "$(env "\\syl{a}{g'}" '[bar-text-distance=2pt]')"
+for value in -1 2pt; do
+  expect "setup-bardistance$value" "bar-text-distance must be a non-negative number, not '$value'" "\\utqsetup{bar-text-distance=$value}$(env "\\syl{a}{g'}")"
+  expect "setup-barpadding$value" "bar-text-padding must be a non-negative number, not '$value'" "\\utqsetup{bar-text-padding=$value}$(env "\\syl{a}{g'}")"
+done
+for pair in system-sign=arrow system-line=thick repeat-lyrics=some mensurstrich-hides-bars=few voice-seconds=left; do
+  expect "${pair%=*}" "${pair%=*}" "$(env "\\syl{a}{g'}" "[$pair]")"
+  expect "setup-${pair%=*}" "${pair%=*}" "\\utqsetup{$pair}$(env "\\syl{a}{g'}")"
+done
+expect systemskip "Missing number" "$(env "\\syl{a}{g'}" '[system-skip=wide]')"
+choir="\\utqstaff[id=a]\\utqstaff[id=b]\\utqstaff[id=c]\\utqstaff[id=d]\\utqvoice[id=S,staff=a]\\utqvoice[id=A,staff=b]\\utqvoice[id=T,staff=c]\\utqvoice[id=B,staff=d]\\utqnote[id=n,voice=S]{g'4}\\utqnote[id=o,voice=S]{a'4}\\utqsyllable[note=n]{A-}\\utqsyllable[note=o]{men}"
+warns copyrhythm "the lyrics of the voice 'S' are not repeated under the voice 'A': it has no note that starts with the syllable 'men' of stanza 1, at 1/4" "$(env "$choir\\utqnote[voice=A]{g'2}" '[mode=measured]')"
+warns copystanza "it has no note that starts with the syllable 'Deus' of stanza 2, at 1/2" "$(env "$choir\\utqnote[id=p,voice=S]{b'4}\\utqsyllable[note=n,stanza=2]{laus}\\utqsyllable[note=p,stanza=2]{Deus}\\utqnote[voice=A]{g'4}\\utqnote[voice=A]{g'4}\\utqnote[voice=A]{r4}\\utqnote[voice=A]{g'4}" '[mode=measured]')"
+warns copyoff "" "$(env "$choir\\utqnote[voice=A]{g'2}" '[mode=measured,repeat-lyrics=false]')"
+warns copyfits "" "$(env "$choir\\utqnote[voice=A]{g'4}\\utqnote[voice=A]{g'4}" '[mode=measured]')"
+warns copyseveral "several voices have lyrics of their own" "$(env "$choir\\utqnote[id=p,voice=A]{g'2}\\utqsyllable[note=p]{O}" '[mode=measured,repeat-lyrics=true]')"
 expect melismagroups "melisma-groups must be a whole number from 2, not '1'" "$(env "\\syl{a}{g'}" '[melisma-groups=1,render=false]')"
 expect melismaword "melisma-groups must be a whole number from 2, not 'three'" "$(env "\\syl{a}{g'}" '[melisma-groups=three]')"
 expect melismaslur "Key 'utqueant/melisma-slur' accepts only a fixed set" "$(env "\\syl{a}{g'}" '[melisma-slur=left]')"

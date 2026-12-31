@@ -11,10 +11,14 @@ The development branch engraves a single voice on a five-line staff, in both fre
 
 In either SATB formation, `bar-text-padding` controls only the vertical clearance where text interrupts a group bar or mensurstrich. Use a non-negative number in staff spaces without a unit. The default is `0.25`, and `0` leaves only the text box clear. A large value can hide a whole stroke segment without changing the distance between staves.
 
+`bar-text-distance` controls how near a hyphen or an extender may stand to such a stroke without interrupting it. It takes the same kind of number.
+
 | Feature | Current state | Planned phase | Workaround |
 |---|---|---|---|
 | **Tuplets across systems** | `\tuplet{N/D}{...}` (long form `\utqtuplet`) fits on one line. Use distinct integers N (2–16) and D (1–16), and at least two notes or rests in one voice. | No split planned | Widen the column or reduce the staff size. |
 | **Other formations**, chords and rests in `mode=free` | Read and validated with `render=false`. Measured voices share a timeline in the model. Engraving supports a single voice or the two SATB formations above. | Phase 4a | Use two or four staves for SATB. |
+| **More than four staves** | Not engraved: the error says which formations are. `repeat-lyrics=auto` speaks of four staves or more, but only four can be tried today. | Phase 4b for the organ | Use two or four staves. |
+| **Repeated choral lyrics** | A voice gets a copy only if a note of its own starts with every syllable of every stanza. Polyphony with a rhythm of its own gets a warning instead. When several voices have lyrics of their own, nothing is copied. Texts under bars are not copied. A copy never adds slurs. | None | Write the slurs of each voice with its notes. Enter the lyrics of the voice with the IDs of its notes, or use `repeat-lyrics=false`. |
 | **SATB breaks** | A break in one voice ends the whole system. It cannot cut a note, rest or tuplet in another voice. | Phase 4a | Choose a common onset or allow more width. |
 | **Shared staves** | While both voices are active, simultaneous clef, key and meter changes must match. Lyrics stack by voice below the staff. Automatic ties and slurs face outwards. Dense crossings and explicit curves on the same side may need more room. A tie turned towards the other voice passes beyond that voice's notes when they sound together. | Phase 4a | Repeat each change in both active voices. Use four staves for crowded passages. |
 | **Organ accompaniment** (system brace, organ-staff bars) | Not engraved yet (reciting-note sign for organ scores is still open). | Phase 4b | None in 0.x. |

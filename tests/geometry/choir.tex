@@ -1,0 +1,89 @@
+% What joins the staves of a system, repeated lyrics, the space between systems,
+% the distance of a stroke from a hyphen, the bars at a mensurstrich, and seconds.
+\pdfvariable compresslevel=0
+\pdfvariable objcompresslevel=0
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=16mm]{geometry}
+\usepackage{fontspec}
+\setmainfont{EB Garamond}
+\usepackage[geometry]{utqueant}
+\ifdefined\musicfont\else\def\musicfont{Bravura}\fi
+\edef\setup{\noexpand\utqsetup{music-font=\musicfont}}\setup
+\pagestyle{empty}
+\parindent0pt
+\raggedbottom
+\newcommand\n[2]{\utqnote[voice=#1]{#2}}
+\newcommand\two[1][]{%
+  \utqstaff[id=u,clef=treble,#1]\utqstaff[id=l,clef=bass,#1]
+  \utqvoice[id=S,staff=u]\utqvoice[id=A,staff=u]\utqvoice[id=T,staff=l]\utqvoice[id=B,staff=l]}
+\newcommand\four[1][]{%
+  \utqstaff[id=s1,clef=treble,#1]\utqstaff[id=s2,clef=treble,#1]\utqstaff[id=s3,clef=treble_8,#1]\utqstaff[id=s4,clef=bass,#1]
+  \utqvoice[id=S,staff=s1]\utqvoice[id=A,staff=s2]\utqvoice[id=T,staff=s3]\utqvoice[id=B,staff=s4]}
+% two systems of four notes; the alto has a melisma and a tie over a syllable
+\newcommand\music{%
+  \utqnote[id=a,voice=S]{g'4}\utqnote[id=b,voice=S]{a'4}\utqnote[id=c,voice=S]{b'4}\utqnote[id=d,voice=S]{a'4}\utqbreak[voice=S]
+  \utqnote[id=e,voice=S]{g'4}\utqnote[id=f,voice=S]{a'4}\utqnote[id=g,voice=S]{b'4}\utqnote[id=h,voice=S]{c''4}
+  \n A{d'4}\n A{e'8}\n A{f'8}\n A{g'4~}\n A{g'4}\n A{e'4}\n A{e'4}\n A{f'4}\n A{g'4}
+  \n T{b4}\n T{c'4}\n T{d'4}\n T{c'4}\n T{b4}\n T{c'4}\n T{d'4}\n T{e'4}
+  \n B{g4}\n B{f4}\n B{d4}\n B{e4}\n B{g4}\n B{f4}\n B{d4}\n B{c4}
+  \utqbar[voice=S,span=group]{final}
+  \utqsyllable[note=a]{Can}\utqsyllable[note=b]{ta-}\utqsyllable[note=c]{te}\utqsyllable[note=d]{Do-}
+  \utqsyllable[note=e]{mi}\utqsyllable[note=f]{no}\utqsyllable[note=g]{no-}\utqsyllable[note=h]{vum}
+  \utqsyllable[note=a,stanza=2]{Lau}\utqsyllable[note=b,stanza=2]{da-}\utqsyllable[note=c,stanza=2]{te}\utqsyllable[note=d,stanza=2]{e-}
+  \utqsyllable[note=e,stanza=2]{um}\utqsyllable[note=f,stanza=2]{om}\utqsyllable[note=g,stanza=2]{nes}\utqsyllable[note=h,stanza=2]{nunc}}
+\newcommand\score[2][]{\begin{utqueant}[mode=measured,#1]#2\end{utqueant}\par}
+\newcommand\crossed{\four\utqnote[id=x,voice=S]{g'2}\utqbar[voice=S,span=group]{single}\utqnote[id=y,voice=S]{g'2}
+  \n A{d'2}\n A{d'2}\n T{b2}\n T{b2}\n B{g2}\n B{g2}\utqsyllable[note=x]{A-}\utqsyllable[note=y]{men}}
+\newcommand\barred{\utqnote[voice=S]{g'2}\utqbar[voice=S,span=mensurstrich]{single}\n S{g'2}
+  \n A{d'2}\n A{d'2}\n T{b2}\n T{b2}\n B{g2}\n B{g2}}
+\newcommand\seconds{\two\n S{a'4}\n S{gis'4}\n S{aes'4}\n S{a'4.}\n S{b'8}\n S{b'4}\n S{d'2}\n S{b''4}\n S{b'8(}\n S{c''8)}\n S{a'4.}\n S{a'8}
+  \n A{g'4}\n A{f'4}\n A{ges'4}\n A{g'4.}\n A{a'8}\n A{a'4}\n A{c'2}\n A{a''4}\n A{a'8(}\n A{b'8)}\n A{g'4.}\n A{a'8}
+  \n T{a4~}\n T{a4}\n T{a2.}\n T{a4}\n T{b4}\n T{a4}\n B{g4~}\n B{g4}\n B{g2.}\n B{g4}\n B{c'4}\n B{g4}}
+\begin{document}
+% 1: the defaults, two systems of two staves, and two of four
+\score{\two\music}
+\score{\four\music}
+\newpage
+% 2: the bracket, with no line; and the line alone, without copies
+\score[system-sign=bracket,system-line=false]{\two\music}
+\score[system-sign=bracket,system-line=false,repeat-lyrics=false]{\four\music}
+\newpage
+\score[system-sign=none]{\two\music}
+\score[system-sign=none,system-line=false,repeat-lyrics]{\two\music}
+\newpage
+% 3: the space between systems and around the score
+\score[system-skip=10pt]{\two\music}
+\score[system-skip=24pt]{\two\music}
+\newpage
+{\utqsetup{system-skip=10pt}\score{\two\music}\score[system-skip=auto]{\two\music}}
+\newpage
+\newcommand\one{\utqnote{g'4}\utqbreak\utqnote{a'4}}
+\score{\one}
+\score[system-skip=10pt,system-sign=bracket]{\one}
+\newpage
+% 4: a group stroke beside a hyphen
+\score{\crossed}
+\score[bar-text-distance=0]{\crossed}
+\score[bar-text-distance=3]{\crossed}
+\newpage
+% 5: the automatic bars at a mensurstrich
+\score{\two[meter=2/4]\barred}
+\score[mensurstrich-hides-bars]{\two[meter=2/4]\barred}
+\score{\four[meter=2/4]\barred}
+\score[mensurstrich-hides-bars]{\four[meter=2/4]\barred}
+\newpage
+% 6: seconds
+\score{\seconds}
+\score[voice-seconds=lower-left]{\seconds}
+\newpage
+% 7: copies bring no slurs, not even where stanzas divide differently
+\newcommand\plain{\utqnote[id=a,voice=S]{g'4}\utqnote[id=b,voice=S]{a'4}\utqnote[id=c,voice=S]{b'2}
+  \utqsyllable[note=a]{la}\utqsyllable[note=c]{men}\utqsyllable[note=a,stanza=2]{al-}\utqsyllable[note=b,stanza=2]{le-}\utqsyllable[note=c,stanza=2]{lu}
+  \n A{d'4}\n A{e'8}\n A{f'8}\n A{g'2}\n T{b4}\n T{c'4}\n T{d'2}\n B{g4}\n B{g4}\n B{g2}}
+\score{\four\plain}
+\score[repeat-lyrics]{\two\plain}
+\score{\four\plain\utqnote[id=x,voice=A]{g'4}\utqnote[id=y,voice=A]{a'4}\utqslur[from=x,to=y]}
+% 8: the brace on four staves
+\score[system-sign=brace]{\four\plain}
+\score[system-sign=auto]{\two\plain}
+\end{document}
