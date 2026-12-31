@@ -1,6 +1,6 @@
 # Project status and handover
 
-> **Updated:** 2026-12-30, after part 3 of phase 3 (ties and measured slurs). Update this file at the end of every step, and before stopping for any reason.
+> **Updated:** 2026-12-30, after part 4 of phase 3 (tuplets). Update this file at the end of every step, and before stopping for any reason.
 > It lets another session, with any AI tool, continue the work. The [specification](SPECIFICATION.md) has the rules and decisions; this file only says where the work stands.
 
 ## How to resume
@@ -70,7 +70,7 @@
 | `d9ac702` | Precompiled tagged PDF (`examples/chant/chant-booklet.pdf`) and links in READMEs |
 | `c4e580d` | Automatic and manual beaming (`lua/utqueant/beam.lua`), slope/stem-length scoring, secondary and fractional beams (part 2 of phase 3) |
 | `58e7ce8` | Ties across barlines and line breaks with accidental carry-over, and measured slurs (part 3 of phase 3) |
-| the commit after it | Add Phase 4c (ABC notation input) to roadmap (Decision A73); no change of code |
+| `0adc80d` | Add Phase 4c (ABC notation input) to roadmap (Decision A73); no change of code |
 
 ## Review notes
 
@@ -138,6 +138,8 @@ Part 2 of phase 3 (automatic and manual beaming in pure-Lua `lua/utqueant/beam.l
 
 Part 3 of phase 3 (ties via `~` and `tie=false|true|above|below` across barlines and line breaks with accidental carry-over and line-break reprinting, explicit measured slurs via `\utqslur`/`\slur` and `(`/`)`, automatic vocal melisma slurs clearing beams and ties, SMuFL `tieEndpointThickness`/`tieMidpointThickness`, and two-pass cross-break side consistency) was approved in its second review round. All five findings of the first round (one blocking — `apply_break_accidental` cloning a metatable proxy column from `split_row` after `repeat-start`/`repeat-both` via `pairs()`; three important — ties above un-beamed up-stem flagged notes colliding with `flag*Up`, tight-line outgoing half-ties colliding with augmentation dots or courtesy signs, and cancelling consecutive key changes `\key{2}\key{0}` between tied notes printing a spurious sharp; and one minor — `docs/LIMITS.md:15` wording and stale proof crops) were accepted and resolved with unit and PDF geometry regression tests. None was withdrawn or disputed. The reviewer verified independent Bravura/Leland probes (including combined tight-width `b'4.~ \clef{bass}`, 8th/16th/32nd flagged ties, and tagged PDF mixing lyric and music `~`), regenerated 400 DPI zoomed crops, and the full suite with Nix (`unit: 546584 checks`, `ties_slurs Bravura/Leland: 512 checks each`, `measured: 112 each`, `beams: 2129/2123`, `errors: 208 errors / 37 warnings`). Not run: the container. Proofs are in `build/review/3p3/ties_slurs-{Bravura,Leland}-1.png`.
 
+Part 4 of phase 3 (tuplets) was approved in the second review round. The one minor finding was accepted and resolved. The specification now explains that the digit gap scales with the numeral, and the PDF tests measure it at both sizes. No findings were withdrawn or disputed. The reviewer verified 30 unit checks, 9 error cases, a tagged PDF and 320 Bravura / 319 Leland geometry checks. Proofs are in `build/review/3p4/tuplets-{Bravura,Leland}-1.png`. All 90 groups passed with Nix (546614 unit checks). After the 300-second limit interrupted just test, the remaining 66 groups ran separately with tests/all.sh. The container was not run.
+
 ## Phase 1 is complete
 
 Every point of its criterion in the [plan](PLAN.md) has a test in the suite; four-line staves left the criterion (A44).
@@ -187,8 +189,8 @@ The maintainer approved this 5-part division on 2026-12-30 (with commit/push aut
 1. Time signatures, pickups, automatic barlines, noteheads (whole/half/black), augmentation dots, rests, stems, flags, measure-scoped accidentals, and logarithmic spacing with optical correction. **Done.**
 2. Automatic and manual beaming (`lua/utqueant/beam.lua`) with slope/stem-length scoring and secondary/fractional beams. **Done.**
 3. Ties (including across barlines and line breaks, with accidental carry-over) and measured slurs. **Done.**
-4. Tuplets (`\utqtuplet`/`\tuplet`, exact rational scaling, numerals and sloped brackets). **Next.**
-5. Measured-music corpus, visual proofs for maintainer approval, and updated documentation (`SPECIFICATION.md`, `LIMITS.md`, `README.md`).
+4. Tuplets (`\utqtuplet`/`\tuplet`, exact rational scaling, numerals and sloped brackets). **Done.** The maintainer confirmed `\tuplet{3/2}{...}` (same arguments for the long form), keeping the group on one line, always showing the numeral and omitting the bracket only when a beam delimits the group exactly.
+5. Measured-music corpus, visual proofs for maintainer approval, and updated documentation (`SPECIFICATION.md`, `LIMITS.md`, `README.md`). **Next.**
 
 ## Remote repository
 
@@ -201,7 +203,7 @@ The work moved again after phase 2a, on 2026-12-29. For another move, the reposi
 
 ## Queue
 
-1. **Phase 3 (Rhythm):** parts 4–5 above (tuplets, corpus/proofs/docs).
+1. **Phase 3 (Rhythm):** part 5 above (corpus/proofs/docs).
 2. **Human evaluations (when convenient):** editing tests for Decision A2 ([`docs/evaluations/a2-editing-tests.md`](evaluations/a2-editing-tests.md)), printed evaluation A5 (`bar-text-offset=flexible`), and editorial checks V1–V5.
 3. Later phases are in the specification, section 7 (4a SATB, 4b Organ, 4c ABC input [A73], 5 Version 1.0, and 6 Mixed systems with GregorioTeX).
 

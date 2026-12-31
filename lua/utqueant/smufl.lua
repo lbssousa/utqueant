@@ -25,9 +25,12 @@ M.codepoints = {
   breathMarkComma = 0xE4CE,
 }
 
+for digit = 0, 9 do M.codepoints["tuplet" .. digit] = 0xE880 + digit end
+
 -- Used when a font leaves out an engraving default.
 local fallback = {
   staffLineThickness = 0.13, legerLineThickness = 0.16, legerLineExtension = 0.4,
+  tupletBracketThickness = 0.1,
   stemThickness = 0.12, beamThickness = 0.5, beamSpacing = 0.25,
   thinBarlineThickness = 0.16, thickBarlineThickness = 0.5,
   slurEndpointThickness = 0.1, slurMidpointThickness = 0.22,

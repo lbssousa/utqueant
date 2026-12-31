@@ -7,11 +7,11 @@
 
 ## 1. Musical features not engraved yet
 
-uTqueanT currently engraves a single voice on a five-line staff, in both free-rhythm chant (`mode=free`) and measured notation (`mode=measured`, phase 3 parts 1–3).
+uTqueanT currently engraves a single voice on a five-line staff, in both free-rhythm chant (`mode=free`) and measured notation (`mode=measured`, phase 3 parts 1–4).
 
 | Feature | Current state | Planned phase | Workaround |
 |---|---|---|---|
-| **Measured rhythm (tuplets)** | Single-voice, single-staff `mode=measured` with time signatures, pickups, automatic barlines, noteheads/rests 1–64, dots, stems, flags, automatic and manual beaming (`auto-beam=`, `beam=`), ties (`~`, `tie=`, across barlines and line breaks with accidental carry-over), measured slurs (`\utqslur`/`\slur`, `(`/`)`, and vocal melisma slurs), measure-scoped accidentals and logarithmic spacing is engraved (phase 3 parts 1–3). Tuplets are not implemented yet. | Phase 3 (part 4) | None yet for tuplets. |
+| **Tuplets across systems** | `\tuplet{N/D}{...}` (long form `\utqtuplet`) fits on one line. Use distinct integers N (2–16) and D (1–16), and at least two notes or rests in one voice. | No split planned | Widen the column or reduce the staff size. |
 | **Multiple staves and polyphony** (two voices per staff, chords, and rests in `mode=free`) | Read and validated with `render=false`; attempting to engrave raises an error. `span` on bars is accepted but has no effect on one staff. | Phase 4a | None yet. |
 | **Organ accompaniment** (system brace, organ-staff bars) | Not engraved yet (reciting-note sign for organ scores is still open). | Phase 4b | None in 0.x. |
 | **Volta brackets, *segno*, and *coda*** | Not implemented (`repeat-start`, `repeat-end`, and `repeat-both` bars are supported). | Later phase | Use bar marks (`\scorebar[above=...]{...}`) for simple labels. |

@@ -164,6 +164,13 @@ ties_slurs() { # font
   texlua tests/geometry/ties_slurs.lua "build/$job.pdf" "build/$job.utqgeom.json" "$1"
 }
 
+tuplets() { # font
+  job="tuplets-$1"
+  printf '\\def\\musicfont{%s}\\input{geometry/tuplets.tex}\n' "$1" >"build/$job.tex"
+  tests/tex.sh "build/$job.tex"
+  texlua tests/geometry/tuplets.lua "build/$job.pdf" "build/$job.utqgeom.json" "$1"
+}
+
 verses() { # untagged, hidden, tagged or memoir
   job="verses-$1"
   prefix=
@@ -445,6 +452,8 @@ if [ $# -gt 0 ]; then "$@"; exit; fi
   echo "beams Leland"
   echo "ties_slurs Bravura"
   echo "ties_slurs Leland"
+  echo "tuplets Bravura"
+  echo "tuplets Leland"
   for variant in untagged hidden tagged memoir; do echo "verses $variant"; done
   echo "ends Bravura"
   echo "ends Leland"

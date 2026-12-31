@@ -201,7 +201,8 @@ local function split_auto_run(run, metrical, out_groups)
     local m = meta and meta.meter or nil
     local m_id = meta and meta.measure_id or 1
     local m_info = metrical.measures[m_id] or {}
-    local key = primary_bucket(m, meta and meta.offset or ZERO, m_info)
+    -- A tuplet supplies its own grouping even inside a larger metrical bucket.
+    local key = item.event.tuplet or primary_bucket(m, meta and meta.offset or ZERO, m_info)
     if cur and cur_mid == m_id and cur_key == key then
       cur[#cur + 1] = item
     else
@@ -717,7 +718,10 @@ function M.layout_group(group, columns, xs, metrical, font, d)
         else
           local splits = {}
           for j = r1, r2 - 1 do
-            if sbs[j] ~= sbs[j + 1] then splits[#splits + 1] = j end
+            local group_left = columns[indices[j]].event.tuplet
+            if sbs[j] ~= sbs[j + 1] and not (group_left and group_left == columns[indices[j + 1]].event.tuplet) then
+              splits[#splits + 1] = j
+            end
           end
           local cur_start = r1
           for si, j in ipairs(splits) do

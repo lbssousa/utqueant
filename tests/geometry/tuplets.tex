@@ -1,0 +1,69 @@
+% Phase 3 part 4: tuplet numbers and sloped brackets.
+% Compiled for both Bravura and Leland by tests/all.sh.
+\pdfvariable compresslevel=0
+\pdfvariable objcompresslevel=0
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=18mm]{geometry}
+\usepackage{fontspec}
+\setmainfont{EB Garamond}
+\ifdefined\musicfont\else\def\musicfont{Bravura}\fi
+\usepackage[geometry]{utqueant}
+\edef\setup{\noexpand\utqsetup{music-font=\musicfont}}\setup
+\pagestyle{empty}\parindent0pt
+\begin{document}
+
+% Exact primary beams on both sides, including repeated ratios and a quintuplet.
+\begin{utqueant}[mode=measured]
+  \meter{4/4}
+  \tuplet{3/2}{\syl{Do-}{c'8 d' e'}}
+  \utqtuplet{3/2}{\syl{mi-}{f''8 e'' d''}}
+  \tuplet{5/4}{\syl{ne}{g'16 f' e' d' c'}}
+  \utqnote{g'4} \utqnote{c''1} \utqbar{final}
+\end{utqueant}
+
+% Unbeamed up and down groups, with a slur and an accidental.
+\begin{utqueant}[mode=measured]
+  \meter{4/4}
+  \tuplet{3/2}{\utqnote{d'4(}\utqnote{fis'4}\utqnote{a'4)}}
+  \tuplet{3/2}{\utqnote{g''4}\utqnote{e''4}\utqnote{c''4}}
+  \utqbar{final}
+\end{utqueant}
+
+% Split beams, a rest, a longer manual beam, and a tie leaving the tuplet.
+\begin{utqueant}[mode=measured]
+  \meter{4/4}
+  \tuplet{5/4}{\utqnote{c'16}\utqnote{e'16}\utqnote{r16}\utqnote{e'16}\utqnote{f'16}}
+  \utqnote[beam=x]{d''8}
+  \tuplet{3/2}{\syl[beam=x]{A-}{e''8 d'' c''~}}
+  \syl{men}{c''8}\utqnote{c'4}\utqbar{final}
+\end{utqueant}
+
+% Compound beat, with flags and different written values.
+\begin{utqueant}[mode=measured,auto-beam=false]
+  \meter{6/8}
+  \tuplet{2/3}{\utqnote{c'8}\utqnote{g'8}}
+  \tuplet{2/3}{\utqnote{f''8.}\utqnote{d''16}}
+  \utqbar{final}
+\end{utqueant}
+
+% Multi-digit numerator.
+\begin{utqueant}[mode=measured]
+  \tuplet{11/8}{\syl{Al-}{c'16 d' e' f' g' a' b' a' g' f' e'}}
+  \syl{le-}{d'4}\syl{lu-}{c'4}\syl{ia}{g'2}\utqbar{final}
+\end{utqueant}
+
+% Narrow column: break between groups in the middle of a measure.
+\begin{minipage}{28mm}
+\begin{utqueant}[mode=measured]
+  \meter{2/4}
+  \tuplet{3/2}{\syl{Glo-}{f'8 g' a'}}
+  \tuplet{3/2}{\syl{ri-}{c''8 d'' e''}}
+  \syl{a}{c''2}\utqbar{final}
+\end{utqueant}
+\end{minipage}
+
+% Tight two-note beam: scale both the number and its internal digit gap.
+\begin{utqueant}[mode=measured]
+  \tuplet{16/1}{\utqnote{c'64}\utqnote{d'64}}
+\end{utqueant}
+\end{document}

@@ -456,6 +456,16 @@
       }
   }
 
+\NewDocumentCommand \utqtuplet { m +m }
+  {
+    \__utqueant_inside:Nn \utqtuplet
+      {
+        \lua_now:e { utqueant.begin_tuplet( \__utqueant_q:n {#1} ) }
+        #2
+        \lua_now:n { utqueant.end_tuplet() }
+      }
+  }
+
 \NewDocumentCommand \utqslur { O{} }
   {
     \__utqueant_inside:Nn \utqslur
@@ -971,6 +981,7 @@
     \cs_set_eq:NN \meter \utqmeter
     \cs_set_eq:NN \partial \utqpartial
     \cs_set_eq:NN \syl \utqsyl
+    \cs_set_eq:NN \tuplet \utqtuplet
     \cs_set_eq:NN \slur \utqslur
     \cs_set_eq:NN \psalmpart \utqpsalmpart
     \cs_set_eq:NN \scorebar \utqscorebar

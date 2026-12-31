@@ -10,6 +10,7 @@ local bars = require("utqueant.bars")
 local pitch = require("utqueant.pitch")
 local keys = require("utqueant.keys")
 local meter = require("utqueant.meter")
+local tuplet = require("utqueant.tuplet")
 local beam = require("utqueant.beam")
 local changes = require("utqueant.changes")
 local spacing = require("utqueant.spacing")
@@ -1246,7 +1247,8 @@ local function build_columns(voice, options, stanzas, skip_beams)
 
   for k, column in ipairs(columns) do
     local next_column = columns[k + 1]
-    if next_column and next_column.kind ~= "bar" then
+    local group = next_column and next_column.event.tuplet
+    if next_column and next_column.kind ~= "bar" and (not group or next_column.event == group.first) then
       local at = k -- the only place between two notes where a line may end
       if column.kind == "bar" then
         if column.break_at ~= nil then at = column.break_at end
@@ -2324,6 +2326,10 @@ local function draw_system(columns, first, last, xs, width, options, stanzas)
   local function extent(object, x1, x2)
     if object.curve then return slur.extent(object.curve, x1, x2) end
     if object.x1 < x2 and object.x2 > x1 then return object.top, object.bottom end
+  end
+
+  if options.mode == "measured" then
+    top, bottom = tuplet.draw(columns, first, last, xs, options, objects, extent, list, top, bottom)
   end
 
   -- Marks above and below, stacked in input order. With place=auto, those above

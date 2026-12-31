@@ -286,6 +286,35 @@ function Score:set_part(part, t)
   if voice then voice.part = part end
 end
 
+-- A tuplet is a span, not a timed event. Preserve the written figure for
+-- engraving, and give every consumer of duration the same scaled fraction.
+function Score:begin_tuplet(text, origin)
+  if self.open_tuplet then
+    self.open_tuplet.depth = self.open_tuplet.depth + 1
+    return self:fail(origin, "nested tuplets are not supported")
+  end
+  if self.mode ~= "measured" then
+    return self:fail(origin, "\\tuplet can only be used when mode=measured")
+  end
+  local n, d = text:match("^%s*(%d+)%s*/%s*(%d+)%s*$")
+  n, d = tonumber(n), tonumber(d)
+  if not n or n < 2 or n > 16 or d < 1 or d > 16 or n == d then
+    return self:fail(origin, "invalid tuplet ratio '%s'; expected N/D with N=2..16, D=1..16 and N different from D", text)
+  end
+  self.open_tuplet = { n = n, scale = fraction.new(d, n), ratio = n .. "/" .. d, depth = 1, origin = origin }
+end
+
+function Score:end_tuplet()
+  local group = self.open_tuplet
+  if not group then return end -- already diagnosed at the opening
+  group.depth = group.depth - 1
+  if group.depth > 0 then return end
+  self.open_tuplet = nil
+  if group.first == group.last then
+    self:fail(group.origin, "a tuplet needs at least two notes or rests")
+  end
+end
+
 -- t.neume: the name of a group; t.group: a group made by the shorthand.
 -- parsed.written: how the shorthand writes a note with a shape
 function Score:append_note(parsed, t)
@@ -389,6 +418,13 @@ function Score:append_note(parsed, t)
     part = part, ["function"] = t["function"], beam = beam_val, tie = tie_val,
   }, "note", t.id)
   if note then
+    local group = self.open_tuplet
+    if group then
+      if role == "recite" then return self:fail(t.origin, "a tuplet cannot contain a reciting note") end
+      if group.first and group.first.voice ~= voice then return self:fail(t.origin, "a tuplet cannot cross voices") end
+      group.first, group.last = group.first or note, note
+      note.tuplet, note.duration = group, note.duration * group.scale
+    end
     local neume = t.group or t.neume and (self.neumes["=" .. t.neume] or self:add_neume(t.neume))
     if neume then self:join_neume(note, neume, voice.latest) end
     local ag_name = t.accent_group or t["accent-group"]
@@ -436,6 +472,7 @@ end
 -- A line of music ends between the notes on both sides of the break. It has no sound
 -- and divides nothing, like a change of clef or key.
 function Score:add_break(t)
+  if self.open_tuplet then return self:fail(t.origin, "a line break is not allowed inside a tuplet") end
   local justify = t.justify or "true"
   if justify ~= "true" and justify ~= "false" then
     return self:fail(t.origin, "justify= must be true or false in a line break, not '%s'", justify)
@@ -978,6 +1015,7 @@ end
 
 -- Final checks, once every element is known.
 function Score:finish()
+  if self.open_tuplet then self:fail(self.open_tuplet.origin, "unclosed tuplet") end
   local count = 0
   for _, neume in ipairs(self.neumes) do
     if not neume.name then
@@ -1069,6 +1107,9 @@ function Score:describe()
         item.part, item["function"] = event.part, event["function"]
         item.accent_group = event.accent_group and event.accent_group.name
         item.neume = event.neume and event.neume.name
+        if event.tuplet then
+          item.tuplet, item.tuplet_first = event.tuplet.ratio, event.tuplet.first.id
+        end
         item.beam = event.beam
         item.tie = event.tie
         item.tie_to = event.tie_to and event.tie_to.id or nil

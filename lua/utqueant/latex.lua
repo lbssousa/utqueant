@@ -165,6 +165,8 @@ function M.psalm_part(t, part) score:set_part(part, blank_to_nil(t)) end
 function M.line_break(t) score:add_break(blank_to_nil(t)) end
 function M.note(t) score:add_note(blank_to_nil(t)) end
 function M.bar(t) return score:add_bar(blank_to_nil(t)) end
+function M.begin_tuplet(ratio) score:begin_tuplet(ratio, origin()) end
+function M.end_tuplet() score:end_tuplet() end
 function M.slur(t) score:add_slur(blank_to_nil(t)) end
 
 -- The size of the lyrics, taken before a mark.
