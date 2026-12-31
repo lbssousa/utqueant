@@ -1,9 +1,9 @@
-% Voice and organ on three staves, with chords. The division belongs to the
-% voice only, which is the default.
+% Voice and organ on three staves, with chords. The divisions belong to the
+% voice only, which is the default: the organ has a single and a double bar.
 \begin{utqueant}[mode=measured]
   \utqstaff[id=vocal, clef=treble]
-  \utqstaff[id=right, clef=treble]
-  \utqstaff[id=left, clef=bass]
+  \utqstaff[id=right, group=organ, clef=treble]
+  \utqstaff[id=left, group=organ, clef=bass]
   \utqvoice[id=chant, staff=vocal]
   \utqvoice[id=rh, staff=right]
   \utqvoice[id=lh, staff=left]

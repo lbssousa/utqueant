@@ -12,6 +12,7 @@ local pitch = require("utqueant.pitch")
 local keys = require("utqueant.keys")
 local bars = require("utqueant.bars")
 local meter = require("utqueant.meter")
+local organ = require("utqueant.organ")
 
 local M = {}
 local Score = {}
@@ -100,7 +101,10 @@ function Score:add_staff(t)
       if not parsed then self:fail(t.origin, "%s", m_msg) else staff_meter = parsed end
     end
   end
-  local staff = self:register({ clef = clef, key = key or 0, meter = staff_meter, origin = t.origin }, "staff", t.id)
+  if t.group and not organ.groups[t.group] then
+    self:fail(t.origin, "unknown group '%s' of a staff; the only one is group=organ, for the two staves of an organ", t.group)
+  end
+  local staff = self:register({ clef = clef, key = key or 0, meter = staff_meter, group = t.group, origin = t.origin }, "staff", t.id)
   if staff then
     self.staves[#self.staves + 1] = staff
     self.current_staff, self.current_voice = staff, nil
@@ -614,10 +618,10 @@ end
 function Score:add_bar(t)
   local known, message = bars.check(t.type)
   if not known then return self:fail(t.origin, "%s", message) end
-  local span = t.span or "voice"
-  if not spans[span] then return self:fail(t.origin, "unknown bar span '%s'", span) end
+  if t.span and not spans[t.span] then return self:fail(t.origin, "unknown bar span '%s'", t.span) end
   local voice = self:voice_for(t.voice, t.origin)
   if not voice then return end
+  local span = t.span or organ.default_span(voice.staff, t.type)
   local bar = self:register({ voice = voice, type = t.type, span = span, marks = {}, origin = t.origin }, "bar", t.id)
   if bar then
     voice.events[#voice.events + 1] = bar
@@ -757,6 +761,7 @@ end
 -- to the beginning. The other unbalanced repeats are engraved, with a warning.
 function Score:check_repeats()
   local function warn(bar, message)
+    if bar.source then return end -- a copy on a staff of the organ
     self.warnings[#self.warnings + 1] = { origin = bar.origin, message = message:format(bar.id) }
   end
   for _, voice in ipairs(self.voices) do
@@ -919,10 +924,12 @@ function Score:auto_bars()
           elseif pos == zero then
             -- bar at measure start (e.g. repeat-start or consecutive bars)
           elseif has_later_note(i) then
-            self.warnings[#self.warnings + 1] = {
-              origin = event.origin,
-              message = ("bar '%s' falls mid-measure at %s of %s"):format(event.id, tostring(pos), tostring(measure_len)),
-            }
+            if not event.source then -- its own warning is enough
+              self.warnings[#self.warnings + 1] = {
+                origin = event.origin,
+                message = ("bar '%s' falls mid-measure at %s of %s"):format(event.id, tostring(pos), tostring(measure_len)),
+              }
+            end
             pos = zero
             measure_len = active_meter.duration
           else
@@ -1091,7 +1098,13 @@ function Score:finish()
       end
       voice.length = time
     end
+    local formation = #self.errors == 0 and organ.formation(self)
+    if formation then organ.add_bars(self, formation) end
     if #self.errors == 0 then self:auto_bars() end
+    if formation then
+      organ.join_measures(formation)
+      if #self.errors == 0 then organ.align(self, formation) end
+    end
   end
   self:check_ties()
   self:check_slurs()
@@ -1141,7 +1154,7 @@ function Score:describe()
   local out = { mode = self.mode, staves = {}, voices = {} }
   for i, staff in ipairs(self.staves) do
     out.staves[i] = {
-      id = staff.id, clef = staff.clef, key = staff.key ~= 0 and staff.key or nil,
+      id = staff.id, group = staff.group, clef = staff.clef, key = staff.key ~= 0 and staff.key or nil,
       meter = staff.meter and staff.meter.text or nil,
       partial = staff.partial and tostring(staff.partial.duration) or nil,
     }
@@ -1170,6 +1183,7 @@ function Score:describe()
         end
       elseif event.kind == "bar" then
         item.type, item.span, item.auto = event.type, event.span, event.auto
+        item.source = event.source and event.source.id
         for stanza, syllable in pairs(event.syllables or {}) do
           item["stanza" .. stanza] = { text = syllable.text.source }
         end

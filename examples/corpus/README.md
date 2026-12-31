@@ -1,6 +1,6 @@
 # Test corpus
 
-Twenty-five test pieces. A selection also appears in the [editing tests for decision A2](../../docs/evaluations/a2-editing-tests.md).
+Twenty-six test pieces. A selection also appears in the [editing tests for decision A2](../../docs/evaluations/a2-editing-tests.md).
 
 - **Melodies are not editorial sources.** Piece 01 was written from memory and has not been compared with an edition. The tune of piece 24 was written from memory too, and has to be compared with an edition. The other melodies are test phrases.
 - **Texts** are traditional Latin texts in the public domain.
@@ -15,7 +15,7 @@ Twenty-five test pieces. A selection also appears in the [editing tests for deci
 - Piece 17 has a psalm cadence with two stanzas where epentheses are sung by only one stanza, with accent signs, accented groups and optional part names. Its melody is only an illustration and does not come from an edition.
 - Piece 18 defines a psalm tone formula once and follows it with numbered pointed verses (accents in bold, preparatory syllables in italics, flex and mediant signs) and an unnumbered *Gloria Patri*. Its melody is only an illustration and does not come from an edition.
 - Piece 19 demonstrates `custos=true` across line breaks (including an accidental on the *custos*), elisions with `~`, and melisma extenders (including across a line break). Its melody is only an illustration and does not come from an edition.
-- Piece 09 has the same SATB phrase on [two staves](09-satb.utq.tex) and [four staves](09-satb-four.utq.tex). Both give the same time columns. At 3/8 only the alto changes notes. Piece 10 combines a vocal line with organ chords. Both versions of 09 are engraved. Use `render=false` for piece 10. With `geometry` enabled, the JSON report includes their `model.timeline` (see [section 2.3](../../docs/SPECIFICATION.md#23-notes)).
+- Piece 09 has the same SATB phrase on [two staves](09-satb.utq.tex) and [four staves](09-satb-four.utq.tex). Both give the same time columns. At 3/8 only the alto changes notes. Piece 10 combines a vocal line with organ chords. With `geometry` enabled, the JSON report includes their `model.timeline` (see [section 2.3](../../docs/SPECIFICATION.md#23-notes)).
 
 ## Measured melodies
 
@@ -64,3 +64,16 @@ What to check in [25 · Alleluia](25-chords.utq.tex):
 - The accidentals, one for the note that has it, and the dots in one column.
 - The tie of a whole chord across the line break, with a curve for each note: the upper one turns up, the others down.
 - The syllables under the main heads, also where a head is displaced.
+
+## A voice with an organ
+
+Run `just typeset examples/corpus/organ.tex` from the repository root to produce `build/organ.pdf`. The [proof sheet](organ.tex) uses Bravura at 18 pt by default. Piece 26 is an original exercise written for this corpus. Its text is the beginning of the *Agnus Dei*, and its melody comes from no edition.
+
+What to check in [10 · Kyrie](10-organ.utq.tex) and [26 · Agnus Dei](26-organ-phrases.utq.tex):
+
+- The brace on the two staves of the organ only, and the line at the beginning of the three.
+- The *minima*, *minor*, *maior* and *finalis* on the staff of the voice only. Below each, a single or a double bar goes through both organ staves, at the same place.
+- Notes and chords that begin together stand together on the three staves.
+- The bar at the *minor* has its place because the chord is tied there.
+- The accidentals: C sharp in the right hand, also in the chord with a second, and E flat in both hands at *-re-*.
+- The lyrics between the voice and the right hand, clear of both.

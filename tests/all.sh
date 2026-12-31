@@ -164,6 +164,19 @@ chords() { # font
   texlua tests/geometry/chords.lua "build/$job.pdf" "build/$job.utqgeom.json" "$1" study
 }
 
+organ() { # font
+  job="organ-$1"
+  printf '\\def\\musicfont{%s}\\input{geometry/organ.tex}\n' "$1" >"build/$job.tex"
+  tests/tex.sh "build/$job.tex"
+  if grep -E 'utqueant Warning|Overfull|Missing character' "build/$job.log"; then exit 1; fi
+  texlua tests/geometry/organ.lua "build/$job.pdf" "build/$job.utqgeom.json" "$1"
+  job="organ_study-$1"
+  printf '\\def\\musicfont{%s}\\input{corpus/organ.tex}\n' "$1" >"build/$job.tex"
+  tests/tex.sh "build/$job.tex"
+  if grep -E 'utqueant Warning|Overfull|Missing character' "build/$job.log"; then exit 1; fi
+  texlua tests/geometry/organ.lua "build/$job.pdf" "build/$job.utqgeom.json" "$1" study
+}
+
 beams() { # font
   job="beams-$1"
   printf '\\def\\musicfont{%s}\\input{geometry/beams.tex}\n' "$1" >"build/$job.tex"
@@ -518,6 +531,8 @@ if [ $# -gt 0 ]; then "$@"; exit; fi
   echo "chords Leland"
   echo "beams Bravura"
   echo "beams Leland"
+  echo "organ Bravura"
+  echo "organ Leland"
   echo "ties_slurs Bravura"
   echo "ties_slurs Leland"
   echo "tuplets Bravura"

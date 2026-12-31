@@ -6,7 +6,8 @@ local M = {}
 
 M.signs = { auto = true, brace = true, bracket = true, none = true }
 
--- The sign that joins all the staves of a system: auto depends on how many there are.
+-- The sign that joins these staves, all those of a system or the two of an organ: auto
+-- depends on how many there are.
 function M.resolve(sign, staves)
   if sign ~= "auto" then return sign end
   return staves < 4 and "brace" or "bracket"

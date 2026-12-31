@@ -13,6 +13,7 @@ local meter = require("utqueant.meter")
 local tuplet = require("utqueant.tuplet")
 local ensemble = require("utqueant.ensemble")
 local start = require("utqueant.start")
+local organ = require("utqueant.organ")
 local repeated = require("utqueant.repeated")
 local beam = require("utqueant.beam")
 local changes = require("utqueant.changes")
@@ -868,7 +869,9 @@ local function bar_column(event, change, options, lyric_pad, variant)
     local clef_after = comma and change.clef
     list, room = change_signs(change, clef_after, not starts and change.key, change.meter, font, d)
     if list then
-      local gap = clef_after and d.virgula_clef or bar.small and d.small_bar_key or d.bar_key
+      local small = bar.small
+      if event.beside then small = bars.is_small(event.beside.type) end -- an organ: the signs stand under those of the voice
+      local gap = clef_after and d.virgula_clef or small and d.small_bar_key or d.bar_key
       add_signs(column.signs, list, column.right + gap)
       column.right = column.right + gap + room
       column.ending = d.sign_end
@@ -3281,9 +3284,18 @@ function M.score(score, options)
     if #voice.events > 0 then empty = false end
   end
   if empty then return nil, { message = "the score has no notes" } end
-  local multiple = score.mode == "measured" and (#score.staves == 2 or #score.staves == 4)
-  if not multiple and #score.staves > 1 then
-    return nil, { message = "engraving needs one staff or four measured voices on two or four staves" }
+  local formation, wrong_organ = organ.formation(score)
+  if wrong_organ then return nil, wrong_organ end
+  if formation and score.mode ~= "measured" then
+    return nil, { origin = score.staves[formation.first].origin,
+      message = "the organ accompaniment of chant with mode=free is not engraved yet; only that of mode=measured is" }
+  end
+  local multiple = score.mode == "measured" and (formation or #score.staves == 2 or #score.staves == 4)
+  if not multiple and #score.staves == 3 then
+    return nil, { origin = score.staves[2].origin, message = "three staves are engraved only as a voice with an organ: "
+      .. "declare the staff of the voice first, and give group=organ to the other two, as in \\utqstaff[group=organ, clef=bass]" }
+  elseif not multiple and #score.staves > 1 then
+    return nil, { message = "engraving needs one staff, four measured voices on two or four staves, or a measured voice with an organ (group=organ)" }
   end
   if not multiple and #score.voices ~= 1 then
     return nil, { message = "only one voice can be engraved at present" }
@@ -3306,7 +3318,7 @@ function M.score(score, options)
   end
   local wrong = staff_settings(options)
   if wrong then return nil, { message = wrong } end
-  options.ensemble = multiple
+  options.ensemble, options.organ = multiple and true, formation
   if multiple then
     return ensemble.score(score, options, build_columns, build_prefix, prepare_row, render_lines)
   end

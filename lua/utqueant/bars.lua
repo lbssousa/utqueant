@@ -20,6 +20,7 @@ local function define(name, spec)
 end
 
 -- penalty: cost of a line break after the bar; lower is better
+-- organ: see for_organ
 define("single", { strokes = 1, penalty = 0, metrical = true })
 define("double", { strokes = 2, penalty = 0, metrical = true })
 define("final", { strokes = 2, thick_last = true, penalty = 0, metrical = true })
@@ -28,7 +29,7 @@ define("repeat-start", { strokes = 2, repeats = "start", penalty = 0, metrical =
 define("repeat-end", { strokes = 2, repeats = "end", penalty = 0, metrical = true })
 define("repeat-both", { strokes = 3, repeats = "both", penalty = 0, metrical = true })
 define("invisible", { strokes = 0, penalty = 0 })
-define("finalis", { strokes = 2, penalty = 0 })
+define("finalis", { strokes = 2, penalty = 0, organ = "double" })
 define("maior", { strokes = 1, penalty = 0 })
 define("maior-dotted", { strokes = 1, style = "dotted", penalty = 0 })
 define("minor", {
@@ -71,6 +72,9 @@ function M.is_visible(name)
   return spec.strokes > 0 or spec.glyph ~= nil
 end
 
+-- Is it one of the short divisions on the top line?
+function M.is_small(name) return find(name).small == true end
+
 -- Is it a breath mark, like the virgula and the types based on it?
 function M.is_comma(name) return find(name).glyph == "breathMarkComma" end
 
@@ -112,6 +116,15 @@ function M.repeats(name) return find(name).repeats end
 -- Does the bar delimit a measure? Chant divisions do not.
 function M.is_metrical(name)
   return types[name] ~= nil and types[name].metrical == true
+end
+
+-- The bar that the staves of an organ have where the voice has this one (A29): a
+-- double bar for a finalis, a single one for any other division, and the same one in
+-- measured music. nil for a bar that prints nothing. A new type follows its base.
+function M.for_organ(name)
+  if not M.is_visible(name) then return nil end
+  local spec = find(name)
+  return spec.metrical and name or spec.organ or "single"
 end
 
 local stroke_styles = { solid = true, dotted = true }

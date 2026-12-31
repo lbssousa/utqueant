@@ -1,6 +1,6 @@
 # Project status and handover
 
-> **Updated:** 2026-12-31, after phase 4b part 1 (chords). Update this file at the end of every step, and before stopping for any reason.
+> **Updated:** 2026-12-31, after phase 4b part 2 (three staves with organ). Update this file at the end of every step, and before stopping for any reason.
 > It lets another session, with any AI tool, continue the work. The [specification](SPECIFICATION.md) has the rules and decisions; this file only says where the work stands.
 
 ## How to resume
@@ -77,6 +77,7 @@
 | `0be681e` | Four aligned staves, shared breaks and configurable bar text clearance (part 2 of phase 4a) |
 | `eefc391` | Two voices per staff, with their lyrics and slurs (parts 3 and 4 of phase 4a) |
 | `1b7a058` | One hymn on two and four staves, with the signs, spacing and repeated lyrics of several staves (part 5 of phase 4a) |
+| `38378f9` | Chords in measured music (part 1 of phase 4b) |
 
 ## Review notes
 
@@ -243,8 +244,13 @@ The maintainer approved this division into seven parts on 2026-12-31. Criterion:
 
    The first review found one important defect (chord ties across a clef change became huge loops) and four minor ones; all were accepted and corrected. The second round approved with three minor points. The coordinator sent one back, because the new code overrode an explicit `tie=above` or `tie=below` against a **[D]** rule; the reviewer then approved. Nothing was disputed. The full suite passed with Nix (552556 unit checks), and the reviewer compared scores without chords with `1b7a058` and found them identical. The container was not run, and no engraving manual was consulted. Proofs are in `build/review/4b1/`.
 
-   Decided on 2026-12-31 (**[D]**): three notes within a second in one chord are an error, and the *custos* before a chord shows its highest note. The other new rules stay **[P]**. Two questions wait for the maintainer, both recommended by the coordinator: accidentals an octave apart in a chord share a column when that needs no extra column; and automatic ties of single notes across a clef change, up to 12.6 spaces deep, are corrected in the separate task on accidentals below.
-2. Engrave three staves in measured music: a vocal staff and two organ staves, aligned, with the brace on the organ staves only (corpus piece 10).
+   Decided on 2026-12-31 (**[D]**): three notes within a second in one chord are an error, and the *custos* before a chord shows its highest note. The other new rules stay **[P]**. Two more decisions belong to the separate task below.
+2. Engrave three staves in measured music: a vocal staff and two organ staves, aligned, with the brace on the organ staves only (corpus piece 10). **Done** (`organ.lua`, test group `organ`, corpus pieces 10 and 26). The first review asked for changes: one blocking finding (a bar written in the left hand can be drawn twice), two important and four minor. All were accepted and corrected; the second round approved, with nothing disputed. The full suite passed with Nix (625726 unit checks, with 1000 random organ scores), and the reviewer found scores on one, two and four staves identical to `38378f9`. The container was not run, and no engraving manual was consulted. Proofs are in `build/review/4b2/`. On 2026-12-31 the maintainer confirmed these rules (**[D]**):
+   - a division through which an organ note sounds gives no organ bar, and the log warns; two tied notes give the bar;
+   - `span=group` on a bar of the voice crosses all three staves;
+   - a measured or `invisible` bar written in an organ voice replaces the automatic one and applies to both organ staves;
+   - different bars written in the two hands at the same instant are an error; the same bar in both is one bar. The error covers every bar that would be printed over another one, such as a division in one hand under a long bar of the other;
+   - a *virgula* or *minimis* also gives a single organ bar, as A29 says. To be judged again with the complete accompaniment of part 7.
    Decided on 2026-12-31 (**[D]**): the organ staves are declared with `group=organ` in `\utqstaff`. The group brings the brace on those staves and the organ bars by default, and the initial line joins all three staves. A staff without `group=` stands alone, so scores on two and four staves do not change. Three staves without a group remain an error, whose message explains how to declare the organ.
 3. Engrave chord symbols written by the author.
 4. Engrave free chant with organ: align the chords with chant notes that have no measured duration, and draw the organ bars (A7, A29). Before starting, bring the maintainer a proposal for how the source links chords to chant notes.
@@ -278,13 +284,21 @@ The work moved again after phase 2a, on 2026-12-29. For another move, the reposi
 
 ## Queue
 
-1. **Phase 4b (organ):** part 2 above (three staves in measured music).
+1. **Phase 4b (organ):** the separate task on accidentals, ties and measures below, then part 3 above (chord symbols).
 2. **Human evaluations (when convenient):** editing tests for Decision A2 ([`docs/evaluations/a2-editing-tests.md`](evaluations/a2-editing-tests.md)), printed evaluation A5 (`bar-text-offset=flexible`), and editorial checks V1–V5.
 3. Later phases are in the specification, section 7 (4b Organ, then relative octaves as described below, 4c ABC input [A73], 5 Version 1.0, and 6 Mixed systems with GregorioTeX).
 
-## Separate task: accidentals near ledger lines
+## Separate task, between parts 2 and 3 of phase 4b: accidentals, ties and measures
 
-The maintainer decided on 2026-12-31 that the accidental of a single note keeps clear of its ledger line, as in chords. It changes scores that exist today, so it needs its own task, review and commit, with images before and after.
+Decided by the maintainer on 2026-12-31 (**[D]**):
+
+1. The accidental of a single note keeps clear of its ledger line, as in chords.
+2. Accidentals an octave apart in a chord share a column when that needs no extra column.
+3. Automatic ties of single notes across a clef change follow the rule of chords, instead of reaching up to 12.6 spaces. An explicit side is still always honoured.
+
+4. With a meter, a chant division inside a measure no longer restarts the measure count of its voice, as the specification already says ("A chant division does not count measures").
+
+Points 1, 3 and 4 change scores that exist today, so the task has its own review and commit, with images before and after for the maintainer. The maintainer authorised its commit and push to `main`, once the reviewer approves it and the suite passes.
 
 ## Future input: relative octaves
 

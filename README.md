@@ -6,7 +6,7 @@
 
 Modern music engraving inside LuaLaTeX, with the care GregorioTeX gives to square notation: syllables centred on their vowels, bars of any size, and symbols aligned with them.
 
-> **Experimental.** Version 0.1.0 engraves one voice of free-rhythm chant. The development branch also engraves measured melodies and SATB on two or four staves. Commands may still change before 1.0. See [what works today](docs/SPECIFICATION.md#11-what-works-today), [known limits](docs/LIMITS.md) and the [changelog](CHANGELOG.md).
+> **Experimental.** Version 0.1.0 engraves one voice of free-rhythm chant. The development branch also engraves measured melodies, SATB on two or four staves, and a measured voice with an organ. Commands may still change before 1.0. See [what works today](docs/SPECIFICATION.md#11-what-works-today), [known limits](docs/LIMITS.md) and the [changelog](CHANGELOG.md).
 
 ```latex
 \documentclass{article}
@@ -64,6 +64,8 @@ For [SATB on four staves](examples/corpus/09-satb-four.utq.tex), declare four st
 For [SATB on two staves](examples/corpus/09-satb.utq.tex), declare soprano before alto on the upper staff and tenor before bass on the lower one. On each staff the first voice takes upward stems, the second downward. They share accidentals and one head for matching unisons. Enter each mid-score clef, key or meter change in both active voices at the same time.
 
 Attach lyrics by note ID, for example `\utqsyllable[note=s1,last=s3,stanza=2]{Sing}`. Write shared text once: on four staves it is repeated under every voice whose rhythm allows it (words, hyphens and extenders, but no slurs; `repeat-lyrics=false` turns this off, and `repeat-lyrics=true` also does it on two staves). To give another voice its own words, use that voice’s note IDs; nothing is then repeated. On a shared staff, stanzas follow voice order below the music. Automatic ties and slurs go above the first voice and below the second, even across a break. See the [same sung phrase in both arrangements](tests/geometry/satb_lyrics.tex).
+
+For a [voice with an organ](examples/corpus/26-organ-phrases.utq.tex), declare the staff of the voice first and then the two staves of the organ with `\utqstaff[group=organ]`, with one voice on each. The brace joins the organ staves. Divisions such as `minima` or `finalis` are written once, in the voice: the organ gets a single bar for each and a double one for a *finalis*, through both staves. Automatic measure bars, `final` and repeats appear on the three. A bar written in an organ voice replaces the one it would get, as in `\utqbar[voice=rh]{double}`, or `{invisible}` for none. Write it in one hand: different bars in the two hands are an error. If an organ note sounds through a division, there is no organ bar, and the log says so.
 
 Every system of several staves begins with a vertical line and a sign: a brace on two staves, a bracket on four. Use `system-sign=brace`, `bracket` or `none`, and `system-line=false`, to change them. The space between these systems is larger than between those of one staff; a length given to `system-skip` replaces both. In a second between two voices of a staff the upper note stands on the left (`voice-seconds=lower-left` puts it on the right). All these settings work in `\utqsetup` and in one score.
 
@@ -142,8 +144,8 @@ These are goals, and most of the work is still ahead:
 |---|---|---|
 | Neumes | Groups shown by distance, as in the [model edition](docs/references/nova-organi-harmonia.md), and by a slur, several in one syllable; a phrasing slur over long melismas; the zigzag of the *quilisma* | Other note shapes |
 | Psalmody | Reciting notes, signs such as `†` and `*` aligned with the bars, recitations over several lines, the parts of the tone (with optional names), additional notes in parentheses, accent signs and braces, and reusable tones with pointed verses | Automatic syllable placement, after version 1.0, as [designed](docs/proposals/psalmody.md) |
-| Measured music | Melodies, chords, tuplets and SATB on two or four staves on the development branch, with [one hymn in both arrangements](examples/corpus/README.md#a-hymn-on-two-and-four-staves) | Chords on a shared staff, organ accompaniment and chord symbols in phase 4b |
-| Organ | Read and checked, not engraved | Phase 4b, before version 1.0 |
+| Measured music | Melodies, chords, tuplets and SATB on two or four staves on the development branch, with [one hymn in both arrangements](examples/corpus/README.md#a-hymn-on-two-and-four-staves) | Chords on a shared staff and chord symbols in phase 4b |
+| Organ | A measured voice above two organ staves with chords, on the development branch, with a [proof sheet](examples/corpus/README.md#a-voice-with-an-organ) | Free chant with organ and several voices on an organ staff in phase 4b, before version 1.0 |
 | ABC notation (`.abc`) | Nothing yet | Phase 4c, before version 1.0 (`check`/`convert` and direct `\utqscore{file.abc}`) |
 | Mixed systems: square notation by GregorioTeX above modern organ staves | Nothing yet | Phase 6, after version 1.0 |
 

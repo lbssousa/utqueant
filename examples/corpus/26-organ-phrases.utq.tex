@@ -1,0 +1,28 @@
+% Original exercise for a voice with an organ: three phrases on two systems. The
+% divisions belong to the voice, and the organ gets its single and double bars from them.
+\begin{utqueant}[mode=measured]
+  \utqstaff[id=vocal, key=-1]
+  \utqstaff[id=right, group=organ, key=-1]
+  \utqstaff[id=left, group=organ, clef=bass, key=-1]
+  \utqvoice[id=lh, staff=left]
+  \utqvoice[id=rh, staff=right]
+  \utqvoice[id=chant, staff=vocal]
+  % first phrase
+  \syl{A-}{f'8 g'8} \syl{gnus}{a'4} \syl{De-}{g'8 f'8 e'4} \syl{i,}{d'2} \scorebar{minima}
+  \utqnote[voice=rh]{<a d' f'>2} \utqnote[voice=rh]{<g bes d'>4} \utqnote[voice=rh]{<a cis' e'>4} \utqnote[voice=rh]{<f a d'>2}
+  \utqnote[voice=lh]{d4} \utqnote[voice=lh]{c4} \utqnote[voice=lh]{bes,4} \utqnote[voice=lh]{a,4} \utqnote[voice=lh]{<d, d>2}
+  % second phrase
+  \syl{qui}{d'4} \syl{tol-}{f'8 g'8 a'4} \syl{lis}{a'4} \syl{pec-}{bes'4} \syl{ca-}{a'8 g'8} \syl{ta}{f'4} \syl{mun-}{g'8 f'8} \syl{di:}{e'2} \scorebar{maior}
+  \scorebreak
+  \utqnote[voice=rh]{<f a d'>4} \utqnote[voice=rh]{<a d' f'>2} \utqnote[voice=rh]{<c' f' a'>4}
+  \utqnote[voice=rh]{<d' f' bes'>4} \utqnote[voice=rh]{<c' e' a'>4} \utqnote[voice=rh]{<a d' f'>4} \utqnote[voice=rh]{<bes d' g'>4} \utqnote[voice=rh]{<g a cis' e'>2}
+  \utqnote[voice=lh]{d4} \utqnote[voice=lh]{d2} \utqnote[voice=lh]{f4}
+  \utqnote[voice=lh]{bes,4} \utqnote[voice=lh]{c4} \utqnote[voice=lh]{d4} \utqnote[voice=lh]{g,4} \utqnote[voice=lh]{<a, e>2}
+  % third phrase: the chord at the minor is tied, so the bar of the organ has its place
+  \syl{mi-}{a'4} \syl{se-}{bes'8 a'8} \syl{re-}{g'8 a'8 bes'8 g'8} \syl{re}{a'2} \scorebar{minor}
+  \syl{no-}{a'8 bes'8 g'4 f'4 e'4} \syl{bis.}{d'2} \scorebar{finalis}
+  \utqnote[voice=rh]{<c' f' a'>4} \utqnote[voice=rh]{<d' f' bes'>4} \utqnote[voice=rh]{<bes es' g'>2} \utqnote[voice=rh]{<c' f' a'>2~}
+  \utqnote[voice=rh]{<c' f' a'>4} \utqnote[voice=rh]{<bes d' g'>4} \utqnote[voice=rh]{<a d' f'>4} \utqnote[voice=rh]{<a cis' e'>4} \utqnote[voice=rh]{<f a d'>2}
+  \utqnote[voice=lh]{f4} \utqnote[voice=lh]{bes,4} \utqnote[voice=lh]{<es, es>2} \utqnote[voice=lh]{f2}
+  \utqnote[voice=lh]{f4} \utqnote[voice=lh]{g4} \utqnote[voice=lh]{a4} \utqnote[voice=lh]{a,4} \utqnote[voice=lh]{<d, a, d>2}
+\end{utqueant}

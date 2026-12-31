@@ -1,0 +1,99 @@
+% A voice above the two staves of an organ. Each system is described in organ.lua.
+\pdfvariable compresslevel=0
+\pdfvariable objcompresslevel=0
+\documentclass{article}
+\usepackage[margin=15mm,paperwidth=200mm,paperheight=290mm]{geometry}
+\usepackage{fontspec}
+\setmainfont{EB Garamond}
+\usepackage[geometry]{utqueant}
+\ifdefined\musicfont\else\def\musicfont{Bravura}\fi
+\edef\setup{\noexpand\utqsetup{music-font=\musicfont,staff-size=14pt}}\setup
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\newcommand\three[1][]{%
+  \utqstaff[id=vocal,#1]\utqstaff[id=right,group=organ,#1]\utqstaff[id=left,group=organ,clef=bass,#1]
+  \utqvoice[id=rh,staff=right]\utqvoice[id=lh,staff=left]\utqvoice[id=chant,staff=vocal]}
+\newcommand\R[1]{\utqnote[voice=rh]{#1}}
+\renewcommand\L[1]{\utqnote[voice=lh]{#1}}
+\begin{document}
+% 1: every division of the voice
+\begin{utqueant}[mode=measured]
+  \three
+  \syl{A-}{g'4} \scorebar{virgula} \syl{ve}{a'4} \scorebar{minimis} \syl{ma-}{b'4} \scorebar{minima} \syl{ri-}{a'4} \scorebar{minor}
+  \syl{a,}{g'4} \scorebar{maior} \syl{gra-}{a'4} \scorebar{dominican(3)} \syl{ti-}{b'4} \scorebar{maior} \syl{a.}{g'4} \scorebar{finalis}
+  \R{<b d' g'>4} \R{<c' e' a'>4} \R{<d' g' b'>4} \R{<c' fis' a'>4} \R{<b d' g'>4} \R{<c' e' a'>4} \R{<d' g' b'>4} \R{<b d' g'>4}
+  \L{g4} \L{a4} \L{g4} \L{d4} \L{<g, g>4} \L{a4} \L{<g, d>4} \L{<g, g>4}
+\end{utqueant}
+
+% 2: changes of key at a small division and at a repeat, a finalis before a repeat, and a break at one
+\begin{utqueant}[mode=measured]
+  \three[key=1]
+  \syl{Sal-}{g'4} \syl{ve,}{a'4} \scorebar{minima} \key{-1} \syl{Re-}{f'2} \scorebar{finalis} \scorebar{repeat-start}
+  \syl{gi-}{g'4} \syl{na,}{a'4} \scorebar{repeat-both} \scorebreak \syl{ma-}{a'4} \syl{ter}{g'4} \scorebar{repeat-end} \key{2} \syl{mi.}{fis'2} \scorebar{final}
+  \R{<b d' g'>4} \R{<d' fis' a'>4} \key[voice=rh]{-1} \R{<a c' f'>2} \R{<bes d' g'>4} \R{<c' f' a'>4}
+  \R{<c' f' a'>4} \R{<bes d' g'>4} \key[voice=rh]{2} \R{<a d' fis'>2}
+  \L{g4} \L{d4} \key[voice=lh]{-1} \L{f2} \L{<g, g>4} \L{f4} \L{f4} \L{g4} \key[voice=lh]{2} \L{<d, d>2}
+\end{utqueant}
+
+% 3: measures; a minima at one bar, a courtesy signature, and a left hand that ends early
+\begin{utqueant}[mode=measured]
+  \three[meter=4/4]
+  \syl{O}{c''2} \syl{sa-}{b'2} \syl{lu-}{a'1} \scorebar{minima} \syl{ta-}{g'4 a'4} \syl{ris}{b'4 c''4} \syl{ho-}{d''1} \key{3} \scorebreak
+  \syl{sti-}{cis''2} \syl{a}{b'2} \syl{sa-}{a'2} \syl{lu-}{gis'2} \syl{tis.}{a'1} \scorebar{final}
+  \R{<e' g'>2} \R{<d' g'>2} \R{<c' f'>1} \R{<e' g'>2} \R{<d' g'>2} \R{<g' b'>1} \key[voice=rh]{3} \R{<e' a'>2} \R{<d' gis'>2} \R{<cis' fis'>2} \R{<b e'>2} \R{<cis' e'>1}
+  \L{c4} \L{e4} \L{g2} \L{f1} \L{c2} \L{g,2} \L{g,1} \key[voice=lh]{3} \L{a,2} \L{e2}
+\end{utqueant}
+
+% 4: the bars that the author writes for the organ
+\begin{utqueant}[mode=measured,system-sign=none]
+  \three
+  \syl{Tan-}{g'4} \scorebar{minima} \syl{tum}{a'4} \scorebar{minima} \syl{er-}{b'4} \scorebar{maior} \syl{go}{c''4} \scorebar{minor}
+  \syl{Sa-}{a'4} \scorebar{minima} \syl{cra-}{b'4} \scorebar[span=group]{maior} \syl{men-}{a'4} \scorebar{minima} \syl{tum}{g'4} \scorebar{final}
+  \R{<d' g'>4} \utqbar[voice=rh,span=group]{invisible} \R{<e' a'>4} \utqbar[voice=rh]{double} \R{<g' b'>4} \utqbar[voice=rh]{minima}
+  \R{<e' c''>4} \utqbar[voice=rh]{minor} \R{<f' a'>4} \utqbar[voice=rh,span=mensurstrich]{single} \R{<g' b'>4} \R{<f' a'>4} \utqbar[voice=rh]{invisible}
+  \R{<e' g'>4} \utqbar[voice=rh]{final}
+  \L{g4} \L{c4} \L{g,4} \L{c4} \utqbar[voice=lh]{minor} \L{d4} \L{g,4} \L{d4} \L{c4} \utqbar[voice=lh]{final}
+\end{utqueant}
+
+% 5: close music: seconds, accidentals, ledger lines, ties and slurs on several staves at once
+\begin{utqueant}[mode=measured,system-sign=bracket]
+  \three
+  \syl{Pan-}{a4( c'4)} \syl{ge}{cis'4} \scorebar{minima} \syl{lin-}{dis''8( e''8 fis''8 gis''8)} \syl{gua}{a''4} \scorebar{maior}
+  \syl{glo-}{b4} \syl{ri-}{bes4} \syl{a.}{a2} \scorebar{finalis}
+  \R{<d' e' a'>4} \R{<cis' dis' gis'>4} \R{<c'' d'' g'' a''>4} \R{<cis'' dis'' fisis'' a''>2~} \R{<cis'' dis'' fisis'' a''>4}
+  \R{<bes'' c''' e'''>4} \R{<g bes cis'>4} \R{<ges aes ees'>2}
+  \utqslur[from=la,to=lb]
+  \L{<cis' d' g'>4} \L{<c' dis' g'>4} \L{<bes, cis fis>4} \utqnote[id=la,voice=lh]{<fis g cis'>2} \utqnote[id=lb,voice=lh]{<c, d, a,>4}
+  \L{<c' e' g'>4} \L{<cis e g bes>4} \L{<des, aes,>2}
+\end{utqueant}
+
+% 6: a virgula at the end of a line
+\begin{utqueant}[mode=measured]
+  \three
+  \syl{A-}{g'2} \scorebar{virgula} \scorebreak \syl{men.}{g'2} \scorebar{maior}
+  \R{<b d'>2} \R{<c' e'>2} \L{g2} \L{c2}
+\end{utqueant}
+
+% 7: the bars written in the left hand, one of them under the second bar of the voice
+\begin{utqueant}[mode=measured]
+  \three
+  \syl{Lau-}{g'4} \scorebar{finalis} \scorebar{repeat-start} \syl{da}{a'4} \scorebar{minima} \syl{Si-}{b'4} \scorebar{repeat-end} \syl{on}{g'4}
+  \R{<b d'>4} \R{<c' e'>4} \R{<d' g'>4} \R{<b d'>4}
+  \L{g4} \utqbar[voice=lh]{repeat-start} \L{a4} \utqbar[voice=lh]{minima} \utqbar[voice=lh]{double} \L{g4} \L{g,4}
+\end{utqueant}
+
+% 8: a mensurstrich that hides the bars of the measures
+\begin{utqueant}[mode=measured,mensurstrich-hides-bars=true]
+  \three[meter=2/4]
+  \syl{Et}{g'2} \scorebar[span=mensurstrich]{single} \syl{in}{a'2} \syl{pax}{b'2} \scorebar[span=mensurstrich]{double} \syl{est.}{g'2} \scorebar{final}
+  \R{<b d'>2} \R{<c' e'>2} \R{<d' g'>2} \R{<b d'>2}
+  \L{g2} \L{a2} \L{g2} \L{g,2}
+\end{utqueant}
+
+% 9: a line that ends between a division and a repeat
+\begin{utqueant}[mode=measured]
+  \three
+  \syl{Rex}{g'2} \scorebar{minima} \scorebar{repeat-start} \scorebreak \syl{pax.}{a'2} \scorebar{repeat-end}
+  \R{<b d'>2} \R{<c' e'>2} \L{g2} \L{a2}
+\end{utqueant}
+\end{document}

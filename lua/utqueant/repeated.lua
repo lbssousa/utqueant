@@ -70,8 +70,9 @@ local function fit_all(stanzas, count, voice, sounding)
 end
 
 -- Adds the copies to the notes, for the engraving only, and returns them as a list
--- together with a function that takes them away: the model, its report and the
--- alternative text have what the author wrote. value: auto, true or false.
+-- together with a function that takes them away. The staves of an organ get none, and
+-- a text of their own changes nothing. The model, its report and the alternative text
+-- have what the author wrote. value: auto, true or false.
 function M.add(score, value, warn)
   local added = {}
   local function remove()
@@ -86,7 +87,7 @@ function M.add(score, value, warn)
   for _, syllable in ipairs(score.syllables) do
     local voice = (syllable.note or syllable.bar).voice
     own[voice] = true
-    if syllable.note then
+    if syllable.note and not voice.staff.group then
       several = several or source and source ~= voice
       source = source or voice
       stanzas[syllable.stanza] = stanzas[syllable.stanza] or {}
@@ -109,7 +110,7 @@ function M.add(score, value, warn)
   for _, voice in ipairs(score.voices) do
     local active = false
     for _, event in ipairs(voice.events) do active = active or sings(event) end
-    if not own[voice] and active then
+    if not own[voice] and active and not voice.staff.group then
       local copies, problem = fit_all(stanzas, score.stanzas, voice, sounding)
       if not copies then
         warn(voice.origin, ("the lyrics of the voice '%s' are not repeated under the voice '%s': %s"):format(source.id, voice.id, problem))

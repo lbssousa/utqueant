@@ -1,6 +1,6 @@
 # uTqueanT: specification
 
-> **Status:** draft 40, 2026-12-31. Phases 0 through 2c (version 0.1.0) are complete. Phase 3 is complete. The maintainer approved the measured corpus on 2026-12-30. The maintainer approved the four-staff presentation of phase 4a on 2026-12-31. The maintainer accepted the hymn that completes phase 4a on the same day, with a bracket on four staves. Phase 4b has begun with chords (section 2.3), whose rules marked [P] await the maintainer; two were decided on 2026-12-31. [Section 11](#11-what-works-today) lists what works.
+> **Status:** draft 41, 2026-12-31. Phases 0 through 2c (version 0.1.0) are complete. Phase 3 is complete. The maintainer approved the measured corpus on 2026-12-30. The maintainer approved the four-staff presentation of phase 4a on 2026-12-31. The maintainer accepted the hymn that completes phase 4a on the same day, with a bracket on four staves. Phase 4b has begun with chords (section 2.3), whose rules marked [P] await the maintainer; two were decided on 2026-12-31. A measured voice with an organ on three staves follows, with some rules decided on 2026-12-31 and others marked [P]. [Section 11](#11-what-works-today) lists what works.
 > **Purpose:** the rules every part of the project follows. If another document disagrees, this one prevails.
 
 It consolidates three design plans, called alfa, beta and gama.
@@ -157,7 +157,7 @@ utqueant convert kyrie.gabc -o kyrie.utq.tex --report kyrie.json
 
 | Command | Keys | Short name |
 |---|---|---|
-| `\utqstaff[...]` | `id`, `clef`, `key`, `meter`, `origin` | |
+| `\utqstaff[...]` | `id`, `group`, `clef`, `key`, `meter`, `origin` | |
 | `\utqvoice[...]` | `id`, `staff`, `origin` | |
 | `\utqnote[...]{g'}` | `id`, `voice`, `role`, `part`, `function`, `accent-group`, `beam` **[P]**, `tie` **[P]**, `shape`, `neume`, `origin` | |
 | `\utqtuplet{3/2}{...}` **[D]** | none | `\tuplet` |
@@ -426,6 +426,40 @@ Validity of accidentals:
 - **[D]** Interrupt a group bar or a mensurstrich that crosses a hyphen or an extender, or passes nearer to one than `bar-text-distance`, a non-negative number of staff spaces (0.25 by default). With zero, only a stroke that crosses it is interrupted.
 - **[P]** The interruption at a hyphen or an extender has the same vertical clearance as for a syllable.
 
+**A voice with an organ** (phase 4b, part 2)
+
+```latex
+\begin{utqueant}[mode=measured]
+  \utqstaff[id=vocal]
+  \utqstaff[id=right, group=organ]
+  \utqstaff[id=left, group=organ, clef=bass]
+  ...
+```
+
+- **[D]** `group=organ` in `\utqstaff` declares the staves of the organ. By default it gives them the brace and the organ bars of section 3. The line at the beginning of a system joins all three staves. A staff without `group=` stands alone, so the formations on two and four staves do not change. Three staves without a group are an error, whose message says how to declare the organ.
+- **[P]** The formation is one staff for the voice, declared first, and two staves with `group=organ` below it, with exactly one voice on each. Any other number or order, and a second voice on a staff, are errors when the score is engraved. So is `mode=free`. With `render=false` such scores are only read and checked. Another value of `group=` is always an error.
+- **[P]** Alignment, common breaks, distances between staves, courtesy signs and voices that end early follow the rules of four staves. Each staff declares its own clef, signature and meter. The signs of a change have the same distance after the bar on all three staves, that of the bar of the voice.
+- **[P]** `system-sign` means the sign of the two organ staves: `auto` and `brace` give the brace, `bracket` a bracket and `none` nothing. The vocal staff never has one. `system-line` is the line of all three.
+- **[D]** Lyrics are never repeated under the organ. **[P]** This holds for `repeat-lyrics=true` too, without a warning, also if the organ has a text of its own. A syllable written for a note of the organ is printed under its staff.
+- **Bars of the organ.** Section 3 says which bar each division gives.
+  - **[D]** Every division gives one, also a *virgula* or a *minimis* (A29).
+  - **[D]** A division gives no organ bar if a note, chord or rest of an organ voice goes on through it, because the bar would cut it. The log has a warning. Two tied notes that meet at that place give the bar.
+  - **[P]** `single`, `double`, `final` and the repeat bars of the voice are copied as they are. One final bar in the voice therefore closes the three staves, and each staff has its own repeat dots. If such a bar cuts a note, it is an error, as on four staves.
+  - **[P]** Several divisions at one instant give one bar: a double one if a *finalis* is among them. Next to a bar of measured music a division gives none, except a *finalis* before a `repeat-start`. An `invisible` bar gives none.
+  - **[P]** It is a bar like the others: it stands under the bar of the voice, before a new clef, signature or meter, and the accidentals of the measure end there. At the end of a line, the single stroke that closes it before a `repeat-start` stands under a division of the voice at the same place.
+- **[P] Automatic bars of measures** are drawn on the vocal staff, and through both organ staves. The voice never joins them. A division at the end of a measure takes the place of the automatic bar on its own staff, as with one voice, and the organ has one bar there, single or double.
+- **Bars written in an organ voice** take the place of those that come from the voice at that instant.
+  - **[D]** Without `span=`, a bar of measured music and `invisible` apply to both organ staves (`span=group`), and one bar in either hand is enough. So `\utqbar[voice=rh]{double}` changes the bar of the organ and `\utqbar[voice=rh]{invisible}` removes it. **[P]** `invisible` does not hide the bar of a measure, as elsewhere.
+  - **[D]** Different bars written in the two hands at one instant are an error, which names both. The same bar in both hands is one bar.
+  - **[P]** A division has `span=voice` by default. `span=voice` and `span=staff` stay on their staff, and the other organ staff keeps its bar, alone. A division on both organ staves is written in both voices, and the two may differ.
+  - **[P]** `span=mensurstrich` is drawn between the two organ staves and counts as a bar on one staff.
+  - **[D]** Scope of that error: it concerns bars that reach the staff of the other hand. Two bars with `span=group` must be the same, `invisible` included. A bar with `span=group` cannot meet a different visible bar of the other hand, nor can two different mensurstriche meet. A bar of the organ under a different one of the voice with `span=group` is an error too.
+- **Long bars of the vocal staff.**
+  - **[D]** `span=group` in the voice crosses the three staves. **[P]** It replaces the automatic strokes of the organ.
+  - **[P]** `span=mensurstrich` is drawn in both gaps and gives no organ bar. The automatic bars of the measures then stay on their own staves, and `mensurstrich-hides-bars=true` hides them. If the organ has a bar of its own between its staves, that one is drawn there.
+- **[P]** An organ voice that has ended gets no more bars. While the other goes on, its bars still cross both staves. After the end of both, the organ has none: write rests up to the final bar.
+- **[P]** In the JSON report, the model gives `group` for a staff and, for a bar that comes from another one, `auto=true` and `source`, the ID of that bar.
+
 ### 2.4 Settings
 
 | Setting | Values | Default |
@@ -457,7 +491,7 @@ Validity of accidentals:
 | `breaks` **[D]** | `respect`, `auto`: the line breaks of a GABC source that `\utqscore` reads directly; see section 6. It has no effect on other scores | `respect` |
 | `hollow-notes` **[D]** | `ignore`, `additional`: how hollow puncta (`r`) of a GABC source that `\utqscore` reads directly are transcribed; see section 6.1. It has no effect on other scores | `ignore` |
 | `system-skip` **[D]** | space between systems. `auto` gives `10pt plus 4pt minus 2pt` with one staff and more with several, `24pt plus 8pt minus 4pt`. A given length always wins. Around the score `auto` always gives the former, and a given length applies there too | `auto` |
-| `system-sign` **[D]** | sign before the staves of a system: `auto` (brace on two staves, bracket from four up), `brace`, `bracket`, `none`; see section 2.3 | `auto` |
+| `system-sign` **[D]** | sign before the staves of a system, or before those of the organ: `auto` (brace on two staves, bracket from four up), `brace`, `bracket`, `none`; see section 2.3 | `auto` |
 | `system-line` **[D]** | vertical line at the beginning of the staves: `true`, `false` | `true` |
 | `repeat-lyrics` **[D]** | lyrics of one voice also under the others: `auto` (from four staves up), `true`, `false` | `auto` |
 | `voice-seconds` **[D]** | the note on the left in a second between two voices of a staff: `upper-left`, `lower-left` | `upper-left` |
@@ -551,6 +585,7 @@ Measured music uses `single`, `double` and `final`; `invisible` draws nothing. R
 - **[3]** A chant division does not count measures. It has no effect on accidentals, which in chant apply only to their own note (A22).
 - **[3]** `span` sets the reach: `voice`, `staff`, `group` or `mensurstrich` (only between staves).
 - **[D]** In organ accompaniment, the divisions appear only on the vocal staff by default. The two organ staves have single and double bars instead, drawn through both: a double bar for a *finalis*, and a single one for every other division, from the *maior* to the smallest.
+  - **[D]** The *virgula* and the *minimis* count as divisions. **[P]** A type made with `\utqnewbar` follows its base. Section 2.3 has the other rules for measured music.
 
 ### 3.1 Horizontal position
 
@@ -1115,6 +1150,10 @@ The [hymn proof sheet](../examples/corpus/hymn.tex) prints [piece 24](../example
 
 The [chord proof sheet](../examples/corpus/chords.tex) prints [piece 25](../examples/corpus/README.md#chords). The tests compile it and a set of [chord tests](../tests/geometry/chords.tex) with Bravura and Leland. In the PDF they compare each chord with a list written by hand: heads and their side of the stem, stem, flag, dots, accidentals and their columns, ledger lines and ties. They check that no two objects overlap, there and in random chords laid out with the metrics of both fonts. The maintainer has not reviewed the proof yet.
 
+### 8.4 A voice with an organ
+
+The [organ proof sheet](../examples/corpus/organ.tex) prints [pieces 10 and 26](../examples/corpus/README.md#a-voice-with-an-organ). The tests compile it and a set of [organ tests](../tests/geometry/organ.tex) with Bravura and Leland. In the PDF they compare each staff with a list written by hand: heads and accidentals, what stands together, and the ends of every stroke of every bar. They check the brace, the first line, the distances between staves, the lyrics, and that no two objects of the three staves overlap. The maintainer has not reviewed the proof yet.
+
 ## 9. Decisions
 
 ### 9.1 Taken
@@ -1196,6 +1235,7 @@ On 2026-12-26, unless the decision has another date.
 | A71 | Lyric elision ties matching GregorioTeX (2026-12-30) | The GregorioTeX-matching undertie, overtie and doubletie drawing (`$\smile$`/`$\frown$` scaled to `0.7em`, shifted by `±1ex`, `-0.25em` side kerns and `-0.7em` inter-arc kern), commands `\utqundertie`, `\utqovertie`, `\utqdoubletie`, setting `lyric-tie=undertie\|overtie\|doubletie` (default `undertie`) for `~` in ordinary sung syllables, vowel centring on the first tie midpoint, `/ActualText` (`‿`, `⁀`, `⁀‿`) and automatic alternative text rules are confirmed (`build/review/b5/undertie-overtie-comparison.png` and `custos-elision-extender-1.png`) |
 | A72 | *Custos* and melisma extenders (2026-12-30) | The names, defaults, shapes and measures of part 5 of phase 2b are confirmed (`build/review/b5/custos-elision-extender-1.png` and `custos-elision-extender-2.png`): `custos` (`false` by default), vector *custos* shape (`0.80` height, `0.78`/`0.92` width, tail flipping downward from `y >= 1.5`), `custos_gap` (`1.0`), `melisma-extender` (`true` by default), extender measures (`0.07` thickness, `0.15` pad, `0.4` minimum length), and alternative text ignoring both |
 | A73 | ABC notation input (2026-12-30) | Support for ABC notation (`.abc`) for modern music is added to the roadmap as **phase 4c** (after phase 4b Organ and before phase 5 Version 1.0), offering both the command-line preprocessor (`utqueant check` / `utqueant convert` generating `.utq.tex`) and direct inclusion via `\utqscore{file.abc}` without shell escape (mirroring the GABC workflow), covering single-voice measured melodies, lyrics, chords, and multi-voice SATB/organ |
+| A74 | Staves of the organ (2026-12-31) | Declared with `group=organ` in `\utqstaff`. The group brings the brace and the bars of A29 by default; the first line of a system joins all three staves (section 2.3) |
 | S1 | Notes | `{g'4}`: the number is the duration |
 | S2 | Syllables | `\utqsyl` is the shorthand, `\utqsyllable` the linked element (prefix updated in A69) |
 | S3 | Bar type | Mandatory argument: `{minima}` |
@@ -1229,7 +1269,7 @@ Tablature, percussion, chord diagrams, part extraction, MIDI, MusicXML and MEI, 
 
 > For a user-facing summary of current limits and workarounds, see [LIMITS.md](LIMITS.md).
 
-**Engraved:** measured SATB on two staves with two voices per staff or four staves with one voice per staff (section 2.3), and one voice on one staff, in both free-rhythm chant (`mode=free`) and measured notation (`mode=measured`, phase 3): clef, key signature and time signature (`\utqmeter`/`\meter`/`meter=`) and their mid-score and courtesy changes, pickup measures (`\utqpartial`/`\partial`), automatic measure barlines, measured noteheads (`1`–`64`), rests (`1`–`64`), augmentation dots, stems, flags, automatic and manual beaming (`auto-beam=`, `beam=`, secondary beams, fractional beamlets, slope and wedge-avoidance scoring), a brace or bracket and a line at the beginning of systems of several staves, lyrics repeated under other voices, ties (`~`, `tie=`, across barlines and line breaks with accidental carry-over), measured slurs (`\utqslur`/`\slur`, `(`/`)`, and automatic vocal melisma slurs clearing beams and ties), tuplets (`\utqtuplet`/`\tuplet`), chords where one voice has a staff to itself, measure-scoped accidentals, logarithmic duration spacing with optical stem correction, neumatic groups with their slurs and phrasing slurs (in `mode=free`), the *quilisma*, all chant divisions, `single`, `double` and `final` bars, repeat bars, marks on bars, texts of the lyrics under bars, liturgical signs from the Gregorio fonts, several stanzas, vowel centring, elision ties (`~` with `lyric-tie=`, `\utqundertie`, `\utqovertie`, `\utqdoubletie`), hyphens, melisma extenders, optional *custos*, reciting notes with their four signs and with texts over several lines, the space between the parts of a psalm tone, additional notes in parentheses (normal or small), accent signs and curly braces over accented groups, optional names of the parts of a psalm tone, reusable psalm tones (`\utqdefinetonus`, `\utqtonus`) and pointed psalm verses (`utqverses`), justification, global line breaking and line breaks chosen by the user. Every score has an alternative text for screen readers (section 2.5).
+**Engraved:** measured SATB on two staves with two voices per staff or four staves with one voice per staff (section 2.3), a measured voice with an organ on two staves of its own (section 2.3), and one voice on one staff, in both free-rhythm chant (`mode=free`) and measured notation (`mode=measured`, phase 3): clef, key signature and time signature (`\utqmeter`/`\meter`/`meter=`) and their mid-score and courtesy changes, pickup measures (`\utqpartial`/`\partial`), automatic measure barlines, measured noteheads (`1`–`64`), rests (`1`–`64`), augmentation dots, stems, flags, automatic and manual beaming (`auto-beam=`, `beam=`, secondary beams, fractional beamlets, slope and wedge-avoidance scoring), a brace or bracket and a line at the beginning of systems of several staves, lyrics repeated under other voices, ties (`~`, `tie=`, across barlines and line breaks with accidental carry-over), measured slurs (`\utqslur`/`\slur`, `(`/`)`, and automatic vocal melisma slurs clearing beams and ties), tuplets (`\utqtuplet`/`\tuplet`), chords where one voice has a staff to itself, measure-scoped accidentals, logarithmic duration spacing with optical stem correction, neumatic groups with their slurs and phrasing slurs (in `mode=free`), the *quilisma*, all chant divisions, `single`, `double` and `final` bars, repeat bars, marks on bars, texts of the lyrics under bars, liturgical signs from the Gregorio fonts, several stanzas, vowel centring, elision ties (`~` with `lyric-tie=`, `\utqundertie`, `\utqovertie`, `\utqdoubletie`), hyphens, melisma extenders, optional *custos*, reciting notes with their four signs and with texts over several lines, the space between the parts of a psalm tone, additional notes in parentheses (normal or small), accent signs and curly braces over accented groups, optional names of the parts of a psalm tone, reusable psalm tones (`\utqdefinetonus`, `\utqtonus`) and pointed psalm verses (`utqverses`), justification, global line breaking and line breaks chosen by the user. Every score has an alternative text for screen readers (section 2.5).
 
 **GABC files:** converted with `utqueant check` and `utqueant convert` (section 2.1), or included directly with `\utqscore` (section 6). The result has the elements of section 6.1.
 

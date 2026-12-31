@@ -410,7 +410,7 @@
 \cs_new:Npn \__utqueant_field:n #1
   { ["#1"] = \exp_args:Nc \__utqueant_q:N { l__utqueant_key_ #1 _tl } , }
 
-\__utqueant_command_keys:nn { staff }    { id, clef, key, meter, origin }
+\__utqueant_command_keys:nn { staff }    { id, group, clef, key, meter, origin }
 \__utqueant_command_keys:nn { voice }    { id, staff, origin }
 \__utqueant_command_keys:nn { note }     { id, voice, role, part, function, accent-group, beam, tie, shape, neume, origin }
 \__utqueant_command_keys:nn { slur }     { id, voice, from, to, side, origin }

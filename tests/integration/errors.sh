@@ -88,6 +88,11 @@ expect chordtwice "the chord '<g' g'>4' has the same note twice" "$(env "\\syl{a
 expect chordempty "the chord '< >4' has no notes" "$(env "\\utqnote{< >4}" '[mode=measured,render=false]')"
 expect chordcluster "has three notes within a second" "$(env "\\utqnote{<g' ges' aes'>4}" '[mode=measured]')"
 expect measuredmultistaff "two voices per staff" "$(env "\\utqstaff[id=a]\\utqstaff[id=b]\\utqvoice[id=v,staff=a]\\utqnote[voice=v]{g'4}" '[mode=measured]')"
+expect threestaves "give group=organ to the other two, as in" "$(env "\\utqstaff[id=a]\\utqstaff[id=b]\\utqstaff[id=c]\\utqvoice[id=v,staff=a]\\utqnote[voice=v]{g'4}" '[mode=measured]')"
+expect organgroup "unknown group 'piano' of a staff; the only one is group=organ" "$(env "\\utqstaff[group=piano]\\utqnote{g'4}" '[mode=measured,render=false]')"
+expect organfree "mode=free is not engraved yet" "$(env "\\utqstaff\\utqnote{g'}\\utqstaff[group=organ]\\utqnote{b}\\utqstaff[group=organ,clef=bass]\\utqnote{g}")"
+expect organbars "are different bars at one place" "$(env "\\utqstaff\\utqnote{g'4}\\utqnote{g'4}\\utqstaff[group=organ]\\utqnote{b4}\\utqbar{double}\\utqnote{b4}\\utqstaff[group=organ,clef=bass]\\utqnote{g4}\\utqbar{single}\\utqnote{g4}" '[mode=measured]')"
+warns organheld "has no bar on the organ staves" "$(env "\\utqstaff\\utqnote{g'4}\\scorebar{minima}\\utqnote{g'4}\\utqstaff[group=organ]\\utqnote{b2}\\utqstaff[group=organ,clef=bass]\\utqnote{g2}" '[mode=measured]')"
 warns measuredoverflow "overflows the 1/1 measure" "$(env "\\meter{4/4}\\utqnote{c'2}\\utqnote{d'4}\\utqnote{e'2}\\utqnote{f'1}" '[mode=measured]')"
 warns measuredmidbar "falls mid-measure" "$(env "\\meter{4/4}\\utqnote{c'2}\\scorebar{single}\\utqnote{d'1}" '[mode=measured]')"
 # beaming errors (also with render=false)

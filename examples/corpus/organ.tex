@@ -1,0 +1,21 @@
+% Proof of a voice with an organ on three staves. Run with just typeset examples/corpus/organ.tex.
+\pdfvariable compresslevel=0
+\pdfvariable objcompresslevel=0
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=18mm,paperheight=240mm]{geometry}
+\usepackage{fontspec}
+\setmainfont{EB Garamond}
+\usepackage[geometry]{utqueant}
+\ifdefined\musicfont\else\def\musicfont{Bravura}\fi
+\ifdefined\staffsize\else\def\staffsize{18pt}\fi
+\edef\setup{\noexpand\utqsetup{music-font=\musicfont,staff-size=\staffsize}}\setup
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\begin{document}
+{\Large\textbf{Voice and organ}}\hfill uTqueanT\quad\musicfont\quad\staffsize\par
+\smallskip\hrule\medskip
+{\large\textbf{10}\quad Kyrie}\hfill\textit{A minima and a finalis}\par\bigskip
+\utqscore{corpus/10-organ.utq.tex}
+{\large\textbf{26}\quad Agnus Dei}\hfill\textit{Three phrases on two systems}\par\bigskip
+\utqscore{corpus/26-organ-phrases.utq.tex}
+\end{document}

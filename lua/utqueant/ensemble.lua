@@ -1,7 +1,10 @@
--- utqueant/ensemble.lua: common measured lines for SATB on two or four staves.
+-- utqueant/ensemble.lua: common measured lines for SATB on two or four staves, and
+-- for a voice with an organ.
 -- Part of uTqueanT. Copyright (C) 2026 Laercio de Sousa.
 -- SPDX-License-Identifier: GPL-3.0-or-later
 
+local bars = require("utqueant.bars")
+local organs = require("utqueant.organ")
 local breaking = require("utqueant.breaking")
 local spacing = require("utqueant.spacing")
 local paired = require("utqueant.paired")
@@ -9,10 +12,17 @@ local repeated = require("utqueant.repeated")
 local start = require("utqueant.start")
 local M = {}
 
+-- The first and the last staff that a bar of this one crosses with span=group or
+-- span=mensurstrich: all of them, or for a staff of an organ only its two.
+local function crossed(organ, row, count)
+  if organ and row >= organ.first then return organ.first, organ.last end
+  return 1, count
+end
+
 -- Reuse the ordinary engraving of each voice, keeping its event indices,
 -- lyrics, ties and slurs local. Staff order is independent of voice order.
 local function parts_for(score, options, copies, build_columns, build_prefix)
-  local parts, by_voice = {}, {}
+  local parts, by_voice = { organ = options.organ }, {}
   local shared = #score.staves == 2
   for row, staff in ipairs(score.staves) do
     local count = 0
@@ -163,6 +173,8 @@ local function add_slice(slices, entries, d, parts)
     end
     if col.kind == "bar" then
       slice.text_row = slice.text_row or col.text_row
+      -- not crossed: the lyrics below the last staff that the stroke reaches
+      local top, last = crossed(parts.organ, entry.staff, #parts - (parts[1].direction and 1 or 0))
       -- The final attack may be in a different part from the closing
       -- stroke. Preserve the measured minimum even in a compressed system.
       if col.event.type == "final" and col.event.span == "group" and prev and prev.kind == "note" then
@@ -172,14 +184,15 @@ local function add_slice(slices, entries, d, parts)
         for _, stroke in ipairs(col.bar.strokes) do
           slice.stroke_left = math.max(slice.stroke_left or 0, -stroke.x1)
           slice.stroke_right = math.max(slice.stroke_right or 0, stroke.x2)
+          slice.stroke_top, slice.stroke_last = math.min(slice.stroke_top or top, top), math.max(slice.stroke_last or last, last)
         end
       end
     end
   end
-  -- A long stroke crosses all lyric bands except those below the
+  -- A long stroke crosses all lyric bands except those below its
   -- lowest staff. Keep neighbouring texts clear of the stroke itself.
   if slice.stroke_left then
-    for i = 1, #parts - (parts[1].direction and 2 or 1) do
+    for i = slice.stroke_top, slice.stroke_last - 1 do
       for stanza = 1, parts[i].stanzas do
         local lane = lyric_lane(parts, i, stanza)
         slice.lanes[lane] = slice.lanes[lane] or {
@@ -201,6 +214,7 @@ end
 local function candidate(parts, a, b, options, prepare_row)
   local lines, ticks, slices = {}, {}, {}
   local starts = { staff = 0 }
+  local closing, division = {}, nil
   for i, part in ipairs(parts) do
     local first, last, row = 1, 0, {}
     if a.after[i] < b.after[i] then
@@ -222,11 +236,29 @@ local function candidate(parts, a, b, options, prepare_row)
       if line.columns[k].kind == "bar" then
         ordinal = t == prev_tick and ordinal + 1 or 1
         prev_tick = t
-        tick.bars[ordinal] = tick.bars[ordinal] or {}
-        entries = tick.bars[ordinal]
+        -- With an organ, the model says which bars stand together.
+        local event = line.columns[k].event
+        ordinal = event.slot or ordinal
+        tick.last = math.max(tick.last or 0, ordinal)
+        local ends = parts.organ and t == b.tick and bars.is_visible(event.type)
+        if ends and bars.repeats(event.type) == "start" and row[k] ~= part.columns[k] then
+          entries = closing
+        else
+          if ends then division = math.max(division or 0, ordinal) end
+          tick.bars[ordinal] = tick.bars[ordinal] or {}
+          entries = tick.bars[ordinal]
+        end
       end
       entries[#entries + 1] = { line = line, index = k, staff = i }
     end
+  end
+  -- A repeat that starts on the next line closes this one with a single stroke. On a
+  -- staff with a division before it the division does that: they stand together.
+  for _, entry in ipairs(closing) do
+    local slot = division or entry.line.columns[entry.index].event.slot
+    local row = ticks[b.tick].bars
+    row[slot] = row[slot] or {}
+    table.insert(row[slot], entry)
   end
   for i, line in ipairs(lines) do
     if parts[i].direction and line[1] > line[2] then
@@ -240,9 +272,11 @@ local function candidate(parts, a, b, options, prepare_row)
     local tick = ticks[t]
     if tick then
       local first, text = #slices + 1
-      for _, bars in ipairs(tick.bars) do
-        add_slice(slices, bars, options.metrics, parts)
-        text = text or slices[#slices].text_row
+      for place = 1, tick.last or 0 do
+        if tick.bars[place] then
+          add_slice(slices, tick.bars[place], options.metrics, parts)
+          text = text or slices[#slices].text_row
+        end
       end
       if text then
         for k = first, #slices do slices[k].text_row = true end
@@ -299,9 +333,26 @@ local function choose(parts, cuts, options, prepare_row)
       xs, stretch = spacing.justify(slices, 1, #slices, width, starts)
       natural = width
     end
+    -- A virgula is wider than the bar that an organ has at the same place. At the end of
+    -- a line all of them end with the staves.
+    local right, comma = 0, false -- of the last bars of the organ there
+    if parts.organ then
+      local sung = lines[1].columns[lines[1][2]]
+      comma = sung and sung.kind == "bar" and bars.is_comma(sung.event.type) and lines[1].positions[lines[1][2]] == #slices
+    end
+    for p = parts.organ and parts.organ.first or #lines + 1, #lines do
+      local line = lines[p]
+      local last = line.columns[line[2]]
+      if last and last.kind == "bar" and line.positions[line[2]] == #slices then
+        right = math.max(right, last.ending and math.huge or last.right)
+      end
+    end
     for p, line in ipairs(lines) do
       line.xs, line.width, line.stretch = {}, natural, stretch
       for k = line[1], line[2] do line.xs[k] = xs[line.positions[k]] + (line.columns[k].voice_offset or 0) end
+      if comma and right < math.huge and p >= parts.organ.first and line.positions[line[2]] == #slices then
+        line.xs[line[2]] = natural - right
+      end
       table.insert(parts[p].lines, 1, line)
     end
     j = i
@@ -353,11 +404,34 @@ local function assemble(parts, score, index, options, indent)
     if part.positions then return part.positions[index][id] end
     return part.lines[index].positions[part.indices[score.ids[id]]]
   end
-  local covered, interruptions = {}, {}
+  local organ = options.organ
+  -- With an organ: at each place, the bar whose strokes go through its staves. That of the
+  -- voice comes first, then one that the author wrote. The automatic ones there, and the
+  -- same bar in another voice, add nothing to it.
+  local through = {}
+  local filled = {} -- at each place without such a bar, the mensurstrich between the staves of the organ
+  local function repeats_stroke(i, part, op, bar)
+    local long = organ and i >= organ.first and bar.span ~= "mensurstrich" and through[position(part, op.id)]
+    return long and long ~= bar and (organs.same_stroke(long, bar) or long.slot ~= bar.slot)
+  end
+  local covered, interruptions = {}, {} -- covered: by time, the staves that a longer bar crosses
   for i, part in ipairs(parts) do
     for _, op in ipairs(part.systems[index].ops) do
       local bar = op.role == "bar" and score.ids[op.id]
-      if bar and op.op == "rule" and (bar.span == "group" or bar.span == "mensurstrich" and options.mensurstrich_hides_bars) then covered[tostring(bar.time)] = true end
+      if bar and op.op == "rule" and (bar.span == "group" or bar.span == "mensurstrich" and options.mensurstrich_hides_bars) then
+        local time, top, last = tostring(bar.time), crossed(organ, i, #parts)
+        covered[time] = covered[time] or {}
+        for j = top, last do covered[time][j] = true end
+      end
+      if organ and bar and op.op == "rule" and bar.span == "group" then
+        local at = position(part, op.id)
+        local long = through[at]
+        if not long or long.auto and not bar.auto then through[at] = bar end
+      end
+      if organ and bar and op.op == "rule" and i >= organ.first and bar.span == "mensurstrich" then
+        local at = position(part, op.id)
+        filled[at] = filled[at] or bar
+      end
       if op.role == "syllable" or op.role == "hyphen" then
         local baseline = op.y + y[i]
         interruptions[#interruptions+1] = {
@@ -402,13 +476,21 @@ local function assemble(parts, score, index, options, indent)
       translate(op, y[i])
       op.staff = part.staff.id
       local bar = op.role == "bar" and score.ids[op.id]
-      if bar and op.op == "rule" and bar.span == "group" then
-        span(part, op, y[#parts] - 2, y[1] + 2)
+      local top, last = crossed(organ, i, #parts)
+      if bar and op.op == "rule" and repeats_stroke(i, part, op, bar) then
+        -- already drawn
+      elseif bar and op.op == "rule" and bar.span == "group" then
+        span(part, op, y[last] - 2, y[top] + 2)
       elseif bar and op.op == "rule" and bar.span == "mensurstrich" then
-        for j = 1, #parts - 1 do
-          span(part, op, y[j + 1] + 2, y[j] - 2)
+        for j = top, last - 1 do
+          -- only one bar has the space between the staves of the organ
+          local at = position(part, op.id)
+          local there = organ and j >= organ.first and (through[at] or filled[at])
+          if not there or there == bar then
+            span(part, op, y[j + 1] + 2, y[j] - 2)
+          end
         end
-      elseif not (bar and bar.auto and covered[tostring(bar.time)]) then
+      elseif not (bar and bar.auto and not bar.source and covered[tostring(bar.time)] and covered[tostring(bar.time)][i]) then
         append(op)
       end
     end
@@ -417,7 +499,8 @@ local function assemble(parts, score, index, options, indent)
   system.width = system.width + indent
   local top, bottom = y[1] + 2, y[#parts] - 2
   if options.system_line then append(start.line(indent, top, bottom, options)) end
-  for _, op in ipairs(start.sign(options.system_sign, indent, top, bottom, #parts, options)) do
+  if organ then top, bottom = y[organ.first] + 2, y[organ.last] - 2 end
+  for _, op in ipairs(start.sign(options.system_sign, indent, top, bottom, organ and organ.last - organ.first + 1 or #parts, options)) do
     append(op)
     system.top, system.bottom = math.max(system.top, op.top or top), math.min(system.bottom, op.bottom or bottom)
   end
@@ -425,8 +508,10 @@ local function assemble(parts, score, index, options, indent)
 end
 
 local function engrave(score, options, copies, build_columns, build_prefix, prepare_row, render_lines)
-  local sign = start.resolve(options.system_sign, #score.staves)
-  local indent = start.room(sign, #score.staves, options)
+  local organ = options.organ
+  local joined = organ and organ.last - organ.first + 1 or #score.staves -- by the sign
+  local sign = start.resolve(options.system_sign, joined)
+  local indent = start.room(sign, joined, options)
   options = setmetatable({ width = options.width - indent, system_sign = sign }, { __index = options })
   local parts, problem = parts_for(score, options, copies, build_columns, build_prefix)
   if not parts then return nil, problem end
