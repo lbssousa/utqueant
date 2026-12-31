@@ -1,6 +1,6 @@
 # uTqueanT: specification
 
-> **Status:** draft 32, 2026-12-30. Phases 0 through 2c (version 0.1.0) are complete. Phase 3 is complete. The maintainer approved the measured corpus on 2026-12-30. [Section 11](#11-what-works-today) lists what works.
+> **Status:** draft 33, 2026-12-30. Phases 0 through 2c (version 0.1.0) are complete. Phase 3 is complete. The maintainer approved the measured corpus on 2026-12-30. Phase 4a has begun with synchronisation of measured voices. [Section 11](#11-what-works-today) lists what works.
 > **Purpose:** the rules every part of the project follows. If another document disagrees, this one prevails.
 
 It consolidates three design plans, called alfa, beta and gama.
@@ -377,6 +377,13 @@ Validity of accidentals:
 
 - **[D]** In chant, an accidental applies only to its own note. Every note that differs from the signature shows its sign, each time.
 - **[P]** In measured music, an accidental applies to the same diatonic step (same pitch and octave) until the end of the measure (reset at every visible barline and at key changes; `invisible` bars do not reset it), with tie carry-over across barlines and line-break reprinting as specified above.
+
+**Simultaneous measured voices** (phase 4a, part 1)
+
+- **[D]** Synchronise the measured voices in musical time using the existing staff, voice and event commands. The model uses the same timing for SATB on two and on four staves. Multi-staff engraving comes later.
+- **[P]** After inserting automatic bars and assigning exact rational times, the model collects all event times and voice ends into one ordered sequence. Every column has a slot for each voice in declaration order. The slot keeps the voice’s own events at that time in input order, including bars, changes and line breaks. A note, chord or rest already in progress is held until its end, exclusive. A tied continuation has its own onset.
+- **[P]** Each voice ends at its own length. A voice ending with a bar retains that bar in its final slot. An empty voice ends at zero. No rests are added to shorter voices. A metrical bar cutting a note or rest in another voice remains an error.
+- **[P]** For several measured voices the diagnostic JSON includes `model.timeline`, also with `render=false`. Each entry has `time` and `voices`. Each slot gives `voice` and `events` by ID, optional `held` (an earlier event ID) and `ending=true` at the voice end. For example, at `3/8` in [piece 09](../examples/corpus/09-satb.utq.tex) the alto begins `a3` while the other voices hold `s2`, `t2` and `b2`.
 
 ### 2.4 Settings
 
@@ -1167,7 +1174,7 @@ Tablature, percussion, chord diagrams, part extraction, MIDI, MusicXML and MEI, 
 
 **GABC files:** converted with `utqueant check` and `utqueant convert` (section 2.1), or included directly with `\utqscore` (section 6). The result has the elements of section 6.1.
 
-**Read and checked, but not engraved:** several staves, two voices per staff, and chords (plus rests in `mode=free`). Trying to engrave them is an error.
+**Read and checked, but not engraved:** several staves, two voices per staff, and chords (plus rests in `mode=free`). Measured voices now share a timeline (section 2.3). Trying to engrave them is an error.
 
 **Not there yet:**
 

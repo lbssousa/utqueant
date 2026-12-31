@@ -7,6 +7,7 @@
 -- their origin; a score with errors is never engraved.
 
 local fraction = require("utqueant.fraction")
+local timeline = require("utqueant.timeline")
 local pitch = require("utqueant.pitch")
 local keys = require("utqueant.keys")
 local bars = require("utqueant.bars")
@@ -1064,6 +1065,7 @@ function Score:finish()
       end
       voice.length = time
     end
+    self.timeline = timeline.build(self.voices)
     self:check_common_bars()
   end
   return #self.errors == 0
@@ -1071,16 +1073,25 @@ end
 
 -- A metrical bar must fall between events in every voice that is still sounding.
 function Score:check_common_bars()
+  if #self.voices < 2 then return end
+  -- Keep the original diagnostic order (owner, bar, other voice), even
+  -- when an earlier bar occurs in a later voice.
+  local at_bar = {}
+  for _, column in ipairs(self.timeline) do
+    for _, cell in ipairs(column.voices) do
+      for _, event in ipairs(cell.events) do
+        if event.kind == "bar" and bars.is_metrical(event.type) then at_bar[event] = column end
+      end
+    end
+  end
   for _, owner in ipairs(self.voices) do
     for _, bar in ipairs(owner.events) do
-      if bar.kind == "bar" and bars.is_metrical(bar.type) then
-        for _, voice in ipairs(self.voices) do
-          for _, event in ipairs(voice.events) do
-            if voice ~= owner and event.kind == "note" and event.time < bar.time
-              and bar.time < event.time + event.duration then
-              self:fail(bar.origin, "the bar '%s' cuts the note '%s' of the voice '%s'",
-                bar.id, event.id, voice.id)
-            end
+      local column = at_bar[bar]
+      if column then
+        for _, cell in ipairs(column.voices) do
+          if cell.held then
+            self:fail(bar.origin, "the bar '%s' cuts the note '%s' of the voice '%s'",
+              bar.id, cell.held.id, cell.voice.id)
           end
         end
       end
@@ -1136,6 +1147,7 @@ function Score:describe()
     end
     out.voices[i] = { id = voice.id, staff = voice.staff.id, events = events }
   end
+  if self.timeline and #self.voices > 1 then out.timeline = timeline.describe(self.timeline) end
   if #self.ties > 0 then
     out.ties = {}
     for i, t in ipairs(self.ties) do

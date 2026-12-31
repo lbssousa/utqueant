@@ -1,0 +1,19 @@
+% The same events as 09-satb on four staves, one voice per staff.
+\begin{utqueant}[mode=measured]
+  \utqstaff[id=s, clef=treble]
+  \utqstaff[id=a, clef=treble]
+  \utqstaff[id=t, clef=treble_8]
+  \utqstaff[id=b, clef=bass]
+  \utqvoice[id=soprano, staff=s]
+  \utqvoice[id=alto, staff=a]
+  \utqvoice[id=tenor, staff=t]
+  \utqvoice[id=bass, staff=b]
+  \utqnote[id=s1, voice=soprano]{g'4} \utqnote[id=s2, voice=soprano]{a'4} \utqnote[id=s3, voice=soprano]{b'2}
+  \utqnote[id=a1, voice=alto]{d'4} \utqnote[id=a2, voice=alto]{fis'8} \utqnote[id=a3, voice=alto]{e'8} \utqnote[id=a4, voice=alto]{d'2}
+  \utqnote[id=t1, voice=tenor]{b4} \utqnote[id=t2, voice=tenor]{a4} \utqnote[id=t3, voice=tenor]{g2}
+  \utqnote[id=b1, voice=bass]{g,4} \utqnote[id=b2, voice=bass]{d4} \utqnote[id=b3, voice=bass]{g,2}
+  \utqbar[id=end, voice=soprano, span=group]{final}
+  \utqsyllable[stanza=1, note=s1]{A-}
+  \utqsyllable[stanza=1, note=s2]{men,}
+  \utqsyllable[stanza=1, note=s3]{men.}
+\end{utqueant}

@@ -14,7 +14,7 @@ Twenty-three test pieces. A selection also appears in the [editing tests for dec
 - Piece 17 has a psalm cadence with two stanzas where epentheses are sung by only one stanza, with accent signs, accented groups and optional part names. Its melody is only an illustration and does not come from an edition.
 - Piece 18 defines a psalm tone formula once and follows it with numbered pointed verses (accents in bold, preparatory syllables in italics, flex and mediant signs) and an unnumbered *Gloria Patri*. Its melody is only an illustration and does not come from an edition.
 - Piece 19 demonstrates `custos=true` across line breaks (including an accidental on the *custos*), elisions with `~`, and melisma extenders (including across a line break). Its melody is only an illustration and does not come from an edition.
-- Pieces 09 and 10 are measured polyphonic examples. Use `render=false` to check them without engraving.
+- Piece 09 has the same SATB phrase on [two staves](09-satb.utq.tex) and [four staves](09-satb-four.utq.tex). Both give the same time columns. At 3/8 only the alto changes notes. Piece 10 combines a vocal line with organ chords. Use `render=false` to check these examples without engraving. With `geometry` enabled, the JSON report includes their `model.timeline` (see [section 2.3](../../docs/SPECIFICATION.md#23-notes)).
 
 ## Measured melodies
 

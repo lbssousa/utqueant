@@ -37,6 +37,7 @@ determinism() {
   tests/tex.sh tests/integration/corpus.tex corpus
   cmp build/corpus.utqgeom.json build/corpus-first.utqgeom.json
   cmp build/corpus.pdf build/corpus-first.pdf
+  texlua tests/integration/timeline.lua build/corpus.utqgeom.json
   echo "corpus: compiled twice, same geometry and same PDF"
 }
 

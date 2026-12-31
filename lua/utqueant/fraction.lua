@@ -18,12 +18,35 @@ function M.new(n, d)
   return setmetatable({ n = n // g, d = d // g }, mt)
 end
 
-function mt.__add(a, b) return M.new(a.n * b.d + b.n * a.d, a.d * b.d) end
-function mt.__sub(a, b) return M.new(a.n * b.d - b.n * a.d, a.d * b.d) end
+-- Work in the least common denominator. Multiplying both denominators
+-- outright can overflow even when adding a short duration to a voice.
+local function combine(a, b, sign)
+  local g = gcd(a.d, b.d)
+  local left, right = b.d // g, a.d // g
+  return M.new(a.n * left + sign * b.n * right, a.d * left)
+end
+
+function mt.__add(a, b) return combine(a, b, 1) end
+function mt.__sub(a, b) return combine(a, b, -1) end
 function mt.__mul(a, b) return M.new(a.n * b.n, a.d * b.d) end
 function mt.__eq(a, b) return a.n == b.n and a.d == b.d end
-function mt.__lt(a, b) return a.n * b.d < b.n * a.d end
-function mt.__le(a, b) return a.n * b.d <= b.n * a.d end
+
+-- Compare whole parts and then the proper fractions without cross
+-- products. Taking reciprocals reverses the order, so swap the sides
+-- at the same time. Each step strictly reduces the denominators.
+function mt.__lt(a, b)
+  local n, d, m, e = a.n, a.d, b.n, b.d
+  while d ~= e do
+    local q, r = n // d, m // e
+    if q ~= r then return q < r end
+    local u, v = n % d, m % e
+    if u == 0 or v == 0 then return u < v end
+    n, d, m, e = e, v, d, u
+  end
+  return n < m
+end
+
+function mt.__le(a, b) return not (b < a) end
 function mt.__tostring(a) return a.n .. "/" .. a.d end
 
 return M
