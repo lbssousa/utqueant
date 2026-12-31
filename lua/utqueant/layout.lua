@@ -339,7 +339,7 @@ local function apply_measured_parts(column, font, d, beamed_info)
   column.stem, column.flag, column.dots = nil, nil, nil
   if note.role ~= "recite" and note.head and note.head >= 2 then
     local y = column.positions[1]
-    local dir = beamed_info and beamed_info.dir or (y < 0 and 1 or -1)
+    local dir = column.voice_dir or beamed_info and beamed_info.dir or (y < 0 and 1 or -1)
     local thickness = font.defaults.stemThickness
     local gx = -head_half - head_box.left
     local stem_x1, stem_x2, stem_y_start
@@ -579,6 +579,7 @@ local function note_column(note, signs, font, clef, options, parenthesized, beam
   column.rhythm_right = ink
   column.left = left
   if measured then
+    column.voice_dir = options.voice_dir
     column.beamed_pred = beamed_info ~= nil
     column.beamed_first = beamed_info and beamed_info.first or nil
     apply_measured_parts(column, font, d, beamed_info)
@@ -1007,7 +1008,7 @@ local function build_columns(voice, options, stanzas, skip_beams)
   local d, font, measured = options.metrics, options.font, options.mode == "measured"
   local columns, melismas, melisma = {}, {}, nil
   local states, carried, trailing = changes.resolve(voice.events, voice.staff.clef, voice.staff.key, voice.staff.meter)
-  local metrical = measured and beam.annotate(voice) or nil
+  local metrical = measured and beam.annotate(voice, options.bar_before) or nil
   local predicted_beams = measured and beam.group_events(voice, states, carried, metrical, options, skip_beams) or nil
   local prefixes = {} -- what begins a line, by clef, key and optional meter
   local function prefix_for(state, shown_meter, meter_id)
@@ -1015,7 +1016,7 @@ local function build_columns(voice, options, stanzas, skip_beams)
     prefixes[name] = prefixes[name] or build_prefix(state, font, d, shown_meter, meter_id)
     return prefixes[name]
   end
-  local signs = keys.signs(voice.events, voice.staff.key, options.mode)
+  local signs = options.staff_signs or keys.signs(voice.events, voice.staff.key, options.mode)
   local function hyphen_room(stanza)
     local hyphen = options.hyphens[stanza]
     return hyphen and hyphen.width + 2 * d.hyphen_pad or 0
@@ -1542,6 +1543,21 @@ local function beam_edge_at(b, x, side)
   return math.max(side * yo, side * yi)
 end
 
+-- Is this recorded ink a barline or its dots? A curve crosses these.
+local function is_bar(object) return object.name == "a bar" or object.name == "a repeat dot" end
+
+-- Both voices use the same staff coordinates. Reuse the ink recorded
+-- for mark placement, projecting it onto the side of the current arc.
+local function companion_ink(options, obstacles, side, left, right)
+  for _, o in ipairs(options.companion or {}) do
+    if not is_bar(o) and o.x2 > left - 0.25 and o.x1 < right + 0.25 then
+      local top = o.curve and o.curve.top or o.top
+      local bottom = o.curve and o.curve.bottom or o.bottom
+      obstacles[#obstacles+1] = { x1 = o.x1, x2 = o.x2, top = side > 0 and top or -bottom, companion = true }
+    end
+  end
+end
+
 -- Fit one tie (or half-tie at a line break) in mode=measured.
 local function fit_measured_tie(tie, columns, first, last, xs, width, event_col, options)
   local d, font = options.metrics, options.font
@@ -1613,6 +1629,12 @@ local function fit_measured_tie(tie, columns, first, last, xs, width, event_col,
         break
       end
     end
+    if not bar_x1 then -- the bar may be written only in the other voice
+      for _, o in ipairs(options.companion or {}) do
+        if is_bar(o) and o.x1 > tx1 then bar_x1 = math.min(bar_x1 or math.huge, o.x1) end
+      end
+      if bar_x1 then limit = math.min(limit, bar_x1 - 0.10) end
+    end
     local start_for_dot = (dot_right and limit - (dot_right + 0.14) >= 0.30) and math.max(tx1, dot_right + 0.14) or tx1
     if bar_x1 and bar_x1 - 0.10 <= limit and bar_x1 - 0.10 - start_for_dot >= 0.35 and bar_x1 - 0.10 - start_for_dot <= 2.4 then
       tx2 = bar_x1 - 0.10
@@ -1634,6 +1656,11 @@ local function fit_measured_tie(tie, columns, first, last, xs, width, event_col,
       local col = columns[k]
       if col.kind == "bar" and (#col.bar.strokes > 0 or col.bar.glyph) then
         bar_right = math.max(bar_right or -math.huge, xs[k] + col.bar.ink_right)
+      end
+    end
+    if not bar_right then
+      for _, o in ipairs(options.companion or {}) do
+        if is_bar(o) and o.x2 < tx2 then bar_right = math.max(bar_right or -math.huge, o.x2) end
       end
     end
     if bar_right then
@@ -1691,6 +1718,19 @@ local function fit_measured_tie(tie, columns, first, last, xs, width, event_col,
     end
   end
 
+  local own = #obstacles
+  companion_ink(options, obstacles, side, tx1, tx2)
+  -- A crossing part can occupy the endpoint itself. Full ties normally
+  -- have fixed ends, so lift both ends before fitting the arch.
+  if k1 and k2 then
+    for i = own + 1, #obstacles do
+      local o = obstacles[i]
+      if o.x1 < tx1 + 0.35 or o.x2 > tx2 - 0.35 then
+        local rise = math.max(0, o.top + 0.30 - math.min(y0, y3))
+        y0, y3 = y0 + rise, y3 + rise
+      end
+    end
+  end
   local curve = slur.fit_tie({ x = tx1, y = y0, cut = cut_left }, { x = tx2, y = y3, cut = cut_right }, obstacles, {
     endpoint = defaults.tieEndpointThickness,
     midpoint = defaults.tieMidpointThickness,
@@ -1834,6 +1874,9 @@ local function fit_measured_slur(mslur, columns, first, last, xs, width, line_ti
   local left = { x = anchors[k_first].x, top = anchors[k_first].top }
   local right = { x = anchors[k_last].x, top = anchors[k_last].top }
   if cut_left then
+    for _, o in ipairs(options.companion or {}) do
+      if o.name == "a bar" and o.x2 < left.x then opening = math.max(opening, side > 0 and o.top or -o.bottom) end
+    end
     left = {
       x = options.prefix.edge + d.slur_start,
       top = math.max((anchors[k_first].top + highest) / 2 + d.slur_cut, opening),
@@ -1881,12 +1924,16 @@ local function fit_measured_slur(mslur, columns, first, last, xs, width, line_ti
     end
   end
 
+  companion_ink(options, obstacles, side, left.x, right.x)
   -- Ensure endpoints themselves clear any obstacle directly under them (e.g. beam or tie).
   for _, o in ipairs(obstacles) do
-    if not cut_left and o.x1 - 0.05 <= left.x and o.x2 + 0.05 >= left.x then
+    -- A displaced second can put a companion stem just beyond the
+    -- endpoint. Raise that end instead of forcing a very steep arch.
+    local reach = o.companion and 1.5 or 0.05
+    if (not cut_left or o.companion) and o.x1 - reach <= left.x and o.x2 + 0.05 >= left.x then
       left.top = math.max(left.top, o.top)
     end
-    if not cut_right and o.x1 - 0.05 <= right.x and o.x2 + 0.05 >= right.x then
+    if (not cut_right or o.companion) and o.x1 - 0.05 <= right.x and o.x2 + reach >= right.x then
       right.top = math.max(right.top, o.top)
     end
   end
@@ -1989,7 +2036,7 @@ end
 local function mark_baseline(score, options)
   local minima = assert(bars.resolve("minima", { lines = 5, style = options.bar_style, defaults = options.font.defaults }))
   local depth
-  for _, mark in ipairs(score.marks) do
+  for _, mark in ipairs(score.staff_marks or score.marks) do
     local first
     for _, other in ipairs(mark.bar.marks) do
       if other.side == "above" then
@@ -2006,27 +2053,31 @@ end
 -- the score if one of them would touch something: then all move together. Only a
 -- mark that would touch another one of the row stays out of it, and goes above.
 -- reach(object, x1, x2) gives the highest ink of an object there. Returns the
--- baseline by item, and adds the marks to the objects.
-local function level_marks(columns, first, last, xs, options, objects, reach)
+-- baseline by item, and adds the marks to the objects. views: the columns of each
+-- voice on the staff, as { columns, first, last, xs }.
+local function level_marks(views, options, objects, reach)
   local d = options.metrics
   local row, fixed, baseline = {}, {}, options.mark_baseline
-  for k = first, last do
-    local started = false
-    for _, item in ipairs(columns[k].marks or {}) do
-      local mark = item.mark
-      if mark.side == "above" and not started then
-        started = true
-        local entry = { item = item, x1 = xs[k] + item.x - item.half, x2 = xs[k] + item.x + item.half }
-        if not placed(mark) then
-          local free = true
-          for _, other in ipairs(row) do
-            if entry.x1 - d.word_pad < other.x2 and entry.x2 + d.word_pad > other.x1 then free = false end
+  for _, view in ipairs(views) do
+    local columns, xs = view.columns, view.xs
+    for k = view.first, view.last do
+      local started = false
+      for _, item in ipairs(columns[k].marks or {}) do
+        local mark = item.mark
+        if mark.side == "above" and not started then
+          started = true
+          local entry = { item = item, x1 = xs[k] + item.x - item.half, x2 = xs[k] + item.x + item.half }
+          if not placed(mark) then
+            local free = true
+            for _, other in ipairs(row) do
+              if entry.x1 - d.word_pad < other.x2 and entry.x2 + d.word_pad > other.x1 then free = false end
+            end
+            if free then row[#row + 1] = entry end
+          else -- in the place that the user chose
+            local tip = columns[k].bar.to
+            entry.y = mark.height or (mark.place == "bar-tip" and tip or math.max(2, tip)) + d.mark_gap + mark.text.depth
+            fixed[#fixed + 1] = entry
           end
-          if free then row[#row + 1] = entry end
-        else -- in the place that the user chose
-          local tip = columns[k].bar.to
-          entry.y = mark.height or (mark.place == "bar-tip" and tip or math.max(2, tip)) + d.mark_gap + mark.text.depth
-          fixed[#fixed + 1] = entry
         end
       end
     end
@@ -2102,6 +2153,16 @@ local function subtract_interval(segments, a, b)
     end
   end
   return out
+end
+
+-- An explicit bar replaces the automatic one of the other voice on its staff.
+local function hidden_bar(object, columns, first, last)
+  if not object.bar or not object.bar.auto then return false end
+  for k = first, last do
+    local event = columns[k].event
+    if event.kind == "bar" and not event.auto and event.span ~= "mensurstrich" and event.time == object.bar.time then return true end
+  end
+  return false
 end
 
 local function draw_system(columns, first, last, xs, width, options, stanzas)
@@ -2251,7 +2312,7 @@ local function draw_system(columns, first, last, xs, width, options, stanzas)
         top, bottom = math.max(top, column.bar.to), math.min(bottom, column.bar.from)
         objects[#objects + 1] = {
           name = "a bar", x1 = x + column.bar.left, x2 = x + column.bar.right,
-          top = column.bar.to, bottom = column.bar.from,
+          top = column.bar.to, bottom = column.bar.from, bar = column.event,
         }
         for _, dot in ipairs(column.bar.dots) do
           local box = font:box("repeatDot")
@@ -2319,6 +2380,8 @@ local function draw_system(columns, first, last, xs, width, options, stanzas)
     }
   end
 
+  local view = { columns = columns, first = first, last = last, xs = xs }
+  if options.stage == "notes" then return { ink = objects, view = view } end
   local slur_bottom = math.huge
   for _, curve in ipairs(find_slurs(columns, first, last, xs, width, options)) do
     list[#list + 1] = curve
@@ -2335,13 +2398,36 @@ local function draw_system(columns, first, last, xs, width, options, stanzas)
   end
 
   if options.mode == "measured" then
-    top, bottom = tuplet.draw(columns, first, last, xs, options, objects, extent, list, top, bottom)
+    local around, own = objects, #objects
+    if options.companion then
+      around = table.move(objects, 1, own, 1, {})
+      table.move(options.companion, 1, #options.companion, own + 1, around)
+    end
+    local before = #around
+    top, bottom = tuplet.draw(columns, first, last, xs, options, around, extent, list, top, bottom)
+    if around ~= objects then table.move(around, before + 1, #around, own + 1, objects) end
+  end
+  if options.stage == "curves" then return { ink = objects, view = view } end
+
+  -- On a shared staff, everything below also clears the other voice. Both voices
+  -- see the same ink here, so their marks above get the same baseline.
+  local partner = options.partner_line
+  if partner and partner.ink then
+    objects = table.move(objects, 1, #objects, 1, {})
+    for _, o in ipairs(partner.ink) do
+      if not hidden_bar(o, columns, first, last) then objects[#objects + 1] = o end
+    end
   end
 
   -- Marks above and below, stacked in input order. With place=auto, those above
   -- share a baseline, and any other goes beyond everything it would touch; a place
   -- chosen by the user is kept, with a warning.
-  local level = level_marks(columns, first, last, xs, options, objects, extent)
+  local views = { view }
+  if partner and partner.view then table.insert(views, options.voice_dir > 0 and 2 or 1, partner.view) end
+  local level = level_marks(views, options, objects, extent)
+  -- The marks, accents and names that the first voice added after that.
+  table.move(partner and partner.extras or {}, 1, #(partner and partner.extras or {}), #objects + 1, objects)
+  local shared = #objects
   for k = first, last do
     local column = columns[k]
     if column.kind == "bar" then
@@ -2569,6 +2655,7 @@ local function draw_system(columns, first, last, xs, width, options, stanzas)
   -- one baseline per stanza for the whole system
   local edge = math.min(bottom - d.lyric_gap, slur_bottom - d.slur_lyric_gap)
   bottom = math.min(bottom, slur_bottom)
+  local lyric_edge = edge
   for stanza = 1, stanzas do
     local extent = options.stanza_extents[stanza] or { height = 0, depth = 0 }
     local y = edge - extent.height
@@ -2644,7 +2731,8 @@ local function draw_system(columns, first, last, xs, width, options, stanzas)
     edge = y - extent.depth - d.stanza_gap
     bottom = y - extent.depth
   end
-  return { ops = list, top = top, bottom = bottom, width = width }
+  return { ops = list, top = top, bottom = bottom, width = width,
+    extras = table.move(objects, shared + 1, #objects, 1, {}), lyric_edge = options.ensemble and lyric_edge or nil }
 end
 
 local function restore_line_singletons(row, first, last, in_group, options)
@@ -2787,6 +2875,8 @@ local function render_lines(score, options, voice, columns, metrical, lines)
         dir = 1
       elseif t.side == "below" then
         dir = -1
+      elseif score.direction then
+        dir = score.direction
       else
         local d1 = note_stem_dir[t.from] or 0
         local d2 = note_stem_dir[t.to] or 0
@@ -2807,6 +2897,7 @@ local function render_lines(score, options, voice, columns, metrical, lines)
     local function slur_side_for(from_ev, to_ev, explicit_side)
       if explicit_side == "above" then return 1 end
       if explicit_side == "below" then return -1 end
+      if score.direction then return score.direction end
       local common
       for idx = from_ev.index, to_ev.index do
         local ev = voice.events[idx]
@@ -2869,6 +2960,8 @@ local function render_lines(score, options, voice, columns, metrical, lines)
   -- Pass 2: render every system.
   local systems = {}
   for i, p in ipairs(prepared) do
+    options.companion = options.around and options.around[i].ink
+    options.partner_line = options.partner and options.partner[i]
     options.prefix, options.line = p.prefix, { first = p.first, last = p.last, opened = p.opened }
     options.beam_stems, options.line_beams = p.beam_stems, p.line_beams
     local system = draw_system(p.row, p.first, p.last, p.xs, p.width, options, score.stanzas)
@@ -2898,11 +2991,11 @@ function M.score(score, options)
     if #voice.events > 0 then empty = false end
   end
   if empty then return nil, { message = "the score has no notes" } end
-  local four = score.mode == "measured" and #score.staves == 4
-  if not four and #score.staves > 1 then
-    return nil, { message = "only one staff or four measured staves can be engraved" }
+  local multiple = score.mode == "measured" and (#score.staves == 2 or #score.staves == 4)
+  if not multiple and #score.staves > 1 then
+    return nil, { message = "engraving needs one staff or four measured voices on two or four staves" }
   end
-  if not four and #score.voices ~= 1 then
+  if not multiple and #score.voices ~= 1 then
     return nil, { message = "only one voice can be engraved at present" }
   end
   local voice = score.voices[1]
@@ -2919,8 +3012,8 @@ function M.score(score, options)
   local padding, message = M.bar_text_padding(options.bar_text_padding)
   if not padding then return nil, { message = message } end
   options.bar_text_padding = padding
-  options.ensemble = four
-  if four then
+  options.ensemble = multiple
+  if multiple then
     return ensemble.score(score, options, build_columns, build_prefix, prepare_row, render_lines)
   end
   local columns, extra, metrical = build_columns(voice, options, score.stanzas)

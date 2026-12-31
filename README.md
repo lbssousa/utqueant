@@ -6,7 +6,7 @@
 
 Modern music engraving inside LuaLaTeX, with the care GregorioTeX gives to square notation: syllables centred on their vowels, bars of any size, and symbols aligned with them.
 
-> **Experimental.** Version 0.1.0 engraves one voice of free-rhythm chant. The development branch also engraves measured music on one or four staves, with one voice per staff. Commands may still change before 1.0. See [what works today](docs/SPECIFICATION.md#11-what-works-today), [known limits](docs/LIMITS.md) and the [changelog](CHANGELOG.md).
+> **Experimental.** Version 0.1.0 engraves one voice of free-rhythm chant. The development branch also engraves measured melodies and SATB on two or four staves. Commands may still change before 1.0. See [what works today](docs/SPECIFICATION.md#11-what-works-today), [known limits](docs/LIMITS.md) and the [changelog](CHANGELOG.md).
 
 ```latex
 \documentclass{article}
@@ -60,6 +60,10 @@ The quarter-note pickup on *Da* starts a melody in 3/4. The three eighth notes o
 - Attach `(` and `)` to the first and last notes of a slur. A syllable spanning multiple notes normally gets its own slur. Tie chains alone do not need one.
 
 For [SATB on four staves](examples/corpus/09-satb-four.utq.tex), declare four staves with `\utqstaff` and one `\utqvoice` per staff. Notes and rests starting together line up. A `\scorebreak[voice=...]` in any part breaks the whole system at a common boundary. A `\utqbar[voice=...,span=group]{final}` closes all four staves.
+
+For [SATB on two staves](examples/corpus/09-satb.utq.tex), declare soprano before alto on the upper staff and tenor before bass on the lower one. On each staff the first voice takes upward stems, the second downward. They share accidentals and one head for matching unisons. Enter each mid-score clef, key or meter change in both active voices at the same time.
+
+Attach lyrics by note ID, for example `\utqsyllable[note=s1,last=s3,stanza=2]{Sing}`. Write shared text once. To give another voice its own words, use that voice’s note IDs. On a shared staff, stanzas follow voice order below the music. Automatic ties and slurs go above the first voice and below the second, even across a break. See the [same sung phrase in both arrangements](tests/geometry/satb_lyrics.tex).
 
 When a group bar or mensurstrich crosses a syllable anchored under a bar, the stroke stops 0.25 staff spaces above the text and resumes the same distance below. Use `\utqsetup{bar-text-padding=0.5}` for half a space on each side. To fit the interruption to the text box in one score, use `\begin{utqueant}[mode=measured,bar-text-padding=0]`. The next score inherits the setup value again.
 
@@ -134,7 +138,7 @@ These are goals, and most of the work is still ahead:
 |---|---|---|
 | Neumes | Groups shown by distance, as in the [model edition](docs/references/nova-organi-harmonia.md), and by a slur, several in one syllable; a phrasing slur over long melismas; the zigzag of the *quilisma* | Other note shapes |
 | Psalmody | Reciting notes, signs such as `†` and `*` aligned with the bars, recitations over several lines, the parts of the tone (with optional names), additional notes in parentheses, accent signs and braces, and reusable tones with pointed verses | Automatic syllable placement, after version 1.0, as [designed](docs/proposals/psalmody.md) |
-| Measured music | Single-voice melodies, including tuplets, on the development branch | SATB in phase 4a |
+| Measured music | Melodies, tuplets and SATB on two or four staves on the development branch | SATB hymn comparison in phase 4a |
 | Organ | Read and checked, not engraved | Phase 4b, before version 1.0 |
 | ABC notation (`.abc`) | Nothing yet | Phase 4c, before version 1.0 (`check`/`convert` and direct `\utqscore{file.abc}`) |
 | Mixed systems: square notation by GregorioTeX above modern organ staves | Nothing yet | Phase 6, after version 1.0 |

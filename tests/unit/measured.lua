@@ -483,7 +483,7 @@ do
   s:add_note { text = "g'4" }
   s:finish()
   local res, err = layout.score(s, { width = 100, font = mfont })
-  T.check(not res and err.message:find("only one staff", 1, true), "multi-staff rejected in mode=measured")
+  T.check(not res and err.message:find("two voices per staff", 1, true), "incomplete two-staff formation rejected")
 
   s = model.new { mode = "measured" }
   s:add_note { text = "<c' e'>4" }
@@ -571,3 +571,4 @@ end
 
 -- Four parts use the same test font as the single voice above.
 assert(loadfile(T.root .. "/tests/unit/four_staves.lua"))(T, mfont)
+assert(loadfile(T.root .. "/tests/unit/two_staves.lua"))(T, mfont)

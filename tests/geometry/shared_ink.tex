@@ -1,0 +1,89 @@
+% What two voices on one staff avoid in each other's music: ties, slurs,
+% tuplets, marks, bars and hyphens. Two rows for each system.
+\pdfvariable compresslevel=0
+\pdfvariable objcompresslevel=0
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=16mm]{geometry}
+\usepackage{fontspec}
+\setmainfont{EB Garamond}
+\usepackage[geometry]{utqueant}
+\ifdefined\musicfont\else\def\musicfont{Bravura}\fi
+\edef\setup{\noexpand\utqsetup{music-font=\musicfont}}\setup
+\pagestyle{empty}
+\parindent0pt
+\parskip\bigskipamount
+\newcommand\voices[1][]{%
+  \utqstaff[id=upper,clef=treble,#1]\utqstaff[id=lower,clef=bass,#1]
+  \utqvoice[id=S,staff=upper]\utqvoice[id=A,staff=upper]
+  \utqvoice[id=T,staff=lower]\utqvoice[id=B,staff=lower]}
+\newcommand\n[2]{\utqnote[voice=#1]{#2}}
+\newcommand\nn[3]{\utqnote[voice=#1,id=#2]{#3}}
+\newcommand\lows{\n T{c'2}\n T{c'2}\n B{c2}\n B{f2}}
+\newcommand\cutline{\utqbreak[voice=S,justify=false]}
+\begin{document}
+% 1, 2: ties over an automatic barline that both voices have
+\begin{utqueant}[mode=measured]\voices[meter=4/4]
+  \n S{g'2}\n S{f'2~}\n S{f'2}\n S{g'2} \n A{d'2}\n A{d'2~}\n A{d'2}\n A{e'2}
+  \n T{e'2}\n T{d'2~}\n T{d'2}\n T{c'2} \n B{a2}\n B{g2~}\n B{g2}\n B{f2}
+\end{utqueant}\par
+% 3 to 6: the same ties divided at the barline
+\begin{utqueant}[mode=measured]\voices[meter=4/4]
+  \n S{g'2.}\n S{f'4~}\cutline\n S{f'2}\n S{g'2} \n A{d'2}\n A{d'2~}\n A{d'2}\n A{e'2}
+  \n T{e'2}\n T{d'2~}\n T{d'2}\n T{c'2} \n B{a2}\n B{g2~}\n B{g2}\n B{f2}
+\end{utqueant}\par
+% 7 to 10: divided at a bar written only in the other voice
+\begin{utqueant}[mode=measured]\voices
+  \n S{g'4~}\cutline\n S{g'4} \n A{e'4}\utqbar[voice=A]{repeat-both}\n A{f'4}
+  \n T{c'4}\utqbar[voice=T]{repeat-both}\n T{b4} \n B{d4~}\n B{d4}
+\end{utqueant}\par
+% 11, 12: a tie over a crossing head; sides chosen by the author
+\begin{utqueant}[mode=measured]\voices
+  \n S{g'2~}\n S{g'2} \n A{d'4}\n A{c''4}\n A{d'2}
+  \utqnote[voice=T,tie=below]{d'2}\n T{d'2} \utqnote[voice=B,tie=above]{d2}\n B{d2}
+\end{utqueant}\par
+% 13, 14: slurs of both voices on the same side
+\begin{utqueant}[mode=measured]\voices
+  \nn S{s1}{b'4}\n S{a'4}\nn S{s2}{b'2} \nn A{a1}{e'4}\n A{f'4}\nn A{a2}{e'2}
+  \nn T{t1}{b4}\n T{a4}\nn T{t2}{b2} \nn B{b1}{d4}\n B{e4}\nn B{b2}{d2}
+  \utqslur[from=s1,to=s2]\utqslur[from=a1,to=a2,side=above]
+  \utqslur[from=t1,to=t2,side=below]\utqslur[from=b1,to=b2]
+\end{utqueant}\par
+% 15, 16: a tuplet over a crossing head
+\begin{utqueant}[mode=measured]\voices
+  \utqtuplet{3/2}{\n S{g'4}\n S{a'4}\n S{b'4}}\n S{b'2} \n A{e'4}\n A{c'''4}\n A{e'2}\lows
+\end{utqueant}\par
+% 17, 18: a slur of the second voice over a tuplet of the first
+\begin{utqueant}[mode=measured]\voices
+  \utqtuplet{3/2}{\n S{g'4}\n S{a'4}\n S{b'4}}\n S{b'2} \nn A{a1}{e'4}\nn A{a2}{f'4}\n A{e'2}
+  \utqslur[from=a1,to=a2,side=above]\lows
+\end{utqueant}\par
+% 19, 20: marks of each voice over the music of the other, level above the staff
+\begin{utqueant}[mode=measured]\voices
+  \n S{c'''4(}\n S{d'''4)}\utqbar[voice=S,id=m1]{double}\utqmark[bar=m1,side=below]{Da coro}\n S{c'''4}\n S{b''4}
+  \n S{g'4}\n S{g'4}\utqbar[voice=S,id=m2]{double}\utqmark[bar=m2,side=above]{Fine}\n S{g'4}\n S{g'4}
+  \n A{c'4}\n A{c'4}\utqbar[voice=A,id=m3]{double}\utqmark[bar=m3,side=above]{Refrain here}\utqmark[bar=m3,side=below]{Tutti}\n A{c'4(}\n A{c'4)}
+  \n A{e'4}\n A{e'4}\utqbar[voice=A,id=m4]{double}\n A{e'4}\n A{e'4}
+  \n T{c'2}\n T{c'2}\n T{c'2}\n T{c'2}\n B{c2}\n B{c2}\n B{c2}\n B{c2}
+\end{utqueant}\par
+% 21 to 26: a mensurstrich with a bar of the other voice, in both orders, and
+% with the automatic bars
+\begin{utqueant}[mode=measured]\voices
+  \n S{g'2}\utqbar[voice=S,span=mensurstrich]{single}\n S{a'2} \n A{e'2}\utqbar[voice=A]{single}\n A{f'2}\lows
+\end{utqueant}\par
+\begin{utqueant}[mode=measured]\voices
+  \n S{g'2}\utqbar[voice=S]{single}\n S{a'2} \n A{e'2}\utqbar[voice=A,span=mensurstrich]{single}\n A{f'2}\lows
+\end{utqueant}\par
+\begin{utqueant}[mode=measured]\voices[meter=2/4]
+  \n S{g'2}\utqbar[voice=S,span=mensurstrich]{single}\n S{a'2} \n A{e'2}\n A{f'2}\lows
+\end{utqueant}\par
+% 27, 28: hyphens on or beside a group bar
+\begin{utqueant}[mode=measured]\voices
+  \nn S{s1}{g'2}\utqbar[voice=S,span=group]{single}\nn S{s2}{a'2} \nn A{a1}{e'2}\nn A{a2}{f'2}\lows
+  \utqsyllable[note=s1]{Ma-}\utqsyllable[note=s2]{ry}\utqsyllable[note=a1]{Glo-}\utqsyllable[note=a2]{ry}
+\end{utqueant}\par
+% 29 to 32: a divided slur below, at a bar written only in the other voice
+\begin{utqueant}[mode=measured]\voices
+  \nn S{s1}{c''4}\n S{c''4}\cutline\n S{c''4}\nn S{s2}{c''4} \n A{r2}\utqbar[voice=A]{repeat-start}\n A{r2}\lows
+  \utqslur[from=s1,to=s2,side=below]
+\end{utqueant}
+\end{document}

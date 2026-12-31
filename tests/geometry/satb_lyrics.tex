@@ -1,0 +1,66 @@
+% Lyrics and curves on shared and individual staves.
+\pdfvariable compresslevel=0
+\pdfvariable objcompresslevel=0
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=16mm]{geometry}
+\usepackage{fontspec}
+\setmainfont{EB Garamond}
+\usepackage[geometry]{utqueant}
+\ifdefined\musicfont\else\def\musicfont{Bravura}\fi
+\edef\setup{\noexpand\utqsetup{music-font=\musicfont}}\setup
+\pagestyle{empty}
+\parindent0pt
+\newcommand\voices{%
+  \utqstaff[id=upper,clef=treble]\utqstaff[id=lower,clef=bass]
+  \utqvoice[id=T,staff=lower]\utqvoice[id=S,staff=upper]
+  \utqvoice[id=B,staff=lower]\utqvoice[id=A,staff=upper]}
+\newcommand\separate{%
+  \utqstaff[id=s,clef=treble]\utqstaff[id=a,clef=treble]
+  \utqstaff[id=t,clef=treble_8]\utqstaff[id=b,clef=bass]
+  \utqvoice[id=B,staff=b]\utqvoice[id=T,staff=t]
+  \utqvoice[id=A,staff=a]\utqvoice[id=S,staff=s]}
+\newcommand\sungverse{%
+  \utqnote[voice=S,id=s1]{g'4}\utqnote[voice=S]{a'4}
+  \utqbar[voice=S,span=group]{single}
+  \utqnote[voice=S]{b'4}\utqnote[voice=S]{c''4}\utqbreak[voice=S]
+  \utqnote[voice=S,id=s5]{b'4}\utqnote[voice=S,id=s6]{a'4}
+  \utqnote[voice=S,id=s7]{g'2}\utqbar[voice=S,span=group]{final}
+  \utqnote[voice=A,id=a1]{e'2}\utqnote[voice=A,id=a2]{f'2~}
+  \utqnote[voice=A,id=a3]{f'2}\utqnote[voice=A,id=a4]{e'2}
+  \utqnote[voice=T,id=t1]{c'4}\utqnote[voice=T]{b4}\utqnote[voice=T,id=t3]{a2}
+  \utqnote[voice=T,id=t4]{g4}\utqnote[voice=T,id=t5]{a4}\utqnote[voice=T,id=t6]{b2}
+  \utqnote[voice=B,id=b1]{c2}\utqnote[voice=B,id=b2]{f2}
+  \utqnote[voice=B,id=b3]{d2}\utqnote[voice=B,id=b4]{c2}
+  \utqsyllable[note=s1,last=s6]{Sing}\utqsyllable[note=s7]{out}
+  \utqsyllable[note=s1,last=s6,stanza=2]{Shine}\utqsyllable[note=s7,stanza=2]{on}
+  \utqsyllable[note=a1]{Day}\utqsyllable[note=a2,last=a3]{by}\utqsyllable[note=a4]{day}
+  \utqsyllable[note=t1,last=t3]{Ev-}\utqsyllable[note=t4]{er-}
+  \utqsyllable[note=t5]{more}\utqsyllable[note=t6]{now}
+  \utqsyllable[note=b1]{Morn-}\utqsyllable[note=b2]{ing}
+  \utqsyllable[note=b3]{has}\utqsyllable[note=b4]{come}
+  \utqslur[from=b1,to=b4,side=above]}
+\newcommand\heading[1]{{\large\textbf{#1}}\hfill \musicfont\par
+  \medskip}
+\begin{document}
+\begin{minipage}[t]{80mm}
+\heading{Lyrics on shared staves}
+\begin{utqueant}[mode=measured,justify-last=true]
+  \voices\sungverse
+\end{utqueant}
+\bigskip
+\textbf{Voice crossing}\par Automatic curves and one line of text\par
+\begin{utqueant}[mode=measured,justify-last=true]
+  \voices
+  \utqnote[voice=S,id=u]{g'4(}\utqnote[voice=S]{f'4}\utqnote[voice=S,id=v]{g'2)}
+  \utqnote[voice=A]{e'4(}\utqnote[voice=A]{c''4}\utqnote[voice=A]{e'2)}
+  \utqnote[voice=T]{c'2~}\utqnote[voice=T]{c'2}
+  \utqnote[voice=B]{c2~}\utqnote[voice=B]{c2}
+  \utqsyllable[note=u,last=v]{Light}
+\end{utqueant}
+\end{minipage}\hfill\begin{minipage}[t]{80mm}
+\heading{Lyrics on individual staves}
+\begin{utqueant}[mode=measured,justify-last=true]
+  \separate\sungverse
+\end{utqueant}
+\end{minipage}
+\end{document}

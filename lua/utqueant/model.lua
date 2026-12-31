@@ -837,9 +837,38 @@ function Score:check_accent_groups()
   end
 end
 
+-- A final meter declaration in a shorter part governs the remaining
+-- part of that staff. Keep the declaration in its original event stream.
+local function final_meters(score)
+  local changes, pairs_by_staff = {}, {}
+  if #score.staves ~= 2 or #score.voices ~= 4 then return changes end
+  for _, voice in ipairs(score.voices) do
+    local pair = pairs_by_staff[voice.staff] or {}
+    pairs_by_staff[voice.staff] = pair
+    pair[#pair + 1] = voice
+  end
+  for _, pair in pairs(pairs_by_staff) do
+    if #pair ~= 2 then return {} end
+    local short, long = pair[1], pair[2]
+    if long.length < short.length then short, long = long, short end
+    if short.length < long.length then
+      for i = #short.events, 1, -1 do
+        local event = short.events[i]
+        if event.kind == "note" then break end
+        if event.kind == "meter" then
+          changes[long] = event
+          break
+        end
+      end
+    end
+  end
+  return changes
+end
+
 -- Insert automatic single barlines when a meter is active in mode=measured,
 -- and warn on overflowing measures or mid-measure explicit visible bars.
 function Score:auto_bars()
+  local changes = final_meters(self)
   local zero = fraction.new(0)
   for _, voice in ipairs(self.voices) do
     local events = voice.events
@@ -857,22 +886,29 @@ function Score:auto_bars()
       return false
     end
 
+    local function apply_meter(event)
+      if meter.equal(event.meter, active_meter) then return end
+      if active_meter and pos > zero and not at_boundary and event.voice == voice then
+        self.warnings[#self.warnings + 1] = {
+          origin = event.origin,
+          message = ("meter change '%s' falls mid-measure at %s of %s"):format(event.id, tostring(pos), tostring(measure_len)),
+        }
+      end
+      active_meter = event.meter
+      if not at_boundary then
+        measure_len = active_meter.duration
+        pos = zero
+      end
+    end
+
+    local inherited = changes[voice]
     for i, event in ipairs(events) do
+      if inherited and inherited.time <= event.time then
+        apply_meter(inherited)
+        inherited = nil
+      end
       if event.kind == "meter" then
-        if not meter.equal(event.meter, active_meter) then
-          if active_meter and pos > zero and not at_boundary then
-            self.warnings[#self.warnings + 1] = {
-              origin = event.origin,
-              message = ("meter change '%s' falls mid-measure at %s of %s"):format(event.id, tostring(pos), tostring(measure_len)),
-            }
-            pos = zero
-          end
-          active_meter = event.meter
-          if not at_boundary then
-            measure_len = active_meter.duration
-            pos = zero
-          end
-        end
+        apply_meter(event)
         new_events[#new_events + 1] = event
       elseif event.kind == "bar" then
         if active_meter and bars.is_visible(event.type) then
@@ -901,7 +937,7 @@ function Score:auto_bars()
           if at_boundary then
             local bar = self:register({
               voice = voice, type = "single", span = "voice", marks = {},
-              auto = true, origin = event.origin,
+              auto = true, origin = event.origin, time = event.time,
             }, "bar")
             if bar then new_events[#new_events + 1] = bar end
             at_boundary = false
@@ -1045,8 +1081,17 @@ function Score:finish()
       end
     end
   end
-  if self.mode == "measured" and #self.errors == 0 then
-    self:auto_bars()
+  if self.mode == "measured" then
+    -- Automatic bars inherit the time of their following note.
+    for _, voice in ipairs(self.voices) do
+      local time = fraction.new(0)
+      for _, event in ipairs(voice.events) do
+        event.time = time
+        if event.kind == "note" then time = time + event.duration end
+      end
+      voice.length = time
+    end
+    if #self.errors == 0 then self:auto_bars() end
   end
   self:check_ties()
   self:check_slurs()
@@ -1057,14 +1102,6 @@ function Score:finish()
   self:check_cadences()
   self:check_bar_syllables()
   if self.mode == "measured" then
-    for _, voice in ipairs(self.voices) do
-      local time = fraction.new(0)
-      for _, event in ipairs(voice.events) do
-        event.time = time
-        if event.kind == "note" then time = time + event.duration end
-      end
-      voice.length = time
-    end
     self.timeline = timeline.build(self.voices)
     self:check_common_bars()
   end

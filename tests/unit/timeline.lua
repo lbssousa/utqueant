@@ -137,3 +137,36 @@ T.check(x < z and x <= z and not (z < x), "distinct denominators with overflowin
 T.check(fraction.new(-3, 2) < x and x <= x and not (x < x), "signed and equal comparisons")
 T.equal(tostring(fraction.new(d - 1, d) - fraction.new(d - 3, d)), "1/2305843009213693952",
   "large denominators in subtraction")
+
+-- A meter on the shorter part changes the following automatic measures
+-- exactly as if the continuing part had declared it.
+for _, owner in ipairs { "S", "A" } do
+  local score = measured()
+  for _, id in ipairs { "top", "low" } do score:add_staff { id = id, meter = "4/4" } end
+  for _, id in ipairs { "S", "A", "T", "B" } do
+    local staff = (id == "S" or id == "A") and "top" or "low"
+    score:add_voice { id = id, staff = staff }
+  end
+  score:add_note { text = "c'1", voice = "S" }
+  score:add_note { text = "a1", voice = "A" }
+  score:set_meter("3/4", { voice = owner, id = "newmeter" })
+  for i = 1, 6 do score:add_note { text = "d'4", voice = "S" } end
+  T.check(score:finish(), "meter from " .. owner)
+  T.equal(#score.warnings, 0, "change at the boundary")
+  local at, declarations = {}, 0
+  for _, column in ipairs(score.timeline) do
+    for _, cell in ipairs(column.voices) do
+      for _, event in ipairs(cell.events) do
+        if event.auto then
+          T.equal(cell.voice.id, "S", "automatic stroke belongs to the continuing part")
+          at[#at+1] = tostring(column.time)
+        elseif event.kind == "meter" then
+          declarations = declarations + 1
+          T.equal(cell.voice.id, owner, "original meter event belongs to its source voice")
+        end
+      end
+    end
+  end
+  T.equal(table.concat(at, ","), "1/1,7/4", "first complete new measure has three quarters")
+  T.equal(declarations, 1, "one meter declaration in the model")
+end

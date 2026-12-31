@@ -1,6 +1,6 @@
 # Project status and handover
 
-> **Updated:** 2026-12-31, after phase 4a part 2 (four staves). Update this file at the end of every step, and before stopping for any reason.
+> **Updated:** 2026-12-31, after phase 4a part 4 (lyrics and slurs). Update this file at the end of every step, and before stopping for any reason.
 > It lets another session, with any AI tool, continue the work. The [specification](SPECIFICATION.md) has the rules and decisions; this file only says where the work stands.
 
 ## How to resume
@@ -13,7 +13,7 @@
 ## Working agreements with the maintainer
 
 - Chat in Brazilian Portuguese; every string in the project in English.
-- One local commit for each part that the reviewer approves. The maintainer has authorised these commits, and pushing them to `main`, for phases 1, 2a, 2b, 2c and 3 (without creating tags or releases), with the suite passing. For a later phase, ask first. [Remote repository](#remote-repository) says what may be pushed.
+- One local commit for each part that the reviewer approves. The maintainer has authorised these commits, and pushing them to `main`, for phases 1, 2a, 2b, 2c and 3 (without creating tags or releases), with the suite passing. On 2026-12-31 the maintainer authorised one commit with parts 3 and 4 of phase 4a and its push. For later parts, ask first. [Remote repository](#remote-repository) says what may be pushed.
 - Design choices belong to the maintainer. New rules start as **[P]** and become **[D]** when confirmed. When a choice is visual, show images.
 - If the usage limit comes near, stop the tasks and update this file.
 
@@ -74,6 +74,7 @@
 | `c93b57b` | Tuplets with exact timing and sloped brackets (part 4 of phase 3) |
 | `2240c9f` | Measured melody studies and visual proofs (part 5 of phase 3) |
 | `a808e82` | Synchronise measured voices on a shared timeline (part 1 of phase 4a) |
+| `0be681e` | Four aligned staves, shared breaks and configurable bar text clearance (part 2 of phase 4a) |
 
 ## Review notes
 
@@ -149,6 +150,16 @@ Part 1 of phase 4a (shared measured timeline, corpus piece 09 on two and four st
 
 Part 2 of phase 4a (four measured staves) went through two review rounds. Both findings were accepted. The second round confirmed the centring fix but found a remaining collision with lyrics on a simultaneous local bar. The developer corrected it and the coordinator reran the reviewer’s probe. Independent reviews of the added clearance and the configurable setting approved both, including simultaneous bars. No findings were withdrawn or disputed. The maintainer approved the adjusted final bar spacing and chose 0.25 staff spaces as the default text clearance. Proofs are in `build/review/4a2/configurable/satb.pdf`. After interrupted runs, the complete suite passed with the TeX and Poppler packages from Nix (546800 unit checks and 597 four-staff PDF checks per font). The container was not run.
 
+Part 3 of phase 4a (two voices per staff) had two review rounds. The developer accepted all four findings. The second round confirmed the reprinted accidental clearance at a crossing, the final shared clef and key on empty systems and the handling of redundant changes. It left one case open when a meter change in a departing part was printed but did not govern the continuing part's automatic bars. The developer corrected the timing before bar insertion. The coordinator reran the reviewer's probe and verified the identical bar position after three quarters in both cases. No findings were withdrawn or disputed. After interrupted runs, the full suite passed using the Nix packages (546892 unit checks, 606 two-staff and 597 four-staff PDF checks per font). The container was not run. See `build/review/4a3/paired.pdf`.
+
+Part 4 of phase 4a (lyrics and slurs of the voices) was approved in the second review round. The developer accepted all five findings: one blocking (ties on a shared staff arched over the other voice's barlines), two important (rules without a test; marks and tuplets that ignored the other voice) and two minor (one of two simultaneous bars with different spans lost; a hyphen touching a group stroke). No findings were withdrawn or disputed. The new test group `shared_ink` fails under each mutation the reviewer tried. The full suite passed with Nix (546916 unit checks; 821 `satb_lyrics` checks per font; 678 `shared_ink` checks in Bravura and 565 in Leland), and the geometry of five earlier test documents is identical to that of `0be681e`. The container was not run. Accents and part names on shared staves have no automatic test; the reviewer only looked at them in a probe. Proofs are in `build/review/4a4/`.
+
+Rules of part 4 that await the maintainer:
+
+- **[P]** A group stroke is interrupted within 0.25 staff spaces of a hyphen or extender.
+- **[P]** On a shared staff, a mensurstrich declared in one voice no longer hides the other voice's automatic bar, as on four staves.
+- With explicit sides turned inwards in both voices, simultaneous ties pass beyond the other voice's notes and look exchanged. This is recorded in the limits and not corrected.
+
 ## Phase 1 is complete
 
 Every point of its criterion in the [plan](PLAN.md) has a test in the suite; four-line staves left the criterion (A44).
@@ -207,9 +218,9 @@ The maintainer approved the following sequence on 2026-12-30, using the existing
 
 1. Synchronise measured voices in musical time. **Done.**
 2. Engrave four staves with common line breaks. **Done.** On 2026-12-31 the maintainer approved common breaks that do not cut notes, rests or tuplets, with an error for incompatible manual breaks. The maintainer approved declaration order, at least 10 spaces between staff centres and 2 between ink extents, no brace or initial vertical line, declared bar spans and existing per-staff lyric and slur rules. The group final bar clears the last note by at least 1.2 spaces. Interrupt strokes for centred lyrics, including text on a simultaneous local bar. The maintainer chose `bar-text-padding` in `\utqsetup` and the score options for the additional space above and below the text (default 0.25 staff spaces, zero allowed).
-3. Engrave two voices on each of two staves. **Next.**
-4. Set lyrics and slurs for the voices.
-5. Present the same hymn on two and four staves for visual review.
+3. Engrave two voices on each of two staves. **Done.** The maintainer chose upward stems for the first voice declared on each staff and downward stems for the second, including crossings. Separate rests vertically. Share unison heads only when pitch, alteration and duration agree. While both voices are active, require identical simultaneous clef, key and meter changes and draw each once. Share accidental memory on each staff and print the accidental again after a conflict.
+4. Set lyrics and slurs for the voices. **Done.** The maintainer chose lyric blocks below each staff in voice declaration order, without duplicating text entered once. On a shared staff, automatic ties and slurs go above the first voice and below the second. Honour explicit sides and preserve the side across breaks.
+5. Present the same hymn on two and four staves for visual review. **Next.** The maintainer asked to start it after the push of part 4.
 
 ## Remote repository
 
@@ -222,7 +233,7 @@ The work moved again after phase 2a, on 2026-12-29. For another move, the reposi
 
 ## Queue
 
-1. **Phase 4a (SATB):** part 3 above (two voices per staff).
+1. **Phase 4a (SATB):** part 5 above (the same hymn on two and four staves).
 2. **Human evaluations (when convenient):** editing tests for Decision A2 ([`docs/evaluations/a2-editing-tests.md`](evaluations/a2-editing-tests.md)), printed evaluation A5 (`bar-text-offset=flexible`), and editorial checks V1–V5.
 3. Later phases are in the specification, section 7 (4b Organ, 4c ABC input [A73], 5 Version 1.0, and 6 Mixed systems with GregorioTeX).
 

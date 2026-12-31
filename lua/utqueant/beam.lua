@@ -46,7 +46,7 @@ end
 -- Annotate every note/rest event in a voice with its active meter, measure id,
 -- and exact rational measure-relative offset. Pickups (\partial of duration P
 -- in a bar of duration M) occupy [M - P, M).
-function M.annotate(voice)
+function M.annotate(voice, bar_before)
   local info = { measures = {} }
   local active_meter = voice.staff.meter
   local partial = voice.staff.partial
@@ -79,8 +79,11 @@ function M.annotate(voice)
         new_measure(active_meter)
       end
     elseif event.kind == "note" then
+      local shared_bar = bar_before and bar_before[event]
+      if shared_bar and seen_note then new_measure(active_meter) end
       seen_note = true
       info[event] = {
+        shared_bar = shared_bar,
         meter = active_meter,
         offset = pos,
         duration = event.duration,
@@ -286,7 +289,7 @@ function M.group_events(voice, states, carried, metrical, options, skip_events)
     if event.kind == "bar" or event.kind == "break" then
       flush()
     elseif event.kind == "note" then
-      if carried[event] then flush() end
+      if carried[event] or metrical[event].shared_bar then flush() end
       if M.is_beamable(event) then
         run[#run + 1] = { event = event }
       else
@@ -302,7 +305,7 @@ function M.group_events(voice, states, carried, metrical, options, skip_events)
     for i, item in ipairs(group.items) do
       positions[i] = pitch.position(item.event.pitches[1], states[item.event].clef)
     end
-    local dir = M.group_direction(positions)
+    local dir = options.voice_dir or M.group_direction(positions)
     local count = #group.items
     for i, item in ipairs(group.items) do
       if not (skip_events and skip_events[item.event]) then
@@ -327,7 +330,7 @@ function M.group_line(columns, first, last, metrical, options)
     if col.kind == "bar" then
       flush()
     elseif col.kind == "note" then
-      if k > first and col.signs and #col.signs > 0 then flush() end
+      if k > first and (metrical[col.event].shared_bar or col.signs and #col.signs > 0) then flush() end
       if M.is_beamable(col.event) then
         run[#run + 1] = { k = k, event = col.event }
       else
@@ -465,7 +468,7 @@ function M.layout_group(group, columns, xs, metrical, font, d)
     if levs[i] > max_L then max_L = levs[i] end
   end
 
-  local dir = M.group_direction(positions)
+  local dir = columns[indices[1]].voice_dir or M.group_direction(positions)
   for i = 1, n do
     if dir * positions[i] >= -2 then all_outside = false end
   end

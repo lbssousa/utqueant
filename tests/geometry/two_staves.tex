@@ -1,0 +1,146 @@
+% Four independent parts sharing one line-breaking decision.
+\pdfvariable compresslevel=0
+\pdfvariable objcompresslevel=0
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=16mm]{geometry}
+\usepackage{fontspec}
+\setmainfont{EB Garamond}
+\usepackage[geometry]{utqueant}
+\ifdefined\musicfont\else\def\musicfont{Bravura}\fi
+\edef\setup{\noexpand\utqsetup{music-font=\musicfont}}\setup
+\pagestyle{empty}
+\parindent0pt
+\newcommand\voices{%
+  \utqstaff[id=upper,clef=treble]\utqstaff[id=lower,clef=bass]
+  \utqvoice[id=T,staff=lower]\utqvoice[id=S,staff=upper]
+  \utqvoice[id=B,staff=lower]\utqvoice[id=A,staff=upper]}
+\newcommand\phrase{%
+  \utqnote[voice=S]{d''4}\utqnote[voice=S]{c''4}\utqnote[voice=S]{a'2}
+  \utqnote[voice=A]{fis'2}\utqnote[voice=A]{e'8}\utqnote[voice=A]{f'8}\utqnote[voice=A]{g'4}
+  \utqnote[voice=T]{a4}\utqnote[voice=T]{r4}\utqnote[voice=T]{c'2}
+  \utqnote[voice=B]{d2}\utqnote[voice=B]{a,2}}
+\begin{document}
+{\Large\textbf{Two voices per staff}}\hfill uTqueanT\quad\musicfont\par
+\smallskip\hrule\medskip
+\textbf{09}\quad Four voices on two staves\hfill\textit{First voice up, second voice down}\par
+\utqscore{corpus/09-satb.utq.tex}
+\medskip
+\textbf{Unisons, seconds and crossings}\hfill\textit{Equal and unequal durations}\par
+\begin{utqueant}[mode=measured]
+  \voices
+  \utqnote[voice=S]{fis'4}\utqnote[voice=S]{a'2}\utqnote[voice=S]{f'4}
+  \utqnote[voice=A]{fis'4}\utqnote[voice=A]{a'4}\utqnote[voice=A]{g'4}\utqnote[voice=A]{b'4}
+  \utqnote[voice=T]{c'4}\utqnote[voice=T]{a4}\utqnote[voice=T]{g4}\utqnote[voice=T]{r4}
+  \utqnote[voice=B]{c4}\utqnote[voice=B]{g4}\utqnote[voice=B]{g4}\utqnote[voice=B]{r4}
+  \utqbar[voice=T,span=group]{final}
+\end{utqueant}
+\medskip
+\textbf{Common break}\hfill\textit{A break in the alto with a shared double bar}\par
+\begin{minipage}{122mm}
+\begin{utqueant}[mode=measured]
+  \voices
+  \phrase\utqbar[voice=S,span=mensurstrich]{single}
+  \phrase\utqbar[voice=T,span=group]{double}
+  \scorebreak[voice=A]
+  \phrase\utqbar[voice=B,span=group]{final}
+\end{utqueant}
+\end{minipage}\par
+\newpage
+{\Large\textbf{Automatic breaks}}\hfill uTqueanT\quad\musicfont\par
+\smallskip\hrule\medskip
+\begin{minipage}{86mm}
+\begin{utqueant}[mode=measured]
+  \voices
+  \meter[voice=S]{4/4}\meter[voice=T]{4/4}
+  \key[voice=S]{1}\key[voice=T]{1}
+  \phrase\phrase\phrase\phrase\phrase\phrase
+  \utqbar[voice=A,span=group]{final}
+\end{utqueant}
+\end{minipage}\par
+\bigskip
+\textbf{Accidental memory}\hfill\textit{One sharp, a conflict and an explicit natural}\par
+\begin{utqueant}[mode=measured]
+  \voices
+  \utqnote[voice=S]{fis'4}\utqnote[voice=S]{a'4}\utqnote[voice=S]{fis'4}\utqnote[voice=S]{f'4}
+  \utqnote[voice=A]{d'4}\utqnote[voice=A]{fis'4}\utqnote[voice=A]{f'4}\utqnote[voice=A]{d'4}
+  \utqnote[voice=T]{a2}\utqnote[voice=T]{g2}
+  \utqnote[voice=B]{d2}\utqnote[voice=B]{b,2}
+  \utqbar[voice=S,span=group]{final}
+\end{utqueant}
+\medskip
+\textbf{Shared changes}\hfill\textit{Treble to bass, one flat and a new meter}\par
+\begin{utqueant}[mode=measured]
+  \voices
+  \utqnote[voice=S]{c''2}
+  \utqclef[voice=S]{bass}\utqkey[voice=S]{-1}\utqmeter[voice=S]{3/4}
+  \utqnote[voice=S]{d'2.}
+  \utqnote[voice=A]{g'2}
+  \utqclef[voice=A]{bass}\utqkey[voice=A]{-1}\utqmeter[voice=A]{3/4}
+  \utqnote[voice=A]{g2.}
+  \utqnote[voice=T]{c'2}\utqnote[voice=T]{e2.}
+  \utqnote[voice=B]{c2}\utqnote[voice=B]{c2.}
+  \utqbar[voice=S,span=group]{final}
+\end{utqueant}
+\medskip
+\textbf{Dotted unisons}\hfill\textit{A group stroke resets both staves}\par
+\begin{utqueant}[mode=measured]
+  \voices
+  \utqnote[voice=S]{g'8.}\utqnote[voice=A]{g'8.}
+  \utqnote[voice=T]{fis8.}\utqnote[voice=B]{d8.}
+  \utqbar[voice=S,span=group]{single}
+  \utqnote[voice=S]{b'8.}\utqnote[voice=A]{b'8.}
+  \utqnote[voice=T]{fis8.}\utqnote[voice=B]{d8.}
+\end{utqueant}
+\newpage
+{\Large\textbf{Shared staff changes}}\hfill uTqueanT\quad\musicfont\par
+\smallskip\hrule\medskip
+\textbf{Crossing at a break}\hfill\textit{The reminder clears the alto head}\par
+\begin{utqueant}[mode=measured]
+  \voices
+  \utqnote[voice=S]{fis'4~}\utqnote[voice=A]{d'4}
+  \scorebreak[voice=S,justify=false]
+  \utqnote[voice=S]{fis'4}\utqnote[voice=A]{g'4}
+  \utqnote[voice=T]{a4}\utqnote[voice=T]{b4}
+  \utqnote[voice=B]{d4}\utqnote[voice=B]{g,4}
+\end{utqueant}
+\medskip
+\textbf{A part ends}\hfill\textit{Its final change applies to the continuing part}\par
+\begin{utqueant}[mode=measured]
+  \voices
+  \utqnote[voice=S]{f'4}\utqnote[voice=A]{d'4}
+  \utqclef[voice=A]{bass}\utqkey[voice=A]{1}
+  \utqnote[voice=S]{f'4}
+  \utqnote[voice=T]{f2}\scorebreak[voice=T,justify=false]\utqnote[voice=T]{d2}
+  \utqnote[voice=B]{c2}\utqnote[voice=B]{g,2}
+\end{utqueant}
+\medskip
+\textbf{Repeated settings}\hfill\textit{A repeated clef and meter and a cancelled key change}\par
+\begin{utqueant}[mode=measured]
+  \voices
+  \utqmeter[voice=S]{4/4}
+  \utqnote[voice=S]{f'4}\utqnote[voice=A]{d'4}
+  \utqclef[voice=S]{treble}\utqmeter[voice=S]{4/4}
+  \utqkey[voice=A]{1}\utqkey[voice=A]{0}
+  \utqnote[voice=S]{f'4}\utqnote[voice=A]{d'4}
+  \utqnote[voice=T]{a2}\utqnote[voice=B]{d2}
+\end{utqueant}
+\newpage
+{\Large\textbf{A change of meter}}\hfill uTqueanT\quad\musicfont\par
+\smallskip\hrule\medskip
+\newcommand\newmeter[1]{%
+  \begin{utqueant}[mode=measured]
+    \voices
+    \utqmeter[voice=S]{4/4}\utqmeter[voice=T]{4/4}
+    \utqnote[voice=S]{c'1}\utqnote[voice=A]{a1}
+    \utqmeter[voice=#1]{3/4}
+    \utqnote[voice=S]{d'4}\utqnote[voice=S]{d'4}\utqnote[voice=S]{d'4}
+    \utqnote[voice=S]{d'4}\utqnote[voice=S]{d'4}\utqnote[voice=S]{d'4}
+    \utqnote[voice=T]{c'1}\utqmeter[voice=T]{3/4}\utqnote[voice=T]{a2.}\utqnote[voice=T]{a2.}
+    \utqnote[voice=B]{c1}\utqmeter[voice=B]{3/4}\utqnote[voice=B]{d2.}\utqnote[voice=B]{d2.}
+  \end{utqueant}}
+\textbf{The soprano declares 3/4}\hfill\textit{Two measures of three quarters}\par
+\newmeter{S}
+\medskip
+\textbf{The alto declares 3/4 before leaving}\hfill\textit{Identical measure boundaries}\par
+\newmeter{A}
+\end{document}

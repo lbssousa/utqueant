@@ -180,6 +180,27 @@ four_staves() { # font
   texlua tests/geometry/four_staves.lua "build/$job.pdf" "build/$job.utqgeom.json" "$1"
 }
 
+satb_lyrics() { # font
+  job="satb_lyrics-$1"
+  printf '\\def\\musicfont{%s}\\input{geometry/satb_lyrics.tex}\n' "$1" >"build/$job.tex"
+  tests/tex.sh "build/$job.tex"
+  texlua tests/geometry/satb_lyrics.lua "build/$job.pdf" "build/$job.utqgeom.json" "$1"
+}
+
+shared_ink() { # font
+  job="shared_ink-$1"
+  printf '\\def\\musicfont{%s}\\input{geometry/shared_ink.tex}\n' "$1" >"build/$job.tex"
+  tests/tex.sh "build/$job.tex"
+  texlua tests/geometry/shared_ink.lua "build/$job.pdf" "$1"
+}
+
+two_staves() { # font
+  job="two_staves-$1"
+  printf '\\def\\musicfont{%s}\\input{geometry/two_staves.tex}\n' "$1" >"build/$job.tex"
+  tests/tex.sh "build/$job.tex"
+  texlua tests/geometry/two_staves.lua "build/$job.pdf" "build/$job.utqgeom.json" "$1"
+}
+
 tuplets() { # font
   job="tuplets-$1"
   printf '\\def\\musicfont{%s}\\input{geometry/tuplets.tex}\n' "$1" >"build/$job.tex"
@@ -472,6 +493,12 @@ if [ $# -gt 0 ]; then "$@"; exit; fi
   echo "tuplets Leland"
   echo "four_staves Bravura"
   echo "four_staves Leland"
+  echo "satb_lyrics Bravura"
+  echo "satb_lyrics Leland"
+  echo "shared_ink Bravura"
+  echo "shared_ink Leland"
+  echo "two_staves Bravura"
+  echo "two_staves Leland"
   for variant in untagged hidden tagged memoir; do echo "verses $variant"; done
   echo "ends Bravura"
   echo "ends Leland"

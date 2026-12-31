@@ -85,7 +85,7 @@ expect partialnometer "\\partial requires an active meter" "$(env "\\partial{4}\
 expect partialfull "shorter than one full measure" "$(env "\\meter{3/4}\\partial{2.}\\syl{a}{g'4}" '[mode=measured,render=false]')"
 expect partiallate "\\partial must come before the first note or rest" "$(env "\\meter{4/4}\\syl{a}{g'4}\\partial{4}" '[mode=measured,render=false]')"
 expect measuredchord "chords are not supported yet" "$(env "\\syl{a}{<g' b'>4}" '[mode=measured]')"
-expect measuredmultistaff "only one staff or four measured staves can be engraved" "$(env "\\utqstaff[id=a]\\utqstaff[id=b]\\utqvoice[id=v,staff=a]\\utqnote[voice=v]{g'4}" '[mode=measured]')"
+expect measuredmultistaff "two voices per staff" "$(env "\\utqstaff[id=a]\\utqstaff[id=b]\\utqvoice[id=v,staff=a]\\utqnote[voice=v]{g'4}" '[mode=measured]')"
 warns measuredoverflow "overflows the 1/1 measure" "$(env "\\meter{4/4}\\utqnote{c'2}\\utqnote{d'4}\\utqnote{e'2}\\utqnote{f'1}" '[mode=measured]')"
 warns measuredmidbar "falls mid-measure" "$(env "\\meter{4/4}\\utqnote{c'2}\\scorebar{single}\\utqnote{d'1}" '[mode=measured]')"
 # beaming errors (also with render=false)

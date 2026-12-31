@@ -1,43 +1,56 @@
--- utqueant/ensemble.lua: common measured lines for one voice per staff.
+-- utqueant/ensemble.lua: common measured lines for SATB on two or four staves.
 -- Part of uTqueanT. Copyright (C) 2026 Laercio de Sousa.
 -- SPDX-License-Identifier: GPL-3.0-or-later
 
 local breaking = require("utqueant.breaking")
 local spacing = require("utqueant.spacing")
+local paired = require("utqueant.paired")
 local M = {}
 
 -- Reuse the ordinary engraving of each voice, keeping its event indices,
 -- lyrics, ties and slurs local. Staff order is independent of voice order.
 local function parts_for(score, options, build_columns, build_prefix)
-  local parts, by_staff = {}, {}
-  for i, staff in ipairs(score.staves) do
-    local part = { staff = staff, syllables = {}, slurs = {}, ties = {}, marks = {}, stanzas = 0, lines = {} }
-    parts[i], by_staff[staff] = part, part
-  end
-  for i, voice in ipairs(score.voices) do
-    local part = by_staff[voice.staff]
-    if part.voice then
-      return nil, { origin = voice.origin, message = "four-staff engraving needs exactly one voice per staff" }
+  local parts, by_voice = {}, {}
+  local shared = #score.staves == 2
+  for row, staff in ipairs(score.staves) do
+    local count = 0
+    for i, voice in ipairs(score.voices) do
+      if voice.staff == staff then
+        count = count + 1
+        local part = {
+          staff = staff, row = row, voice = voice, index = i,
+          syllables = {}, slurs = {}, ties = {}, marks = {}, stanzas = 0, lines = {},
+        }
+        if shared then part.direction = count == 1 and 1 or -1 end
+        parts[#parts + 1], by_voice[voice] = part, part
+      end
     end
-    part.voice, part.index = voice, i
+    if count ~= (shared and 2 or 1) then
+      return nil, { origin = staff.origin, message = shared
+        and "two-staff engraving needs exactly two voices per staff"
+        or "four-staff engraving needs exactly one voice per staff" }
+    end
+  end
+  if shared then
+    local ok, problem = paired.prepare(parts, score.timeline)
+    if not ok then return nil, problem end
   end
   for _, syl in ipairs(score.syllables) do
-    local part = by_staff[(syl.note or syl.bar).voice.staff]
+    local part = by_voice[(syl.note or syl.bar).voice]
     part.syllables[#part.syllables + 1] = syl
     part.stanzas = math.max(part.stanzas, syl.stanza)
   end
   for _, name in ipairs { "ties", "slurs", "marks" } do
     for _, item in ipairs(score[name]) do
-      local list = by_staff[(item.from or item.bar).voice.staff][name]
+      local list = by_voice[(item.from or item.bar).voice][name]
       list[#list + 1] = item
     end
   end
   for _, part in ipairs(parts) do
     local v = part.voice
-    if not v then
-      return nil, { origin = part.staff.origin, message = "four-staff engraving needs exactly one voice per staff" }
-    end
-    local columns, extra, metrical = build_columns(v, options, part.stanzas)
+    local policy = setmetatable({ voice_dir = part.direction, staff_signs = part.signs, bar_before = part.bar_before }, { __index = options })
+    local view = part.events and setmetatable({ events = part.events }, { __index = v }) or v
+    local columns, extra, metrical = build_columns(view, policy, part.stanzas)
     if not columns then return nil, extra end
     part.columns, part.metrical, part.indices = columns, metrical, {}
     part.ticks, part.melismas = {}, extra
@@ -47,7 +60,7 @@ local function parts_for(score, options, build_columns, build_prefix)
     for _, ev in ipairs(v.events) do
       if ev.kind == "clef" or ev.kind == "key" then state[ev.kind] = ev[ev.kind] end
     end
-    part.empty_prefix = build_prefix(state, options.font, options.metrics)
+    part.empty_prefix = build_prefix(part.final_state or state, options.font, options.metrics)
   end
   return parts
 end
@@ -116,27 +129,33 @@ local function add_slice(slices, entries, d, parts)
     local line, k = entry.line, entry.index
     local col = line.columns[k]
     line.positions[k] = #slices + 1
+    local dx = col.voice_offset or 0
     local staff = col.lanes.staff
-    rod.left = math.max(rod.left, staff.left)
-    rod.first = math.max(rod.first, staff.first or staff.left)
-    rod.right = math.max(rod.right, staff.right)
+    rod.left = math.max(rod.left, staff.left - dx)
+    rod.first = math.max(rod.first, (staff.first or staff.left) - dx)
+    rod.right = math.max(rod.right, staff.right + dx)
     rod.pad = math.max(rod.pad, staff.pad or 0)
     slice.kind = col.kind
     slice.half = math.max(slice.half, col.half or 0)
-    slice.left = math.max(slice.left, col.left)
-    slice.right = math.max(slice.right, col.right)
-    slice.rhythm_right = math.max(slice.rhythm_right, col.rhythm_right or col.right)
+    slice.left = math.max(slice.left, col.left - dx)
+    slice.right = math.max(slice.right, col.right + dx)
+    slice.rhythm_right = math.max(slice.rhythm_right, (col.rhythm_right or col.right) + dx)
     slice.ends_in_clef = slice.ends_in_clef or col.ends_in_clef
     slice.lead = math.max(slice.lead or 0, col.lead or 0)
-    slice.reach = math.max(slice.reach or 0, col.reach or 0)
-    if col.room then slice.room = math.max(slice.room or 0, col.room) end
+    slice.reach = math.max(slice.reach or 0, (col.reach or 0) + dx)
+    if col.room then slice.room = math.max(slice.room or 0, col.room + dx) end
     if k == line[2] then
       local ending = (col.ending or 0) - (col.singleton_extra or 0)
-      slice.reach = math.max(slice.reach, (col.room or 0) + ending)
+      slice.reach = math.max(slice.reach, (col.room or 0) + ending + dx)
     end
     if prev and line.positions[k - 1] == #slices then slice.gap = math.max(slice.gap, col.gap or 0) end
     for lane, extent in pairs(col.lanes) do
-      if type(lane) == "number" then slice.lanes[lyric_lane(parts, entry.staff, lane)] = extent end
+      if type(lane) == "number" then
+        local shifted = dx ~= 0 and setmetatable({
+          left = extent.left - dx, right = extent.right + dx,
+        }, { __index = extent }) or extent
+        slice.lanes[lyric_lane(parts, entry.staff, lane)] = shifted
+      end
     end
     if col.kind == "bar" then
       slice.text_row = slice.text_row or col.text_row
@@ -156,7 +175,7 @@ local function add_slice(slices, entries, d, parts)
   -- A long stroke crosses all lyric bands except those below the
   -- lowest staff. Keep neighbouring texts clear of the stroke itself.
   if slice.stroke_left then
-    for i = 1, #parts - 1 do
+    for i = 1, #parts - (parts[1].direction and 2 or 1) do
       for stanza = 1, parts[i].stanzas do
         local lane = lyric_lane(parts, i, stanza)
         slice.lanes[lane] = slice.lanes[lane] or {
@@ -188,8 +207,8 @@ local function candidate(parts, a, b, options, prepare_row)
     if first <= last then
       line.columns, line.groups = prepare_row(row, first, last, a.tick > 1, part.metrical, options)
       line.prefix = line.columns[first].prefix
+      if part.direction then line.columns = setmetatable({}, { __index = line.columns }) end
     end
-    starts.staff = math.max(starts.staff, line.prefix.starts.staff)
     local prev_tick, ordinal
     for k = first, last do
       local t = part.ticks[k]
@@ -205,6 +224,14 @@ local function candidate(parts, a, b, options, prepare_row)
       entries[#entries + 1] = { line = line, index = k, staff = i }
     end
   end
+  for i, line in ipairs(lines) do
+    if parts[i].direction and line[1] > line[2] then
+      -- A silent part shares the current prefix of its active partner.
+      -- Both use the final staff state once the whole staff has ended.
+      line.prefix = lines[i + parts[i].direction].prefix
+    end
+    starts.staff = math.max(starts.staff, line.prefix.starts.staff)
+  end
   for t = a.tick, b.tick do
     local tick = ticks[t]
     if tick then
@@ -216,7 +243,10 @@ local function candidate(parts, a, b, options, prepare_row)
       if text then
         for k = first, #slices do slices[k].text_row = true end
       end
-      if #tick.notes > 0 then add_slice(slices, tick.notes, options.metrics, parts) end
+      if #tick.notes > 0 then
+        if parts[1].direction then paired.arrange(tick.notes, options) end
+        add_slice(slices, tick.notes, options.metrics, parts)
+      end
     end
   end
   return slices, starts, lines
@@ -267,7 +297,7 @@ local function choose(parts, cuts, options, prepare_row)
     end
     for p, line in ipairs(lines) do
       line.xs, line.width, line.stretch = {}, natural, stretch
-      for k = line[1], line[2] do line.xs[k] = xs[line.positions[k]] end
+      for k = line[1], line[2] do line.xs[k] = xs[line.positions[k]] + (line.columns[k].voice_offset or 0) end
       table.insert(parts[p].lines, 1, line)
     end
     j = i
@@ -289,6 +319,9 @@ local function translate(op, dy)
   end
 end
 
+-- A stroke this close to a hyphen or an extender is interrupted as if it crossed it.
+local near = 0.25
+
 local function assemble(parts, score, index, padding)
   local first = parts[1].systems[index]
   local system = { ops = {}, width = first.width, stretch = first.stretch, top = first.top }
@@ -301,6 +334,7 @@ local function assemble(parts, score, index, padding)
   -- Two bars in different voices can share the same slice. A second
   -- bar at the same time on one staff belongs to a different slice.
   local function position(part, id)
+    if part.positions then return part.positions[index][id] end
     return part.lines[index].positions[part.indices[score.ids[id]]]
   end
   local covered, interruptions = {}, {}
@@ -308,18 +342,19 @@ local function assemble(parts, score, index, padding)
     for _, op in ipairs(part.systems[index].ops) do
       local bar = op.role == "bar" and score.ids[op.id]
       if bar and bar.span == "group" and op.op == "rule" then covered[tostring(bar.time)] = true end
-      if op.bar and op.role == "syllable" then
-        local at = position(part, op.bar)
-        local gaps = interruptions[at] or {}
-        interruptions[at] = gaps
+      if op.role == "syllable" or op.role == "hyphen" then
         local baseline = op.y + y[i]
-        gaps[#gaps + 1] = {
-          top = baseline + op.text.height + padding,
-          bottom = baseline - op.text.depth - padding,
+        interruptions[#interruptions+1] = {
+          at = op.bar and position(part, op.bar), x1 = op.x, x2 = op.x + op.text.width,
+          top = baseline + op.text.height + padding, bottom = baseline - op.text.depth - padding,
         }
+      elseif op.role == "extender" then
+        interruptions[#interruptions+1] = { x1 = op.x1, x2 = op.x2,
+          top = y[i] + op.y2 + padding, bottom = y[i] + op.y1 - padding }
       end
     end
   end
+  table.sort(interruptions, function(a, b) return a.top > b.top end)
   local function append(op) system.ops[#system.ops + 1] = op end
   local function segment(op, bottom, top)
     if top <= bottom then return end
@@ -333,10 +368,13 @@ local function assemble(parts, score, index, padding)
     end
   end
   local function span(part, op, bottom, top)
-    -- The syllables under this bar are emitted in stanza order, from
-    -- the highest to the lowest. Overlapping gaps leave no segment.
-    for _, gap in ipairs(interruptions[position(part, op.id)] or {}) do
-      if gap.bottom < top and gap.top > bottom then
+    -- Always clear text anchored in this column. A hyphen or extender
+    -- can also cross the stroke, or almost touch it, without being
+    -- attached to a bar.
+    local at = position(part, op.id)
+    for _, gap in ipairs(interruptions) do
+      if (gap.at == at or gap.x1 < op.x2 + near and gap.x2 > op.x1 - near)
+          and gap.bottom < top and gap.top > bottom then
         segment(op, gap.top, top)
         top = gap.bottom
       end
@@ -369,9 +407,31 @@ function M.score(score, options, build_columns, build_prefix, prepare_row, rende
   if not cuts then return nil, err end
   local ok, issue = choose(parts, cuts, options, prepare_row)
   if not ok then return nil, issue end
-  for _, part in ipairs(parts) do
-    options.melismas = part.melismas
-    part.systems = render_lines(part, options, part.voice, part.columns, part.metrical, part.lines)
+  -- stage: "notes" or "curves" gives only the ink up to there. around is what
+  -- the curves and tuplets avoid, and partner what the marks avoid as well.
+  local function render(part, stage, around, partner)
+    local policy = setmetatable({ melismas = part.melismas, voice_dir = part.direction,
+      stage = stage, around = around, partner = partner }, { __index = options })
+    return render_lines(part, policy, part.voice, part.columns, part.metrical, part.lines)
+  end
+  if parts[1].direction then
+    -- Fit the first voice's curves and tuplets around the second's music. Then
+    -- fit those of the second voice around both the first's music and its curves.
+    -- The marks come last, when all the other ink of the staff is known.
+    for i = 1, #parts, 2 do
+      local a, b = parts[i], parts[i+1]
+      a.staff_marks = table.move(b.marks, 1, #b.marks, #a.marks + 1, table.move(a.marks, 1, #a.marks, 1, {}))
+      b.staff_marks = a.staff_marks
+      local notes = render(b, "notes")
+      local upper = render(a, "curves", notes)
+      local lower = render(b, "curves", upper)
+      a.systems = render(a, nil, notes, lower)
+      for j, system in ipairs(a.systems) do upper[j].extras = system.extras end
+      b.systems = render(b, nil, upper, upper)
+    end
+    parts = paired.combine(parts, options.metrics, translate, score.ids)
+  else
+    for _, part in ipairs(parts) do part.systems = render(part) end
   end
   local systems = {}
   for i in ipairs(parts[1].systems) do systems[i] = assemble(parts, score, i, options.bar_text_padding) end
