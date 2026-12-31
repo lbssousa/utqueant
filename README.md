@@ -6,7 +6,7 @@
 
 Modern music engraving inside LuaLaTeX, with the care GregorioTeX gives to square notation: syllables centred on their vowels, bars of any size, and symbols aligned with them.
 
-> **Experimental.** Version 0.1.0 engraves one voice of free-rhythm chant. The development branch also engraves measured melodies on a single staff. Commands may still change before 1.0. See [what works today](docs/SPECIFICATION.md#11-what-works-today), [known limits](docs/LIMITS.md) and the [changelog](CHANGELOG.md).
+> **Experimental.** Version 0.1.0 engraves one voice of free-rhythm chant. The development branch also engraves measured music on one or four staves, with one voice per staff. Commands may still change before 1.0. See [what works today](docs/SPECIFICATION.md#11-what-works-today), [known limits](docs/LIMITS.md) and the [changelog](CHANGELOG.md).
 
 ```latex
 \documentclass{article}
@@ -58,6 +58,10 @@ The quarter-note pickup on *Da* starts a melody in 3/4. The three eighth notes o
 - A meter enables automatic barlines. Without a meter, supply the bars yourself. In both cases, use `\scorebar{final}` to close the score.
 - Beams are automatic by default. Use `beam=none` for a separate flag or the same `beam=` name on consecutive notes to group them.
 - Attach `(` and `)` to the first and last notes of a slur. A syllable spanning multiple notes normally gets its own slur. Tie chains alone do not need one.
+
+For [SATB on four staves](examples/corpus/09-satb-four.utq.tex), declare four staves with `\utqstaff` and one `\utqvoice` per staff. Notes and rests starting together line up. A `\scorebreak[voice=...]` in any part breaks the whole system at a common boundary. A `\utqbar[voice=...,span=group]{final}` closes all four staves.
+
+When a group bar or mensurstrich crosses a syllable anchored under a bar, the stroke stops 0.25 staff spaces above the text and resumes the same distance below. Use `\utqsetup{bar-text-padding=0.5}` for half a space on each side. To fit the interruption to the text box in one score, use `\begin{utqueant}[mode=measured,bar-text-padding=0]`. The next score inherits the setup value again.
 
 The [measured corpus](examples/corpus/README.md#measured-melodies) includes five studies and a printable proof sheet. See [section 2.3](docs/SPECIFICATION.md#23-notes) for the notation and [known limits](docs/LIMITS.md#1-musical-features-not-engraved-yet) for restrictions.
 

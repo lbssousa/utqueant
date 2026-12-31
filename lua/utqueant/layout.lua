@@ -1,4 +1,4 @@
--- utqueant/layout.lua: turns one voice (free-rhythm or measured) into systems of positioned objects.
+-- utqueant/layout.lua: turns free-rhythm and measured scores into positioned systems.
 -- Part of uTqueanT. Copyright (C) 2026 Laercio de Sousa.
 -- SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -11,6 +11,7 @@ local pitch = require("utqueant.pitch")
 local keys = require("utqueant.keys")
 local meter = require("utqueant.meter")
 local tuplet = require("utqueant.tuplet")
+local ensemble = require("utqueant.ensemble")
 local beam = require("utqueant.beam")
 local changes = require("utqueant.changes")
 local spacing = require("utqueant.spacing")
@@ -1361,13 +1362,17 @@ local function rule(list, x1, x2, y1, y2, role)
   list[#list + 1] = { op = "rule", x1 = x1, x2 = x2, y1 = y1, y2 = y2, role = role }
 end
 
-local function draw_bar(list, column, x)
+local function draw_bar(list, column, x, ensemble_bar)
   local bar, before = column.bar, #list
   if bar.glyph then
     list[#list + 1] = { op = "glyph", name = bar.glyph, x = x + bar.left - column.glyph_box.left, y = 2, role = "bar", id = column.event.id }
   end
   for _, stroke in ipairs(bar.strokes) do
-    if stroke.style == "dotted" then
+    if ensemble_bar and stroke.style == "dotted" and
+      (column.event.span == "group" or column.event.span == "mensurstrich") then
+      rule(list, x + stroke.x1, x + stroke.x2, stroke.from, stroke.to, "bar")
+      list[#list].dotted = true
+    elseif stroke.style == "dotted" then
       local size = stroke.x2 - stroke.x1
       local count = math.max(2, math.floor((stroke.to - stroke.from) / 0.5 + 0.5) + 1)
       for i = 0, count - 1 do
@@ -2113,6 +2118,7 @@ local function draw_system(columns, first, last, xs, width, options, stanzas)
     top, bottom = math.max(top, g.top), math.min(bottom, g.bottom)
     objects[#objects + 1] = { name = g.label, x1 = g.x1, x2 = g.x2, top = g.top, bottom = g.bottom }
   end
+  if first > last then return { ops = list, top = top, bottom = bottom, width = width } end
   for k = first, last do
     local column, x = columns[k], xs[k]
     for _, sign in ipairs(signs_at(columns, k, first, last, x, width, d)) do
@@ -2240,7 +2246,7 @@ local function draw_system(columns, first, last, xs, width, options, stanzas)
         }
       end
     else
-      draw_bar(list, column, x)
+      draw_bar(list, column, x, options.ensemble)
       if #column.bar.strokes > 0 or column.bar.glyph then
         top, bottom = math.max(top, column.bar.to), math.min(bottom, column.bar.from)
         objects[#objects + 1] = {
@@ -2641,37 +2647,65 @@ local function draw_system(columns, first, last, xs, width, options, stanzas)
   return { ops = list, top = top, bottom = bottom, width = width }
 end
 
--- options: width, font (smufl), hyphens, bar_style, neume_style, recite_note
--- (double-whole by default), melisma_slur
--- (below by default), melisma_groups (3), centering, ragged_last,
--- warn(origin, message). Returns a list of systems, or nil and an error.
-function M.score(score, options)
-  local empty = true
-  for _, voice in ipairs(score.voices) do
-    if #voice.events > 0 then empty = false end
+local function restore_line_singletons(row, first, last, in_group, options)
+  local cloned, singletons = nil, {}
+  for k = first, last do
+    local col = row[k]
+    if col.kind == "note" and col.beamed_pred and not in_group[k] then
+      if not cloned then
+        cloned = {}
+        for idx = first, last do cloned[idx] = row[idx] end
+      end
+      cloned[k] = restore_flagged_column(col, options.font, options.metrics)
+      singletons[#singletons + 1] = col.event
+      if k > first then
+        local prev = cloned[k - 1]
+        local prev_r = prev.kind == "note" and prev.rhythm_right or prev.right
+        cloned[k].body = prev_r + cloned[k].left
+      end
+      if k < last then
+        local nxt = clone_column(cloned[k + 1])
+        local cur_r = nxt.kind == "note" and cloned[k].rhythm_right or cloned[k].right
+        nxt.body = cur_r + nxt.left
+        cloned[k + 1] = nxt
+      end
+    end
   end
-  if empty then return nil, { message = "the score has no notes" } end
-  if #score.staves > 1 then
-    return nil, { message = "only one staff can be engraved at present" }
-  end
-  if #score.voices ~= 1 then
-    return nil, { message = "only one voice can be engraved at present" }
-  end
-  local voice = score.voices[1]
-  options.mode = score.mode
-  options.metrics = setmetatable(options.metrics or {}, { __index = M.defaults })
-  options.warn = options.warn or function() end
-  options.hyphens = options.hyphens or {}
-  options.melisma_groups = options.melisma_groups or 3
-  if options.melisma_extender == nil then options.melisma_extender = true end
-  if options.auto_beam == nil then options.auto_beam = true end
-  if type(options.auto_beam) ~= "boolean" then
-    return nil, { message = ("auto-beam must be true or false, not '%s'"):format(tostring(options.auto_beam)) }
-  end
-  local columns, extra, metrical = build_columns(voice, options, score.stanzas)
-  if not columns then return nil, extra end
-  options.melismas = extra
+  return cloned or row, singletons
+end
 
+local function apply_line_break_accidental(row, first, last, line_idx)
+  if line_idx <= 1 then return row end
+  for k = first, last do
+    local col = row[k]
+    if col.kind == "note" then
+      if col.break_accidental and not col.accidentals[1] then
+        local cloned = {}
+        for idx = first, last do cloned[idx] = row[idx] end
+        cloned[k] = apply_break_accidental(col)
+        if k > first then
+          local prev = cloned[k - 1]
+          local prev_r = prev.kind == "note" and prev.rhythm_right or prev.right
+          cloned[k].body = prev_r + cloned[k].left
+        end
+        return cloned
+      end
+      break
+    end
+  end
+  return row
+end
+
+
+-- Each common break can change the flags and accidentals on a given staff.
+-- Prepare these before taking the maximum spacing requirements of all parts.
+local function prepare_row(row, first, last, continuation, metrical, options)
+  row = apply_line_break_accidental(row, first, last, continuation and 2 or 1)
+  local groups, in_group = beam.group_line(row, first, last, metrical, options)
+  return restore_line_singletons(row, first, last, in_group, options), groups
+end
+
+local function render_lines(score, options, voice, columns, metrical, lines)
   local extents, extenders = {}, {}
   local function measure(stanza, text)
     local e = extents[stanza] or { height = 0, depth = 0 }
@@ -2692,93 +2726,6 @@ function M.score(score, options)
   options.extenders = extenders
   options.mark_baseline = mark_baseline(score, options)
 
-  local function restore_line_singletons(row, first, last, in_group)
-    local cloned, singletons = nil, {}
-    for k = first, last do
-      local col = row[k]
-      if col.kind == "note" and col.beamed_pred and not in_group[k] then
-        if not cloned then
-          cloned = {}
-          for idx = first, last do cloned[idx] = row[idx] end
-        end
-        cloned[k] = restore_flagged_column(col, options.font, options.metrics)
-        singletons[#singletons + 1] = col.event
-        if k > first then
-          local prev = cloned[k - 1]
-          local prev_r = prev.kind == "note" and prev.rhythm_right or prev.right
-          cloned[k].body = prev_r + cloned[k].left
-        end
-        if k < last then
-          local nxt = clone_column(cloned[k + 1])
-          local cur_r = nxt.kind == "note" and cloned[k].rhythm_right or cloned[k].right
-          nxt.body = cur_r + nxt.left
-          cloned[k + 1] = nxt
-        end
-      end
-    end
-    return cloned or row, singletons
-  end
-
-  local function apply_line_break_accidental(row, first, last, line_idx)
-    if line_idx <= 1 then return row end
-    for k = first, last do
-      local col = row[k]
-      if col.kind == "note" then
-        if col.break_accidental and not col.accidentals[1] then
-          local cloned = {}
-          for idx = first, last do cloned[idx] = row[idx] end
-          cloned[k] = apply_break_accidental(col)
-          if k > first then
-            local prev = cloned[k - 1]
-            local prev_r = prev.kind == "note" and prev.rhythm_right or prev.right
-            cloned[k].body = prev_r + cloned[k].left
-          end
-          return cloned
-        end
-        break
-      end
-    end
-    return row
-  end
-
-  local forced_unbeamed = {}
-  local lines, column, needed
-  for _ = 1, 8 do
-    lines, column, needed = breaking.choose(columns, {
-      target = options.width, ragged_last = options.ragged_last,
-    })
-    if not lines or options.mode ~= "measured" then break end
-    local widened = false
-    for li, line in ipairs(lines) do
-      local first, last, row = line[1], line[2], line.columns
-      row = apply_line_break_accidental(row, first, last, li)
-      local _, in_group = beam.group_line(row, first, last, metrical, options)
-      local updated_row, singletons = restore_line_singletons(row, first, last, in_group)
-      if #singletons > 0 then
-        local _, min_w = spacing.place(updated_row, first, last, 0, updated_row[first].starts)
-        if min_w > options.width + 1e-6 then
-          for _, ev in ipairs(singletons) do
-            if not forced_unbeamed[ev] then
-              forced_unbeamed[ev] = true
-              widened = true
-            end
-          end
-        end
-      end
-    end
-    if not widened then break end
-    columns, extra, metrical = build_columns(voice, options, score.stanzas, forced_unbeamed)
-    if not columns then return nil, extra end
-    options.melismas = extra
-  end
-  if not lines then
-    return nil, {
-      origin = columns[column].event.origin,
-      message = ("the music from here to the next break needs %.1f staff spaces, but the line has %.1f")
-        :format(needed or 0, options.width),
-    }
-  end
-
   -- Pass 1: justify every system, compute beams and final stem directions across
   -- the whole score so ties and measured slurs split across line breaks choose one
   -- consistent side on every system.
@@ -2786,21 +2733,25 @@ function M.score(score, options)
   for i, line in ipairs(lines) do
     local first, last, row = line[1], line[2], line.columns
     local groups, in_group
-    if options.mode == "measured" then
+    if line.xs then
+      groups = line.groups
+    elseif options.mode == "measured" then
       row = apply_line_break_accidental(row, first, last, i)
       groups, in_group = beam.group_line(row, first, last, metrical, options)
-      row = restore_line_singletons(row, first, last, in_group)
+      row = restore_line_singletons(row, first, last, in_group, options)
     end
-    local s, starts = 1, row[first].starts
-    local xs, width = spacing.place(row, first, last, s, starts)
-    local justified = true
-    if line.ragged and width <= options.width then
-      justified = false
-    else
-      xs, s, width = spacing.justify(row, first, last, options.width, starts)
-      width = options.width
+    local xs, width, s = line.xs, line.width, line.stretch
+    if not xs then
+      local starts = row[first].starts
+      s = 1
+      xs, width = spacing.place(row, first, last, s, starts)
+      local justified = not line.ragged or width > options.width
+      if justified then
+        xs, s, width = spacing.justify(row, first, last, options.width, starts)
+        width = options.width
+      end
+      recentre_bars(row, first, last, xs, width, justified, options.mode == "measured")
     end
-    recentre_bars(row, first, last, xs, width, justified, options.mode == "measured")
     local beam_stems, line_beams
     if groups and #groups > 0 then
       beam_stems, line_beams = {}, {}
@@ -2822,7 +2773,7 @@ function M.score(score, options)
     end
     prepared[i] = {
       first = first, last = last, row = row, xs = xs, width = width, s = s,
-      prefix = row[first].prefix, opened = line.opened,
+      prefix = line.prefix or row[first].prefix, opened = line.opened,
       beam_stems = beam_stems, line_beams = line_beams,
     }
   end
@@ -2927,6 +2878,94 @@ function M.score(score, options)
   options.beam_stems, options.line_beams = nil, nil
   options.score_ties, options.score_measured_slurs = nil, nil
   return systems, nil, columns
+end
+
+-- Also used by the LaTeX bridge when render=false.
+function M.bar_text_padding(value)
+  if value == nil then return 0.25 end
+  local n = tonumber(value)
+  if n and n >= 0 and n < math.huge then return n end
+  return nil, ("bar-text-padding must be a non-negative number, not '%s'"):format(tostring(value))
+end
+
+-- options: width, font (smufl), hyphens, bar_style, bar_text_padding (0.25), neume_style, recite_note
+-- (double-whole by default), melisma_slur
+-- (below by default), melisma_groups (3), centering, ragged_last,
+-- warn(origin, message). Returns a list of systems, or nil and an error.
+function M.score(score, options)
+  local empty = true
+  for _, voice in ipairs(score.voices) do
+    if #voice.events > 0 then empty = false end
+  end
+  if empty then return nil, { message = "the score has no notes" } end
+  local four = score.mode == "measured" and #score.staves == 4
+  if not four and #score.staves > 1 then
+    return nil, { message = "only one staff or four measured staves can be engraved" }
+  end
+  if not four and #score.voices ~= 1 then
+    return nil, { message = "only one voice can be engraved at present" }
+  end
+  local voice = score.voices[1]
+  options.mode = score.mode
+  options.metrics = setmetatable(options.metrics or {}, { __index = M.defaults })
+  options.warn = options.warn or function() end
+  options.hyphens = options.hyphens or {}
+  options.melisma_groups = options.melisma_groups or 3
+  if options.melisma_extender == nil then options.melisma_extender = true end
+  if options.auto_beam == nil then options.auto_beam = true end
+  if type(options.auto_beam) ~= "boolean" then
+    return nil, { message = ("auto-beam must be true or false, not '%s'"):format(tostring(options.auto_beam)) }
+  end
+  local padding, message = M.bar_text_padding(options.bar_text_padding)
+  if not padding then return nil, { message = message } end
+  options.bar_text_padding = padding
+  options.ensemble = four
+  if four then
+    return ensemble.score(score, options, build_columns, build_prefix, prepare_row, render_lines)
+  end
+  local columns, extra, metrical = build_columns(voice, options, score.stanzas)
+  if not columns then return nil, extra end
+  options.melismas = extra
+
+  local forced_unbeamed = {}
+  local lines, column, needed
+  for _ = 1, 8 do
+    lines, column, needed = breaking.choose(columns, {
+      target = options.width, ragged_last = options.ragged_last,
+    })
+    if not lines or options.mode ~= "measured" then break end
+    local widened = false
+    for li, line in ipairs(lines) do
+      local first, last, row = line[1], line[2], line.columns
+      row = apply_line_break_accidental(row, first, last, li)
+      local _, in_group = beam.group_line(row, first, last, metrical, options)
+      local updated_row, singletons = restore_line_singletons(row, first, last, in_group, options)
+      if #singletons > 0 then
+        local _, min_w = spacing.place(updated_row, first, last, 0, updated_row[first].starts)
+        if min_w > options.width + 1e-6 then
+          for _, ev in ipairs(singletons) do
+            if not forced_unbeamed[ev] then
+              forced_unbeamed[ev] = true
+              widened = true
+            end
+          end
+        end
+      end
+    end
+    if not widened then break end
+    columns, extra, metrical = build_columns(voice, options, score.stanzas, forced_unbeamed)
+    if not columns then return nil, extra end
+    options.melismas = extra
+  end
+  if not lines then
+    return nil, {
+      origin = columns[column].event.origin,
+      message = ("the music from here to the next break needs %.1f staff spaces, but the line has %.1f")
+        :format(needed or 0, options.width),
+    }
+  end
+
+  return render_lines(score, options, voice, columns, metrical, lines)
 end
 
 return M

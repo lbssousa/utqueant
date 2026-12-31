@@ -34,6 +34,12 @@ Ported code keeps its credits.
 - **Vowels found in the shaped text.** A temporary callback numbers the characters before the font shaper runs. Afterwards the numbers tell which characters each glyph stands for, ligatures included.
 - **Pure Lua core.** Only `lyrics`, `render` and `latex` call the TeX API. The rest runs in `texlua` and is tested in a few seconds.
 
+### Future work on engraving dimensions
+
+The maintainer decided to make the remaining fixed engraving dimensions configurable. The [inventory of TeX and Lua dimensions](proposals/engraving-dimensions.md) records the current values, units and their sources. It separates existing settings, editorial choices, font metrics and technical constants. No phase or new option names have been assigned.
+
+Work through related dimensions together. For each family, agree on the public interface and valid ranges, retain the current defaults, then check local overrides, spacing and line breaks in Lua and in both fonts in the PDF. Check the unmodified examples against their existing proofs.
+
 ## 4. Repository
 
 ```

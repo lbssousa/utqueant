@@ -1,6 +1,6 @@
 # uTqueanT: specification
 
-> **Status:** draft 33, 2026-12-30. Phases 0 through 2c (version 0.1.0) are complete. Phase 3 is complete. The maintainer approved the measured corpus on 2026-12-30. Phase 4a has begun with synchronisation of measured voices. [Section 11](#11-what-works-today) lists what works.
+> **Status:** draft 34, 2026-12-31. Phases 0 through 2c (version 0.1.0) are complete. Phase 3 is complete. The maintainer approved the measured corpus on 2026-12-30. The maintainer approved the four-staff presentation of phase 4a on 2026-12-31. [Section 11](#11-what-works-today) lists what works.
 > **Purpose:** the rules every part of the project follows. If another document disagrees, this one prevails.
 
 It consolidates three design plans, called alfa, beta and gama.
@@ -378,12 +378,17 @@ Validity of accidentals:
 - **[D]** In chant, an accidental applies only to its own note. Every note that differs from the signature shows its sign, each time.
 - **[P]** In measured music, an accidental applies to the same diatonic step (same pitch and octave) until the end of the measure (reset at every visible barline and at key changes; `invisible` bars do not reset it), with tie carry-over across barlines and line-break reprinting as specified above.
 
-**Simultaneous measured voices** (phase 4a, part 1)
+**Simultaneous measured voices** (phase 4a, parts 1 and 2)
 
-- **[D]** Synchronise the measured voices in musical time using the existing staff, voice and event commands. The model uses the same timing for SATB on two and on four staves. Multi-staff engraving comes later.
+- **[D]** Synchronise the measured voices in musical time using the existing staff, voice and event commands. The model uses the same timing for SATB on two and on four staves.
 - **[P]** After inserting automatic bars and assigning exact rational times, the model collects all event times and voice ends into one ordered sequence. Every column has a slot for each voice in declaration order. The slot keeps the voice’s own events at that time in input order, including bars, changes and line breaks. A note, chord or rest already in progress is held until its end, exclusive. A tied continuation has its own onset.
 - **[P]** Each voice ends at its own length. A voice ending with a bar retains that bar in its final slot. An empty voice ends at zero. No rests are added to shorter voices. A metrical bar cutting a note or rest in another voice remains an error.
 - **[P]** For several measured voices the diagnostic JSON includes `model.timeline`, also with `render=false`. Each entry has `time` and `voices`. Each slot gives `voice` and `events` by ID, optional `held` (an earlier event ID) and `ending=true` at the voice end. For example, at `3/8` in [piece 09](../examples/corpus/09-satb.utq.tex) the alto begins `a3` while the other voices hold `s2`, `t2` and `b2`.
+- **[D]** In measured music on four staves with one voice per staff, align notes and rests that begin together. All four staves break together. Both automatic breaks and `\scorebreak` require a common boundary that cuts no note, rest or tuplet. Report an error if a requested break in one voice would cut any of these in another voice.
+- **[D]** Keep staves in declaration order with no brace or initial vertical line. Leave at least ten spaces between middle lines and at least two spaces clear between the contents of adjacent staves. Apply the existing rules for lyrics, ties and slurs separately on each staff. A short part retains its staff, clef and key on later systems.
+- **[D]** In this formation `span=voice` and `span=staff` have the same reach. Draw `span=group` across all four staves and `span=mensurstrich` only across the three gaps. A group stroke replaces simultaneous automatic single strokes.
+- **[D]** Keep group and mensurstrich strokes clear of lyrics between the staves. For a syllable centred under the bar itself or a local bar in the same column, interrupt the stroke with equal clearance above and below its text box. Keep the bar centred as in section 3.1. **[D]** Set this clearance with `bar-text-padding` in `\utqsetup` or locally in the `utqueant` environment. It is a non-negative number in staff spaces, applied separately above and below. The default is `0.25`. With `0` the interruption matches the text box. A gap never extends the stroke.
+- **[D]** Before a group `final` on four staves, leave at least 1.2 spaces clear after the last attack, even if the voice that declares the bar has a longer last note.
 
 ### 2.4 Settings
 
@@ -399,6 +404,7 @@ Validity of accidentals:
 | `lyric-centering` | `vowel`, `syllable` | `vowel` |
 | `lyric-tie` **[D]** | elision tie drawn by `~` in ordinary sung syllables: `undertie`, `overtie`, `doubletie`; see section 4 (A71) | `undertie` |
 | `bar-style` | `gregorio`, `compact` | `gregorio` |
+| `bar-text-padding` | vertical clearance on each side of text interrupting a bar, in staff spaces (non-negative) | `0.25` |
 | `neume-style` | `slur`, `spacing` (no slurs); see section 5.1 | `slur` |
 | `recite-note` | sign of the reciting note: `double-whole`, `breve`, `breve-wide`, `breve-wide-filled`; see section 4.1 | `double-whole` |
 | `additional-notes` **[D]** | parentheses on `function=additional` notes: `auto` (when unsung or partially sung), `parentheses` (always); see section 2.3 | `auto` |
@@ -426,6 +432,8 @@ Validity of accidentals:
 | `verse-indent` **[D]** | hanging indentation of continuation lines in `utqverses` (section 4.2) | `1.5em` |
 
 They can be given to the package, to `\utqsetup`, to `\utqscore` or to one environment. The most local one wins. `utqverses` also accepts its own keys (`tonus`, `tonus-options`, `start`, `numbers`) together with the verse settings above and `sign-font` (section 4.2).
+
+**[D]** Future work will make the remaining fixed engraving dimensions configurable. The [inventory](proposals/engraving-dimensions.md) records the current values and units in TeX and Lua. The [plan](PLAN.md#future-work-on-engraving-dimensions) leaves the public names, ranges and grouping for later decisions. The settings above remain the current interface.
 
 ### 2.5 Alternative text
 
@@ -1170,11 +1178,11 @@ Tablature, percussion, chord diagrams, part extraction, MIDI, MusicXML and MEI, 
 
 > For a user-facing summary of current limits and workarounds, see [LIMITS.md](LIMITS.md).
 
-**Engraved:** one voice on one staff, in both free-rhythm chant (`mode=free`) and measured notation (`mode=measured`, phase 3): clef, key signature and time signature (`\utqmeter`/`\meter`/`meter=`) and their mid-score and courtesy changes, pickup measures (`\utqpartial`/`\partial`), automatic measure barlines, measured noteheads (`1`–`64`), rests (`1`–`64`), augmentation dots, stems, flags, automatic and manual beaming (`auto-beam=`, `beam=`, secondary beams, fractional beamlets, slope and wedge-avoidance scoring), ties (`~`, `tie=`, across barlines and line breaks with accidental carry-over), measured slurs (`\utqslur`/`\slur`, `(`/`)`, and automatic vocal melisma slurs clearing beams and ties), tuplets (`\utqtuplet`/`\tuplet`), measure-scoped accidentals, logarithmic duration spacing with optical stem correction, neumatic groups with their slurs and phrasing slurs (in `mode=free`), the *quilisma*, all chant divisions, `single`, `double` and `final` bars, repeat bars, marks on bars, texts of the lyrics under bars, liturgical signs from the Gregorio fonts, several stanzas, vowel centring, elision ties (`~` with `lyric-tie=`, `\utqundertie`, `\utqovertie`, `\utqdoubletie`), hyphens, melisma extenders, optional *custos*, reciting notes with their four signs and with texts over several lines, the space between the parts of a psalm tone, additional notes in parentheses (normal or small), accent signs and curly braces over accented groups, optional names of the parts of a psalm tone, reusable psalm tones (`\utqdefinetonus`, `\utqtonus`) and pointed psalm verses (`utqverses`), justification, global line breaking and line breaks chosen by the user. Every score has an alternative text for screen readers (section 2.5).
+**Engraved:** measured music on four staves with one voice per staff (section 2.3), and one voice on one staff, in both free-rhythm chant (`mode=free`) and measured notation (`mode=measured`, phase 3): clef, key signature and time signature (`\utqmeter`/`\meter`/`meter=`) and their mid-score and courtesy changes, pickup measures (`\utqpartial`/`\partial`), automatic measure barlines, measured noteheads (`1`–`64`), rests (`1`–`64`), augmentation dots, stems, flags, automatic and manual beaming (`auto-beam=`, `beam=`, secondary beams, fractional beamlets, slope and wedge-avoidance scoring), ties (`~`, `tie=`, across barlines and line breaks with accidental carry-over), measured slurs (`\utqslur`/`\slur`, `(`/`)`, and automatic vocal melisma slurs clearing beams and ties), tuplets (`\utqtuplet`/`\tuplet`), measure-scoped accidentals, logarithmic duration spacing with optical stem correction, neumatic groups with their slurs and phrasing slurs (in `mode=free`), the *quilisma*, all chant divisions, `single`, `double` and `final` bars, repeat bars, marks on bars, texts of the lyrics under bars, liturgical signs from the Gregorio fonts, several stanzas, vowel centring, elision ties (`~` with `lyric-tie=`, `\utqundertie`, `\utqovertie`, `\utqdoubletie`), hyphens, melisma extenders, optional *custos*, reciting notes with their four signs and with texts over several lines, the space between the parts of a psalm tone, additional notes in parentheses (normal or small), accent signs and curly braces over accented groups, optional names of the parts of a psalm tone, reusable psalm tones (`\utqdefinetonus`, `\utqtonus`) and pointed psalm verses (`utqverses`), justification, global line breaking and line breaks chosen by the user. Every score has an alternative text for screen readers (section 2.5).
 
 **GABC files:** converted with `utqueant check` and `utqueant convert` (section 2.1), or included directly with `\utqscore` (section 6). The result has the elements of section 6.1.
 
-**Read and checked, but not engraved:** several staves, two voices per staff, and chords (plus rests in `mode=free`). Measured voices now share a timeline (section 2.3). Trying to engrave them is an error.
+**Read and checked, but not engraved:** other multi-staff formations, two voices per staff, and chords (plus rests in `mode=free`). Measured voices now share a timeline (section 2.3). Trying to engrave them is an error.
 
 **Not there yet:**
 
@@ -1185,4 +1193,4 @@ Tablature, percussion, chord diagrams, part extraction, MIDI, MusicXML and MEI, 
 - in psalm tones, automatic syllable placement (level 3 of the [design](proposals/psalmody.md), planned after version 1.0);
 - a rare case at the end of a line: a wide mark or text on an earlier bar can decide the width of a line that ends with several bars. The last bar then goes to the margin, further from the signs before it than the 1.0 of section 3.3;
 - the font's own division of ligatures: only the estimate is implemented;
-- `span` is accepted but makes no difference yet, because only one staff is engraved. `affinity` matters only for a `repeat-both` at a line break, and `ink-center` only for repeat bars.
+- `span` has no effect in a single-staff score. `affinity` matters only for a `repeat-both` at a line break, and `ink-center` only for repeat bars.

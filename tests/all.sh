@@ -173,6 +173,13 @@ studies() { # font, staff size
   texlua tests/geometry/studies.lua "build/$job.pdf" "build/$job.utqgeom.json" "$1" "$2"
 }
 
+four_staves() { # font
+  job="four_staves-$1"
+  printf '\\def\\musicfont{%s}\\input{geometry/four_staves.tex}\n' "$1" >"build/$job.tex"
+  tests/tex.sh "build/$job.tex"
+  texlua tests/geometry/four_staves.lua "build/$job.pdf" "build/$job.utqgeom.json" "$1"
+}
+
 tuplets() { # font
   job="tuplets-$1"
   printf '\\def\\musicfont{%s}\\input{geometry/tuplets.tex}\n' "$1" >"build/$job.tex"
@@ -463,6 +470,8 @@ if [ $# -gt 0 ]; then "$@"; exit; fi
   echo "ties_slurs Leland"
   echo "tuplets Bravura"
   echo "tuplets Leland"
+  echo "four_staves Bravura"
+  echo "four_staves Leland"
   for variant in untagged hidden tagged memoir; do echo "verses $variant"; done
   echo "ends Bravura"
   echo "ends Leland"

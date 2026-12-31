@@ -568,3 +568,6 @@ do
     T.near(note_left - meter_right, 2.0, 1e-6, bar_type .. " mid-line keeps 2.0 gap after meter-change")
   end
 end
+
+-- Four parts use the same test font as the single voice above.
+assert(loadfile(T.root .. "/tests/unit/four_staves.lua"))(T, mfont)

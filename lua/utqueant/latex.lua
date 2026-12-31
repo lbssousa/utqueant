@@ -87,6 +87,9 @@ function M.begin(options)
     score:fail(origin(), "melisma-groups must be a whole number from 2, not '%s'", options.melisma_groups)
   end
   settings.melisma_groups = groups
+  local padding, message = layout.bar_text_padding(options.bar_text_padding)
+  if not padding then score:fail(origin(), "%s", message) end
+  settings.bar_text_padding = padding
   systems, hyphens, part_names = {}, {}, {}
   lyrics.install()
 end
@@ -313,6 +316,7 @@ function M.finish(width, stray)
       for stanza = 1, score.stanzas do hyphens[stanza] = settings.hyphen end
       local result, problem = layout.score(score, {
         width = width / settings.unit, font = font, hyphens = hyphens,
+        bar_text_padding = settings.bar_text_padding,
         bar_style = settings.bar_style, neume_style = settings.neume_style, centering = settings.centering,
         recite_note = settings.recite_note, melisma_slur = settings.melisma_slur, melisma_groups = settings.melisma_groups,
         melisma_extender = settings.melisma_extender, custos = settings.custos, auto_beam = settings.auto_beam,

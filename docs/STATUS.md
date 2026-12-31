@@ -1,6 +1,6 @@
 # Project status and handover
 
-> **Updated:** 2026-12-30, after phase 4a part 1 (synchronising voices). Update this file at the end of every step, and before stopping for any reason.
+> **Updated:** 2026-12-31, after phase 4a part 2 (four staves). Update this file at the end of every step, and before stopping for any reason.
 > It lets another session, with any AI tool, continue the work. The [specification](SPECIFICATION.md) has the rules and decisions; this file only says where the work stands.
 
 ## How to resume
@@ -73,6 +73,7 @@
 | `0adc80d` | Add Phase 4c (ABC notation input) to roadmap (Decision A73); no change of code |
 | `c93b57b` | Tuplets with exact timing and sloped brackets (part 4 of phase 3) |
 | `2240c9f` | Measured melody studies and visual proofs (part 5 of phase 3) |
+| `a808e82` | Synchronise measured voices on a shared timeline (part 1 of phase 4a) |
 
 ## Review notes
 
@@ -146,6 +147,8 @@ Part 5 of phase 3 (original studies 20–23, proof sheet including piece 08, reg
 
 Part 1 of phase 4a (shared measured timeline, corpus piece 09 on two and four staves) was approved in the second review round. The one blocking finding was accepted and resolved. Cross products overflowed when comparing some rational times, reversing the order of the last two columns in a long score with tuplets. Comparisons now use quotients and remainders, and sums and differences use a common denominator based on the least common multiple. Lua integer limits still apply. The reviewer reproduced the fix and checked 5000 fraction pairs independently. No findings were withdrawn or disputed. After interrupted runs in temporary copies, the full Nix suite passed in the workspace (`TEST_JOBS=6 just test`, 546717 unit checks, 102 timeline integration checks). The container was not run. Multi-staff engraving is still pending.
 
+Part 2 of phase 4a (four measured staves) went through two review rounds. Both findings were accepted. The second round confirmed the centring fix but found a remaining collision with lyrics on a simultaneous local bar. The developer corrected it and the coordinator reran the reviewer’s probe. Independent reviews of the added clearance and the configurable setting approved both, including simultaneous bars. No findings were withdrawn or disputed. The maintainer approved the adjusted final bar spacing and chose 0.25 staff spaces as the default text clearance. Proofs are in `build/review/4a2/configurable/satb.pdf`. After interrupted runs, the complete suite passed with the TeX and Poppler packages from Nix (546800 unit checks and 597 four-staff PDF checks per font). The container was not run.
+
 ## Phase 1 is complete
 
 Every point of its criterion in the [plan](PLAN.md) has a test in the suite; four-line staves left the criterion (A44).
@@ -203,8 +206,8 @@ The maintainer approved this 5-part division on 2026-12-30 (with commit/push aut
 The maintainer approved the following sequence on 2026-12-30, using the existing commands.
 
 1. Synchronise measured voices in musical time. **Done.**
-2. Engrave four staves with common line breaks. **Next.**
-3. Engrave two voices on each of two staves.
+2. Engrave four staves with common line breaks. **Done.** On 2026-12-31 the maintainer approved common breaks that do not cut notes, rests or tuplets, with an error for incompatible manual breaks. The maintainer approved declaration order, at least 10 spaces between staff centres and 2 between ink extents, no brace or initial vertical line, declared bar spans and existing per-staff lyric and slur rules. The group final bar clears the last note by at least 1.2 spaces. Interrupt strokes for centred lyrics, including text on a simultaneous local bar. The maintainer chose `bar-text-padding` in `\utqsetup` and the score options for the additional space above and below the text (default 0.25 staff spaces, zero allowed).
+3. Engrave two voices on each of two staves. **Next.**
 4. Set lyrics and slurs for the voices.
 5. Present the same hymn on two and four staves for visual review.
 
@@ -219,9 +222,13 @@ The work moved again after phase 2a, on 2026-12-29. For another move, the reposi
 
 ## Queue
 
-1. **Phase 4a (SATB):** part 2 above (four staves with common line breaks).
+1. **Phase 4a (SATB):** part 3 above (two voices per staff).
 2. **Human evaluations (when convenient):** editing tests for Decision A2 ([`docs/evaluations/a2-editing-tests.md`](evaluations/a2-editing-tests.md)), printed evaluation A5 (`bar-text-offset=flexible`), and editorial checks V1–V5.
 3. Later phases are in the specification, section 7 (4b Organ, 4c ABC input [A73], 5 Version 1.0, and 6 Mixed systems with GregorioTeX).
+
+## Future engraving settings
+
+The maintainer requested configurable engraving dimensions on 2026-12-31. See the [inventory](proposals/engraving-dimensions.md) before adding settings. No phase has been assigned. The second review approved the inventory after corrections to the custos head width and the conditions for tie clearance after dots. Neither finding was withdrawn or disputed.
 
 ## Known limits, not scheduled
 

@@ -1,0 +1,98 @@
+% Four independent parts sharing one line-breaking decision.
+\pdfvariable compresslevel=0
+\pdfvariable objcompresslevel=0
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=16mm]{geometry}
+\usepackage{fontspec}
+\setmainfont{EB Garamond}
+\usepackage[geometry]{utqueant}
+\ifdefined\musicfont\else\def\musicfont{Bravura}\fi
+\edef\setup{\noexpand\utqsetup{music-font=\musicfont}}\setup
+\pagestyle{empty}
+\parindent0pt
+\newcommand\voices{%
+  \utqstaff[id=s,clef=treble]\utqstaff[id=a,clef=treble]
+  \utqstaff[id=t,clef=treble_8]\utqstaff[id=b,clef=bass]
+  \utqvoice[id=B,staff=b]\utqvoice[id=T,staff=t]
+  \utqvoice[id=A,staff=a]\utqvoice[id=S,staff=s]}
+\newcommand\phrase{%
+  \utqnote[voice=S]{d''4}\utqnote[voice=S]{c''4}\utqnote[voice=S]{a'2}
+  \utqnote[voice=A]{fis'2}\utqnote[voice=A]{e'8}\utqnote[voice=A]{f'8}\utqnote[voice=A]{g'4}
+  \utqnote[voice=T]{a4}\utqnote[voice=T]{r4}\utqnote[voice=T]{c'2}
+  \utqnote[voice=B]{d2}\utqnote[voice=B]{a,2}}
+\begin{document}
+{\Large\textbf{Four staves}}\hfill uTqueanT\quad\musicfont\par
+\smallskip\hrule\medskip
+\textbf{09}\quad Separate parts\hfill\textit{Soprano text and a moving alto}\par
+\utqscore{corpus/09-satb-four.utq.tex}
+\medskip
+\textbf{Common break}\hfill\textit{A line break in the tenor ends all four staves}\par
+\begin{minipage}{104mm}
+\begin{utqueant}[mode=measured]
+  \voices
+  \phrase\utqbar[id=m,voice=S,span=mensurstrich]{single}
+  \phrase\utqbar[id=g,voice=A,span=group]{double}
+  \scorebreak[voice=T]
+  \phrase\utqbar[id=local,voice=B,span=staff]{single}
+  \phrase\utqbar[id=z,voice=S,span=group]{final}
+\end{utqueant}
+\end{minipage}
+\newpage
+{\Large\textbf{Automatic breaks}}\hfill uTqueanT\quad\musicfont\par
+\smallskip\hrule\medskip
+\begin{minipage}{86mm}
+\begin{utqueant}[mode=measured]
+  \voices
+  \meter[voice=S]{4/4}\meter[voice=A]{4/4}\meter[voice=T]{4/4}\meter[voice=B]{4/4}
+  \phrase\phrase\phrase\phrase\phrase\phrase
+  \utqbar[id=final,voice=S,span=group]{final}
+\end{utqueant}
+\end{minipage}
+\newpage
+{\Large\textbf{Bars and lyrics}}\hfill uTqueanT\quad\musicfont\par
+\smallskip\hrule\medskip
+\newcommand\pair[3]{%
+  \voices
+  \utqnote[voice=S]{c''4}#1\utqnote[voice=S]{b'4}
+  \utqnote[voice=A,id=left]{g'4}#2\utqnote[voice=A,id=right]{g'4}
+  \utqnote[voice=T]{e'4}\utqnote[voice=T]{d'4}
+  \utqnote[voice=B]{c4}\utqnote[voice=B]{g,4}
+  \utqsyllable[note=left]{#3}
+  \utqsyllable[note=right]{joy.}}
+\textbf{Group stroke}\par
+\begin{utqueant}[mode=measured]
+  \pair{}{\utqbar[voice=A,id=middle,span=group]{single}}{Contentment}
+  \utqsyllable[bar=middle]{and}
+\end{utqueant}
+\textbf{Mensurstrich}\par
+\begin{utqueant}[mode=measured]
+  \pair{\utqbar[voice=S,span=mensurstrich]{single}}{}{Everlasting}
+\end{utqueant}
+\textbf{Text under a local bar}\par
+\begin{utqueant}[mode=measured]
+  \pair{}{\utqbar[voice=A,id=middle,span=staff]{single}}{Contentment}
+  \utqsyllable[bar=middle]{and}
+\end{utqueant}
+\newpage
+{\Large\textbf{Simultaneous bars}}\hfill uTqueanT\quad\musicfont\par
+\smallskip\hrule\medskip
+\newcommand\simultaneous[2][]{%
+  \begin{utqueant}[mode=measured,#1]
+    \pair{\utqbar[voice=S,span=#2]{single}}{\utqbar[voice=A,id=middle,span=staff]{single}}{Contentment}
+    \utqsyllable[bar=middle]{and}
+  \end{utqueant}}
+\textbf{Group stroke and text under a local bar}\par
+\simultaneous{group}
+\textbf{Mensurstrich and text under a local bar}\par
+\simultaneous{mensurstrich}
+\newpage
+{\Large\textbf{Bar text padding}}\hfill uTqueanT\quad\musicfont\par
+\smallskip\hrule\medskip
+\utqsetup{bar-text-padding=0.5}
+\textbf{Inherited setting}\hfill Half a space above and below\par
+\simultaneous{group}
+\textbf{Local override}\hfill No extra space\par
+\simultaneous[bar-text-padding=0]{group}
+\textbf{Inherited setting restored}\hfill Half a space above and below\par
+\simultaneous{group}
+\end{document}

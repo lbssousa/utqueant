@@ -82,6 +82,14 @@ local function badness(s)
   return math.min(100 * r * r, 1e6)
 end
 
+-- Shared by single-staff and synchronised line breaking.
+M.line_view = line_view
+
+function M.cost(target, w0, w1, w2, ragged, penalty)
+  local bad = ragged and w1 <= target and 0 or badness(stretch_for(target, w0, w1, w2))
+  return (10 + bad + penalty) ^ 2
+end
+
 -- options: target (width), starts (per lane; a column with starts of its own
 -- prevails for the lines that begin with it),
 -- ragged_last (default true).
@@ -170,14 +178,8 @@ function M.choose(columns, options)
           goto continue
         end
         w1, w2 = w1 or spacing.width(states[2]), w2 or spacing.width(states[3])
-        local bad
-        if ragged(k) and w1 <= target then
-          bad = 0
-        else
-          bad = badness(stretch_for(target, w0, w1, w2))
-        end
         local penalty = final and 0 or columns[k].forced and 0 or columns[k].penalty
-        reach(best, k, origin.cost + (10 + bad + penalty) ^ 2, k, nil, origin)
+        reach(best, k, origin.cost + M.cost(target, w0, w1, w2, ragged(k), penalty), k, nil, origin)
         if columns[k].forced then break end
       end
       ::continue::

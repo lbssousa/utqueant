@@ -7,12 +7,15 @@
 
 ## 1. Musical features not engraved yet
 
-The development branch engraves a single voice on a five-line staff, in both free-rhythm chant (`mode=free`) and [measured notation](../examples/corpus/README.md#measured-melodies) (`mode=measured`). Version 0.1.0 supports chant engraving only.
+The development branch engraves a single voice on a five-line staff, in both free-rhythm chant (`mode=free`) and [measured notation](../examples/corpus/README.md#measured-melodies) (`mode=measured`). It also engraves [four measured staves](../examples/corpus/09-satb-four.utq.tex) with one voice per staff. Version 0.1.0 supports chant engraving only.
+
+On four staves, `bar-text-padding` controls only the vertical clearance where text interrupts a group bar or mensurstrich. Use a non-negative number in staff spaces without a unit. The default is `0.25`, and `0` leaves only the text box clear. A large value can hide a whole stroke segment without changing the distance between staves.
 
 | Feature | Current state | Planned phase | Workaround |
 |---|---|---|---|
 | **Tuplets across systems** | `\tuplet{N/D}{...}` (long form `\utqtuplet`) fits on one line. Use distinct integers N (2–16) and D (1–16), and at least two notes or rests in one voice. | No split planned | Widen the column or reduce the staff size. |
-| **Multiple staves and polyphony** (two voices per staff, chords, and rests in `mode=free`) | Read and validated with `render=false`. Measured voices share a timeline in the model. Attempting to engrave several staves, voices or chords raises an error. `span` on bars is accepted but has no effect on one staff. | Phase 4a | None yet. |
+| **Other formations** (two voices per staff, chords, and rests in `mode=free`) | Read and validated with `render=false`. Measured voices share a timeline in the model. Engraving requires one voice per staff and either one staff or four measured staves. | Phase 4a | Use four staves for SATB. |
+| **Four-staff breaks** | A break in one voice ends the whole system. It cannot cut a note, rest or tuplet in another voice. | Phase 4a | Choose a common onset or allow more width. |
 | **Organ accompaniment** (system brace, organ-staff bars) | Not engraved yet (reciting-note sign for organ scores is still open). | Phase 4b | None in 0.x. |
 | **Volta brackets, *segno*, and *coda*** | Not implemented (`repeat-start`, `repeat-end`, and `repeat-both` bars are supported). | Later phase | Use bar marks (`\scorebar[above=...]{...}`) for simple labels. |
 | **Chant slurs between syllables, liquescence, and special note shapes other than *quilisma*** | In `mode=free`, only neumatic group slurs, phrasing slurs within a syllable, and `shape=quilisma` are engraved (in `mode=measured`, cross-syllable slurs are supported via `\utqslur`/`\slur` and `(`/`)`). | Later phase | Use `/` for groups within a syllable and `shape=quilisma` / `w` for *quilismas*. |

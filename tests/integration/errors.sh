@@ -85,7 +85,7 @@ expect partialnometer "\\partial requires an active meter" "$(env "\\partial{4}\
 expect partialfull "shorter than one full measure" "$(env "\\meter{3/4}\\partial{2.}\\syl{a}{g'4}" '[mode=measured,render=false]')"
 expect partiallate "\\partial must come before the first note or rest" "$(env "\\meter{4/4}\\syl{a}{g'4}\\partial{4}" '[mode=measured,render=false]')"
 expect measuredchord "chords are not supported yet" "$(env "\\syl{a}{<g' b'>4}" '[mode=measured]')"
-expect measuredmultistaff "only one staff can be engraved at present" "$(env "\\utqstaff[id=a]\\utqstaff[id=b]\\utqvoice[id=v,staff=a]\\utqnote[voice=v]{g'4}" '[mode=measured]')"
+expect measuredmultistaff "only one staff or four measured staves can be engraved" "$(env "\\utqstaff[id=a]\\utqstaff[id=b]\\utqvoice[id=v,staff=a]\\utqnote[voice=v]{g'4}" '[mode=measured]')"
 warns measuredoverflow "overflows the 1/1 measure" "$(env "\\meter{4/4}\\utqnote{c'2}\\utqnote{d'4}\\utqnote{e'2}\\utqnote{f'1}" '[mode=measured]')"
 warns measuredmidbar "falls mid-measure" "$(env "\\meter{4/4}\\utqnote{c'2}\\scorebar{single}\\utqnote{d'1}" '[mode=measured]')"
 # beaming errors (also with render=false)
@@ -221,6 +221,8 @@ expect neumeapart "the notes of the neume 'x' are not consecutive" "$(env "\\utq
 expect neumevoice "the neume 'x' belongs to the voice 'v', not to 'w'" "$(env "\\utqvoice[id=v]\\utqnote[neume=x]{g'}\\utqvoice[id=w]\\utqnote[neume=x]{g'}" '[render=false]')"
 expect neumesyllable "the neume 'x' crosses a syllable" "$(env "\\utqnote[id=a,neume=x]{g'}\\utqnote[id=b,neume=x]{g'}\\utqsyllable[note=a]{a}\\utqsyllable[note=b]{a}" '[render=false]')"
 expect neumelast "comes after the last note of the syllable in stanza 1" "$(env "\\utqnote[id=a,neume=x]{g'}\\utqnote[neume=x]{g'}\\utqsyllable[note=a]{a}")"
+expect barpaddingnegative "bar-text-padding must be a non-negative number, not '-0.1'" "$(env "\\syl{a}{g'}" '[bar-text-padding=-0.1,render=false]')"
+expect barpaddingunit "bar-text-padding must be a non-negative number, not '1pt'" "$(env "\\syl{a}{g'}" '[bar-text-padding=1pt]')"
 expect melismagroups "melisma-groups must be a whole number from 2, not '1'" "$(env "\\syl{a}{g'}" '[melisma-groups=1,render=false]')"
 expect melismaword "melisma-groups must be a whole number from 2, not 'three'" "$(env "\\syl{a}{g'}" '[melisma-groups=three]')"
 expect melismaslur "Key 'utqueant/melisma-slur' accepts only a fixed set" "$(env "\\syl{a}{g'}" '[melisma-slur=left]')"
