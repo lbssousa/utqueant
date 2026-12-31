@@ -164,6 +164,14 @@ ties_slurs() { # font
   texlua tests/geometry/ties_slurs.lua "build/$job.pdf" "build/$job.utqgeom.json" "$1"
 }
 
+studies() { # font, staff size
+  job="studies-$1-$2"
+  printf '\\def\\musicfont{%s}\\def\\staffsize{%spt}\\input{corpus/measured.tex}\n' "$1" "$2" >"build/$job.tex"
+  tests/tex.sh "build/$job.tex"
+  if grep -E 'utqueant Warning|Overfull|Missing character' "build/$job.log"; then exit 1; fi
+  texlua tests/geometry/studies.lua "build/$job.pdf" "build/$job.utqgeom.json" "$1" "$2"
+}
+
 tuplets() { # font
   job="tuplets-$1"
   printf '\\def\\musicfont{%s}\\input{geometry/tuplets.tex}\n' "$1" >"build/$job.tex"
@@ -419,7 +427,7 @@ if [ $# -gt 0 ]; then "$@"; exit; fi
   printf '%s\n' unit direct converted examples
   for part in 1 2 3 4 5; do echo "errors $part 5"; done
   for font in Bravura Leland; do
-    for size in 14 18 22; do echo "bars $font $size gregorio"; echo "quilisma $font $size"; done
+    for size in 14 18 22; do echo "bars $font $size gregorio"; echo "quilisma $font $size"; echo "studies $font $size"; done
   done
   echo "bars Bravura 18 compact"
   echo "keys Bravura"

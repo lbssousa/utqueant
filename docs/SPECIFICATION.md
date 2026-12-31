@@ -1,6 +1,6 @@
 # uTqueanT: specification
 
-> **Status:** draft 31, 2026-12-30. Phases 0, 1, 2a, 2b, 2c (version 0.1.0) and phase 3 parts 1–4 are implemented; [section 11](#11-what-works-today) lists what works.
+> **Status:** draft 32, 2026-12-30. Phases 0 through 2c (version 0.1.0) are complete. Phase 3 is complete. The maintainer approved the measured corpus on 2026-12-30. [Section 11](#11-what-works-today) lists what works.
 > **Purpose:** the rules every part of the project follows. If another document disagrees, this one prevails.
 
 It consolidates three design plans, called alfa, beta and gama.
@@ -1045,6 +1045,10 @@ The headers are only in comments, where nothing needs an escape. TeX code is dro
 - **[3]** Blind review with three pieces: a psalm with four stanzas, a transcription with every division, and an SATB piece with a slur across a break.
 - **[3]** Alternative text per score from phase 1 on. **[D]** The tests read it in the PDF, with and without tagging, and check that the page is the same without it.
 
+### 8.1 Measured melodies
+
+The [phase 3 proof sheet](../examples/corpus/measured.tex) brings together [pieces 08 and 20–23](../examples/corpus/README.md#measured-melodies). The tests compile it with Bravura and Leland at 14, 18 and 22 pt. They check bar times in the model and measure the printed staves, notes and signs in the PDF. The maintainer approved the melodies in all six settings on 2026-12-30, meeting the [phase 3 criterion](PLAN.md).
+
 ## 9. Decisions
 
 ### 9.1 Taken
@@ -1159,7 +1163,7 @@ Tablature, percussion, chord diagrams, part extraction, MIDI, MusicXML and MEI, 
 
 > For a user-facing summary of current limits and workarounds, see [LIMITS.md](LIMITS.md).
 
-**Engraved:** one voice on one staff, in both free-rhythm chant (`mode=free`) and measured notation (`mode=measured`, phase 3 parts 1–4): clef, key signature and time signature (`\utqmeter`/`\meter`/`meter=`) and their mid-score and courtesy changes, pickup measures (`\utqpartial`/`\partial`), automatic measure barlines, measured noteheads (`1`–`64`), rests (`1`–`64`), augmentation dots, stems, flags, automatic and manual beaming (`auto-beam=`, `beam=`, secondary beams, fractional beamlets, slope and wedge-avoidance scoring), ties (`~`, `tie=`, across barlines and line breaks with accidental carry-over), measured slurs (`\utqslur`/`\slur`, `(`/`)`, and automatic vocal melisma slurs clearing beams and ties), tuplets (`\utqtuplet`/`\tuplet`), measure-scoped accidentals, logarithmic duration spacing with optical stem correction, neumatic groups with their slurs and phrasing slurs (in `mode=free`), the *quilisma*, all chant divisions, `single`, `double` and `final` bars, repeat bars, marks on bars, texts of the lyrics under bars, liturgical signs from the Gregorio fonts, several stanzas, vowel centring, elision ties (`~` with `lyric-tie=`, `\utqundertie`, `\utqovertie`, `\utqdoubletie`), hyphens, melisma extenders, optional *custos*, reciting notes with their four signs and with texts over several lines, the space between the parts of a psalm tone, additional notes in parentheses (normal or small), accent signs and curly braces over accented groups, optional names of the parts of a psalm tone, reusable psalm tones (`\utqdefinetonus`, `\utqtonus`) and pointed psalm verses (`utqverses`), justification, global line breaking and line breaks chosen by the user. Every score has an alternative text for screen readers (section 2.5).
+**Engraved:** one voice on one staff, in both free-rhythm chant (`mode=free`) and measured notation (`mode=measured`, phase 3): clef, key signature and time signature (`\utqmeter`/`\meter`/`meter=`) and their mid-score and courtesy changes, pickup measures (`\utqpartial`/`\partial`), automatic measure barlines, measured noteheads (`1`–`64`), rests (`1`–`64`), augmentation dots, stems, flags, automatic and manual beaming (`auto-beam=`, `beam=`, secondary beams, fractional beamlets, slope and wedge-avoidance scoring), ties (`~`, `tie=`, across barlines and line breaks with accidental carry-over), measured slurs (`\utqslur`/`\slur`, `(`/`)`, and automatic vocal melisma slurs clearing beams and ties), tuplets (`\utqtuplet`/`\tuplet`), measure-scoped accidentals, logarithmic duration spacing with optical stem correction, neumatic groups with their slurs and phrasing slurs (in `mode=free`), the *quilisma*, all chant divisions, `single`, `double` and `final` bars, repeat bars, marks on bars, texts of the lyrics under bars, liturgical signs from the Gregorio fonts, several stanzas, vowel centring, elision ties (`~` with `lyric-tie=`, `\utqundertie`, `\utqovertie`, `\utqdoubletie`), hyphens, melisma extenders, optional *custos*, reciting notes with their four signs and with texts over several lines, the space between the parts of a psalm tone, additional notes in parentheses (normal or small), accent signs and curly braces over accented groups, optional names of the parts of a psalm tone, reusable psalm tones (`\utqdefinetonus`, `\utqtonus`) and pointed psalm verses (`utqverses`), justification, global line breaking and line breaks chosen by the user. Every score has an alternative text for screen readers (section 2.5).
 
 **GABC files:** converted with `utqueant check` and `utqueant convert` (section 2.1), or included directly with `\utqscore` (section 6). The result has the elements of section 6.1.
 
@@ -1170,7 +1174,7 @@ Tablature, percussion, chord diagrams, part extraction, MIDI, MusicXML and MEI, 
 - the structure inside a score, such as its lyrics, in a tagged document (after 1.0);
 - volta brackets, *segno* and *coda*;
 - `bar-text-offset=flexible` (phase 2b);
-- slurs between syllables, liquescence and special note shapes other than the *quilisma*;
+- in free rhythm, slurs between syllables, liquescence and special note shapes other than the *quilisma*;
 - in psalm tones, automatic syllable placement (level 3 of the [design](proposals/psalmody.md), planned after version 1.0);
 - a rare case at the end of a line: a wide mark or text on an earlier bar can decide the width of a line that ends with several bars. The last bar then goes to the margin, further from the signs before it than the 1.0 of section 3.3;
 - the font's own division of ligatures: only the estimate is implemented;

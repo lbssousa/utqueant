@@ -6,7 +6,7 @@
 
 Modern music engraving inside LuaLaTeX, with the care GregorioTeX gives to square notation: syllables centred on their vowels, bars of any size, and symbols aligned with them.
 
-> **Experimental (version 0.1.0).** uTqueanT engraves one voice of free-rhythm chant; commands may still change before 1.0. See [what works today](docs/SPECIFICATION.md#11-what-works-today), [known limits](docs/LIMITS.md) and the [changelog](CHANGELOG.md).
+> **Experimental.** Version 0.1.0 engraves one voice of free-rhythm chant. The development branch also engraves measured melodies on a single staff. Commands may still change before 1.0. See [what works today](docs/SPECIFICATION.md#11-what-works-today), [known limits](docs/LIMITS.md) and the [changelog](CHANGELOG.md).
 
 ```latex
 \documentclass{article}
@@ -37,6 +37,29 @@ A recited text can be longer than a line: it breaks between words, and the recit
 Signs such as `†`, `*` and `V/.` are drawn with the font of the Gregorio project if the package `gregoriotex` is installed, and with the text font if it is not.
 
 Compile with `lualatex`. No shell escape or external program is needed, and no second run, except in a [tagged document](#accessibility). A complete multi-page showcase booklet is in [`examples/chant/chant-booklet.tex`](examples/chant/chant-booklet.tex) (precompiled PDF: [`examples/chant/chant-booklet.pdf`](examples/chant/chant-booklet.pdf); see [`examples/chant`](examples/chant)), and more examples are in [`examples/corpus`](examples/corpus).
+
+### Measured melodies
+
+On the development branch, replace the `utqueant` environment in the first example with this [short vocal exercise](examples/corpus/20-pickup.utq.tex).
+
+```latex
+\begin{utqueant}[mode=measured]
+  \meter{3/4} \partial{4}
+  \syl{Da}{d'4}
+  \tuplet{3/2}{\syl{no-}{f'8 a' g'}}
+  \syl{bis}{e'4} \syl{pa-}{f'4~ f'4}
+  \syl{cem.}{d'4} \scorebar{final}
+\end{utqueant}
+```
+
+The quarter-note pickup on *Da* starts a melody in 3/4. The three eighth notes on *no* take one beat together. The first duration in a syllable carries over until another is written. The tie `~` on *pa* crosses an automatic barline.
+
+- Use `\utqnote{g'4.}` for a dotted quarter without lyrics and `\utqnote{r8}` for an eighth rest.
+- A meter enables automatic barlines. Without a meter, supply the bars yourself. In both cases, use `\scorebar{final}` to close the score.
+- Beams are automatic by default. Use `beam=none` for a separate flag or the same `beam=` name on consecutive notes to group them.
+- Attach `(` and `)` to the first and last notes of a slur. A syllable spanning multiple notes normally gets its own slur. Tie chains alone do not need one.
+
+The [measured corpus](examples/corpus/README.md#measured-melodies) includes five studies and a printable proof sheet. See [section 2.3](docs/SPECIFICATION.md#23-notes) for the notation and [known limits](docs/LIMITS.md#1-musical-features-not-engraved-yet) for restrictions.
 
 ### Accessibility
 
@@ -107,6 +130,7 @@ These are goals, and most of the work is still ahead:
 |---|---|---|
 | Neumes | Groups shown by distance, as in the [model edition](docs/references/nova-organi-harmonia.md), and by a slur, several in one syllable; a phrasing slur over long melismas; the zigzag of the *quilisma* | Other note shapes |
 | Psalmody | Reciting notes, signs such as `†` and `*` aligned with the bars, recitations over several lines, the parts of the tone (with optional names), additional notes in parentheses, accent signs and braces, and reusable tones with pointed verses | Automatic syllable placement, after version 1.0, as [designed](docs/proposals/psalmody.md) |
+| Measured music | Single-voice melodies, including tuplets, on the development branch | SATB in phase 4a |
 | Organ | Read and checked, not engraved | Phase 4b, before version 1.0 |
 | ABC notation (`.abc`) | Nothing yet | Phase 4c, before version 1.0 (`check`/`convert` and direct `\utqscore{file.abc}`) |
 | Mixed systems: square notation by GregorioTeX above modern organ staves | Nothing yet | Phase 6, after version 1.0 |

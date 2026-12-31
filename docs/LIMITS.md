@@ -7,7 +7,7 @@
 
 ## 1. Musical features not engraved yet
 
-uTqueanT currently engraves a single voice on a five-line staff, in both free-rhythm chant (`mode=free`) and measured notation (`mode=measured`, phase 3 parts 1–4).
+The development branch engraves a single voice on a five-line staff, in both free-rhythm chant (`mode=free`) and [measured notation](../examples/corpus/README.md#measured-melodies) (`mode=measured`). Version 0.1.0 supports chant engraving only.
 
 | Feature | Current state | Planned phase | Workaround |
 |---|---|---|---|
@@ -43,6 +43,8 @@ All unsupported GABC items are reported with file, line, and column (`warning` o
 
 ## 3. Engraving, spacing, and layout limits
 
+- **Measure boundaries:** without `\meter` or `meter=`, the package leaves bar placement to the author. With a meter, an event that overflows a measure raises a warning. The package does not split the event into tied notes. Write the two durations and their tie explicitly, as in [piece 20](../examples/corpus/20-pickup.utq.tex).
+- **Measured beams and line breaks:** a beam stops at a system break, even if grouped manually. A note left alone gets its flag back. A tuplet stays together, including when it contains rests.
 - **`bar-text-offset=flexible` deferred past 0.1.0:** bar texts currently always use `bar-text-offset=strict` (the bar stays strictly centred between its neighbouring notes, pushing the notes apart when the text needs room). Printed evaluation of `flexible` (decision A5) comes after 0.1.0.
 - **Single-arch slurs and phrasing slurs:** every slur is a single arch, so wide melodic leaps inside a long melisma — or a full-height bar next to high notes (when a phrasing slur is below) or low notes (when above) — can produce a deep or lopsided curve.
   *Workaround:* split long melismas into smaller groups with `/`, try `melisma-slur=above` or `melisma-slur=none`, or use `neume-style=spacing`.

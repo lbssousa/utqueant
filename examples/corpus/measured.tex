@@ -1,0 +1,27 @@
+% Single-page proof of measured music. Run with just typeset examples/corpus/measured.tex.
+\pdfvariable compresslevel=0
+\pdfvariable objcompresslevel=0
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=18mm,paperheight=250mm]{geometry}
+\usepackage{fontspec}
+\setmainfont{EB Garamond}
+\usepackage[geometry]{utqueant}
+\ifdefined\musicfont\else\def\musicfont{Bravura}\fi
+\ifdefined\staffsize\else\def\staffsize{18pt}\fi
+\edef\setup{\noexpand\utqsetup{music-font=\musicfont,staff-size=\staffsize}}\setup
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\newcommand\study[4]{%
+  \par\vfill
+  {\large\textbf{#1}\quad #2}\hfill\textit{#4}\par\smallskip
+  \utqscore{corpus/#1-#3.utq.tex}}
+\begin{document}
+{\Large\textbf{Measured melodies}}\hfill uTqueanT\quad\musicfont\quad\staffsize\par
+\smallskip\hrule
+\study{08}{Gloria in excelsis}{measured-melody}{Explicit bars and vocal slurs}
+\study{20}{Da nobis pacem}{pickup}{Pickup, triplet and tie across a bar}
+\study{21}{Compound beats}{compound-beats}{Dotted rhythm, beams and rests}
+\study{22}{Dividing the beat}{dividing-the-beat}{Triplets and a quintuplet}
+\study{23}{Changing register}{changing-register}{Clef and meter changes across a tied note}
+\vfill
+\end{document}

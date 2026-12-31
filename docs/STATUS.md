@@ -1,6 +1,6 @@
 # Project status and handover
 
-> **Updated:** 2026-12-30, after part 4 of phase 3 (tuplets). Update this file at the end of every step, and before stopping for any reason.
+> **Updated:** 2026-12-30, after completion of phase 3 (rhythm). Update this file at the end of every step, and before stopping for any reason.
 > It lets another session, with any AI tool, continue the work. The [specification](SPECIFICATION.md) has the rules and decisions; this file only says where the work stands.
 
 ## How to resume
@@ -140,6 +140,8 @@ Part 3 of phase 3 (ties via `~` and `tie=false|true|above|below` across barlines
 
 Part 4 of phase 3 (tuplets) was approved in the second review round. The one minor finding was accepted and resolved. The specification now explains that the digit gap scales with the numeral, and the PDF tests measure it at both sizes. No findings were withdrawn or disputed. The reviewer verified 30 unit checks, 9 error cases, a tagged PDF and 320 Bravura / 319 Leland geometry checks. Proofs are in `build/review/3p4/tuplets-{Bravura,Leland}-1.png`. All 90 groups passed with Nix (546614 unit checks). After the 300-second limit interrupted just test, the remaining 66 groups ran separately with tests/all.sh. The container was not run.
 
+Part 5 of phase 3 (original studies 20–23, proof sheet including piece 08, regression tests and documentation) was approved in the first review round with no findings, withdrawals or disputes. The maintainer approved all six settings in `build/review/3p5/measured-review.pdf` on 2026-12-30. After interrupted runs and overlapping conversions in a review copy, a fresh isolated Nix run of `TEST_JOBS=6 just test` passed all 96 groups, including 546614 unit checks and 876 measured corpus checks. The container was not run. Parts 4 and 5 remain in the working tree.
+
 ## Phase 1 is complete
 
 Every point of its criterion in the [plan](PLAN.md) has a test in the suite; four-line staves left the criterion (A44).
@@ -182,7 +184,7 @@ The maintainer approved this 4-part division on 2026-12-30 (with commit/push aut
 3. Formal performance benchmark protocol (1 and 50 pages, 5 runs each + memory use) and single-font isolation tests (Bravura-only and Leland-only). **Done.**
 4. Editing-test protocol and 10-piece kit for Decision A2 (`docs/evaluations/a2-editing-tests.md`), `CHANGELOG.md`, and version bump `0.0.1` → `0.1.0`. **Done** (tagged and published as GitHub release `v0.1.0` on 2026-12-30 at the maintainer's request).
 
-## Phase 3 (Rhythm), in progress
+## Phase 3 (Rhythm) is complete
 
 The maintainer approved this 5-part division on 2026-12-30 (with commit/push authorisation to `main` without tags/releases; `\utqmeter`/`\meter`/`meter=`, `\utqpartial`/`\partial`, and automatic measure barlines when a meter is active):
 
@@ -190,7 +192,7 @@ The maintainer approved this 5-part division on 2026-12-30 (with commit/push aut
 2. Automatic and manual beaming (`lua/utqueant/beam.lua`) with slope/stem-length scoring and secondary/fractional beams. **Done.**
 3. Ties (including across barlines and line breaks, with accidental carry-over) and measured slurs. **Done.**
 4. Tuplets (`\utqtuplet`/`\tuplet`, exact rational scaling, numerals and sloped brackets). **Done.** The maintainer confirmed `\tuplet{3/2}{...}` (same arguments for the long form), keeping the group on one line, always showing the numeral and omitting the bracket only when a beam delimits the group exactly.
-5. Measured-music corpus, visual proofs for maintainer approval, and updated documentation (`SPECIFICATION.md`, `LIMITS.md`, `README.md`). **Next.**
+5. Measured-music corpus, visual proofs for maintainer approval, and updated documentation (`SPECIFICATION.md`, `LIMITS.md`, `README.md`). **Done.** The maintainer approved the six visual proofs on 2026-12-30.
 
 ## Remote repository
 
@@ -203,9 +205,9 @@ The work moved again after phase 2a, on 2026-12-29. For another move, the reposi
 
 ## Queue
 
-1. **Phase 3 (Rhythm):** part 5 above (corpus/proofs/docs).
+1. **Phase 4a (SATB):** agree on the scope and steps with the maintainer. The goal is simultaneous voices on two and four staves.
 2. **Human evaluations (when convenient):** editing tests for Decision A2 ([`docs/evaluations/a2-editing-tests.md`](evaluations/a2-editing-tests.md)), printed evaluation A5 (`bar-text-offset=flexible`), and editorial checks V1–V5.
-3. Later phases are in the specification, section 7 (4a SATB, 4b Organ, 4c ABC input [A73], 5 Version 1.0, and 6 Mixed systems with GregorioTeX).
+3. Later phases are in the specification, section 7 (4b Organ, 4c ABC input [A73], 5 Version 1.0, and 6 Mixed systems with GregorioTeX).
 
 ## Known limits, not scheduled
 

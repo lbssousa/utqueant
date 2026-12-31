@@ -1,6 +1,6 @@
 # Test corpus
 
-Nineteen pieces written by hand, used by the tests and, later, by the editing tests of decision A2.
+Twenty-three test pieces. A selection also appears in the [editing tests for decision A2](../../docs/evaluations/a2-editing-tests.md).
 
 - **Melodies are not editorial sources.** Piece 01 was written from memory and has not been compared with an edition. The other melodies are test phrases.
 - **Texts** are traditional Latin texts in the public domain.
@@ -14,4 +14,16 @@ Nineteen pieces written by hand, used by the tests and, later, by the editing te
 - Piece 17 has a psalm cadence with two stanzas where epentheses are sung by only one stanza, with accent signs, accented groups and optional part names. Its melody is only an illustration and does not come from an edition.
 - Piece 18 defines a psalm tone formula once and follows it with numbered pointed verses (accents in bold, preparatory syllables in italics, flex and mediant signs) and an unnumbered *Gloria Patri*. Its melody is only an illustration and does not come from an edition.
 - Piece 19 demonstrates `custos=true` across line breaks (including an accidental on the *custos*), elisions with `~`, and melisma extenders (including across a line break). Its melody is only an illustration and does not come from an edition.
-- Pieces 08 to 10 are measured. Phase 0 reads and checks them, but does not engrave them yet.
+- Pieces 09 and 10 are measured polyphonic examples. Use `render=false` to check them without engraving.
+
+## Measured melodies
+
+Run `just typeset examples/corpus/measured.tex` from the repository root to produce `build/measured.pdf`. The [proof sheet](measured.tex) uses Bravura at 18 pt by default. The suite sets it in both Bravura and Leland at 14, 18 and 22 pt. The four new melodies (20–23) are original exercises written for this corpus.
+
+| Piece | What to check |
+|---|---|
+| [08 · Gloria in excelsis](08-measured-melody.utq.tex) | Explicit bars without a meter, the slur on *ri*, and the isolated eighth note with a flag. |
+| [20 · Da nobis pacem](20-pickup.utq.tex) | The one-beat pickup complements the two-beat final measure. The triplet on *no* has a numeral above the beam and a slur below. The tie on *pa* crosses an automatic barline. |
+| [21 · Compound beats](21-compound-beats.utq.tex) | Two dotted beats per measure, secondary and fractional beams, a tie, rests and repeat bars. |
+| [22 · Dividing the beat](22-dividing-the-beat.utq.tex) | A manually beamed pair, beamed triplet and quintuplet, a bracketed quarter-note triplet and a triplet with a rest. |
+| [23 · Changing register](23-changing-register.utq.tex) | The bass clef gives way to treble, common time to 3/4. Check the courtesy signs and the repeated sharp on the tied C at the start of the second line. |
