@@ -36,8 +36,8 @@ With several staves, `bar-text-padding` controls only the vertical clearance whe
 | **Volta brackets, *segno*, and *coda*** | Not implemented (`repeat-start`, `repeat-end`, and `repeat-both` bars are supported). | Later phase | Use bar marks (`\scorebar[above=...]{...}`) for simple labels. |
 | **Chant slurs between syllables, liquescence, and special note shapes other than *quilisma*** | In `mode=free`, only neumatic group slurs, phrasing slurs within a syllable, and `shape=quilisma` are engraved (in `mode=measured`, cross-syllable slurs are supported via `\utqslur`/`\slur` and `(`/`)`). | Later phase | Use `/` for groups within a syllable and `shape=quilisma` / `w` for *quilismas*. |
 | **Automatic psalm syllable placement (Level 3)** | Only Level 1 (fully engraved verses) and Level 2 (reusable tones + pointed `utqverses`) are implemented. | After 1.0 ([psalmody design](proposals/psalmody.md)) | Use Level 1 (`\psalmpart`, `role=recite`) or Level 2 (`\utqdefinetonus` + `utqverses`). |
-| **Mixed systems** (GregorioTeX square notation above modern organ staves) | Not implemented (ordinary `gregoriotex` and `utqueant` scores already coexist in the same document). | Phase 6 (after 1.0) | Place `gregoriotex` and `utqueant` scores separately in the same document. |
-| **Outside version 1.0** | Tablature, percussion, chord diagrams, part extraction, MIDI, MusicXML, MEI, cross-staff notes, nested tuplets, and drawing four-line square notation directly (which stays with GregorioTeX). | Outside 1.0 | — |
+| **Mixed scores** (square notation above modern organ staves) | Not implemented (ordinary `gregoriotex` and `utqueant` scores already coexist in the same document). | Phase 4d (before 1.0) | Place `gregoriotex` and `utqueant` scores separately in the same document. |
+| **Outside version 1.0** | Tablature, percussion, chord diagrams, part extraction, MIDI, MusicXML, MEI, cross-staff notes, nested tuplets, and adiastematic neumes. | Outside 1.0 | — |
 
 ---
 

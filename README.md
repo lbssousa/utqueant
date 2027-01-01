@@ -140,7 +140,7 @@ What sets it apart from other software for modern notation is that **transcripti
 - **Psalmody.** The parts of a psalm tone are told apart: intonation, reciting tone, flex, mediant cadence and final cadence.
 - **Organ accompaniment of chant.** Harmonisations are engraved with the same care, following the example of the *Nova Organi Harmonia*.
 
-uTqueanT does not replace Gregorio, which remains the tool for square notation. It serves those who need the same chant, or other music, in modern notation.
+uTqueanT does not replace Gregorio, which remains the tool for scores of chant in square notation. It serves those who need the same chant, or other music, in modern notation, and later those who need square notation above a modern organ part.
 
 These are goals, and most of the work is still ahead:
 
@@ -151,7 +151,7 @@ These are goals, and most of the work is still ahead:
 | Measured music | Melodies, chords, chord symbols, tuplets and SATB on two or four staves on the development branch, with [one hymn in both arrangements](examples/corpus/README.md#a-hymn-on-two-and-four-staves) | Chords on a shared staff, and chord symbols generated from the harmony, in phase 4b |
 | Organ | A voice above two organ staves with chords, [measured](examples/corpus/README.md#a-voice-with-an-organ) or in [free chant](examples/corpus/README.md#free-chant-with-an-organ), on the development branch | Several voices on an organ staff in phase 4b, before version 1.0 |
 | ABC notation (`.abc`) | Nothing yet | Phase 4c, before version 1.0 (`check`/`convert` and direct `\utqscore{file.abc}`) |
-| Mixed systems: square notation by GregorioTeX above modern organ staves | Nothing yet | Phase 6, after version 1.0 |
+| Mixed scores: chant in square notation above modern organ staves | Nothing yet | [Phase 4d](docs/proposals/gregorian-notation.md), before version 1.0 |
 
 ## AI-assisted development
 

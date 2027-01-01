@@ -1,6 +1,6 @@
 # Project status and handover
 
-> **Updated:** 2027-01-01, after the correction of the tests for the container and phase 4b part 4 (free chant with organ). Update this file at the end of every step, and before stopping for any reason.
+> **Updated:** 2027-01-01, after step 5a of phase 4b (ties of some notes of a chord), and the plans up to version 1.0. Next: step 5b. Update this file at the end of every step, and before stopping for any reason.
 > It lets another session, with any AI tool, continue the work. The [specification](SPECIFICATION.md) has the rules and decisions; this file only says where the work stands.
 
 ## How to resume
@@ -19,7 +19,7 @@
 
 > **GitHub Actions** failed from `585e799` to `f368da3`, only in the container job, because some tests found modules through the `LUAINPUTS` of the Nix shell alone. `84afcd2` corrected it, and all three jobs passed on 2027-01-01. The coordinator had noticed it late: check the workflow after every push.
 
-> **Hold on commits.** On 2026-12-31 the maintainer asked for no further commit or push until they give the command. On 2027-01-01 they gave it for the separate task (accidentals, ties and measures). On the same day they also gave it for part 3 of phase 4b (chord symbols), once the reviewer approves it, with the size of 2.0 applied, and the suite passes. They gave it for the correction of the tests too. They gave it for part 4 after its approval. Parts 5 to 7 still wait for a command.
+> **Hold on commits.** On 2026-12-31 the maintainer asked for no further commit or push until they give the command. On 2027-01-01 they gave it for the separate task (accidentals, ties and measures). On the same day they also gave it for part 3 of phase 4b (chord symbols), once the reviewer approves it, with the size of 2.0 applied, and the suite passes. They gave it for the correction of the tests too. They gave it for part 4 after its approval. On the same day they gave it for step 5a and the two plans (Gregorian notation, open issues), once the reviewer approves step 5a and the suite passes. The same push may include the plans of the fixed values and of the releases, and the new order of the phases in the documents. The other steps of part 5, and parts 6 and 7, still wait for a command.
 
 ## Done
 
@@ -86,6 +86,8 @@
 | `54913be` | Corrections of accidentals, ties and measures |
 | `f368da3` | Chord symbols written by the author (part 3 of phase 4b) |
 | `84afcd2` | Correction of the tests for the container |
+| `60d7d71` | Free chant with an organ (part 4 of phase 4b); all three workflow jobs passed |
+| `04a268c` | Ties of some notes of a chord (step 5a of phase 4b) |
 
 ## Review notes
 
@@ -266,11 +268,38 @@ The maintainer approved this division into seven parts on 2026-12-31. Criterion:
    - recognised symbols are printed in one normal spelling, `7M` by default; `chord-symbol-style` changes it and `written` keeps the source;
    - different symbols at one instant in two voices are an error; equal ones are printed once;
    - the default size is 2.0 staff spaces, chosen from `build/review/4b3/sizes/`.
-4. Engrave free chant with organ: align the chords with chant notes that have no measured duration, and draw the organ bars (A7, A29). **Done** (`organ_chant` tests, corpus piece 28, proofs in `build/review/4b4/`). The first review asked for changes (two important findings, on missing tests and on a fixed distance, and four minor), all accepted and corrected; the second round left one defect in an error message and one mark to split, both corrected (full suite passed with Nix, 673301 unit checks); the reviewer then approved, with nothing disputed. The maintainer authorised the commit and push on 2027-01-01. The container was not run, and no engraving manual was consulted. The smaller choices of the developer stay **[P]** in the specification, section 2.3.
+4. Engrave free chant with organ: align the chords with chant notes that have no measured duration, and draw the organ bars (A7, A29). **Done** (`organ_chant` tests, corpus piece 28, proofs in `build/review/4b4/`). The first review asked for changes (two important findings, on missing tests and on a fixed distance, and four minor), all accepted and corrected; the second round left one defect in an error message and one mark to split, both corrected (full suite passed with Nix, 673301 unit checks); the reviewer then approved, with nothing disputed. The maintainer authorised the commit and push on 2027-01-01. The container job passed on GitHub after the push; no engraving manual was consulted. The smaller choices of the developer stay **[P]** in the specification, section 2.3.
 5. Engrave several voices, ties, slurs and reciting notes on the organ staves. The maintainer chooses the reciting sign from images.
    Decided on 2026-12-31 (**[D]**): `<c' e'~ g'>4` ties only that note, and `<c' e' g'>4~` ties the notes common to the next chord, as in LilyPond.
+   Decided on 2027-01-01 from the images and the proposal in `build/review/4b5/` (`proposal.md`, not in the repository) (**[D]**; the smaller details of the proposal start as **[P]**):
+   - the organ under a recitation keeps its white heads; `organ-recite-note=white` (default) or `whole` chooses the sign. The author writes nothing on the organ note;
+   - when the harmony changes during a recitation, `\here{h1}` (long form `\utqhere`) marks the place in the text and prints nothing, and the organ note names it with `at=h1`. The heads stand under the marked letter, all white;
+   - a recited text that goes on to the next line repeats the organ chord there, tied, by itself. This is the only exception to the rule that a line never ends inside an organ note;
+   - several organ notes over an ordinary chant note are fractions, `c'*1/2`, which must complete that note;
+   - two voices on an organ staff in free chant have no stems: the colour of each note and the side of the ties tell them apart. Two voices of one colour may look like a chord;
+   - a second between two such voices has the lower note on the left, as in a chord. This is an exception to `voice-seconds`, which still holds in measured music;
+   - `s*5` is a silence in free chant that counts and prints nothing;
+   - in measured music, each voice of a shared staff may have chords, also in SATB on two staves;
+   - a tie of one note whose next chord lacks that note is an error, and so is a final `~` without a common note.
+   Decided on 2027-01-01 for step 5a (**[D]**):
+   - `~` inside and after one chord is an error; `tie=above` and `tie=below` mean `~` after the chord and cannot be combined with one inside it;
+   - each tie has the side it would have if the whole chord were tied, and only the tied notes lose their accidental;
+   - a final `~` ties the notes in common, without a warning about the others;
+   - the automatic slur of a syllable is drawn together with ties of some notes only;
+   - where a chord has two alterations of one step and one is tied, both show their sign, an exception to the rule on tied notes.
+   Five steps, each with its own review and commit: 5a ties of some notes of a chord; 5b two voices on an organ staff in measured music, then with chords; 5c two voices in free chant; 5d the option of the sign, and recited texts over several lines; 5e several organ notes over one chant note.
 6. Generate chord symbols automatically from the harmony in the staves.
 7. Present one complete accompaniment, with chord symbols, for visual review. The maintainer chooses the chant and says whether the harmony is written for the corpus.
+   On 2027-01-01 the maintainer chose the introit *Ad te levavi* (first Sunday of Advent), as published in the *Nova Organi Harmonia* (**[D]**): pages 3 and 4 of the first volume, images 10 and 11 of the [scan](references/nova-organi-harmonia.md), with psalm verse and *Gloria Patri*. What the coordinator saw there:
+   - the edition has two staves. The melody is the upper voice of the right hand, with its neumatic slurs, a *quilisma*, small liquescent notes and *mora* dots; a second voice is below it, and two voices are in the left hand. So steps 5c and 5e need two voices in free chant, and a neumatic group or a *quilisma* on an organ staff is an error today;
+   - a black and a white head on one pitch stand side by side, and so do two white heads on one pitch. The accepted proposal shares the head when the colours are equal;
+   - a slanted line shows a voice that moves into the other staff or into a unison. Nothing like it is planned.
+
+   Decided by the maintainer on 2027-01-01 (**[D]**):
+   - **rights:** the harmony of the edition is of the 1940s and may still be protected. The coordinator first proposed to keep its transcription out of the repository; informed of this, the maintainer decided that **the transcription goes into the repository, with credit to the authors**, and takes the risk of a complaint. The page names no author, so the credit goes to the edition and to the teachers of the Lemmens Institute under Jules Van Nuffel, without attributing the piece to one of them. The transcription stays in a file of its own, with a note that the licence of the project does not cover the harmony, so that it is easy to remove. The scan and its images stay out. The file is left out of the CTAN package, as the maintainer decided on the same day;
+   - **layout:** three staves, with the melody on the vocal staff and also in the right hand, as the organist reads it in the edition. So step 5c must allow neumatic groups with their slurs, and the *quilisma*, in an organ voice. Two staves as in the edition are left for a later version.
+
+   Undecided: the slanted line, and two white heads on one pitch (the accepted proposal prints one).
 
 Decided by the maintainer on 2026-12-31 for the accompaniment of chant and psalmody (parts 4 and 5), after the model of the *Nova Organi Harmonia*: the organ is written basically with white and black heads, white for sustained notes and black for quick movement. Approved on the same day (**[D]**, for `mode=free` with an organ; measured scores do not change):
 
@@ -327,9 +356,11 @@ The work moved again after phase 2a, on 2026-12-29. For another move, the reposi
 
 ## Queue
 
-1. **Phase 4b (organ):** part 5 of phase 4b above (several voices, ties, slurs and reciting notes on organ staves). Begin with images for the choice of the reciting sign.
+1. **Phase 4b (organ):** part 5 of phase 4b above (several voices, ties, slurs and reciting notes on organ staves). The maintainer accepted the proposal on 2027-01-01 (see the decisions of part 5 above). Step 5a, ties of some notes of a chord, is **done** (corpus pieces 29 and 30, proofs in `build/review/4b5a/`) and the first review asked for changes (marks wider than the decisions, and missing tests; no wrong engraving), all accepted and corrected; the second round approved, with nothing disputed, after one sentence of the specification was made exact. The full suite passed with Nix (674415 unit checks). The container was not run before the commit, and no engraving manual was consulted.
 2. **Human evaluations (when convenient):** editing tests for Decision A2 ([`docs/evaluations/a2-editing-tests.md`](evaluations/a2-editing-tests.md)), printed evaluation A5 (`bar-text-offset=flexible`), and editorial checks V1–V5.
-3. Later phases are in the specification, section 7 (4b Organ, then relative octaves as described below, 4c ABC input [A73], 5 Version 1.0, and 6 Mixed systems with GregorioTeX).
+3. **Version 0.2.0, at the end of phase 4b**, decided by the maintainer on 2027-01-01 (**[D]**). Before it, correct issues #2 (`\href` in a syllable) and #3 (bars at line ends), and add a test of the *tonus peregrinus* (#7); none touches the organ, so they can come between two steps of part 5. After part 7: write its entry in `CHANGELOG.md` (rhythm, SATB and organ), update the version number in `tex/utqueant.sty` and `lua/utqueant/convert.lua` with the files that carry it, and review the README and `docs/LIMITS.md`. The tag and the GitHub release need the maintainer's command.
+4. **Releases 0.2.0 to 1.0** follow [`docs/proposals/releases.md`](proposals/releases.md) (**[D]**, 2027-01-01). After 0.2.0 comes 0.3.0: relative octaves, centred lyric blocks, and ids for the notes of `\syl`.
+5. Later phases are in the specification, section 7 (4b Organ, then relative octaves and centred lyric blocks as described below, 4c ABC input [A73], 4d square notation as described below, 4e what remains of the open issues, 4f the review of fixed values ([plan](proposals/configurable-values.md)), 5 Version 1.0, and after it the triple notation and phases 7 to 11). The plan for the open issues (19, after #4 and #5 were closed), with what is missing in each, is in [`docs/proposals/open-issues.md`](proposals/open-issues.md) (**[D]**, 2027-01-01). Issues are closed or edited only at the maintainer's command.
 
 ## Separate task, between parts 2 and 3 of phase 4b: accidentals, ties and measures, done
 
@@ -363,13 +394,29 @@ The third review approved, with nothing disputed: the full suite passed with Nix
 
 Points 1, 3 and 4 change scores that exist today, so the task has its own review and commit, with images before and after for the maintainer. The maintainer authorised its commit and push to `main`, once the reviewer approves it and the suite passes.
 
+## Future lyrics: a block with fewer lines, centred
+
+Decided by the maintainer on 2027-01-01 (**[D]**): with several stanzas, where a block of text has fewer lines than the others, such as a refrain common to all stanzas, offer an option that centres it vertically in relation to the largest block of stanzas. Today each stanza has a fixed baseline across the system (specification, section 4), so a refrain in the first stanza stands on the first line.
+
+Accepted by the maintainer on the same day (**[D]**):
+
+- the option is `lyric-block-align`, with `top` (as today, the default) or `center`;
+- a block is delimited automatically, at the bars where the number of stanzas that sing changes, so that one missing syllable never makes a block; an explicit form serves a refrain that begins elsewhere (its syntax is still to be proposed);
+- it is a separate task after phase 4b, beside relative octaves and before phase 4c.
+
 ## Future input: relative octaves
 
 On 2026-12-31 the maintainer decided that the project will have a mechanism like LilyPond's `\relative`, so that octave marks need not be repeated on every note. It comes between phases 4b and 4c. Absolute octaves remain valid. Proposed: the rules of LilyPond (nearest octave to the previous note, accidentals ignored; in a chord, the first note follows the first of the previous chord), an optional mode, and a model that keeps only absolute pitches. The syntax is not decided: bring the maintainer a proposal first, for the shorthand and the long commands.
 
+## Future notation: square chant above an organ
+
+On 2027-01-01 the maintainer approved the plan in [`docs/proposals/gregorian-notation.md`](proposals/gregorian-notation.md) (**[D]**): uTqueanT draws the square notation itself, with the fonts of the Gregorio project, as phase 4d, after ABC input and before version 1.0; the adiastematic neumes of the triple notation come after 1.0. This replaces the integration with GregorioTeX of phase 6 (A37, A44). It begins with a prototype of one system for the maintainer to approve, and no code starts before phase 4c is complete.
+
+The specification (sections 7 and 10, A37, A44), `docs/PLAN.md`, `docs/LIMITS.md` and `README.md` describe this order.
+
 ## Future engraving settings
 
-The maintainer requested configurable engraving dimensions on 2026-12-31. See the [inventory](proposals/engraving-dimensions.md) before adding settings. No phase has been assigned. The second review approved the inventory after corrections to the custos head width and the conditions for tie clearance after dots. Neither finding was withdrawn or disputed.
+The maintainer requested configurable engraving dimensions on 2026-12-31. See the [inventory](proposals/engraving-dimensions.md) before adding settings. On 2027-01-01 they made it phase 4f, after 4e and before version 1.0, with the plan in [`docs/proposals/configurable-values.md`](proposals/configurable-values.md) (**[D]**): all the code is surveyed, each value is classified as configurable, advanced or fixed with a reason, and the present values stay the defaults. Until then, every new step makes its values configurable or records them in the inventory, and the reviewer checks it: say so in each task. The second review approved the inventory after corrections to the custos head width and the conditions for tie clearance after dots. Neither finding was withdrawn or disputed.
 
 ## Known limits, not scheduled
 

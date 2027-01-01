@@ -1232,17 +1232,22 @@ The headers are only in comments, where nothing needs an escape. TeX code is dro
 | **3. Rhythm** | Measures, stems, beams, tuplets, the other slurs |
 | **4a. SATB** | Simultaneous voices, on two and on four staves |
 | **4b. Organ** | Chords, brace, divisions on the vocal staff only by default, accompaniment of free chant, and chord symbols written by the author or generated from the harmony |
-| **Relative octaves** (after 4b) | An optional mode like LilyPond's `\relative`, so that octave marks need not be repeated. The syntax is not decided |
+| **Relative octaves** (after 4b) | An optional mode like LilyPond's `\relative`, so that octave marks need not be repeated. The syntax is not decided. Two more small tasks go with it: centred lyric blocks (`lyric-block-align`), and ids for the notes of `\syl` |
 | **4c. ABC input** | Preprocessor (`check` and `convert` to `.utq.tex`) and direct inclusion (`\utqscore{file.abc}`, without shell escape) for modern music in ABC notation (melodies, lyrics, chords, and multi-voice SATB/organ) |
+| **4d. Square notation** | The chant in square notation, drawn by uTqueanT with the fonts of the Gregorio project, above organ staves in modern notation |
+| **4e. Open issues** | What remains of the issues of phases 1 to 4 ([plan](proposals/open-issues.md)) |
+| **4f. Fixed values** | Every value fixed in the code becomes configurable, or has a written reason not to ([plan](proposals/configurable-values.md)) |
 | **5. Version 1.0** | Manual, CTAN packages (`utqueant` and one per font), `texlive-nix` integration |
-| **6. Mixed systems** | The chant in square notation, set by GregorioTeX, above organ staves in modern notation |
+| **After version 1.0** | The triple notation, with adiastematic neumes, then phases 7 to 11 of the issues |
 
 **[3]** A notation of our own, if the editing tests approve it, comes in phase 3.
 
-**[D]** Phase 6 comes after version 1.0. Its aim is a real integration with GregorioTeX, which sets the square notation with its own fonts and rules (A37).
+**[D]** Square notation (phase 4d) serves mixed scores: the chant in square notation above an organ in modern notation. Scores of chant alone are allowed, without a promise of parity with Gregorio, which remains the tool for them. The [plan](proposals/gregorian-notation.md) has the details.
 
-- The main difficulty is that GregorioTeX sets a score as a TeX paragraph, while uTqueanT chooses its own line breaks. A mixed system needs one set of columns and one choice of breaks for both.
-- **[D]** The phase starts with a study and a prototype of one system, to choose how the two exchange positions and breaks. If GregorioTeX needs a change for it, it is proposed to the Gregorio project first.
+- uTqueanT draws the neumes itself, with the fonts of the Gregorio project. This replaces the integration with GregorioTeX decided before (A37): GregorioTeX sets a score as a TeX paragraph, while uTqueanT chooses its own line breaks, and a mixed system needs one set of columns and one choice of breaks.
+- The phase starts with a prototype of one system, for the maintainer to approve.
+
+**[D]** The [plan of releases](proposals/releases.md) says which version has each phase.
 
 ## 8. Verification
 
@@ -1331,14 +1336,14 @@ On 2026-12-26, unless the decision has another date.
 | A34 | Long melismas of several groups (2026-12-27) | Besides the slur of each group, a phrasing slur covers the whole melisma. Groups above the notes, phrasing slur below, from three groups on; section 5.1 has the other rules |
 | A35 | Marks at `staff-top` and `staff-bottom` (2026-12-27) | Beyond the staff, or beyond the mark's own bar if it goes further |
 | A36 | Room at the ends of a line (2026-12-27) | 2.0 between the clef or signature and the first note; at least 1.0 between the last note and the end of a line without a bar. Section 5 has the details |
-| A37 | Mixed systems (2026-12-27) | On the roadmap after version 1.0: Vatican notation above organ staves in modern notation. The aim is a real integration with GregorioTeX for the square notation |
+| A37 | Mixed systems (2026-12-27) | On the roadmap after version 1.0: Vatican notation above organ staves in modern notation. The aim is a real integration with GregorioTeX for the square notation. **Replaced on 2027-01-01:** uTqueanT draws the square notation itself, in phase 4d, before version 1.0 |
 | A38 | Clef and key changes (2026-12-27) | The signs and places of section 5.2. 2.0 between the last note and a courtesy sign without a bar; the full distance of section 5 before a clef within a line |
 | A39 | Changes at small divisions (2026-12-27) | A new clef follows the *virgula*, including at a line break. Leave 1.5 spaces between a *minima* or *minimis* and the new signature |
 | A40 | Repeat bars (2026-12-27) | One thick stroke in `repeat-both`. At a line break, a `repeat-start` leaves a single bar at the end of the line before it, unless another visible bar, except a *virgula*, ends that line; the courtesy signs go around the bar that ends the line, small divisions included. 2.0 between the clef or signature and a bar that opens the line. Within a line, a new clef and signature both before a `repeat-start` or `repeat-both`, but around a bar of full height before a `repeat-start`; around a `repeat-end`, the order of A38. At least 0.5 between a note and the dots after it. Section 3.3 has the details |
 | A41 | Liturgical signs (2026-12-27) | `†`, `*` and similar signs preferably come from `greextra`, the font of the Gregorio project. The versicle, response and antiphon signs preferably follow its implementation: a letter of the text font with a stroke of `greextra`. They are written `V/.`, `R/.` and `A/.`, with the full stop, which is printed; `℣` and `℟` remain valid. `†` and `*` are elements of the lyrics, so they are always below the staff, on the baseline of their stanza, and never above it. Each is attached to its bar as a syllable is to its note, and not the bar to the sign: `\syl{†}{minima}` or `\utqueantsyllable[bar=b1, stanza=2]{*}`. This replaces an earlier version of the decision, in which they were marks that went below by default and above on request. They never stand inside a word, because they mark the end of the one before. They stand only under bars: in the syllable of a note they are an error. They are at least 0.9 spaces from the syllables; the notes move apart for them, and the bar stays in the middle of its notes. Directly after a reciting note, with or without a sign, the bar stands after the end of the recited text instead, midway to the next syllable, and at least 1.0 staff spaces from both. Without lyrics they go where the first line would be. Marks above the staff share one safe height, with the *minima* as its reference, so that they are all level; if something is in the way of one, all those of the line rise together. Next to other text `†`, `*` and `✠` come from `greextra` too, with the size of the text. A sign before a syllable stays before the note, also before a reciting note; `[℣]` centres the sign itself. The signs have the colour of the text. The names are `sign-font` and `\utqueantsign` (prefixed `\utq` since A69); copied text and bookmarks have `A/`. Section 3.4 has the details |
 | A42 | Alternative text (2026-12-27) | Every score has an automatic one by default, with the lyrics but without `†` and `*`. `alt-prefix` changes its first words, which do not follow the language of the document. Without lyrics it is only `Musical score`, without a warning. The signs are read as they are copied, with `A/.` for the antiphon sign; other texts under bars are read at their place, after the word if it crosses the bar; `\utqueantsign` (now `\utqsign`, A69) in `alt` gives its sign. Section 2.5 has the details |
 | A43 | Lines with only bars (2026-12-27) | No line has only bars, if the score has notes. If the bars that begin a score do not fit on one line with the first note, the score stops with the usual error about the width |
-| A44 | Four-line staves (2026-12-27) | Out of the criterion of phase 1. uTqueanT engraves modern notation, on five lines; the square notation on four lines comes in phase 6, set by GregorioTeX. The computation of the bars for four lines stays, with its tests |
+| A44 | Four-line staves (2026-12-27) | Out of the criterion of phase 1. uTqueanT engraves modern notation, on five lines; the square notation on four lines comes in phase 4d (2027-01-01; before, in phase 6, set by GregorioTeX). The computation of the bars for four lines stays, with its tests |
 | A45 | Clef and octave of a GABC source (2026-12-28) | A treble clef; the C clef gives `c''` and the F clef `f'`, without transposition |
 | A46 | Neumatic groups of a GABC source (2026-12-28) | `/`, `//` and a space divide a neume; `!`, `/!` and `/0` do not |
 | A47 | Accidentals of a GABC source (2026-12-28) | Valid until the end of the word, the next bar or a natural, whichever comes first; each altered note shows its sign (A22). A clef with a flat gives a key signature of one flat |
@@ -1396,7 +1401,7 @@ On 2026-12-26, unless the decision has another date.
 
 ## 10. Outside 1.0
 
-Tablature, percussion, chord diagrams, part extraction, MIDI, MusicXML and MEI, cross-staff notes, nested tuplets, and drawing square notation, which stays with GregorioTeX, also in the mixed systems of phase 6.
+Tablature, percussion, chord diagrams, part extraction, MIDI, MusicXML and MEI, cross-staff notes, nested tuplets, and adiastematic neumes.
 
 ## 11. What works today
 

@@ -36,7 +36,7 @@ Ported code keeps its credits.
 
 ### Future work on engraving dimensions
 
-The maintainer decided to make the remaining fixed engraving dimensions configurable. The [inventory of TeX and Lua dimensions](proposals/engraving-dimensions.md) records the current values, units and their sources. It separates existing settings, editorial choices, font metrics and technical constants. No phase or new option names have been assigned.
+The maintainer decided to make the remaining fixed engraving dimensions configurable. The [inventory of TeX and Lua dimensions](proposals/engraving-dimensions.md) records the current values, units and their sources. It separates existing settings, editorial choices, font metrics and technical constants. This is phase 4f, after the open issues and before version 1.0, with its [own plan](proposals/configurable-values.md). No option names are decided.
 
 Work through related dimensions together. For each family, agree on the public interface and valid ranges, retain the current defaults, then check local overrides, spacing and line breaks in Lua and in both fonts in the PDF. Check the unmodified examples against their existing proofs.
 
@@ -117,8 +117,11 @@ On 1 page, about 0.86 s of the 1.22 s wall-clock time is fixed LuaLaTeX and `fon
 | **4b. Organ** | One complete accompaniment of a chant, with chord symbols |
 | **Relative octaves** (after 4b) | The same score with relative and with absolute octaves gives the same model and geometry |
 | **4c. ABC input** | Both ways of using ABC (`convert` to `.utq.tex` and direct `\utqscore{file.abc}` without shell escape) produce the same model and geometry for single-voice melodies, lyrics, chords, and multi-voice SATB/organ, and no event is lost without a warning |
-| **5. Version 1.0** | Every test passes in a clean installation, and the external review is complete |
-| **6. Mixed systems** | One accompaniment with the chant in square notation by GregorioTeX, its notes aligned with the organ staves on every line |
+| **4d. Square notation** | One accompaniment with the chant in square notation, drawn by uTqueanT, its notes aligned with the organ staves on every line, and its neumes like those of GregorioTeX within an agreed tolerance ([plan](proposals/gregorian-notation.md)) |
+| **4e. Open issues** | Every item of the issues of phases 1 to 4 has a test or is refused in writing ([plan](proposals/open-issues.md)) |
+| **4f. Fixed values** | Every fixed value is configurable or has a written reason, and scores without new options are identical |
+| **5. Version 1.0** | Every test passes in a clean installation, and the external review is complete. The [plan of releases](proposals/releases.md) has the versions before it |
+| **After 1.0** | The triple notation, then the issues of phases 7 to 11, with the criteria of their own proposals |
 
 ## 7. Risks
 
