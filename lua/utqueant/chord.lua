@@ -81,11 +81,58 @@ local function first_fit(order)
   return columns
 end
 
+-- Signs of one step in different octaves share a column, when the same number of columns
+-- allows it. As in LilyPond, the signs may be different, but equal ones come first. order:
+-- the signs as they were placed; columns: the result, which stays if nothing is better.
+-- Otherwise each sign, in that order, is as near to the heads as the best result allows.
+local function share_octaves(order, columns)
+  local function worth(a, b)
+    if not a.step or a.step == b.step or (a.step - b.step) % 7 ~= 0 then return 0 end
+    return a.name == b.name and 1000 or 1
+  end
+  local total, now, place = 0, 0, {}
+  for c, column in ipairs(columns) do
+    for _, sign in ipairs(column) do place[sign] = c end
+  end
+  for i, a in ipairs(order) do
+    for k = 1, i - 1 do
+      local value = worth(a, order[k])
+      total = total + value
+      if place[a] == place[order[k]] then now = now + value end
+    end
+  end
+  if now == total then return columns end
+  local best, found, try = now, nil, {}
+  local function search(i, lost) -- lost: what the signs placed so far do not share
+    if total - lost <= best then return end
+    if i > #order then
+      best, found = total - lost, { table.unpack(try) }
+      return
+    end
+    for c = 1, #columns do
+      local free, more = true, 0
+      for k = 1, i - 1 do
+        if try[k] ~= c then more = more + worth(order[i], order[k])
+        elseif meet(order[i], order[k], 0) then free = false break end
+      end
+      if free then
+        try[i] = c
+        search(i + 1, lost + more)
+      end
+    end
+  end
+  search(1, 0)
+  if not found then return columns end
+  local out = {}
+  for c = 1, #columns do out[c] = {} end
+  for i, sign in ipairs(order) do table.insert(out[found[i]], sign) end
+  return out
+end
+
 -- Distribute the accidentals over columns, the first one next to the heads. signs:
 -- { top, bottom, ... } from the highest to the lowest. The highest goes first, then
 -- the lowest, and so on towards the middle. If going down the chord needs fewer
 -- columns, that is used: for intervals it always gives the least number.
--- Unlike LilyPond, it does not keep signs an octave apart in one column.
 function M.stack(signs)
   local order, a, b = {}, 1, #signs
   while a <= b do
@@ -94,11 +141,13 @@ function M.stack(signs)
     a, b = a + 1, b - 1
   end
   local usual, least = first_fit(order), first_fit(signs)
-  return #least < #usual and least or usual
+  if #least < #usual then return share_octaves(signs, least) end
+  return share_octaves(order, usual)
 end
 
--- Ledger lines, as { y, x1, x2 }: each is as wide as the heads on or beyond it.
-local function ledgers(positions, dx, half, extension)
+-- Ledger lines, as { y, x1, x2 }: each is as wide as the heads on or beyond it. dx: the
+-- place of each head; half: half the width of a head.
+function M.ledgers(positions, dx, half, extension)
   local out = {}
   for side = -1, 1, 2 do
     for line = 3, math.floor(math.max(side * positions[1], side * positions[#positions]) + 1e-6) do
@@ -112,6 +161,22 @@ local function ledgers(positions, dx, half, extension)
   return out
 end
 
+-- The ledger lines at the height of an accidental
+function M.met(sign, lines, d)
+  local out = {}
+  for _, line in ipairs(lines) do
+    if meet(sign, { top = line.y, bottom = line.y }, d.chord_sign_clear) then out[#out + 1] = line end
+  end
+  return out
+end
+
+-- The right edge of an accidental that would end at x: there, or before the ledger lines
+-- that it meets. sign: { top, bottom }, on the staff. Also for a note alone.
+function M.before_ledgers(sign, lines, x, d)
+  for _, line in ipairs(M.met(sign, lines, d)) do x = math.min(x, line.x1 - d.accidental_ledger_gap) end
+  return x
+end
+
 -- Arrange heads, ledger lines and accidentals of a column for a stem direction. The
 -- names of the accidentals are in column.accidentals. The tables of the column are
 -- replaced and not changed, because copies of the column share them.
@@ -123,7 +188,7 @@ function M.arrange(column, dir, shift, font, d)
     dx[i] = displaced[i] and shift or 0
     left, right = math.max(left, half - dx[i]), math.max(right, half + dx[i])
   end
-  local lines = ledgers(positions, dx, half, font.defaults.legerLineExtension)
+  local lines = M.ledgers(positions, dx, half, font.defaults.legerLineExtension)
   column.chord = { dx = dx, dir = dir, displaced = displaced, ledgers = lines }
   column.half, column.base_ink = left, right
 
@@ -132,7 +197,7 @@ function M.arrange(column, dir, shift, font, d)
     local sign = column.accidentals[i]
     if sign then
       local ink = font:box(sign.name)
-      signs[#signs + 1] = { i = i, name = sign.name, ink = ink, top = positions[i] + ink.top, bottom = positions[i] + ink.bottom }
+      signs[#signs + 1] = { i = i, name = sign.name, ink = ink, step = math.floor(2 * positions[i] + 0.5), top = positions[i] + ink.top, bottom = positions[i] + ink.bottom }
     end
   end
   local placed, edge = {}, left
@@ -145,9 +210,7 @@ function M.arrange(column, dir, shift, font, d)
           x = math.min(x, dx[i] - half - d.accidental_gap)
         end
       end
-      for _, line in ipairs(lines) do
-        if meet(sign, { top = line.y, bottom = line.y }, d.chord_sign_clear) then x = math.min(x, line.x1 - d.accidental_ledger_gap) end
-      end
+      x = M.before_ledgers(sign, lines, x, d)
       for _, other in ipairs(placed) do
         if meet(sign, other, d.chord_sign_clear) then x = math.min(x, other.x1 - d.accidental_column_gap) end
       end

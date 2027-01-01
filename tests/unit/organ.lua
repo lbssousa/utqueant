@@ -5,6 +5,7 @@ local model = require("utqueant.model")
 local layout = require("utqueant.layout")
 local organ = require("utqueant.organ")
 local bars = require("utqueant.bars")
+local zero = require("utqueant.fraction").new(0)
 
 -- The bars of A29, in any mode
 for type, wanted in pairs {
@@ -114,7 +115,8 @@ do -- measures
   T.equal(events(s.voices[2]) .. "/" .. events(s.voices[3]), "double:staff double:group/single:staff double:group", "the bar of the measure stays on the other staff")
   s = score("g'2 |minima meter:3/4 a'2.", "b2 meter:3/4 c'2.", "g2 meter:3/4 f2.", "4/4")
   T.check(s:finish(), "a new meter at a division inside a measure")
-  T.equal(#s.warnings, 1, "one warning for the three staves")
+  T.equal(#s.warnings, 3, "a warning for each change of meter inside its measure, and none for the division")
+  for _, warning in ipairs(s.warnings) do T.check(warning.message:find("meter change", 1, true), warning.message) end
   T.equal(s.voices[2].events[2].kind .. " " .. s.voices[2].events[3].kind, "bar meter", "the bar comes before the change")
   s = score("g'1 a'1", "b1 c'1", "g1 f1", "4/4")
   T.check(s:finish(), "measures")
@@ -270,6 +272,48 @@ do
     end
     return table.concat(out, " ")
   end
+  -- The bars of the measures of a voice stand where each one is full. Only a bar of measured
+  -- music starts a new one before that, and no division does. Where the voice has a bar, it
+  -- says this for the organ too, also under a bar that is written there.
+  local inside, between = 0, 0
+  local function measured(voice, time) -- does a bar of measured music stand there?
+    local any, found = false, false
+    for _, event in ipairs(voice.events) do
+      if event.kind == "bar" and event.time == time and bars.is_visible(event.type) and not (event.auto and not event.source) then
+        any, found = true, found or bars.is_metrical((event.source or event).type)
+      end
+    end
+    if any then return found end
+  end
+  local function check_measures(voice, vocal, label)
+    local full = voice.staff.meter and voice.staff.meter.duration
+    local at, before, automatic, place = zero, false, false, nil
+    for _, event in ipairs(full and voice.events or {}) do
+      if event.kind == "bar" and not bars.is_visible(event.type) then
+        -- one of the organ takes the place of that of the voice in the count, too
+        if voice ~= vocal and at < full and measured(vocal, event.time) then at, place = zero, event.time end
+      elseif event.kind == "bar" then
+        before = true
+        if event.auto and not event.source then automatic = true
+        elseif place ~= event.time then
+          place = event.time
+          local counts = measured(vocal, place)
+          if counts == nil then counts = measured(voice, place) end
+          if counts then at = zero elseif at < full and at > zero then inside = inside + 1 end
+        end
+      elseif event.kind == "note" then
+        -- a bar of the voice between the staves counts for the organ, which has none there
+        if voice ~= vocal and place ~= event.time and at < full and at > zero and measured(vocal, event.time) then at, between = zero, between + 1 end
+        if at >= full then
+          T.check(before, "a bar at the end of the measure at " .. tostring(event.time) .. " in " .. voice.id .. ": " .. label)
+          at = zero
+        else
+          T.check(not automatic, "no bar inside the measure at " .. tostring(event.time) .. " in " .. voice.id .. ": " .. label)
+        end
+        at, before, automatic = at + event.duration, false, false
+      end
+    end
+  end
   local engraved = 0
   for _ = 1, 1000 do
     local rhythm, places = {}, { {}, {}, {} }
@@ -280,8 +324,9 @@ do
     local texts = { row(rhythm, { "g'", "a'", "cis''" }, places[1]), row(rhythm, { "<b_d'_g'>", "<cis'_e'>", "g'" }, places[2]),
       row(rhythm, { "g", "<g,_g>", "<bes,_c>" }, places[3]) }
     local label = table.concat(texts, " / ")
-    local s = score(texts[1], texts[2], texts[3], random(2) == 1 and "2/4" or nil)
+    local s = score(texts[1], texts[2], texts[3], ({ "2/4", "4/4" })[random(4)])
     if s:finish() then
+      for _, voice in ipairs(s.voices) do check_measures(voice, s.voices[1], label) end
       local systems, problem = engrave(s, { width = 30 + random(60), mensurstrich_hides_bars = random(2) == 1 })
       if T.check(systems, label .. ": " .. (problem and problem.message or "")) then
         engraved = engraved + 1
@@ -338,6 +383,8 @@ do
       T.check(s.errors[1].message:find("are different bars at one place", 1, true), label .. ": " .. s.errors[1].message)
     end
   end
+  T.check(inside > 100, "divisions inside a measure: " .. inside)
+  T.check(between > 20, "bars between the staves inside a measure: " .. between)
   T.check(engraved > 500, "most random scores are engraved: " .. engraved)
 end
 

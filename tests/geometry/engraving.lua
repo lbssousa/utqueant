@@ -13,8 +13,9 @@ local function middle(g)
 end
 local function heads(system) return P.symbols(system, head, double_whole) end
 
--- positions in staff spaces from the centre line; signs[i] = accidental of note i
-local function check_notes(name, system, positions, signs)
+-- positions in staff spaces from the centre line; signs[i] = accidental of note i;
+-- beside[i]: a ledger line of the note is at the height of that accidental
+local function check_notes(name, system, positions, signs, beside)
   local found, ledgers = heads(system), {}
   signs = signs or {}
   for _, r in ipairs(system.rules) do
@@ -47,7 +48,9 @@ local function check_notes(name, system, positions, signs)
         T.equal(sign.codes[1], signs[i], label .. ": accidental")
         T.near(sign.y, note.y, tolerance, label .. ": height of the accidental")
         local gap = (note.x - sign.x - sign.width) / system.space
-        T.check(gap > 0.05 and gap < 0.4, ("%s: the accidental is %.2f spaces before the head"):format(label, gap))
+        -- 0.2 from the head, and 0.1 from a ledger line at its height, which is 0.4 long
+        local wanted = beside and beside[i] and 0.5 or 0.2
+        T.near(gap, wanted, tolerance, ("%s: spaces between the accidental and the head"):format(label))
       end
     end
   end
@@ -157,7 +160,7 @@ n = check_notes("whole syllables", s, { -1, -0.5 })
 check_line("whole syllables", lines(s)[1], { { "Sanc", middle(n[1]) }, "-", { "tus", middle(n[2]) } })
 
 check_notes("ledger lines", systems[3], { -3, -3.5, -3.5, -5, -1.5, 3.5, 4, 5, 7.5, 0, -1 },
-  { [3] = flat, [5] = sharp, [6] = flat, [7] = sharp, [10] = double_flat, [11] = double_sharp })
+  { [3] = flat, [5] = sharp, [6] = flat, [7] = sharp, [10] = double_flat, [11] = double_sharp }, { [3] = true, [6] = true, [7] = true })
 
 s = systems[4]
 n = check_notes("stanzas", s, { -1, -0.5, 0, -2 })

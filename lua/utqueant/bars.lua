@@ -20,7 +20,7 @@ local function define(name, spec)
 end
 
 -- penalty: cost of a line break after the bar; lower is better
--- organ: see for_organ
+-- organ: see for_organ; reminds: see reminds
 define("single", { strokes = 1, penalty = 0, metrical = true })
 define("double", { strokes = 2, penalty = 0, metrical = true })
 define("final", { strokes = 2, thick_last = true, penalty = 0, metrical = true })
@@ -29,9 +29,9 @@ define("repeat-start", { strokes = 2, repeats = "start", penalty = 0, metrical =
 define("repeat-end", { strokes = 2, repeats = "end", penalty = 0, metrical = true })
 define("repeat-both", { strokes = 3, repeats = "both", penalty = 0, metrical = true })
 define("invisible", { strokes = 0, penalty = 0 })
-define("finalis", { strokes = 2, penalty = 0, organ = "double" })
-define("maior", { strokes = 1, penalty = 0 })
-define("maior-dotted", { strokes = 1, style = "dotted", penalty = 0 })
+define("finalis", { strokes = 2, penalty = 0, organ = "double", reminds = true })
+define("maior", { strokes = 1, penalty = 0, reminds = true })
+define("maior-dotted", { strokes = 1, style = "dotted", penalty = 0, reminds = true })
 define("minor", {
   strokes = 1, penalty = 20,
   range = function(h, style)
@@ -117,6 +117,10 @@ function M.repeats(name) return find(name).repeats end
 function M.is_metrical(name)
   return types[name] ~= nil and types[name].metrical == true
 end
+
+-- Are the accidentals still in force printed again after this division, inside a measure?
+-- It looks like a bar that ends them. A new type follows its base.
+function M.reminds(name) return M.is_visible(name) and find(name).reminds == true end
 
 -- The bar that the staves of an organ have where the voice has this one (A29): a
 -- double bar for a finalis, a single one for any other division, and the same one in

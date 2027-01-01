@@ -19,6 +19,27 @@ local function crossed(organ, row, count)
   return 1, count
 end
 
+-- The first note of each voice from a maior or a finalis inside a measure that goes through
+-- all staves: the staves of the other voices repeat their accidentals too. See keys.signs.
+local function reminded(timeline)
+  local notes, waiting = {}, {}
+  for _, tick in ipairs(timeline) do
+    for _, cell in ipairs(tick.voices) do
+      for _, event in ipairs(cell.events) do
+        if event.kind == "bar" and event.span == "group" and event.inside and bars.reminds(event.type) then
+          for i = 1, #tick.voices do waiting[i] = true end
+        end
+      end
+    end
+    for i, cell in ipairs(tick.voices) do
+      for _, event in ipairs(cell.events) do
+        if event.kind == "note" and waiting[i] then notes[event], waiting[i] = true, nil end
+      end
+    end
+  end
+  return notes
+end
+
 -- Reuse the ordinary engraving of each voice, keeping its event indices,
 -- lyrics, ties and slurs local. Staff order is independent of voice order.
 local function parts_for(score, options, copies, build_columns, build_prefix)
@@ -47,6 +68,7 @@ local function parts_for(score, options, copies, build_columns, build_prefix)
     local ok, problem = paired.prepare(parts, score.timeline)
     if not ok then return nil, problem end
   end
+  local after = not shared and reminded(score.timeline) or nil
   for _, list in ipairs { score.syllables, copies } do
     for _, syl in ipairs(list) do
       local part = by_voice[(syl.note or syl.bar).voice]
@@ -62,7 +84,7 @@ local function parts_for(score, options, copies, build_columns, build_prefix)
   end
   for _, part in ipairs(parts) do
     local v = part.voice
-    local policy = setmetatable({ voice_dir = part.direction, staff_signs = part.signs, bar_before = part.bar_before }, { __index = options })
+    local policy = setmetatable({ voice_dir = part.direction, staff_signs = part.signs, bar_before = part.bar_before, reminded = after }, { __index = options })
     local view = part.events and setmetatable({ events = part.events }, { __index = v }) or v
     local columns, extra, metrical = build_columns(view, policy, part.stanzas)
     if not columns then return nil, extra end

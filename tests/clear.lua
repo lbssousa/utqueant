@@ -63,8 +63,7 @@ rule("sign", "sign", touch)
 rule("sign", "stem", near)
 rule("sign", "flag", touch)
 rule("sign", "bar", near)
--- For one note the sign may stand on the ledger line of its head, as in earlier phases.
-rule("sign", "leger", function(a, b) return a.event == b.event and not a.chord or touch(a, b) end)
+rule("sign", "leger", function(a, b) return (a.event == b.event and near or touch)(a, b) end)
 rule("bar", "leger", touch)
 for _, kind in ipairs { "head", "stem", "flag" } do rule("bar", kind, near) end
 rule("bar", "beam", beam_clear(0.1))
@@ -91,8 +90,20 @@ local function curve_clear(a, b)
       return false
     end
   end
+  -- a line so thin that it may lie between two of the points
+  if not b.corners and not b.inside and b.y2 - b.y1 < 0.3 then
+    local middle = (b.y1 + b.y2) / 2
+    for i = 2, #a.points do
+      local p, q = a.points[i - 1], a.points[i]
+      if p.t < q.t and (p.y - middle) * (q.y - middle) < 0 then
+        local x = p.x + (q.x - p.x) * (middle - p.y) / (q.y - p.y)
+        if x > b.x1 + 1e-3 and x < b.x2 - 1e-3 then return false end
+      end
+    end
+  end
   return true
 end
+M.curve_clear = curve_clear
 for _, kind in ipairs { "head", "stem", "flag", "beam", "dot", "sign", "leger", "text", "prefix", "tuplet" } do
   rule("curve", kind, curve_clear)
 end

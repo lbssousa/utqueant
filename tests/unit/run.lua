@@ -792,6 +792,17 @@ do
   notes, stretch = first_line(31)
   T.check(notes == 4 and stretch > 3, ("a long group is kept: %d notes, stretch %.2f"):format(notes, stretch))
 end
+-- The white between the accidental of a note alone and its head: 0.2, or 0.1 from the
+-- ledger lines of the note (0.4 long) if one of them is at the height of the sign.
+local function sign_white(name, y)
+  local box = font:box(name)
+  for line = 3, math.floor(math.abs(y)) do
+    local at = y > 0 and line or -line
+    if y + box.top > at - 0.1 and y + box.bottom < at + 0.1 then return 0.5 end
+  end
+  return 0.2
+end
+
 -- without groups too, the distances go from ink to ink
 do
   local m = score()
@@ -1765,7 +1776,7 @@ do
           local note = notes[i]
           if note.sign then
             want(("%s@%g"):format(note.sign, note.y), "accidental", before, least)
-            before, least = 0.2, false
+            before, least = sign_white(note.sign, note.y), false
           end
           want("n" .. i, "note", before, least)
           wanted[#wanted].y = note.y
@@ -2959,7 +2970,7 @@ do
           found[#found + 1] = { text = "note " .. op.id, x1 = item.x1, x2 = item.x2 }
         elseif op.op == "glyph" then
           local last = found[#found]
-          if op.role == "accidental" then found[#found + 1] = { text = "accidental", x1 = item.x1, x2 = item.x2 }
+          if op.role == "accidental" then found[#found + 1] = { text = "accidental", name = op.name, y = op.y, x1 = item.x1, x2 = item.x2 }
           elseif last and last.text == op.role then last.x1, last.x2 = math.min(last.x1, item.x1), math.max(last.x2, item.x2)
           else found[#found + 1] = { text = op.role, x1 = item.x1, x2 = item.x2, y1 = item.y1, y2 = item.y2 } end
           found[#found].glyph = op.name
@@ -3076,7 +3087,7 @@ do
           local here = found[#wanted + 1]
           if here and here.text == "accidental" then
             want("accidental", before, not exact)
-            before, exact = 0.2, true
+            before, exact = sign_white(here.name, here.y), true
           end
           want("note n" .. i, before, not exact)
         end

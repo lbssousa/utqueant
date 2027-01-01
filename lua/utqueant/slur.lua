@@ -234,11 +234,20 @@ function M.fit(left, right, obstacles, options)
   }
 end
 
+-- Does a curve above its chord always turn to the same side?
+local function bends_once(o)
+  local function turn(i) -- at the control point i, from the one before to the one after
+    local x, y = 2 * i + 1, 2 * i + 2
+    return (o[x] - o[x - 2]) * (o[y + 2] - o[y]) - (o[y] - o[y - 2]) * (o[x + 2] - o[x])
+  end
+  return turn(1) <= 1e-6 and turn(2) <= 1e-6
+end
+
 -- Fit a tie curve above the chord from left = { x, y, cut } to right = { x, y, cut }.
 -- Mirrors the same way as M.fit for ties below. Keeps tips and apex clear of staff
 -- lines and clears any interior obstacles (dots, ledger lines, change signs, etc.).
 -- With options.steep, the arch may lean towards an obstacle near one end, if that
--- makes it lower.
+-- makes it lower. With options.single_bend, not so far that it bends both ways, like an S.
 function M.fit_tie(left, right, obstacles, options)
   if options.steep and left.cut == right.cut then
     local best, lowest
@@ -246,7 +255,8 @@ function M.fit_tie(left, right, obstacles, options)
       local set = setmetatable({ steep = false, lean = lean }, { __index = options })
       local curve = M.fit_tie(left, right, obstacles, set)
       local height = curve.top + 0.5 * math.abs(lean)
-      if not lowest or height < lowest - 1e-6 then best, lowest = curve, height end
+      local fits = lean == 0 or not options.single_bend or bends_once(curve.outer)
+      if not lowest or fits and height < lowest - 1e-6 then best, lowest = curve, height end
     end
     return best
   end

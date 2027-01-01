@@ -46,7 +46,10 @@ end
 
 -- Annotate every note/rest event in a voice with its active meter, measure id,
 -- and exact rational measure-relative offset. Pickups (\partial of duration P
--- in a bar of duration M) occupy [M - P, M).
+-- in a bar of duration M) occupy [M - P, M). A chant division inside a measure (see
+-- auto_bars in model.lua) divides beams, but the count goes on. bar_before: per note, a
+-- bar of the other voice of the staff: true, or "inside" for such a division. A note of an
+-- organ that begins a measure without a bar there (restarts) is like one after such a bar.
 function M.annotate(voice, bar_before)
   local info = { measures = {} }
   local active_meter = voice.staff.meter
@@ -76,12 +79,12 @@ function M.annotate(voice, bar_before)
         end
       end
     elseif event.kind == "bar" then
-      if bars.is_visible(event.type) and seen_note then
+      if (event.restarts or bars.is_visible(event.type) and not event.inside) and seen_note then
         new_measure(active_meter)
       end
     elseif event.kind == "note" then
-      local shared_bar = bar_before and bar_before[event]
-      if shared_bar and seen_note then new_measure(active_meter) end
+      local shared_bar = event.restarts or bar_before and bar_before[event]
+      if shared_bar == true and seen_note then new_measure(active_meter) end
       seen_note = true
       info[event] = {
         shared_bar = shared_bar,

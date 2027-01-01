@@ -1,6 +1,6 @@
 # Project status and handover
 
-> **Updated:** 2026-12-31, after phase 4b part 2 (three staves with organ). Update this file at the end of every step, and before stopping for any reason.
+> **Updated:** 2026-12-31, after the separate task on accidentals, ties and measures. Update this file at the end of every step, and before stopping for any reason.
 > It lets another session, with any AI tool, continue the work. The [specification](SPECIFICATION.md) has the rules and decisions; this file only says where the work stands.
 
 ## How to resume
@@ -16,6 +16,8 @@
 - One local commit for each part that the reviewer approves. The maintainer has authorised these commits, and pushing them to `main`, for phases 1, 2a, 2b, 2c and 3 (without creating tags or releases), with the suite passing. On 2026-12-31 the maintainer authorised commits and pushes for parts 3 to 5 of phase 4a. For later parts, ask first. [Remote repository](#remote-repository) says what may be pushed.
 - Design choices belong to the maintainer. New rules start as **[P]** and become **[D]** when confirmed. When a choice is visual, show images.
 - If the usage limit comes near, stop the tasks and update this file.
+
+> **Hold on commits.** On 2026-12-31 the maintainer asked for no further commit or push until they give the command. On 2027-01-01 they gave it for the separate task (accidentals, ties and measures). Part 3 of phase 4b still waits for a command: finish and review it, leave it uncommitted and ask.
 
 ## Done
 
@@ -78,6 +80,7 @@
 | `eefc391` | Two voices per staff, with their lyrics and slurs (parts 3 and 4 of phase 4a) |
 | `1b7a058` | One hymn on two and four staves, with the signs, spacing and repeated lyrics of several staves (part 5 of phase 4a) |
 | `38378f9` | Chords in measured music (part 1 of phase 4b) |
+| `585e799` | A voice above two organ staves (part 2 of phase 4b) |
 
 ## Review notes
 
@@ -259,8 +262,17 @@ The maintainer approved this division into seven parts on 2026-12-31. Criterion:
 6. Generate chord symbols automatically from the harmony in the staves.
 7. Present one complete accompaniment, with chord symbols, for visual review. The maintainer chooses the chant and says whether the harmony is written for the corpus.
 
+Decided by the maintainer on 2026-12-31 for the accompaniment of chant and psalmody (parts 4 and 5), after the model of the *Nova Organi Harmonia*: the organ is written basically with white and black heads, white for sustained notes and black for quick movement. Approved on the same day (**[D]**, for `mode=free` with an organ; measured scores do not change):
+
+- the heads of the organ have no stems;
+- the colour is automatic: white when the note or chord lasts through more than one chant note, black otherwise. An explicit choice prevails;
+- one option for the slurs of the organ staves, off by default, and one for their ties, on by default. Turning the ties off changes what is played, so the documentation must say so. The slurs of the chant are not affected.
+
+The colour assumes that each organ note begins with a chant note and lasts until the next one of its voice. The syntax of that link, and the names of the options, are still to be proposed to the maintainer before part 4.
+
 Rules approved for chord symbols (every value is a configurable default):
 
+- Written by the author with `\chord{G7}`, which goes before a note and applies to the next one of the voice, or with the long form `\utqchord[note=s1]{G7}`, which names the note. Source with letters, `#` and `b` (`F#m`, `Bb7M`, `Am7/C`), printed with the sharps and flats of the music font. A symbol that the package does not recognise is printed as written, with a warning in the log. `\chord{N.C.}` marks a passage without harmony.
 - Letter names (`C`, `Dm`, `G7`, `F7M`) above the highest staff of the system; other forms, such as `Fmaj7`, are configurable.
 - A font of their own, independent of the text and sans serif, as in LilyPond. Proposed, to be confirmed with images in part 3: `\sffamily` of the document by default, options for font and size, accidentals from the music font.
 - Automatic generation is off by default, and a symbol written by the author always prevails.
@@ -271,7 +283,7 @@ Rules approved for chord symbols (every value is a configurable default):
 
 ABC input (phase 4c) can reuse the authored symbols.
 
-The maintainer authorised one commit for part 1 and one for part 2, and their push to `main`, once the reviewer approves each and the suite passes. After the push of part 1, start part 2. Commits of the other parts still need authorisation.
+The maintainer authorised one commit for part 1 and one for part 2, and their push to `main`, once the reviewer approves each and the suite passes. After the push of part 1, start part 2. On the same day the maintainer also authorised the commit and push of part 3, on the same conditions; its font is to be chosen from images first. Commits of parts 4 to 7 still need authorisation.
 
 ## Remote repository
 
@@ -284,11 +296,11 @@ The work moved again after phase 2a, on 2026-12-29. For another move, the reposi
 
 ## Queue
 
-1. **Phase 4b (organ):** the separate task on accidentals, ties and measures below, then part 3 above (chord symbols).
+1. **Phase 4b (organ):** part 3 of phase 4b above (chord symbols).
 2. **Human evaluations (when convenient):** editing tests for Decision A2 ([`docs/evaluations/a2-editing-tests.md`](evaluations/a2-editing-tests.md)), printed evaluation A5 (`bar-text-offset=flexible`), and editorial checks V1–V5.
 3. Later phases are in the specification, section 7 (4b Organ, then relative octaves as described below, 4c ABC input [A73], 5 Version 1.0, and 6 Mixed systems with GregorioTeX).
 
-## Separate task, between parts 2 and 3 of phase 4b: accidentals, ties and measures
+## Separate task, between parts 2 and 3 of phase 4b: accidentals, ties and measures, done
 
 Decided by the maintainer on 2026-12-31 (**[D]**):
 
@@ -297,6 +309,17 @@ Decided by the maintainer on 2026-12-31 (**[D]**):
 3. Automatic ties of single notes across a clef change follow the rule of chords, instead of reaching up to 12.6 spaces. An explicit side is still always honoured.
 
 4. With a meter, a chant division inside a measure no longer restarts the measure count of its voice, as the specification already says ("A chant division does not count measures").
+
+All four are implemented, the full suite passed with Nix. The first review asked for changes; all were accepted and corrected, the full suite passed again, and the second round approved with two minor findings. Both are corrected and the full suite passed again, and the third review confirmed them together with the decisions below (the findings: an `invisible` bar in the organ under a measured bar of the voice inside a measure, and the depth of ties given in the documents). The first round had found: one blocking finding (a bar written in the organ under a division inside a measure puts the measures of the staves out of step), one important (some automatic ties of single notes cross the ledger line of their own note) and three minor. Sheets before and after are in `build/review/acc/`. 
+Decided by the maintainer on 2026-12-31 (**[D]**), the first, fourth and fifth implemented, with the full suite passing:
+
+- after a *maior* or *finalis* inside a measure, an accidental still in force is printed again as a reminder;
+- in a chord, accidentals of the same note name in any octave may share a column, different signs too;
+- S-shaped ties of chords across a clef change stay as they are;
+- two accidentals of different widths on a shared staff no longer overlap;
+- after a measured bar of the voice with `span=mensurstrich` inside a measure, the organ follows the count of the voice, without a printed bar.
+
+The third review approved, with nothing disputed: the full suite passed with Nix, and 1200 random scores agreed with an independent model of the reminders. Its three minor findings, one missing test and two points in the documents, are corrected; the engine did not change after the full suite, and the `unit` group passed again. The details of the reminders are the developer's choice (**[P]** in the specification) and await the maintainer. The maintainer authorised the commit and push on 2027-01-01.
 
 Points 1, 3 and 4 change scores that exist today, so the task has its own review and commit, with images before and after for the maintainer. The maintainer authorised its commit and push to `main`, once the reviewer approves it and the suite passes.
 

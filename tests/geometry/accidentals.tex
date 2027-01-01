@@ -1,0 +1,141 @@
+% Accidentals of single notes beside ledger lines, octaves in a chord, ties of single notes
+% across a change of clef, and divisions inside a measure. Compiled for both Bravura and
+% Leland by tests/all.sh. What each system must have is written in accidentals.lua.
+\pdfvariable compresslevel=0
+\pdfvariable objcompresslevel=0
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=15mm]{geometry}
+\usepackage{fontspec}
+\setmainfont{EB Garamond}
+\ifdefined\musicfont\else\def\musicfont{Bravura}\fi
+\usepackage[geometry]{utqueant}
+\edef\setup{\noexpand\utqsetup{music-font=\musicfont}}\setup
+\utqsetup{system-sign=none,system-line=false,repeat-lyrics=false}
+\pagestyle{empty}\parindent0pt
+\newcommand\n[2][]{\utqnote[#1]{#2}}
+\newcommand\voices{%
+  \utqstaff[id=upper]\utqstaff[id=lower,clef=bass]
+  \utqvoice[id=S,staff=upper]\utqvoice[id=A,staff=upper]
+  \utqvoice[id=T,staff=lower]\utqvoice[id=B,staff=lower]}
+\newcommand\m[2]{\utqnote[voice=#1]{#2}}
+\newcommand\R[1]{\utqnote[voice=rh]{#1}}
+\newcommand\LH[1]{\utqnote[voice=lh]{#1}}
+\begin{document}
+% 1, 2: chant, below and above the staff, in a group, in parentheses, small, a quilisma, and
+% the sign of a custos
+\begin{utqueant}[custos=true]
+  \syl{a}{ces'} \syl{b}{ais} \syl{c}{g' bes g'} \syl{d}{aes''} \syl{e}{gis''} \syl{f}{f' bes'' f'} \syl{g}{besw a}
+  \n[part=tenor,function=additional]{ais} \syl{h}{fis'} \scorebreak
+  \syl{i}{ces'} \syl{j}{g'}
+\end{utqueant}
+
+\begin{utqueant}[additional-size=small]
+  \syl{a}{g'} \n[part=tenor,function=additional]{ces'} \n[part=tenor,function=additional]{bis''} \syl{b}{g'}
+\end{utqueant}
+
+% 4, 5: measured, with a tie over a line break, where the sign comes back
+\begin{utqueant}[mode=measured,custos=true]
+  \n{cis'4} \n{ces'8} \n{beses8} \n{aisis4} \n{a''4} \n{aes''4} \n{ces'''2} \n{bis''4~} \scorebreak
+  \n{bis''2} \n{gis''4} \n{dis'4}
+\end{utqueant}
+
+% 6, 7: two voices on one staff: their own ledger lines and those of the other voice, seconds,
+% crossings and heads side by side
+\begin{utqueant}[mode=measured]\voices
+  \m S{cis'''4}\m S{gis''4}\m S{c'''4}\m S{ces'''4}\m S{ees'4}\m S{e'4}\m S{dis'4}\m S{b''4}
+  \m A{fis''4}\m A{fis''4}\m A{aes''4}\m A{bes''4}\m A{aes4}\m A{ces'4}\m A{ces'4}\m A{bis''4}
+  \m T{e1}\m T{e1}\m B{c1}\m B{c1}
+\end{utqueant}
+
+% 8: chords: octaves in one column if that needs no more columns
+\begin{utqueant}[mode=measured]
+  \n{<des' ges' ees'' ges''>1} \utqbar{single} \n{<des' ges' ees'' gis''>1} \utqbar{single} \n{<bes d' ges' bes'>1} \utqbar{single}
+  \n{<cis' fis' cis'' fis''>1}
+\end{utqueant}
+
+% 9: ties of a note alone across a change of clef
+\begin{utqueant}[mode=measured]
+  \n{c'2~} \utqclef{bass} \n{c'2~} \utqclef{treble} \n{c'2} \n{e'2~} \utqclef{bass} \n{e'2} \n{g2~} \utqclef{treble} \n{g2}
+\end{utqueant}
+
+% 10, 11: on a shared staff each tie stays on the side of its voice
+\begin{utqueant}[mode=measured]\voices
+  \m S{c''2~}\utqclef[voice=S]{alto}\m S{c''2} \m A{e'2~}\utqclef[voice=A]{alto}\m A{e'2}
+  \m T{e2}\m T{e2}\m B{c2}\m B{c2}
+\end{utqueant}
+
+% 12 to 17: an organ in whole notes under a voice with a division inside its measure
+\begin{utqueant}[mode=measured]
+  \utqstaff[id=v,meter=4/4]\utqstaff[id=r,group=organ,meter=4/4]\utqstaff[id=l,group=organ,clef=bass,meter=4/4]
+  \utqvoice[id=lh,staff=l]\utqvoice[id=rh,staff=r]\utqvoice[id=chant,staff=v]
+  \n{g'2} \utqbar{minima} \n{a'2} \n{b'2} \n{c''2} \n{g'1} \utqbar{finalis}
+  \R{<b d'>1} \R{<c' e'>1} \R{<b d'>1} \LH{g1} \LH{a1} \LH{g1}
+\end{utqueant}
+
+\begin{utqueant}[mode=measured]
+  \utqstaff[id=v,meter=4/4]\utqstaff[id=r,group=organ,meter=4/4]\utqstaff[id=l,group=organ,clef=bass,meter=4/4]
+  \utqvoice[id=lh,staff=l]\utqvoice[id=rh,staff=r]\utqvoice[id=chant,staff=v]
+  \n{g'2} \utqbar{virgula} \n{a'2} \n{b'2} \n{c''2} \n{g'1} \utqbar{finalis}
+  \R{<b d'>1} \R{<c' e'>1} \R{<b d'>1} \LH{g1} \LH{a1} \LH{g1}
+\end{utqueant}
+
+% 18: beams and accidentals after a division inside a measure
+\begin{utqueant}[mode=measured]
+  \utqstaff[meter=3/4]
+  \n{fis'8} \utqbar{minima} \n{fis'8} \n{f'8} \n{g'8} \n{a'8} \n{g'8} \n{fis'2.}
+\end{utqueant}
+
+% 19 to 21: a double bar of the organ under a finalis inside the measure
+\begin{utqueant}[mode=measured]
+  \utqstaff[id=v,meter=4/4]\utqstaff[id=r,group=organ,meter=4/4]\utqstaff[id=l,group=organ,clef=bass,meter=4/4]
+  \utqvoice[id=lh,staff=l]\utqvoice[id=rh,staff=r]\utqvoice[id=chant,staff=v]
+  \n{cis''2} \utqbar{finalis} \n{cis''2} \n{b'2} \n{c''2} \n{g'1} \utqbar{finalis}
+  \R{cis'2} \utqbar[voice=rh]{double} \R{cis'2} \R{c'2} \R{c'2} \R{b1}
+  \LH{g2} \LH{a2} \LH{g2} \LH{a2} \LH{g1}
+\end{utqueant}
+
+% 22: ties that turn towards the staff from a note with ledger lines
+\begin{utqueant}[mode=measured]\utqclef{bass}
+  \n{d'2~} \utqclef{treble} \n{d'2} \n{b2~} \utqclef{bass} \n{b2}
+\end{utqueant}
+
+% 23: the signs that come again after a maior and a finalis, and not after a minima
+\begin{utqueant}[mode=measured]
+  \utqstaff[key=1,meter=4/4]
+  \n{f'8} \n{bes'8} \utqbar{maior} \n{bes'8} \n{f'8} \n{f'8} \utqbar{minima} \n{f'8~} \utqbar{finalis} \n{f'8} \n{f'8} \n{b'2} \n{f'2}
+\end{utqueant}
+
+% 24, 25: the same on a shared staff, with one sign for both voices
+\begin{utqueant}[mode=measured]
+  \utqstaff[id=upper,meter=4/4]\utqstaff[id=lower,clef=bass,meter=4/4]
+  \utqvoice[id=S,staff=upper]\utqvoice[id=A,staff=upper]\utqvoice[id=T,staff=lower]\utqvoice[id=B,staff=lower]
+  \m S{fis''4} \utqbar[voice=S]{maior} \m S{g''4} \m S{fis''4} \m S{fis''4}
+  \m A{cis'4} \m A{cis'4} \m A{fis''4} \m A{d'4}
+  \m T{e1} \m B{c1}
+\end{utqueant}
+
+% 26, 27: two accidentals of different widths at one place
+\begin{utqueant}[mode=measured]\voices
+  \m S{bes'4}\m S{cis''4}\m S{bisis'4}\m S{b'4}\m S{deses''4}\m S{ais''4}\m S{ceses''4}\m S{bis'4}
+  \m A{gis'4}\m A{aes'4}\m A{ges'4}\m A{gis'4}\m A{beses'4}\m A{fes''4}\m A{aes'4}\m A{fisis'4}
+  \m T{e1}\m T{e1}\m B{c1}\m B{c1}
+\end{utqueant}
+
+% 28 to 33: the measures and the beams of the organ start again under a bar of the voice: with
+% an invisible bar of its own, and under a bar that stands only between the staves
+\begin{utqueant}[mode=measured]
+  \utqstaff[id=v,meter=3/4]\utqstaff[id=r,group=organ,meter=3/4]\utqstaff[id=l,group=organ,clef=bass,meter=3/4]
+  \utqvoice[id=lh,staff=l]\utqvoice[id=rh,staff=r]\utqvoice[id=chant,staff=v]
+  \n{cis''8} \utqbar{single} \n{cis''8} \n{b'8} \n{b'8} \n{b'8} \n{b'8} \n{b'4} \n{b'4}
+  \R{cis'8} \utqbar[voice=rh]{invisible} \R{cis'8} \R{b8} \R{b8} \R{b8} \R{b8} \R{b4} \R{b4}
+  \LH{g8} \LH{g8} \LH{g2} \LH{g4} \LH{g4}
+\end{utqueant}
+
+\begin{utqueant}[mode=measured]
+  \utqstaff[id=v,meter=3/4]\utqstaff[id=r,group=organ,meter=3/4]\utqstaff[id=l,group=organ,clef=bass,meter=3/4]
+  \utqvoice[id=lh,staff=l]\utqvoice[id=rh,staff=r]\utqvoice[id=chant,staff=v]
+  \n{cis''8} \utqbar[span=mensurstrich]{single} \n{cis''8} \n{b'8} \n{b'8} \n{b'8} \n{b'8} \n{b'4} \n{b'4}
+  \R{cis'8} \R{cis'8} \R{b8} \R{b8} \R{b8} \R{b8} \R{b4} \R{b4}
+  \LH{g8} \LH{g8} \LH{g2} \LH{g4} \LH{g4}
+\end{utqueant}
+\end{document}

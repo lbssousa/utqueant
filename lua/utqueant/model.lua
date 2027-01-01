@@ -871,10 +871,16 @@ local function final_meters(score)
 end
 
 -- Insert automatic single barlines when a meter is active in mode=measured,
--- and warn on overflowing measures or mid-measure explicit visible bars.
-function Score:auto_bars()
+-- and warn on overflowing measures or mid-measure explicit visible bars. A chant
+-- division inside a measure does not count: it gets inside=true, and so does the bar that
+-- an organ has there. An invisible bar of the organ that starts a new measure, like the bar
+-- of the voice above it, gets restarts=true, and so does the first note of the organ after
+-- a mensurstrich of the voice that does so. formation: that of an organ, if there is one.
+function Score:auto_bars(formation)
   local changes = final_meters(self)
   local zero = fraction.new(0)
+  local counted = formation and organ.counted(formation) or {}
+  local restarts = formation and organ.restarts(formation) or {}
   for _, voice in ipairs(self.voices) do
     local events = voice.events
     local active_meter = voice.staff.meter
@@ -883,6 +889,7 @@ function Score:auto_bars()
     local pos = zero
     local at_boundary = false
     local new_events = {}
+    local divisions = {} -- those inside the measure, since the last note
 
     local function has_later_note(from_idx)
       for j = from_idx + 1, #events do
@@ -903,11 +910,17 @@ function Score:auto_bars()
       if not at_boundary then
         measure_len = active_meter.duration
         pos = zero
+        for _, division in ipairs(divisions) do division.inside = nil end -- the measure ends there
       end
     end
 
     local inherited = changes[voice]
+    local above = restarts[voice]
+    local started -- at this time a measure starts without a bar of this voice
     for i, event in ipairs(events) do
+      if above and above[tostring(event.time)] and active_meter and pos > zero and not at_boundary then
+        started, pos, measure_len, divisions = event.time, zero, active_meter.duration, {}
+      end
       if inherited and inherited.time <= event.time then
         apply_meter(inherited)
         inherited = nil
@@ -917,14 +930,19 @@ function Score:auto_bars()
         new_events[#new_events + 1] = event
       elseif event.kind == "bar" then
         if active_meter and bars.is_visible(event.type) then
+          local counts = counted[event]
+          if counts == nil then counts = bars.is_metrical(event.type) end
           if at_boundary then
             at_boundary = false
             pos = zero
             measure_len = active_meter.duration
           elseif pos == zero then
             -- bar at measure start (e.g. repeat-start or consecutive bars)
+          elseif not counts then
+            event.inside = true
+            divisions[#divisions + 1] = event
           elseif has_later_note(i) then
-            if not event.source then -- its own warning is enough
+            if not event.source then -- the bar it comes from has the warning
               self.warnings[#self.warnings + 1] = {
                 origin = event.origin,
                 message = ("bar '%s' falls mid-measure at %s of %s"):format(event.id, tostring(pos), tostring(measure_len)),
@@ -938,8 +956,19 @@ function Score:auto_bars()
             measure_len = active_meter.duration
           end
         end
+        if active_meter and counted[event] and not bars.is_visible(event.type) and pos > zero and not at_boundary then
+          -- an invisible bar of the organ under one of the voice, which has the warning
+          event.restarts = true
+          pos = zero
+          measure_len = active_meter.duration
+        end
         new_events[#new_events + 1] = event
       elseif event.kind == "note" then
+        divisions = {}
+        if started then
+          event.restarts = started == event.time or nil
+          started = nil
+        end
         if active_meter then
           if at_boundary then
             local bar = self:register({
@@ -1100,7 +1129,7 @@ function Score:finish()
     end
     local formation = #self.errors == 0 and organ.formation(self)
     if formation then organ.add_bars(self, formation) end
-    if #self.errors == 0 then self:auto_bars() end
+    if #self.errors == 0 then self:auto_bars(formation) end
     if formation then
       organ.join_measures(formation)
       if #self.errors == 0 then organ.align(self, formation) end

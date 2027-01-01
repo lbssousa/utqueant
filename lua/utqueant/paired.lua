@@ -3,24 +3,32 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 
 local bars = require("utqueant.bars")
+local chord = require("utqueant.chord")
 local keys = require("utqueant.keys")
 local meter = require("utqueant.meter")
 local M = {}
 
+-- The changes and the note of a cell, whether it has a visible bar, whether that bar ends
+-- the measure, and whether signs are printed again after it. A chant division inside a
+-- measure does not end it.
 local function collect(cell)
-  local changes, note, reset = {}
+  local changes, note, printed, reset, reminds = {}
   for _, event in ipairs(cell.events) do
     local kind = event.kind
     if kind == "note" then note = event
-    elseif kind == "bar" then reset = reset or bars.is_visible(event.type)
+    elseif kind == "bar" then
+      local visible = bars.is_visible(event.type)
+      printed, reset = printed or visible, reset or visible and not event.inside
+      reminds = reminds or event.inside and bars.reminds(event.type)
     elseif kind == "clef" or kind == "meter" or kind == "key" then changes[kind] = event end
   end
-  return changes, note, reset
+  return changes, note, printed, reset, reminds
 end
 
 -- Read both attacks against the same state. A split alteration leaves
--- the step undecided until its next attack, even if that is a natural.
-local function signs_at(note, key, previous, active, shown)
+-- the step undecided until its next attack, even if that is a natural. again: see
+-- keys.remind.
+local function signs_at(note, key, previous, active, again, shown)
   if not note then return end
   shown[note] = {}
   local p = note.pitches[1]
@@ -32,7 +40,7 @@ local function signs_at(note, key, previous, active, shown)
     current = signature
   end
   if current == nil then current = signature end
-  if current ~= p.alter then shown[note][1] = p.alter end
+  if current ~= p.alter or again[p.step] then shown[note][1] = p.alter end
 end
 
 -- Build a view for engraving, leaving the timed voices and event IDs
@@ -81,19 +89,21 @@ local function staff_changes(up, down, tick, state, ac, bc)
 end
 
 function M.prepare(parts, timeline)
-  local group_bar = {}
+  local group_bar, group_reset, group_reminds = {}, {}, {}
   for _, tick in ipairs(timeline) do
     for _, cell in ipairs(tick.voices) do
       for _, event in ipairs(cell.events) do
         if event.kind == "bar" and event.span == "group" and bars.is_visible(event.type) then
           group_bar[tick] = true
+          group_reset[tick] = group_reset[tick] or not event.inside
+          group_reminds[tick] = group_reminds[tick] or event.inside and bars.reminds(event.type)
         end
       end
     end
   end
   for i = 1, #parts, 2 do
     local up, down = parts[i], parts[i + 1]
-    local active, shown, key = {}, {}, up.staff.key
+    local active, again, shown, key = {}, {}, {}, up.staff.key
     local old_a, old_b = key, key
     local state = { clef = up.staff.clef, key = key, meter = up.staff.meter }
     up.final_state, down.final_state = state, state
@@ -101,25 +111,28 @@ function M.prepare(parts, timeline)
     up.signs, down.signs = shown, shown
     up.bar_before, down.bar_before = {}, {}
     for _, tick in ipairs(timeline) do
-      local ac, a, ar = collect(tick.voices[up.index])
-      local bc, b, br = collect(tick.voices[down.index])
+      local ac, a, ap, ar, am = collect(tick.voices[up.index])
+      local bc, b, bp, br, bm = collect(tick.voices[down.index])
       local ok, problem = staff_changes(up, down, tick, state, ac, bc)
       if not ok then return nil, problem end
-      local boundary = ar or br or group_bar[tick]
-      if a and boundary and not ar then up.bar_before[a] = true end
-      if b and boundary and not br then down.bar_before[b] = true end
-      if boundary or state.key ~= key then active = {} end
+      local printed, boundary = ap or bp or group_bar[tick], ar or br or group_reset[tick]
+      -- what the other voice brings: the end of a measure, or only a stroke
+      local other = boundary and true or "inside"
+      if a and (printed and not ap or boundary and not ar) then up.bar_before[a] = other end
+      if b and (printed and not bp or boundary and not br) then down.bar_before[b] = other end
+      if boundary or state.key ~= key then active, again = {}, {} end
       key = state.key
-      signs_at(a, key, old_a, active, shown)
-      signs_at(b, key, old_b, active, shown)
+      if am or bm or group_reminds[tick] then keys.remind(again, active, key) end
+      signs_at(a, key, old_a, active, again, shown)
+      signs_at(b, key, old_b, active, again, shown)
       if a then old_a = key end
       if b then old_b = key end
       local p, q = a and a.pitches[1], b and b.pitches[1]
       if p and q and p.step == q.step and p.alter ~= q.alter then
         shown[a][1], shown[b][1], active[p.step] = p.alter, q.alter, false
       else
-        if p and shown[a][1] then active[p.step] = p.alter end
-        if q and shown[b][1] then active[q.step] = q.alter end
+        if p and shown[a][1] then active[p.step], again[p.step] = p.alter, nil end
+        if q and shown[b][1] then active[q.step], again[q.step] = q.alter, nil end
       end
     end
   end
@@ -183,14 +196,38 @@ local function move_dots(col, dx, dy)
   end
 end
 
+-- The ledger lines of a note, from its origin. Every line that is tried asks for them again,
+-- and the copies of a column share the table of its positions, so they are kept with it.
+local known = setmetatable({}, { __mode = "k" })
+local function ledgers(col, font)
+  local lines = known[col.positions]
+  if not lines then
+    lines = chord.ledgers(col.positions, { 0 }, col.head_half, font.defaults.legerLineExtension)
+    known[col.positions] = lines
+  end
+  return lines
+end
+
+-- The accidental of a column, on the staff, with the place of its right edge
+local function sign_ink(col, font)
+  local sign, y = col.accidentals[1], col.positions[1]
+  local box = font:box(sign.name)
+  return { top = y + box.top, bottom = y + box.bottom, right = sign.x + box.right, left = sign.x + box.left }
+end
+
 -- A second with the upper note, whose stem goes up, on the left. The heads touch,
 -- so the two stems stand side by side. a: the upper note, b: the lower one. The flag
 -- of the upper note ends above the other head, since the stem has the room for it.
-local function arrange_second(a, b, d)
+local function arrange_second(a, b, d, font)
   local dx = a.base_ink + b.half
   b.voice_offset = dx
-  -- the accidentals stand before both heads, that of the upper note next to them
-  if b.accidentals[1] then move_accidental(b, a.own_left + dx - b.half) end
+  -- the accidentals stand before both heads, that of the upper note next to them, and
+  -- before the ledger lines of the upper note, which begin further to the left
+  if b.accidentals[1] then
+    local sign = sign_ink(b, font)
+    local edge = chord.before_ledgers(sign, ledgers(a, font), -a.own_left - d.accidental_gap, d)
+    move_accidental(b, sign.right + dx - edge)
+  end
   -- the dots stand after both heads, and never between the two notes
   if b.dots and math.abs(b.dots[1].y - a.positions[1]) < 1e-6 then move_dots(b, 0, -1) end
   if a.dots then move_dots(a, math.max(0, dx + b.base_ink + d.dot_gap - a.dots[1].x1), 0) end
@@ -208,16 +245,33 @@ local function arrange_notes(a, b, options)
     return
   end
   if distance == 0.5 and options.voice_seconds ~= "lower-left" then
-    arrange_second(a, b, d)
+    arrange_second(a, b, d, font)
   elseif distance < 1 then
     a.voice_offset = b.right + d.accidental_gap + a.own_left
-  elseif a.accidentals[1] and b.accidentals[1] then
-    -- Keep the heads aligned when only the accidental boxes overlap.
-    local high, low = a.accidentals[1], b.accidentals[1]
-    local top, bottom = font:box(high.name), font:box(low.name)
-    if distance + top.bottom < bottom.top + d.accidental_gap then
-      move_accidental(a, low.x + bottom.right + d.accidental_gap - high.x - top.left)
+    if a.accidentals[1] then -- after the ledger lines of the other note
+      for _, line in ipairs(chord.met(sign_ink(a, font), ledgers(b, font), d)) do
+        a.voice_offset = math.max(a.voice_offset, line.x2 + d.accidental_ledger_gap + a.own_left)
+      end
     end
+  else
+    -- An accidental also keeps clear of the ledger lines of the other voice.
+    local high, low = a.accidentals[1], b.accidentals[1]
+    if not high and not low then return end
+    local beyond = math.max(math.abs(a.positions[1]), math.abs(b.positions[1])) >= 3
+    for turn = 1, beyond and 2 or 0 do
+      local col, other = a, b
+      if turn == 2 then col, other = b, a end
+      if col.accidentals[1] then
+        local sign = sign_ink(col, font)
+        local edge = math.abs(other.positions[1]) < 3 and sign.right or chord.before_ledgers(sign, ledgers(other, font), sign.right, d)
+        if edge < sign.right - 1e-6 then move_accidental(col, sign.right - edge) end
+      end
+    end
+    if not (high and low) then return end
+    -- Keep the heads aligned when only the accidental boxes overlap.
+    high, low = sign_ink(a, font), sign_ink(b, font)
+    local move = high.right - low.left + d.accidental_gap
+    if move > 0 and high.bottom < low.top + d.accidental_gap then move_accidental(a, move) end
   end
 end
 

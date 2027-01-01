@@ -212,6 +212,58 @@ function M.add_bars(score, organ)
   end
 end
 
+-- Which bars of the organ voices count, that is, start a new measure if they stand
+-- inside one: { [bar] = true or false }. A bar of the organ takes the place of those of the
+-- voice at that time, so it counts if one of them does, also an invisible one, and the
+-- staves stay together. Where the voice has no bar, an invisible one does not count, and
+-- another counts by its own type, or by that of the one it comes from.
+function M.counted(organ)
+  local function rows(voice, all)
+    local out = {}
+    for _, event in ipairs(voice.events) do
+      if event.kind == "bar" and (all or bars.is_visible(event.type)) then
+        local name = tostring(event.time)
+        out[name] = out[name] or {}
+        table.insert(out[name], event)
+      end
+    end
+    return out
+  end
+  local function measured(bar) return bars.is_visible(bar.type) and bars.is_metrical((bar.source or bar).type) end
+  local sung, out = rows(organ.vocal), {}
+  for _, voice in ipairs { organ.upper, organ.lower } do
+    for name, row in pairs(rows(voice, true)) do
+      local above = sung[name]
+      local all = above and any(above, measured) and not any(row, measured) -- only others under a measured bar
+      for _, bar in ipairs(row) do
+        if above and not any(above, measured) then out[bar] = false else out[bar] = all or measured(bar) end
+      end
+    end
+  end
+  return out
+end
+
+-- Where the vocal staff has a bar of measured music only between the staves, the organ gets
+-- none, but its measures start again with those of the voice: { [organ voice] = { [time, as
+-- text] = true } }, without the times where that voice has a bar of its own. nil if there are none.
+function M.restarts(organ)
+  local times = {}
+  for _, event in ipairs(organ.vocal.events) do
+    if event.kind == "bar" and between(event) and bars.is_metrical(event.type) then times[tostring(event.time)] = true end
+  end
+  if not next(times) then return end
+  local out = {}
+  for _, voice in ipairs { organ.upper, organ.lower } do
+    local own = {}
+    for time in pairs(times) do own[time] = true end
+    for _, event in ipairs(voice.events) do
+      if event.kind == "bar" then own[tostring(event.time)] = nil end
+    end
+    out[voice] = own
+  end
+  return out
+end
+
 -- The automatic bars of the measures go through both organ staves, unless the other
 -- one has a bar of its own there, or a mensurstrich of the voice fills the space between
 -- them.

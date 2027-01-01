@@ -77,32 +77,50 @@ function M.altered_unison(pitches, i)
   return same(pitches[i - 1]) or same(pitches[i + 1]) or false
 end
 
+-- Does a visible bar end the accidentals of the measure? Not a division inside it. A
+-- single or double bar that an organ has there is an ordinary one, and does.
+function M.ends_accidentals(bar) return not bar.inside or bars.is_metrical(bar.type) end
+
+-- Mark in again the steps whose accidental, in active, is not that of the signature.
+function M.remind(again, active, key)
+  for step, alter in pairs(active) do
+    if alter and alter ~= M.alteration(key, step) then again[step] = true end
+  end
+end
+
 -- Which notes show a sign. events: those of one voice, in order; key: the one
 -- in force before them, up to the first event that changes it; mode: "free"
--- (default) or "measured". Returns, per note event, { [index of the pitch] =
+-- (default) or "measured"; reminded: the notes that follow a division through all staves,
+-- written in another voice, after which signs are printed again. Returns, per note event, { [index of the pitch] =
 -- alteration to print }, 0 for a natural.
 -- In chant an accidental applies only to its own note (decision A22), so each
 -- note is compared with the signature alone. In measured music an accidental
 -- applies to the same diatonic step (same pitch and octave) until the next
--- visible barline or key change; invisible bars do not reset it. A note tied
+-- visible barline or key change; invisible bars do not reset it, nor does a chant
+-- division inside a measure (but the bar that an organ has there does). A note tied
 -- across a barline on the same line carries its accidental without reprinting
 -- it, and does not extend that accidental to later untied notes in the new
 -- measure; a key change between tied notes prints the accidental if and only
 -- if the pitch differs from the new key signature. In a chord with two
 -- alterations of one step both show their signs, and so does the next note there.
-function M.signs(events, key, mode)
+-- After a maior or a finalis inside a measure the signs in force go on, and the next note
+-- of each step that has one shows it again, if it is not tied to the note before.
+function M.signs(events, key, mode, reminded)
   local shown = {}
   local measured = mode == "measured"
   local active = measured and {} or nil
+  local again = {} -- the steps whose next note repeats its sign
   local prev_note_key = key
   for _, event in ipairs(events) do
     if event.kind == "key" then
       key = event.key
     elseif measured and event.kind == "bar" then
-      if not event.type or bars.is_visible(event.type) then active = {} end
+      if not event.type or bars.is_visible(event.type) and M.ends_accidentals(event) then active, again = {}, {}
+      elseif bars.reminds(event.type) then M.remind(again, active, key) end
     elseif event.kind == "note" then
       local key_changed = key ~= prev_note_key
-      if measured and key_changed then active = {} end
+      if measured and (key_changed or event.restarts) then active, again = {}, {} end
+      if measured and reminded and reminded[event] then M.remind(again, active, key) end
       local signs = {}
       if not event.rest then
         for i, pitch in ipairs(event.pitches) do
@@ -119,9 +137,9 @@ function M.signs(events, key, mode)
             else
               local current = active[pitch.step]
               if current == nil then current = M.alteration(key, pitch.step) end
-              if pitch.alter ~= current then
+              if pitch.alter ~= current or again[pitch.step] then
                 signs[i] = pitch.alter
-                active[pitch.step] = pitch.alter
+                active[pitch.step], again[pitch.step] = pitch.alter, nil
               end
             end
           else

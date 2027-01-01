@@ -342,8 +342,9 @@ do
   T.check(deep > 3, "some of these arches are deep")
 end
 
--- The tie of a note alone does not follow the rule of chords: these are the heights from
--- before there were chords. On a shared staff a side asked for replaces that of the voice.
+-- The tie of a note alone with a side asked for does not follow the rule of chords: these
+-- are the heights from before there were chords. On a shared staff that side replaces the
+-- one of the voice. Automatic ties: tests/unit/accidentals.lua.
 do
   local function single(clef, new, shared, side)
     local s = model.new { mode = "measured" }

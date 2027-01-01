@@ -7,10 +7,11 @@ local mm = 72.27 / 25.4
 local systems = P.systems(arg[1])
 
 -- Written out from the metadata of each font: the strokes and the whites
--- between thin and thick, between thin and dots and between two thin ones.
+-- between thin and thick, between thin and dots and between two thin ones; l: between an
+-- accidental and its head, with 0.1 before the ledger line of the head.
 local font = ({
-  Bravura = { i = 0.16, I = 0.5, t = 0.4, d = 0.16, f = 0.4 },
-  Leland = { i = 0.18, I = 0.55, t = 0.37, d = 0.37, f = 0.37 },
+  Bravura = { i = 0.16, I = 0.5, t = 0.4, d = 0.16, f = 0.4, l = 0.5 },
+  Leland = { i = 0.18, I = 0.55, t = 0.37, d = 0.37, f = 0.37, l = 0.428 },
 })[arg[2]]
 local glyphs = {
   [0xE050] = "G", [0xE07A] = "g", [0xE062] = "F", [0xE07C] = "F'", [0xE262] = "#", [0xE260] = "~", [0xE261] = "=",
@@ -49,7 +50,7 @@ local function read(system, label, reach) -- reach: height of the strokes, or ni
 end
 
 local at = 0
--- text: the signs in order; a number or the letters t, d and f between two of
+-- text: the signs in order; a number or the letters t, d, f and l between two of
 -- them give the exact white in staff spaces, ">" the least one; "|" is the end
 -- of the staff; "g" and "F'" are the small clefs. marks: { text, side, align, number of the bar }. A bar is a run
 -- of strokes with their dots.
@@ -65,7 +66,7 @@ local function check(name, text, options)
   for i, item in ipairs(items) do list[i] = item[1] end
   for token in text:gmatch("%S+") do
     local least = token:match("^>(.+)")
-    local white = tonumber(least or token) or token:match("^[tdf]$") and font[token]
+    local white = tonumber(least or token) or token:match("^[tdfl]$") and font[token]
     if white then whites[#wanted + 1] = { white, least }
     else wanted[#wanted + 1] = token end
   end
@@ -153,7 +154,7 @@ check("changes, both, end", "G 2 " .. five .. " >0.5 F' 1 E 1 # 0.5 |", line)
 check("changes, both, start", "F 0.5 # 2 S >0.5 " .. stop, line)
 check("changes, end and start, end", "G 2 " .. five .. " >0.5 F' 1 E 1 # 0.5 |", line)
 check("changes, end and start, start", "F 0.5 # 2 S >0.5 " .. stop, line)
-check("tight", "G 2 n >0.5 B >0.5 # 0.2 n >1 n >0.5 E >0.5 ~ 0.2 n 1 |", { width = 39 })
+check("tight", "G 2 n >0.5 B >0.5 # l n >1 n >0.5 E >0.5 ~ l n 1 |", { width = 39 })
 check("places of marks", "G 2 n >0.5 S >0.5 n >0.5 B >0.5 n >0.5 E 0 |", { marks = {
   { "!", "above", "ink", 1 }, { "§", "below", "ink", 1 }, { "!", "above", "third", 2 }, { "!", "above", "ink", 3 }, { "§", "below", "ink", 3 },
 } })
