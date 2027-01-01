@@ -20,7 +20,7 @@ local tol = 0.012 -- staff spaces, about 0.05 pt
 --   ^  a tie begins here, above it      v  the same, below it
 --   { ... }  the heights of the dots, in the same order
 -- A whole note has the direction that its stem would have. ties_in: the sides of the ties
--- that come from the system before.
+-- that come from the system before, and - for a note without one.
 local expected = {
   { clef = "treble", "u 4 c' e' g'", "u 4 g' a'*", "d 4 b'* c''", "u 2 c' d'* e' f'*", "d 2 c'' d''* e''", "d 2 g'' a''* b''",
     "u 1 g' a'*", "d 1 c''* d''", "u 4 g a* c' d'*", "d 4 g''* a'' b''* c'''", "d 4 g' d''", "u 4 e' g' f''" },
@@ -54,6 +54,11 @@ local expected = {
   { clef = "treble", "u 2. e' +ais' { -1.5 -0.5 }" },
   { clef = "treble_8", ties_in = "v^", "u 4 g a*", "u 2 +gis b" },
   { clef = "bass", "u 2. a, b,* +cis e { -2.5 -1.5 -0.5 0.5 }" },
+  { clef = "treble", bars = 4, "u 4 c' e'v g'", "u 4 d' e'* a'", "u 4 c' e'v g'^", "u 4 d' e'* g'", "u 4 c' e'v g'^", "u 4 e'v g' c''",
+    "u 4 e'v", "u 4 e' a' c''", "u 2 +fis' a'v +cis''^", "u 2 g'v a'* cis''^", "u 2 g' b' cis''*", "u 4 f' g'*v a' b'*", "u 4 g'" },
+  { clef = "treble", bars = 3, "u 1 +fis' +cis''^", "u 2 +fis' cis''^", "u 2 g' cis''", "u 1 +fis'v +ais' +cis''^" },
+  { clef = "treble", bars = 1, ties_in = "v-^", "u 2 +fis' b' +cis''*", "d 2 +ais' +cis''" },
+  { clef = "treble", bars = 1, "u 2 g'v", "u 4 +g'v +gis'*^", "u 4 g' gis'*", "u 2 c' +gis'^", "u 2 e' +g' +gis'*" },
 }
 
 local study = arg[4] == "study"
@@ -278,10 +283,12 @@ local function check_ties(events, items, spec, label, width)
           T.check(curve.stop.x < limit, label .. "the tie ends before the next head")
           T.check(curve.stop.x - curve.start.x >= 0.5, label .. "a tie of a visible length")
           if after then
-            local target = after.notes[i]
-            T.equal(target.step .. "/" .. target.alter, note.step .. "/" .. note.alter, label .. "the tie joins the same note")
+            local target
+            for _, other in ipairs(after.notes) do if other.step == note.step and other.alter == note.alter then target = other end end
             T.check(after.x1 - curve.stop.x < 2.2, label .. "the tie reaches the next chord")
-            T.check(math.abs(curve.stop.y - target.y) < 0.75, label .. "the tie ends at its note")
+            if T.check(target, label .. "the tie joins the same note") then
+              T.check(math.abs(curve.stop.y - target.y) < 0.75, label .. "the tie ends at its note")
+            end
           else
             T.check(curve.stop.x - curve.start.x >= 1.7 and curve.stop.x < width - 0.1, label .. "half of the tie is before the end of the line")
           end
@@ -293,8 +300,8 @@ local function check_ties(events, items, spec, label, width)
     end
   end
   for i = 1, #(spec.ties_in or "") do
-    local note = events[1].notes[i]
-    local curve = find(function(x) return x < events[1].x1 and x > events[1].x1 - 3 end, note.y, spec.ties_in:sub(i, i), false, "tie into note " .. i)
+    local note, side = events[1].notes[i], spec.ties_in:sub(i, i)
+    local curve = side ~= "-" and find(function(x) return x < events[1].x1 and x > events[1].x1 - 3 end, note.y, side, false, "tie into note " .. i)
     if curve then T.check(curve.stop.x - curve.start.x >= 0.5, label .. "the second half of a tie is visible") end
   end
   T.equal(#curves, wanted + (spec.slurs or 0), label .. "curves")

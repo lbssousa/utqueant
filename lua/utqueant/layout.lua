@@ -325,6 +325,27 @@ local function build_custos(next_note, font, d)
   }
 end
 
+-- A tie that is drawn from this column to the next note, or to it from the one before, if
+-- one of its ends is a chord: both ends then have the places of the ties of a chord.
+local function chord_tie_from(column)
+  local to = column.event.tie_to
+  return to and not column.untied and (column.chord or #to.pitches > 1)
+end
+local function chord_tie_to(column)
+  local from = column.event.tie_from
+  return from and not column.untied and (column.chord or #from.pitches > 1)
+end
+
+-- Where such ties begin after a column and end before it. A note alone has the ledger
+-- lines of a chord of one note.
+local function as_chord(column, font)
+  if column.chord then return column end
+  local lines = chord.ledgers(column.positions, { 0 }, column.head_half, font.defaults.legerLineExtension)
+  return setmetatable({ chord = { ledgers = lines } }, { __index = column })
+end
+local function tie_start(column, font) return chord.tie_start(as_chord(column, font)) end
+local function tie_end(column, font) return chord.tie_end(as_chord(column, font)) end
+
 -- Additional ending room needed to reserve space for a custos at the end of `column`.
 local function custos_extra_ending(column, custos, d, extension)
   if column.courtesy or (column.ending and column.ending > 0) then
@@ -332,8 +353,7 @@ local function custos_extra_ending(column, custos, d, extension)
   elseif column.kind == "bar" and column.after then
     return d.custos_gap + custos.width + d.sign_end
   else
-    local tied = column.chord and column.event.tie_to and not column.untied
-    local ledger = tied and math.abs(custos.y) >= 3 and extension + 0.1 or 0 -- see fit_measured_tie
+    local ledger = chord_tie_from(column) and math.abs(custos.y) >= 3 and extension + 0.1 or 0 -- see fit_measured_tie
     return (d.custos_gap - d.line_right) + custos.width + d.sign_end + ledger
   end
 end
@@ -496,9 +516,9 @@ local function apply_break_accidental(orig)
 end
 
 -- The room that a note needs up to the end of the staff.
-local function note_room(column, d)
+local function note_room(column, font, d)
   local room = column.right + d.line_right
-  if column.chord and column.event.tie_to and not column.untied then room = math.max(room, chord.tie_start(column) + d.chord_tie_cut + 0.08) end
+  if chord_tie_from(column) then room = math.max(room, tie_start(column, font) + d.chord_tie_cut + 0.08) end
   return room
 end
 
@@ -517,7 +537,7 @@ local function restore_flagged_column(orig, font, d, beamed)
     col.signs = {}
     add_signs(col.signs, orig.signs, orig.own_left - col.own_left)
   end
-  col.room = note_room(col, d)
+  col.room = note_room(col, font, d)
   if orig.singleton_extra then
     local rest = (orig.ending or 0) - orig.singleton_extra
     col.ending = rest > 1e-9 and rest or nil
@@ -928,7 +948,7 @@ local function bar_column(event, change, options, lyric_pad, variant)
 end
 
 -- The distances between a bar and what comes before it on its line.
-local function follow_bar(column, previous, d, measured)
+local function follow_bar(column, previous, font, d, measured)
   local bar = column.bar
   local visible = #bar.strokes > 0 or bar.glyph
   local pad = previous and previous.kind == "bar" and d.neume_pad or d.bar_pad
@@ -952,8 +972,8 @@ local function follow_bar(column, previous, d, measured)
     pad, column.gap = clef and d.virgula_clef or before.small and d.small_bar_key or d.bar_key, 0
   end
   if previous and previous.tie_room then pad = math.max(pad, previous.tie_room) end
-  if previous and previous.chord and previous.event.tie_to and not previous.untied then -- half of each tie can end the line here
-    pad = math.max(pad, chord.tie_start(previous) - previous.right + d.chord_tie_cut + 0.1)
+  if previous and previous.kind == "note" and chord_tie_from(previous) then -- half of each tie can end the line here
+    pad = math.max(pad, tie_start(previous, font) - previous.right + d.chord_tie_cut + 0.1)
   end
   column.lanes.staff = { left = column.left, right = column.right, pad = pad }
   -- After a recited text, see spacing.lua
@@ -1003,7 +1023,7 @@ local function split_row(columns, prefix, options)
     closing = { first = index, last = index, [index] = column.closing }
   elseif not changes.line_ends(row, opener) then
     closing = { first = index, last = index, [index] = bar_column(column.event, column.change, options, nil, "single") }
-    follow_bar(closing[index], columns[index - 1], d, measured)
+    follow_bar(closing[index], columns[index - 1], font, d, measured)
   elseif column.change then
     -- a small division ends the line: there, and not within a line, it has the signs
     local carrier = first + changes.last_visible(row, opener) - 1
@@ -1012,11 +1032,11 @@ local function split_row(columns, prefix, options)
     for k = carrier, index - 1 do
       local function pad(stanza) return columns[k].lanes[stanza].pad end
       closing[k] = bar_column(columns[k].event, k == carrier and column.change, options, pad)
-      follow_bar(closing[k], closing[k - 1] or columns[k - 1], d, measured)
+      follow_bar(closing[k], closing[k - 1] or columns[k - 1], font, d, measured)
     end
   end
   local bar = bar_column(column.event, nil, options, function() return 0 end, column.closing and "start")
-  follow_bar(bar, nil, d, measured)
+  follow_bar(bar, nil, font, d, measured)
   bar.gap, bar.prefix, bar.starts = 0, prefix, prefix.starts
   local opening = { [index] = bar }
   local next_col = { body = bar.right + following.left }
@@ -1248,7 +1268,8 @@ local function build_columns(voice, options, stanzas, skip_beams)
         local missing, reminders = false, {}
         for i, p in ipairs(event.pitches) do
           local name = accidentals[p.alter]
-          if name and (p.alter ~= keys.alteration(states[event].key, p.step) or keys.altered_unison(event.pitches, i)) then
+          if not event.held[i] then reminders[i] = column.accidentals[i] and { name = column.accidentals[i].name }
+          elseif name and (p.alter ~= keys.alteration(states[event].key, p.step) or keys.altered_unison(event.pitches, i)) then
             reminders[i], missing = { name = name }, missing or not column.accidentals[i]
           end
         end
@@ -1266,19 +1287,19 @@ local function build_columns(voice, options, stanzas, skip_beams)
           end
         end
       end
-      if ties and column.chord and event.tie_from and previous then -- room for the ties
-        local after = chord.tie_end(column) + column.left
+      if chord_tie_to(column) and previous then -- room for the ties
+        local after = tie_end(column, font) + column.left
         if previous.kind == "bar" then
           pad = math.max(pad, d.chord_tie_cut + 0.15 - after)
         else
-          pad = math.max(pad, chord.tie_start(previous) - previous.right + d.chord_tie_length - after)
+          pad = math.max(pad, tie_start(previous, font) - previous.right + d.chord_tie_length - after)
         end
       end
       if carried[event] then
         local list, room
         list, room, previous.courtesy, previous.ending = change_before(carried[event], options, not measured and link == "neume" and previous.kind == "note")
         local beside = own_left
-        if column.chord and event.tie_from then beside = beside + d.chord_tie_clef end -- for the end of the arch
+        if chord_tie_to(column) then beside = beside + d.chord_tie_clef end -- for the end of the arch
         column.signs = {}
         add_signs(column.signs, list, -beside - room)
         column.left = beside + room
@@ -1318,7 +1339,7 @@ local function build_columns(voice, options, stanzas, skip_beams)
         column.after_wide = true
         column.lanes.figure = { left = column.left, first = 0, right = -column.half, pad = d.breve_pad }
       end
-      column.room = note_room(column, d)
+      column.room = note_room(column, font, d)
       if not event.rest and event.role == "recite" and wide_recite[options.recite_note] then
         local texts = {}
         for stanza, syllable in pairs(event.syllables or {}) do texts[stanza] = syllable.text end
@@ -1338,10 +1359,10 @@ local function build_columns(voice, options, stanzas, skip_beams)
       if carried[event] and carried[event].meter then
         row_meter, row_meter_id = carried[event].meter, carried[event].meter_id
       end
-      follow_bar(column, previous, d, measured)
+      follow_bar(column, previous, font, d, measured)
       if bars.repeats(event.type) == "both" then
         column.closing = bar_column(event, carried[event], options, lyric_pad, "end")
-        follow_bar(column.closing, previous, d, measured)
+        follow_bar(column.closing, previous, font, d, measured)
       end
       for stanza in pairs(event.syllables or {}) do continues[stanza] = false end
       for _, mark in ipairs(event.marks) do
@@ -1693,14 +1714,15 @@ local function companion_ink(options, obstacles, side, left, right)
   end
 end
 
--- Fit one tie (or half-tie at a line break) in mode=measured. In a chord, tie.pitch is
--- the number of the note.
+-- Fit one tie (or half-tie at a line break) in mode=measured. tie.i and tie.j are the
+-- numbers of the note in the first chord and in the second; tie.chord: one of the two is a
+-- chord, and both ends have the places of its ties.
 local function fit_measured_tie(tie, columns, first, last, xs, width, event_col, options)
   local d, font = options.metrics, options.font
   local defaults = font.defaults
   local k1, k2 = event_col[tie.from], event_col[tie.to]
   if not k1 and not k2 then return nil end
-  local side, index = tie.side_dir, tie.pitch or 1
+  local side = tie.side_dir
   local cut_left, cut_right = (k1 == nil), (k2 == nil)
   local extension, lhalf = defaults.legerLineExtension, defaults.legerLineThickness / 2
 
@@ -1712,9 +1734,9 @@ local function fit_measured_tie(tie, columns, first, last, xs, width, event_col,
   local tx1, y0, tx2, y3, dot_right
   if k1 then
     local col1, x1_col = columns[k1], xs[k1]
-    local y1_eff = side * col1.positions[index]
+    local y1_eff = side * col1.positions[tie.i]
     y0 = end_y(y1_eff)
-    tx1 = x1_col + (col1.chord and chord.tie_start(col1) or col1.head_ink + 0.15)
+    tx1 = x1_col + (tie.chord and tie_start(col1, font) or col1.head_ink + 0.15)
     local st1 = resolved_stem(columns, k1, xs, options)
     if st1 and st1.dir == side and st1.x2 + 0.15 > tx1 then tx1 = st1.x2 + 0.15 end
     -- Un-beamed flag on the tie side: start cleanly past the flag ink.
@@ -1724,7 +1746,7 @@ local function fit_measured_tie(tie, columns, first, last, xs, width, event_col,
         tx1 = math.max(tx1, x1_col + col1.flag.x2 + 0.15)
       end
     end
-    for _, dot in ipairs(not col1.chord and col1.dots or {}) do
+    for _, dot in ipairs(not tie.chord and col1.dots or {}) do
       if side * dot.y >= y1_eff - 0.15 then
         dot_right = math.max(dot_right or -math.huge, x1_col + dot.x2)
       end
@@ -1733,11 +1755,11 @@ local function fit_measured_tie(tie, columns, first, last, xs, width, event_col,
 
   if k2 then
     local col2, x2_col = columns[k2], xs[k2]
-    local y2_eff = side * col2.positions[index]
+    local y2_eff = side * col2.positions[tie.j]
     y3 = end_y(y2_eff)
     local sign2 = col2.accidentals[1]
-    if col2.chord then
-      tx2 = x2_col + chord.tie_end(col2)
+    if tie.chord then
+      tx2 = x2_col + tie_end(col2, font)
     elseif sign2 then
       local abox = font:box(sign2.name)
       tx2 = x2_col + sign2.x + abox.left - 0.15
@@ -1758,7 +1780,7 @@ local function fit_measured_tie(tie, columns, first, last, xs, width, event_col,
     local custos = columns[last].custos
     if custos then
       limit = math.min(limit, width - d.sign_end - custos.width - 0.18)
-      if columns[k1].chord and math.abs(custos.y) >= 3 then -- the ties of a chord are at any height
+      if tie.chord and math.abs(custos.y) >= 3 then -- the ties of a chord are at any height
         limit = math.min(limit, width - d.sign_end - custos.shape_width - extension - 0.08)
       end
     end
@@ -1784,7 +1806,7 @@ local function fit_measured_tie(tie, columns, first, last, xs, width, event_col,
     end
     -- On ultra-tight lines before a courtesy sign, nudge tx1 slightly closer to the
     -- head (never less than +0.10) rather than crossing `limit`.
-    if tx2 - tx1 < 0.35 and not dot_right and not columns[k1].chord and not (columns[k1].flag and not (options.beam_stems and options.beam_stems[k1])) then
+    if tx2 - tx1 < 0.35 and not dot_right and not tie.chord and not (columns[k1].flag and not (options.beam_stems and options.beam_stems[k1])) then
       tx1 = math.min(tx1, xs[k1] + columns[k1].head_ink + 0.10)
     end
     tx2 = math.min(limit, math.max(tx2, tx1 + 0.28))
@@ -1824,7 +1846,7 @@ local function fit_measured_tie(tie, columns, first, last, xs, width, event_col,
   -- From a note with ledger lines towards the staff, across a new clef: beyond those lines,
   -- like the ties of a chord. Ties with a side asked for stay as they are, and so do those
   -- on a shared staff, which cannot change sides and would be far too deep.
-  if tie.over_clef and not tie.pitch and not tie.voiced then
+  if tie.over_clef and not tie.chord and not tie.voiced then
     local out = extension + 0.08
     if side * columns[k1].positions[1] < -3 - 1e-6 then tx1 = math.max(tx1, xs[k1] + columns[k1].head_ink + out) end
     if side * columns[k2].positions[1] < -3 - 1e-6 then tx2 = math.min(tx2, xs[k2] - columns[k2].head_half - out) end
@@ -1833,7 +1855,7 @@ local function fit_measured_tie(tie, columns, first, last, xs, width, event_col,
   if tie.inset then tx1, tx2 = tx1 + tie.inset, tx2 - tie.inset end
 
   local obstacles = {}
-  if k1 and not columns[k1].chord then
+  if k1 and not tie.chord then
     local col1, x1_col = columns[k1], xs[k1]
     for _, dot in ipairs(col1.dots or {}) do
       if x1_col + dot.x2 > tx1 - 0.05 then
@@ -1849,7 +1871,7 @@ local function fit_measured_tie(tie, columns, first, last, xs, width, event_col,
       obstacles[#obstacles + 1] = { x1 = x1_col - col1.head_half - extension, x2 = x1_col + col1.head_ink + extension, top = ledger }
     end
   end
-  if k2 and not columns[k2].chord then
+  if k2 and not tie.chord then
     local col2, x2_col = columns[k2], xs[k2]
     local y2_eff = side * col2.positions[1]
     if math.abs(y2_eff) >= 3 then
@@ -1886,7 +1908,7 @@ local function fit_measured_tie(tie, columns, first, last, xs, width, event_col,
   local curve = slur.fit_tie({ x = tx1, y = y0, cut = cut_left }, { x = tx2, y = y3, cut = cut_right }, obstacles, {
     endpoint = defaults.tieEndpointThickness,
     midpoint = defaults.tieMidpointThickness,
-    lines = { -2, -1, 0, 1, 2 }, steep = tie.over_clef, single_bend = not tie.pitch,
+    lines = { -2, -1, 0, 1, 2 }, steep = tie.over_clef, single_bend = not tie.chord,
   })
   if side < 0 then curve = slur.mirror(curve) end
   curve.op = "curve"
@@ -1894,7 +1916,7 @@ local function fit_measured_tie(tie, columns, first, last, xs, width, event_col,
   curve.first = tie.from.id
   curve.last = tie.to.id
   curve.cut = cut_right and "right" or cut_left and "left" or nil
-  curve.pitch = tie.pitch
+  curve.pitch, curve.last_pitch = tie.pitch, tie.last_pitch
   return curve
 end
 
@@ -2123,10 +2145,13 @@ local function fit_measured_slur(mslur, columns, first, last, xs, width, line_ti
 end
 
 -- The next tie of a chord on the same side: the same curve, moved from note to note. So
--- they stay apart, however short. Two notes at one height count as a second.
-local function parallel_tie(inner, tie, column)
-  local positions, side = column.positions, tie.side_dir
-  local dy = side * math.max(0.5, math.abs(positions[tie.pitch] - positions[inner.pitch]) - (inner.moved or 0))
+-- they stay apart, however short. Two notes at one height count as a second. before: the
+-- item of the tie inside it, whose curve is inner; column: that of the first chord or of the
+-- second, number "i" or "j".
+local function parallel_tie(inner, before, tie, column, number)
+  local side = tie.side_dir
+  local away = math.abs(column.positions[tie[number]] - column.positions[before[number]])
+  local dy = side * math.max(0.5, away - (inner.moved or 0))
   local function moved(edge)
     local out = {}
     for i, value in ipairs(edge) do out[i] = i % 2 == 0 and value + dy or value end
@@ -2136,16 +2161,17 @@ local function parallel_tie(inner, tie, column)
   for field, value in pairs(inner) do curve[field] = value end
   curve.outer, curve.inner = moved(inner.outer), moved(inner.inner)
   curve.top, curve.bottom, curve.pitch = inner.top + dy, inner.bottom + dy, tie.pitch
+  curve.last_pitch = tie.last_pitch
   -- how far the tie is from the usual place beside its note
-  curve.moved = math.abs(dy) + (inner.moved or 0) - math.abs(positions[tie.pitch] - positions[inner.pitch])
+  curve.moved = math.abs(dy) + (inner.moved or 0) - away
   return curve
 end
 
 -- The same for a tie that passes a new clef. Where the arch is steep, curves that are
 -- apart in height still come close, so the outer one is also wider at both ends, and it
 -- moves on until the free space between them is enough.
-local function wider_tie(inner, tie, column, d)
-  local curve = parallel_tie(inner, tie, column)
+local function wider_tie(inner, before, tie, column, d)
+  local curve = parallel_tie(inner, before, tie, column, "i")
   local function widen_edge(edge)
     edge[1], edge[3] = edge[1] - d.tie_clef_stagger, edge[3] - d.tie_clef_stagger
     edge[5], edge[7] = edge[5] + d.tie_clef_stagger, edge[7] + d.tie_clef_stagger
@@ -2177,19 +2203,18 @@ end
 -- arch is too deep there and less on the other side. The automatic tie of a note alone
 -- follows the same rule.
 local function fit_ties_over_clef(tie, columns, from, to, fit, options)
-  local count = #columns[from].positions
+  local count = #tie.all
   local function build(side)
-    local list, depth = {}, 0
-    for i = side == 1 and 1 or count, side == 1 and count or 1, side do
-      local item = { from = tie.from, to = tie.to, side_dir = side, pitch = tie.pitch and i, over_clef = true,
-        inset = (count - 1) * options.metrics.tie_clef_stagger }
-      local curve = #list > 0 and wider_tie(list[#list], item, columns[from], options.metrics) or fit(item)
-      list[#list + 1] = curve
+    local list, depth, before = {}, 0, nil
+    for k = side == 1 and 1 or count, side == 1 and count or 1, side do
+      local item = setmetatable({ side_dir = side, over_clef = true, inset = (count - 1) * options.metrics.tie_clef_stagger }, { __index = tie.all[k] })
+      local curve = before and wider_tie(list[#list], before, item, columns[from], options.metrics) or fit(item)
+      list[#list + 1], before = curve, item
       depth = math.max(depth, tie_depth(curve, side), 2 * (curve.moved or 0))
     end
     return list, depth
   end
-  local wanted = tie.explicit or columns[to].positions[1] > columns[from].positions[1] and 1 or -1
+  local wanted = tie.explicit or columns[to].positions[tie.j] > columns[from].positions[tie.i] and 1 or -1
   local list, depth = build(wanted)
   if depth <= options.metrics.tie_clef_depth then return list end
   if tie.explicit then
@@ -2212,14 +2237,15 @@ local function find_measured_curves(columns, first, last, xs, width, options)
   for _, tie in ipairs(options.score_ties or {}) do
     local from, to = event_col[tie.from], event_col[tie.to]
     local at, list = from or to, nil
+    local moved = from and to and columns[from].positions[tie.i] ~= columns[to].positions[tie.j] -- across a new clef
     local function fit(item) return fit_measured_tie(item, columns, first, last, xs, width, event_col, options) end
-    if from and to and tie.leading ~= nil and columns[from].positions[1] ~= columns[to].positions[1] then
+    if moved and tie.leading ~= nil then
       list = tie.leading and fit_ties_over_clef(tie, columns, from, to, fit, options) or {}
-    elseif from and to and tie.voiced and columns[from].positions[1] ~= columns[to].positions[1] then
+    elseif moved and tie.voiced then
       -- on the side of the voice, with the lowest arch there
       list = { fit(setmetatable({ over_clef = true }, { __index = tie })) }
     elseif tie.nested and at then
-      list = { parallel_tie(ties[#ties], tie, columns[at]) }
+      list = { parallel_tie(ties[#ties], tie.nested, tie, columns[at], from and "i" or "j") }
     else
       list = { fit(tie) }
     end
@@ -3197,22 +3223,34 @@ local function render_lines(score, options, voice, columns, metrical, lines)
         end
       end
       local asked = (t.side == "above" or t.side == "below") and dir or nil
-      if #t.from.pitches == 1 then
+      if #t.from.pitches == 1 and #t.to.pitches == 1 then
         -- voiced: on the side of its voice on a shared staff. A side that the user asks for
         -- is neither, and its arch does not lean.
-        score_ties[#score_ties + 1] = { from = t.from, to = t.to, side_dir = dir,
-          voiced = not asked and score.direction ~= nil, leading = not asked and not score.direction or nil }
+        local item = { from = t.from, to = t.to, side_dir = dir, i = 1, j = 1 }
+        item.all = { item }
+        item.voiced, item.leading = not asked and score.direction ~= nil, not asked and not score.direction or nil
+        score_ties[#score_ties + 1] = item
       else
-        -- One for each note, on both sides of the chord, from the inside to the outside.
-        local sides = chord.tie_sides(note_y[t.from])
+        -- One for each tied note, on both sides of the chord, from the inside to the outside.
+        -- Each has the side that it has when all notes are tied; a note alone that goes on
+        -- in a chord has that of a note alone. nested: the item inside it on that side.
+        local sides = #t.from.pitches > 1 and chord.tie_sides(note_y[t.from]) or { dir }
         local explicit = asked or score.direction
+        local all = {}
+        for k, pair in ipairs(t.notes) do
+          all[k] = { from = t.from, to = t.to, i = pair.from, j = pair.to, chord = true, all = all, explicit = asked, leading = false,
+            side_dir = explicit or sides[pair.from],
+            pitch = #t.from.pitches > 1 and pair.from or nil, last_pitch = not t.whole and #t.to.pitches > 1 and pair.to or nil }
+        end
         local leading = true -- the first of the chord
         for _, side in ipairs { -1, 1 } do
           local nested
-          for i = side == 1 and 1 or #sides, side == 1 and #sides or 1, side do
-            if (explicit or sides[i]) == side then
-              score_ties[#score_ties + 1] = { from = t.from, to = t.to, side_dir = side, pitch = i, nested = nested, explicit = asked, leading = leading }
-              nested, leading = true, false
+          for k = side == 1 and 1 or #all, side == 1 and #all or 1, side do
+            local item = all[k]
+            if item.side_dir == side then
+              item.nested, item.leading = nested, leading
+              score_ties[#score_ties + 1] = item
+              nested, leading = item, false
             end
           end
         end
@@ -3252,13 +3290,16 @@ local function render_lines(score, options, voice, columns, metrical, lines)
     end
 
     -- Automatic vocal melisma slurs in mode=measured (when neume-style=slur and
-    -- melisma-slur ~= "none"), skipping pure tie chains and spans already covered
-    -- by an explicit slur. Repeated lyrics (repeated.lua) bring none: nobody wrote it.
+    -- melisma-slur ~= "none"), skipping pure tie chains, where
+    -- every note of each chord is tied, and spans already covered by an explicit slur.
+    -- Repeated lyrics (repeated.lua) bring none: nobody wrote it.
     if measured and options.neume_style ~= "spacing" and options.melisma_slur ~= "none" then
+      local whole = {} -- the notes that go on with every note of them, and with no other
+      for _, t in ipairs(score.ties or {}) do whole[t.from] = t.whole end
       local function is_pure_tie_chain(a, b)
         local cur = a
         while cur and cur ~= b do
-          if not cur.tie_to then return false end
+          if not cur.tie_to or not whole[cur] then return false end
           cur = cur.tie_to
         end
         return cur == b

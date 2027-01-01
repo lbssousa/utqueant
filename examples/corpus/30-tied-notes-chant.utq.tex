@@ -1,0 +1,16 @@
+% Original exercise for ties of some notes of a chord under free chant. The number of chant
+% notes stands after the chord, and a ~ that ties the notes in common after the number. The
+% melody and the harmony were written for this corpus and come from no edition.
+\begin{utqueant}[mode=free]
+  \utqstaff[id=vocal]
+  \utqstaff[id=right, group=organ]
+  \utqstaff[id=left, group=organ, clef=bass]
+  \utqvoice[id=rh, staff=right]
+  \utqvoice[id=lh, staff=left]
+  \utqvoice[id=chant, staff=vocal]
+  \syl{A-}{g' a'} \syl{men,}{b' / a' g'} \scorebar{minor} \syl{al-}{a'} \syl{le-}{c''} \syl{lu-}{b' a'} \syl{ia.}{g'} \scorebar{finalis}
+  \utqnote[voice=rh]{<b d'~ g'>*2} \utqnote[voice=rh]{<c' d' fis'>*3~}
+  \utqnote[voice=rh]{<a d' fis'>} \utqnote[voice=rh]{<c' e' g'~>} \utqnote[voice=rh]{<b d' g'>*2~} \utqnote[voice=rh]{<b d'>}
+  % a chord that goes on in one note, and a note tied into a chord
+  \utqnote[voice=lh]{g*2} \utqnote[voice=lh]{<d a~>*3} \utqnote[voice=lh]{a} \utqnote[voice=lh]{c} \utqnote[voice=lh]{d*2~} \utqnote[voice=lh]{<g, d>}
+\end{utqueant}

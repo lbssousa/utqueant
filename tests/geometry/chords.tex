@@ -78,7 +78,17 @@
   \utqvoice[id=v4,staff=s4] \n{<c, c>2.} \n{<a, b, cis e>2.}
 \end{utqueant}
 
-% 8: as tight as the lines allow
+% 8: ties of some notes, notes alone among chords, over bars and lines
+\begin{utqueant}
+  \utqstaff[meter=4/4]
+  \n{<c' e'~ g'>4} \n{<d' e' a'>4} \n{<c' e' g'>4~} \n{<d' e' g'>4} \n{<c' e'~ g'~>4} \n{<e' g' c''>4~} \n{e'4~} \n{<e' a' c''>4}
+  \n{<fis' a'~ cis''~>2} \n{<g' a' cis''>2~} \n{<g' b' cis''>2} \n{<f' g'~ a' b'>4} \n{g'4} \scorebreak
+  \n{<fis' cis''~>1} \n{<fis' cis''>2~} \n{<g' cis''>2} \n{<fis' ais' cis''>1~} \scorebreak
+  \n{<fis' b' cis''>2} \n{<ais' cis''>2} \scorebreak
+  \n{g'2~} \n{<g' gis'>4~} \n{<g' gis'>4} \n{<c' gis'~>2} \n{<e' g' gis'>2}
+\end{utqueant}
+
+% 9: as tight as the lines allow
 \begin{minipage}{44mm}
 \begin{utqueant}[justify-last]
   \utqstaff[meter=2/4]
@@ -86,9 +96,13 @@
 \end{utqueant}
 \end{minipage}
 
-% 9: ties across a change of clef, in both directions
+% 10 and 11: ties across a change of clef, in both directions
 \begin{utqueant}
   \n{<c' e' g'>2~} \utqclef{bass} \n{<c' e' g'>2~} \utqclef{treble} \n{<c' e' g'>2}
   \utqclef{bass} \n{<c e g>2~} \utqclef{treble} \n{<c e g>2} \n{<a' b' cis''>2~} \utqclef{alto} \n{<a' b' cis''>2}
+\end{utqueant}
+
+\begin{utqueant}
+  \n{<c' e'~ g'>2} \utqclef{bass} \n{<e' b'>2~} \utqclef{treble} \n{<c' e' b'>2~} \utqclef{alto} \n{e'2~} \utqclef{treble} \n{<c' e'>2}
 \end{utqueant}
 \end{document}

@@ -1,5 +1,5 @@
 -- What organ.lua has to find in tests/geometry/organ_chant.tex and in
--- examples/corpus/organ-chant.tex, system by system. The notation is explained there.
+-- examples/corpus/organ-chant.tex and ties.tex, system by system. The notation is explained there.
 return {
   chant = {
     { text = "Kyrieeleison.", curves = { 4, 0, 0 },
@@ -28,6 +28,23 @@ return {
       "og - - |- a g |- og, - |- key:1b f |- |- og - - f |-" },
     { key = "1#", text = "SalveRegina", curves = { 1, 2, 2 }, "g' a' |minima key:1n g' a' g' a' |finalis",
       "ofis' - |single key:1n +fis' ofis' - <d'_+fis'> |double", "o<d_a> - |- key:1n o<d_a> - - - |-" },
+    -- ties of some notes, a note into a chord and back, and a tied note beside one that is not
+    { text = "Alleluia,alleluia,ve", curves = { 3, 8, 6 },
+      "g' a' b' |minor a' g' a' |minima g' f' g' a' |maior g' |minima a' g'",
+      "o<b_d'v_+fis'> - - |single <c'_d'*_+fis'^> <d'v_fis'> d'v |single o<c'_d'*> - <+cis'v_+eis'_+gis'^> <cis'v_e'_gis'> |single cis' |single o<e'_+fis'*> -",
+      "od^ - - |- <g,_d^> <d_+bes^> <g_bes> |- o<+cis_+ais^> - o<fv_ais> - |- f |- od -" },
+    { text = "mater.", curves = { 1, 1, 1 }, "a' b' a' |finalis", "o<+cis'_+fis'> - <d'_+fis'> |double", "o<d_+fis> - <d,_d> |-" },
+    { text = "SancteDeus", curves = { 1, 3, 1 }, "g' a' b' a' g' |finalis", "og'v - <+g'v_+gis'*^> o<g'_gis'*> - |double", "o<e_g^> - <+ges_+g*> o<d_g> - |-" },
+  },
+  ties_study = {
+    { text = "Kyrieeleison.", free = false, curves = { 2, 10, 2 },
+      "g' a' |single b' - a' - |single g' c'' |single b' a' g' |final",
+      "<b_d'v_g'> <a_d'v_+fis'^> |single <b_d'_fis'> <b_d'_g'> <c'_e'_g'^> <c'_d'*_g'> |single <b_e'v_g'^> <c'v_e'_g'^> |single <c'v_d'*^_g'> <c'_d'*_+fis'> <b_d'_g'> |final",
+      "g d^ |- <b,_d> g, a, - |- <e,_e^> <c_e> |- d - g, |-" },
+    { text = "Amen,alleluia.", free = true, curves = { 3, 6, 2 },
+      "g' a' b' a' g' |minor a' c'' b' a' g' |finalis",
+      "o<b_d'v_g'> - o<c'_d'*^_+fis'^> - - |single <a_d'_fis'> <c'_e'_g'^> o<bv_d'v_g'> - <b_d'> |double",
+      "og - o<d_a^> - - |- a c od^ - <g,_d> |-" },
   },
   chant_study = {
     { text = "AveverumcorpusnatumdeMariaVirgine:", curves = { 6, 0, 0 },

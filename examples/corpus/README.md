@@ -1,6 +1,6 @@
 # Test corpus
 
-Twenty-eight test pieces. A selection also appears in the [editing tests for decision A2](../../docs/evaluations/a2-editing-tests.md).
+Thirty test pieces. A selection also appears in the [editing tests for decision A2](../../docs/evaluations/a2-editing-tests.md).
 
 - **Melodies are not editorial sources.** Piece 01 was written from memory and has not been compared with an edition. The tune of piece 24 was written from memory too, and has to be compared with an edition. The other melodies are test phrases.
 - **Texts** are traditional Latin texts in the public domain.
@@ -90,6 +90,18 @@ What to check in [28 · Ave verum](28-free-chant-organ.utq.tex):
 - The accidentals: each chord shows its own.
 - The groups of the chant as tight as without an organ. In *la-*, two chords stand under one group.
 - The last phrase, whose right hand names the chant notes with `at=` instead of counting them.
+
+## Ties of some notes of a chord
+
+Run `just typeset examples/corpus/ties.tex` from the repository root to produce `build/ties.pdf`. The [proof sheet](ties.tex) uses Bravura at 18 pt by default. Pieces 29 and 30 are original exercises: their melodies and harmonies were written for this corpus and come from no edition.
+
+What to check in [29 · Kyrie](29-tied-notes.utq.tex) and [30 · Amen, alleluia](30-tied-notes-chant.utq.tex):
+
+- Only the notes in common have a tie, and the others begin again. In the first chord of both pieces the tie is written for one note, with a `~` inside the chord.
+- The F sharp tied over the first bar of piece 29, and over the *minor* of piece 30, has no second accidental.
+- In the left hand, a note alone is tied into a chord (D in both pieces). In piece 30 a chord goes on in one note (A).
+- In the last measure of piece 29, the ties begin after the displaced head and end before the sharp, which belongs to another note.
+- In piece 30 the bar of the organ stands at the *minor*, where only some notes are tied. White and black heads can be tied.
 
 ## Chord symbols
 

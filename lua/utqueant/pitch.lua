@@ -53,19 +53,21 @@ end
 
 -- One note, rest or chord: { pitches = {...} } or { rest = true }, plus
 -- duration (a fraction), head (1, 2, 4...) and dots when a number is given, and count,
--- the number after a *.
+-- the number after a *. tie: there is a ~ after it; tied: { [number of a note] = its
+-- name } for each ~ inside a chord. Never both.
 function M.parse(text)
   local token = text:match("^%s*(.-)%s*$")
   local result = { pitches = {} }
   local names, rest = token:match("^<([^<>]+)>(.*)$")
   if names then
+    local tied = {} -- the names of the pitches with a ~ of their own
     for name in names:gmatch("%S+") do
-      local pitch = parse_pitch(name)
-      if not pitch and parse_pitch((name:gsub("~$", ""))) then
-        return nil, ("a tie of one note inside the chord '%s' is not engraved yet; write '~' after the chord to tie all its notes"):format(token)
-      end
+      local plain, ties = name:match("^(.-)(~*)$")
+      local pitch = parse_pitch(plain)
       if not pitch then return nil, ("cannot read the pitch '%s' in '%s'"):format(name, token) end
+      if #ties > 1 then return nil, ("duplicate tie marker '~' in '%s'"):format(token) end
       result.pitches[#result.pitches + 1] = pitch
+      if ties ~= "" then tied[pitch] = plain end
     end
     table.sort(result.pitches, function(a, b)
       return a.step < b.step or (a.step == b.step and a.alter < b.alter)
@@ -75,6 +77,12 @@ function M.parse(text)
       local a, b = result.pitches[i - 1], result.pitches[i]
       if a.step == b.step and a.alter == b.alter then
         return nil, ("the chord '%s' has the same note twice"):format(token)
+      end
+    end
+    for i, pitch in ipairs(result.pitches) do
+      if tied[pitch] then
+        result.tied = result.tied or {}
+        result.tied[i] = tied[pitch]
       end
     end
   else
@@ -101,6 +109,9 @@ function M.parse(text)
     for i = 1, #markers do
       local ch = markers:sub(i, i)
       if ch == "~" then
+        if result.tied then
+          return nil, ("'%s' has '~' inside and after the chord; write it inside to tie some notes, or after the chord to tie those that the next one has too"):format(token)
+        end
         if result.tie then return nil, ("duplicate tie marker '~' in '%s'"):format(token) end
         result.tie = true
       else

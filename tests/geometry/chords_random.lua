@@ -8,6 +8,7 @@ local T = dofile(P.root .. "/tests/lib.lua")
 local clear = assert(loadfile(P.root .. "/tests/clear.lua"))(P)
 local ways = dofile(P.root .. "/tests/columns.lua")
 local smufl = require("utqueant.smufl")
+local keys = require("utqueant.keys")
 local model = require("utqueant.model")
 local layout = require("utqueant.layout")
 local name, first, count = arg[1], tonumber(arg[2] or 1), tonumber(arg[3] or 150)
@@ -155,17 +156,40 @@ end
 -- No tie goes far beyond its two ends, also across a change of clef; that of a note alone
 -- hardly more than the 3 spaces from which it looks at the other side.
 local over_clef = 0
-local function check_depth(system, label)
+local function check_depth(system, label, except)
   local height = {}
   for _, op in ipairs(system.ops) do if op.role == "note" then height[op.id] = op.y end end
   for _, op in ipairs(system.ops) do
-    if op.role == "tie" then
+    if op.role == "tie" and not (except and except[op.first]) then
       local a, b = op.outer[2], op.outer[8]
       local depth = op.below and math.min(a, b) - op.bottom or op.top - math.max(a, b)
       local alone = not op.pitch and op.last and height[op.first] ~= height[op.last]
       if alone then over_clef = over_clef + 1 end
       T.check(depth <= (alone and 3.5 or 5), ("%sdepth of the tie of %s: %.1f"):format(label, op.first, depth))
     end
+  end
+end
+
+-- Everything about the objects of a piece of music. except: by the ID of the first note, the
+-- ties that can be deep, because a new signature is under them.
+local function check(systems, label, except)
+  for i, system in ipairs(systems) do
+    local items = objects(system)
+    check_stems(system, label)
+    check_columns(system, label)
+    check_depth(system, label, except)
+    for _, item in ipairs(items) do
+      T.check(item.kind == "curve" or item.x2 <= system.width + 1e-3, label .. "system " .. i .. ": a " .. item.kind .. " beyond the line")
+    end
+    -- The tie of a note alone may touch a ledger line (docs/LIMITS.md), but not across a
+    -- change of clef, where its two ends have different heights.
+    for _, item in ipairs(items) do
+      if item.tie and not item.pitch and not item.slanted then item.event = "tie alone" end
+    end
+    clear.pairs(items, font.defaults.stemThickness, function(ok, message)
+      ok = ok or message:find("leger", 1, true) and message:find("tie alone", 1, true)
+      T.check(ok, label .. "system " .. i .. ": " .. message)
+    end)
   end
 end
 
@@ -209,24 +233,7 @@ for seed = first, first + count - 1 do
     local systems, err = layout.score(s, { width = random(32, 70), font = font, custos = random() < 0.2 or nil })
     if systems then
       drawn = drawn + 1
-      for i, system in ipairs(systems) do
-        local items = objects(system)
-        check_stems(system, label)
-        check_columns(system, label)
-        check_depth(system, label)
-        for _, item in ipairs(items) do
-          T.check(item.kind == "curve" or item.x2 <= system.width + 1e-3, label .. "system " .. i .. ": a " .. item.kind .. " beyond the line")
-        end
-        -- The tie of a note alone may touch a ledger line (docs/LIMITS.md), but not across a
-        -- change of clef, where its two ends have different heights.
-        for _, item in ipairs(items) do
-          if item.tie and not item.pitch and not item.slanted then item.event = "tie alone" end
-        end
-        clear.pairs(items, font.defaults.stemThickness, function(ok, message)
-          ok = ok or message:find("leger", 1, true) and message:find("tie alone", 1, true)
-          T.check(ok, label .. "system " .. i .. ": " .. message)
-        end)
-      end
+      check(systems, label)
     else
       refused = refused + 1
       T.check(err.message:find("three notes within a second", 1, true), label .. err.message)
@@ -250,6 +257,132 @@ do
     clear.pairs(objects(system), font.defaults.stemThickness, function(ok, message) T.check(ok, label .. message) end)
   end
 end
+
+-- Ties of some notes: each chord or note keeps some notes of the one before. Every tie is
+-- there once, beside its note, and only the notes that it reaches have no accidental.
+-- written: the ties inside the chord; otherwise one ~ after it, for the notes in common.
+local joined, alone, kept = 0, 0, 0
+for seed = first, first + count - 1 do
+  math.randomseed(seed)
+  local s, key = model.new { mode = "measured" }, random(-3, 3)
+  s:add_staff { id = "s", meter = pick { "4/4", "3/4" }, key = tostring(key) }
+  local list = {}
+  local function spell(note) return letters[note.step % 7 + 1] .. note.alter .. ("'"):rep(note.step // 7 - 3) .. (","):rep(3 - note.step // 7) end
+  for i = 1, random(5, 12) do
+    local notes, used = {}, {}
+    local function add(step, alter, from)
+      if used[step] or used[step - 1] and used[step - 2] or used[step + 1] and used[step + 2] or used[step - 1] and used[step + 1] then return end
+      used[step] = true
+      notes[#notes + 1] = { step = step, alter = alter, from = from }
+    end
+    local before = list[i - 1]
+    if before and random() < 0.7 then
+      for _, note in ipairs(before.notes) do if random() < 0.6 then add(note.step, note.alter, note) end end
+    end
+    for _ = 1, random(#notes == 0 and 1 or 0, 3) do add(random(26, 42), pick { "", "", "is", "es" }) end
+    table.sort(notes, function(a, b) return a.step < b.step end)
+    list[i] = { notes = notes, duration = pick { "2", "4", "4.", "8", "16", "1" } }
+    -- the ties from the one before: a note can be there again by chance, and is then tied too
+    if before then
+      before.written = random() < 0.5
+      for _, note in ipairs(notes) do
+        note.from = nil
+        for _, other in ipairs(before.notes) do
+          if other.step == note.step and other.alter == note.alter and (not before.written or random() < 0.7) then
+            note.from, other.to, before.tied = other, note, true
+          end
+        end
+      end
+    end
+  end
+  local texts, over_key = {}, {}
+  for i, item in ipairs(list) do
+    local names = {}
+    for k, note in ipairs(item.notes) do
+      note.pitch = #item.notes > 1 and k or nil
+      names[k] = spell(note) .. (note.to and item.written and #item.notes > 1 and "~" or "")
+    end
+    texts[i] = (#names > 1 and "<" .. table.concat(names, " ") .. ">" or names[1]) .. item.duration
+      .. (item.tied and not (item.written and #item.notes > 1) and "~" or "")
+    if i > 1 and random() < 0.1 then
+      if random() < 0.6 then s:set_clef(pick { "bass", "treble", "alto" }) else
+        key = random(-4, 4)
+        s:set_key(tostring(key))
+      end
+    end
+    item.key, item.changed = key, i > 1 and key ~= list[i - 1].key
+    if item.changed then over_key["n" .. i - 1] = true end
+    s:add_note { id = "n" .. i, text = texts[i] }
+    if i < #list and random() < 0.08 then s:add_break {} end
+  end
+  local label = ("%s, some ties, seed %d (%s), "):format(name, seed, table.concat(texts, " "))
+  if T.check(s:finish(), label .. "valid music: " .. ((s.errors[1] or {}).message or "")) then
+    local systems = assert(layout.score(s, { width = random(36, 70), font = font, custos = random() < 0.2 or nil }))
+    check(systems, label, over_key)
+    local place, signs, ties = {}, {}, {}
+    for n, system in ipairs(systems) do
+      local opening
+      for _, op in ipairs(system.ops) do
+        if op.role == "note" then
+          place[op.id] = place[op.id] or { system = n }
+          place[op.id][op.pitch or 1] = op.y
+          opening = math.min(opening or math.huge, tonumber(op.id:match("%d+")))
+        elseif op.role == "accidental" then
+          local owner = op.note -- a note alone: the next head
+          local nearest = math.huge
+          for _, head in ipairs(owner and {} or system.ops) do
+            if head.role == "note" and head.x > op.x and head.x < nearest then owner, nearest = head.id, head.x end
+          end
+          signs[owner .. ":" .. (op.pitch or 1)] = op.name
+        elseif op.role == "tie" then
+          local id = ("%s:%s:%s"):format(op.first, op.pitch or 1, op.cut or "")
+          T.check(not ties[id], label .. "one tie " .. id)
+          ties[id] = op
+        end
+      end
+      if opening then list[opening].opens = true end
+    end
+    local wanted = 0
+    for i, item in ipairs(list) do
+      for k, note in ipairs(item.notes) do
+        local what = ("%snote %d of n%d, "):format(label, k, i)
+        if note.to then
+          local after = list[i + 1]
+          local other = note.to.pitch or 1
+          local cut = place["n" .. i].system ~= place["n" .. i + 1].system
+          for _, side in ipairs(cut and { "right", "left" } or { "" }) do
+            local op = ties[("n%d:%d:%s"):format(i, k, side)]
+            wanted, joined = wanted + 1, joined + 1
+            if #item.notes == 1 or #after.notes == 1 then alone = alone + 1 end
+            if T.check(op, what .. "its tie " .. side) then
+              local whole = #item.notes == #after.notes
+              for _, one in ipairs(item.notes) do whole = whole and one.to end
+              T.equal(op.pitch, note.pitch, what .. "its number in the report")
+              T.equal(op.last_pitch, not whole and note.to.pitch or nil, what .. "the number of the second note in the report")
+              local y1, y2 = place["n" .. i][k], place["n" .. i + 1][other]
+              local away = y1 == y2 and 1.3 or 4 -- across a clef the outer ones move away
+              if side ~= "left" then T.check(math.abs(op.outer[2] - y1) < away, what .. "begins at its note") end
+              if side ~= "right" then T.check(math.abs(op.outer[8] - y2) < away, what .. "ends at its note") end
+              T.check(op.x2 - op.x1 >= (#item.notes + #after.notes > 2 and 0.5 or 0.25), what .. "a tie of a visible length")
+            end
+          end
+        end
+        local sign, alter = signs[("n%d:%d"):format(i, k)], ({ [""] = 0, is = 1, es = -1 })[note.alter]
+        local differs = alter ~= keys.alteration(item.key, note.step)
+        if note.from then
+          T.equal(sign ~= nil, differs and (item.opens and i > 1 or item.changed) or false, what .. "the accidental of a tied note")
+          if not sign and differs then kept = kept + 1 end
+        elseif #item.notes > 1 and item.changed then
+          T.equal(sign ~= nil, differs, what .. "the accidental of a note after a change of key")
+        end
+      end
+    end
+    local drawn_ties = 0
+    for _ in pairs(ties) do drawn_ties = drawn_ties + 1 end
+    T.equal(drawn_ties, wanted, label .. "ties and no others")
+  end
+end
+T.check(count < 100 or joined > 200 and alone > 30 and kept > 50, ("%s: ties of some notes: %d, %d with a note alone, %d without their accidental"):format(name, joined, alone, kept))
 
 T.check(count < 100 or over_clef > 5, name .. ": ties of notes alone across a clef change: " .. over_clef)
 T.check(count < 100 or octaves > 10, name .. ": octaves in one column: " .. octaves)

@@ -22,7 +22,7 @@ for _, text in ipairs { "d'*", "d'*0", "d'*03", "d'*-1", "d'*1/2", "d'*1.5", "d'
   T.check(not note and #message > 0, text .. " is not a note")
 end
 T.check(select(2, pitch.parse("d'*1/2")):find("several organ notes over one chant note are not engraved yet", 1, true), "a part of a chant note")
-T.check(select(2, pitch.parse("<a~ d'>")):find("a tie of one note inside the chord '<a~ d'>' is not engraved yet", 1, true), "a tie inside a chord")
+T.equal(pitch.parse("<a~ d'>*2").tied[1], "a", "a tie inside a chord")
 do
   local list = pitch.parse_list("d'*3 e'")
   T.equal(list[2].count, nil, "a number is not for the next note")

@@ -207,6 +207,11 @@ organ_chant() { # font
   tests/tex.sh "build/$job.tex"
   if grep -E 'utqueant Warning|Overfull|Missing character' "build/$job.log"; then exit 1; fi
   texlua tests/geometry/organ.lua "build/$job.pdf" "build/$job.utqgeom.json" "$1" chant_study
+  job="ties_study-$1"
+  printf '\\def\\musicfont{%s}\\input{corpus/ties.tex}\n' "$1" >"build/$job.tex"
+  tests/tex.sh "build/$job.tex"
+  if grep -E 'utqueant Warning|Overfull|Missing character' "build/$job.log"; then exit 1; fi
+  texlua tests/geometry/organ.lua "build/$job.pdf" "build/$job.utqgeom.json" "$1" ties_study
 }
 
 symbols() { # font

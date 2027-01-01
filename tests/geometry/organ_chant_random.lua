@@ -50,15 +50,30 @@ local function chant_of(plain)
   return notes, stanzas
 end
 
--- One hand: a list of { text, covers, tie }. plain: one head without accidental for each note
+-- One hand: a list of { text, covers, tie, names, held }. names: the notes from the lowest;
+-- held: { [name] = true } for those tied to the note before. tie: all its notes go on; or
+-- those in tie_some, which the text has with a ~ inside the chord. plain: one head without
+-- accidental for each note
 local function hand(total, low, high, plain)
   local out, left = {}, total
   while left > 0 do
     local covers = plain and 1 or math.min(left, pick { 1, 1, 1, 2, 3, 5 })
     left = left - covers
-    local tied = out[#out] and out[#out].tie
-    local text, rest
-    if tied then text = out[#out].text
+    local before = out[#out]
+    local names, text, rest, held = nil, nil, nil, {}
+    if before and before.tie then
+      names = before.names
+      for _, name in ipairs(names) do held[name] = true end
+      if #names > 1 and random() < 0.5 then -- only some of them, by leaving one out or by a ~ inside
+        local gone = random(#names)
+        held[names[gone]] = nil
+        if random() < 0.5 then
+          names = {}
+          for i, name in ipairs(before.names) do if i ~= gone then names[#names + 1] = name end end
+        else
+          before.tie_some = held
+        end
+      end
     elseif not plain and random() < 0.07 then text, rest = "r", true
     else
       local steps, used = {}, {}
@@ -66,12 +81,19 @@ local function hand(total, low, high, plain)
         local step = random(low, high)
         if not (used[step] or used[step - 1] and used[step - 2] or used[step + 1] and used[step + 2] or used[step - 1] and used[step + 1]) then
           used[step] = true
-          steps[#steps + 1] = spell(step, plain and "" or pick { "", "", "is", "es" })
+          steps[#steps + 1] = { step = step, name = spell(step, plain and "" or pick { "", "", "is", "es" }) }
         end
       end
-      text = #steps == 1 and steps[1] or "<" .. table.concat(steps, " ") .. ">"
+      table.sort(steps, function(a, b) return a.step < b.step end)
+      names = {}
+      for i, item in ipairs(steps) do names[i] = item.name end
     end
-    out[#out + 1] = { text = text, covers = covers, tie = not rest and not plain and left > 0 and random() < 0.3 }
+    out[#out + 1] = { text = text, names = names or {}, held = held, covers = covers, tie = not rest and not plain and left > 0 and random() < 0.3 }
+  end
+  for _, note in ipairs(out) do
+    local marked = {}
+    for i, name in ipairs(note.names) do marked[i] = name .. (note.tie_some and note.tie_some[name] and "~" or "") end
+    note.text = note.text or #marked == 1 and marked[1] or "<" .. table.concat(marked, " ") .. ">"
   end
   return out
 end
@@ -115,14 +137,14 @@ local function write(notes, hands, plain)
     s:add_staff { id = "staff " .. i, group = "organ", clef = i == 2 and not plain and "bass" or nil }
     s:add_voice { id = voice, staff = "staff " .. i }
     for k, note in ipairs(list) do
-      s:add_note { voice = voice, id = voice .. "-" .. k, text = ("%s*%d%s"):format(note.text, note.covers, note.tie and "~" or "") }
+      s:add_note { voice = voice, id = voice .. "-" .. k, text = ("%s*%d%s"):format(note.text, note.covers, note.tie and not note.tie_some and "~" or "") }
       if note.bar then s:add_bar { voice = voice, type = note.bar } end
     end
   end
   return s
 end
 
-local compared, paired = 0, 0
+local compared, paired, some = 0, 0, 0
 for seed = first, first + count - 1 do
   math.randomseed(seed)
   local plain = seed % 2 == 0
@@ -148,6 +170,7 @@ for seed = first, first + count - 1 do
     local indent = math.huge
     for _, op in ipairs(systems[1].ops) do if op.role == "staff" then indent = math.min(indent, op.x1) end end
     local seen = 0
+    local ties = { 0, 0 } -- of each hand; those that a line break divides count twice
     for n, system in ipairs(systems) do
       local centres, ink = {}, { ["staff 1"] = {}, ["staff 2"] = {} }
       local bars = {} -- those of the organ go through both staves
@@ -173,6 +196,33 @@ for seed = first, first + count - 1 do
             T.near(centres[event.id], centres[event.begins.id] or -1, 1e-6, label .. event.id .. " is under " .. event.begins.id)
           end
         end
+      end
+      -- each note shows its accidental, and a tied one only at the beginning of a line
+      for h, hand in ipairs(hands) do
+        local staff, shown, wanted, opens = "staff " .. h, {}, {}, true
+        local low, high = math.huge, -math.huge -- the lines of the staff
+        for _, op in ipairs(system.ops) do
+          if op.staff == staff and op.role == "staff" then low, high = math.min(low, op.y1), math.max(high, op.y2) end
+        end
+        for _, op in ipairs(system.ops) do
+          if op.staff == staff and op.role == "accidental" then shown[#shown + 1] = ("%.2f"):format(op.y - (low + high) / 2 + 0) end
+          if op.staff == staff and op.role == "tie" then ties[h] = ties[h] + 1 end
+        end
+        for k, note in ipairs(hand) do
+          local event = s.ids[("o%d-%d"):format(h, k)]
+          if centres[event.id] then
+            for i, name in ipairs(note.names) do
+              if event.pitches[i].alter ~= 0 and (opens or not note.held[name]) then
+                wanted[#wanted + 1] = ("%.2f"):format((event.pitches[i].step - (h == 2 and not plain and 22 or 34)) / 2)
+              end
+              if note.held[name] and not opens then some = some + 1 end
+              if note.held[name] and opens then ties[h] = ties[h] - 1 end
+            end
+            opens = false
+          end
+        end
+        table.sort(shown) table.sort(wanted)
+        T.equal(table.concat(shown, " "), table.concat(wanted, " "), ("%ssystem %d: accidentals of the hand %d"):format(label, n, h))
       end
       for staff, list in pairs(ink) do
         for id, item in pairs(bars) do list[id] = item end
@@ -202,6 +252,11 @@ for seed = first, first + count - 1 do
       T.check(system.width <= width + 1e-6, label .. "the system fits")
     end
     T.equal(seen, #hands[1] + #hands[2], label .. "organ notes in the systems")
+    for h, hand in ipairs(hands) do
+      local wanted = 0
+      for _, note in ipairs(hand) do for _ in pairs(note.held) do wanted = wanted + 1 end end
+      T.equal(ties[h], wanted, label .. "one tie for each note that goes on, in the hand " .. h)
+    end
     if plain then
       local alone = engrave(write(notes), width - indent)
       if T.check(alone, label .. "the chant alone fits too") and T.equal(#systems, #alone, label .. "systems with and without the organ") then
@@ -224,5 +279,5 @@ for seed = first, first + count - 1 do
     end
   end
 end
-T.check(compared > 20 * count / 4 and paired > count, "enough compared")
+T.check(compared > 20 * count / 4 and paired > count and some > count / 4, "enough compared")
 T.finish("random chant with an organ, " .. name)

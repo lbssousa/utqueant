@@ -1,0 +1,21 @@
+% Proof of ties of some notes of a chord. Run with just typeset examples/corpus/ties.tex.
+\pdfvariable compresslevel=0
+\pdfvariable objcompresslevel=0
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=18mm,paperheight=170mm]{geometry}
+\usepackage{fontspec}
+\setmainfont{EB Garamond}
+\usepackage[geometry]{utqueant}
+\ifdefined\musicfont\else\def\musicfont{Bravura}\fi
+\ifdefined\staffsize\else\def\staffsize{18pt}\fi
+\edef\setup{\noexpand\utqsetup{music-font=\musicfont,staff-size=\staffsize}}\setup
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\begin{document}
+{\Large\textbf{Ties of some notes of a chord}}\hfill uTqueanT\quad\musicfont\quad\staffsize\par
+\smallskip\hrule\medskip
+{\large\textbf{29}\quad Kyrie}\hfill\textit{Measured, with suspensions}\par\bigskip
+\utqscore{corpus/29-tied-notes.utq.tex}
+{\large\textbf{30}\quad Amen, alleluia}\hfill\textit{Free chant}\par\bigskip
+\utqscore{corpus/30-tied-notes-chant.utq.tex}
+\end{document}

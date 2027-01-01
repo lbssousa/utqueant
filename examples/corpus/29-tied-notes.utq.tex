@@ -1,0 +1,19 @@
+% Original exercise for ties of some notes of a chord, with a voice and an organ. A ~ inside
+% the chord ties that note; a ~ after it ties the notes that the next chord has too. The
+% melody and the harmony were written for this corpus and come from no edition.
+\begin{utqueant}[mode=measured]
+  \utqstaff[id=vocal, meter=4/4]
+  \utqstaff[id=right, group=organ, meter=4/4]
+  \utqstaff[id=left, group=organ, clef=bass, meter=4/4]
+  \utqvoice[id=rh, staff=right]
+  \utqvoice[id=lh, staff=left]
+  \utqvoice[id=chant, staff=vocal]
+  \syl{Ky-}{g'2 a'2} \syl{ri-}{b'2} \syl{e}{a'2} \syl{e-}{g'2} \syl{le-}{c''2} \syl{i-}{b'4 a'4} \syl{son.}{g'2} \scorebar{final}
+  \utqnote[voice=rh]{<b d'~ g'>2} \utqnote[voice=rh]{<a d' fis'>2~}
+  \utqnote[voice=rh]{<b d' fis'>4} \utqnote[voice=rh]{<b d' g'>4} \utqnote[voice=rh]{<c' e' g'~>4} \utqnote[voice=rh]{<c' d' g'>4}
+  \utqnote[voice=rh]{<b e' g'>2~} \utqnote[voice=rh]{<c' e' g'>2~}
+  \utqnote[voice=rh]{<c'~ d'~ g'>4} \utqnote[voice=rh]{<c' d' fis'>4} \utqnote[voice=rh]{<b d' g'>2}
+  % a note tied into a chord, and one note of an octave
+  \utqnote[voice=lh]{g2} \utqnote[voice=lh]{d2~} \utqnote[voice=lh]{<b, d>4} \utqnote[voice=lh]{g,4} \utqnote[voice=lh]{a,2}
+  \utqnote[voice=lh]{<e, e~>2} \utqnote[voice=lh]{<c e>2} \utqnote[voice=lh]{d2} \utqnote[voice=lh]{g,2}
+\end{utqueant}

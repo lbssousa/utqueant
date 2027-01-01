@@ -413,8 +413,11 @@ function Score:append_note(parsed, t)
     if role == "recite" then
       return self:fail(t.origin, "a reciting note cannot have tie=%s", trimmed)
     end
-    if trimmed == "false" and parsed.tie then
+    if trimmed == "false" and (parsed.tie or parsed.tied) then
       return self:fail(t.origin, "conflicting tie syntax: '~' cannot be combined with tie=false")
+    end
+    if parsed.tied and trimmed ~= "false" then
+      return self:fail(t.origin, "tie=%s is the same as '~' after the chord, which cannot be combined with '~' inside it", trimmed)
     end
     if trimmed == "above" or trimmed == "below" then
       tie_val = trimmed
@@ -422,7 +425,7 @@ function Score:append_note(parsed, t)
       tie_val = "auto"
     end
   end
-  if parsed.tie then
+  if parsed.tie or parsed.tied then
     if not curves then
       return self:fail(t.origin, "ties ('~') can only be used when mode=measured")
     end
@@ -448,7 +451,7 @@ function Score:append_note(parsed, t)
   local note = self:register({
     voice = voice, role = role, shape = t.shape, pitches = parsed.pitches, rest = parsed.rest,
     duration = parsed.duration, head = parsed.head, dots = parsed.dots, origin = t.origin,
-    part = part, ["function"] = t["function"], beam = beam_val, tie = tie_val,
+    part = part, ["function"] = t["function"], beam = beam_val, tie = tie_val, tied = parsed.tied,
     count = parsed.count, at = t.at, asked_head = t.head,
   }, "note", t.id)
   if note then
@@ -710,7 +713,7 @@ function Score:add_shorthand(t)
     end
     if #parsed > 1 and trimmed ~= "false" then
       local has_tilde = false
-      for _, item in ipairs(parsed) do if item.tie then has_tilde = true end end
+      for _, item in ipairs(parsed) do if item.tie or item.tied then has_tilde = true end end
       if not has_tilde then
         return self:fail(t.origin, "tie=%s on \\syl applies to a single note; mark individual notes with '~' or use \\utqnote[tie=...]", trimmed)
       end
@@ -722,7 +725,7 @@ function Score:add_shorthand(t)
   for _, item in ipairs(parsed) do
     if item.group and not groups[item.group] then groups[item.group] = self:add_neume() end
     local item_tie = syl_tie
-    if #parsed > 1 and syl_tie and syl_tie ~= "false" and not item.tie then item_tie = nil end
+    if #parsed > 1 and syl_tie and syl_tie ~= "false" and not (item.tie or item.tied) then item_tie = nil end
     local note = self:append_note(item, {
       voice = t.voice, role = t.role, ["function"] = t["function"], accent_group = ag_name,
       beam = t.beam, tie = item_tie, shape = item.shape, group = groups[item.group], origin = t.origin,
@@ -1128,8 +1131,27 @@ function Score:auto_bars(formation)
   end
 end
 
--- Validate ties: each tied note must connect to the immediately following sounding
--- note of the same voice with identical exact pitch (step and alteration).
+-- The notes that a tie joins: a list of { from, to }, the numbers of a note in the first
+-- chord and in the second, from the lowest. Only notes of one exact pitch (step and
+-- alteration). With event.tied, those notes and no other: then also the name of the
+-- first one that the second chord lacks, if any.
+local function tied_notes(event, target)
+  local list, lost = {}, nil
+  for i, p in ipairs(event.pitches) do
+    if not event.tied or event.tied[i] then
+      local found
+      for j, q in ipairs(target.pitches) do
+        if p.step == q.step and p.alter == q.alter then found = j end
+      end
+      if found then list[#list + 1] = { from = i, to = found } elseif event.tied then lost = lost or event.tied[i] end
+    end
+  end
+  return list, lost
+end
+
+-- Validate ties: each tied note or chord must connect to the immediately following sounding
+-- one of the same voice. held: in the second one, { [number of a note] = true } for those
+-- that are tied. whole: the tie joins every note of both.
 function Score:check_ties()
   self.ties = {}
   for _, voice in ipairs(self.voices) do
@@ -1150,21 +1172,20 @@ function Score:check_ties()
         elseif target.role == "recite" then
           self:fail(event.origin, "the tie on note '%s' cannot connect to the reciting note '%s'", event.id, target.id)
         else
-          local same = #event.pitches == #target.pitches
-          if same then
-            for k = 1, #event.pitches do
-              if event.pitches[k].step ~= target.pitches[k].step or event.pitches[k].alter ~= target.pitches[k].alter then
-                same = false
-                break
-              end
-            end
-          end
-          if not same then
+          local notes, lost = tied_notes(event, target)
+          if lost then
+            self:fail(event.origin, "the tie on %s in the chord '%s' finds no %s in '%s'; a tie joins a note to the same one in the next note or chord",
+              lost, event.id, lost, target.id)
+          elseif #notes == 0 and #event.pitches == 1 and #target.pitches == 1 then
             self:fail(event.origin, "the tie from note '%s' to '%s' connects notes of different pitches", event.id, target.id)
+          elseif #notes == 0 then
+            self:fail(event.origin, "the tie from '%s' to '%s' finds no note that both have", event.id, target.id)
           else
             event.tie_to = target
-            target.tie_from = event
-            self.ties[#self.ties + 1] = { from = event, to = target, side = event.tie, voice = voice }
+            target.tie_from, target.held = event, {}
+            for _, pair in ipairs(notes) do target.held[pair.to] = true end
+            self.ties[#self.ties + 1] = { from = event, to = target, side = event.tie, voice = voice, notes = notes,
+              whole = #notes == #event.pitches and #notes == #target.pitches }
           end
         end
       end
@@ -1379,6 +1400,10 @@ function Score:describe()
     out.ties = {}
     for i, t in ipairs(self.ties) do
       out.ties[i] = { from = t.from.id, to = t.to.id, side = t.side, voice = t.voice.id }
+      if not t.whole then
+        out.ties[i].notes = {}
+        for k, pair in ipairs(t.notes) do out.ties[i].notes[k] = { from = pair.from, to = pair.to } end
+      end
     end
   end
   if #self.slurs > 0 then

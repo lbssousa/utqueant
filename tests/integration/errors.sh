@@ -129,6 +129,14 @@ expect tieoct "connects notes of different pitches" "$(env "\\utqnote{g'4~}\\utq
 expect tiebad "invalid tie='up'" "$(env "\\utqnote[tie=up]{g'4}\\utqnote{g'4}" '[mode=measured,render=false]')"
 expect tieconflict "conflicting tie syntax" "$(env "\\utqnote[tie=false]{g'4~}\\utqnote{g'4}" '[mode=measured,render=false]')"
 expect tiedup "duplicate tie marker" "$(env "\\utqnote{g'4~~}\\utqnote{g'4}" '[mode=measured,render=false]')"
+# ties of some notes of a chord
+expect tieboth "'<c' e'~ g'>4~' has '~' inside and after the chord" "$(env "\\utqnote{<c' e'~ g'>4~}\\utqnote{<c' e' g'>4}" '[mode=measured,render=false]')"
+expect tielost "the tie on e' in the chord 'a' finds no e' in 'b'" "$(env "\\utqnote[id=a]{<c' e'~ g'>4}\\utqnote[id=b]{<c' f' g'>4}" '[mode=measured,render=false]')"
+expect tielostsyl "the tie on e' in the chord 'auto-3' finds no e' in 'auto-4'" "$(env "\\syl{a}{<c' e'~>4 <c' f'>4}" '[mode=measured,render=false]')"
+expect tienone "the tie from 'a' to 'b' finds no note that both have" "$(env "\\utqnote[id=a]{<c' e'>4~}\\utqnote[id=b]{<d' f'>4}" '[mode=measured,render=false]')"
+expect tiesideinside "tie=above is the same as '~' after the chord, which cannot be combined with '~' inside it" "$(env "\\utqnote[tie=above]{<c' e'~>4}\\utqnote{<c' e'>4}" '[mode=measured,render=false]')"
+expect tielostchant "the tie on d' in the chord 'a' finds no d' in 'b'" "$(env "\\utqstaff\\utqnote{g'}\\utqnote{g'}\\utqstaff[group=organ]\\utqnote[id=a]{<b d'~>}\\utqnote[id=b]{<c' e'>}\\utqstaff[group=organ,clef=bass]\\utqnote{g*2}" '[render=false]')"
+warns tiesome "" "$(env "\\syl{a}{<c' e'~ g'>4 <d' e' g'>4~} \\syl{b}{<d' g'>4~ d'4}" '[mode=measured]')"
 expect slurfree "slur markers '(' and ')' can only be used when mode=measured" "$(env "\\utqnote{g'(}\\utqnote{a')}" '[render=false]')"
 expect slurcmdfree "\\utqslur can only be used when mode=measured" "$(env "\\utqnote[id=a]{g'}\\utqnote[id=b]{a'}\\utqslur[from=a,to=b]" '[render=false]')"
 expect sluroutside "only works inside" '\utqslur[from=a,to=b]'

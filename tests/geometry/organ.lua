@@ -1,9 +1,9 @@
 -- A voice and an organ in the PDF: which heads each staff has, what stands together, and
 -- where every stroke of a bar begins and ends, against a list written by hand.
--- Usage: texlua tests/geometry/organ.lua file.pdf file.utqgeom.json font [study | chant | chant_study]
--- With study, the file is examples/corpus/organ.tex, else tests/geometry/organ.tex. The last
+-- Usage: texlua tests/geometry/organ.lua file.pdf file.utqgeom.json font [study | chant | chant_study | ties_study]
+-- With study, the file is examples/corpus/organ.tex, else tests/geometry/organ.tex. The next
 -- two are of free chant: organ_chant.tex in this folder and
--- examples/corpus/organ-chant.tex. Their lists are in
+-- examples/corpus/organ-chant.tex. The last is examples/corpus/ties.tex. Their lists are in
 -- organ_chant_list.lua.
 local P = dofile((os.getenv("UTQUEANT_ROOT") or ".") .. "/tests/pdf.lua")
 local T = dofile(P.root .. "/tests/lib.lua")
@@ -11,6 +11,7 @@ local clear = assert(loadfile(P.root .. "/tests/clear.lua"))(P)
 local json = require("utqueant.json")
 
 local pdf, name, study, free = P.systems(arg[1]), arg[3], arg[4] == "study", (arg[4] or ""):find("^chant") ~= nil
+local listed = arg[4] and not study -- in organ_chant_list.lua
 local scores = json.decode(T.read(arg[2])).scores
 local reader = assert(loadfile(P.root .. "/tests/objects.lua"))(P, name)
 local kind, defaults = reader.kind, reader.font.defaults
@@ -20,6 +21,8 @@ local tol = 0.02 -- staff spaces
 -- One system: the voice, the right hand and the left hand, column by column. What is in one
 -- column stands together. The notes of a chord go from the lowest to the highest:
 --   +  its accidental is printed        *  its head is on the other side of the stem
+--   ^  a tie goes from it to the same note of the next chord or note, above it; v below it.
+--      If one is in the list of a staff, all its ties are, but those that a line break divides
 --   o  before a note or chord: white heads, and black ones without it (only free chant)
 --   r  a short rest, or a long one; both only in free chant: R
 --   -  nothing begins here              .  nothing here, and the voice has ended
@@ -27,7 +30,7 @@ local tol = 0.02 -- staff spaces
 --   |name   a bar, in the row of the first staff that it touches. On the organ it goes
 --   through both staves; |name:staff is on one staff, |name:gap between the two staves
 --   |name:gaps in both spaces, and |name:all on the three. |- : no bar begins on this staff.
--- key: the signs after the clef; sign: what joins the staves of the organ; curves: on
+-- free: free chant, also if the other systems are not; key: the signs after the clef; sign: what joins the staves of the organ; curves: on
 -- each staff; text: the lyrics without hyphens.
 local expected = {
   { text = "Avemaria,gratia.", curves = { 0, 0, 0 },
@@ -85,14 +88,45 @@ if study then
   }
 end
 
-if free then expected = dofile(P.root .. "/tests/geometry/organ_chant_list.lua")[arg[4]] end
+if listed then expected = dofile(P.root .. "/tests/geometry/organ_chant_list.lua")[arg[4]] end
 
 local middles, letters = { 34, 34, 22 }, { c = 0, d = 1, e = 2, f = 3, g = 4, a = 5, b = 6 }
 local codes = { is = 0xE262, isis = 0xE263, es = 0xE260, s = 0xE260, [""] = 0xE261, ["#"] = 0xE262, b = 0xE260, n = 0xE261 }
 local function read_note(text, row)
-  local plus, letter, alter, octave, star = text:match("^(%+?)([a-g])([ies]*)([',]*)(%*?)$")
+  local plus, letter, alter, octave, star, tie = text:match("^(%+?)([a-g])([ies]*)([',]*)(%*?)([%^v]?)$")
   local shift = octave:sub(1, 1) == "," and -#octave or #octave
-  return { y = (letters[letter] + 7 * (3 + shift) - middles[row]) / 2, sign = plus ~= "" and codes[alter] or nil, displaced = star ~= "" }
+  return { y = (letters[letter] + 7 * (3 + shift) - middles[row]) / 2, sign = plus ~= "" and codes[alter] or nil, displaced = star ~= "",
+    name = letter .. alter .. octave, tie = tie ~= "" and tie or nil }
+end
+
+-- The ties of one staff that the list has. events: { x1, x2 = of the heads, notes }, in order
+local function check_ties(events, curves, label)
+  local used, any = {}, false
+  for e, event in ipairs(events) do
+    for _, note in ipairs(event.notes) do
+      if note.tie then
+        any = true
+        local what, after, target, signed = ("%sthe tie of %s in chord %d, "):format(label, note.name, e), events[e + 1], nil, false
+        for _, other in ipairs(after and after.notes or {}) do if other.name == note.name then target = other end signed = signed or other.sign end
+        if T.check(target, what .. "the same note follows") then
+          local found
+          for _, curve in ipairs(curves) do
+            local away = curve.start.y - note.head.y
+            if not used[curve] and curve.up == (note.tie == "^") and curve.start.x > event.x2 and curve.stop.x < after.x1
+              and away * (curve.up and 1 or -1) > 0 and math.abs(away) < 0.75 and math.abs(curve.stop.y - target.head.y) < 0.75 then found = curve end
+          end
+          if T.check(found, what .. "is there") then
+            used[found] = true
+            T.check(found.start.x - event.x2 < 1 and after.x1 - found.stop.x < (signed and 2.4 or 1.3), what .. "from chord to chord")
+          end
+        end
+      end
+    end
+  end
+  for _, curve in ipairs(any and curves or {}) do
+    local divided = curve.start.x > events[#events].x2 or curve.stop.x < events[1].x1 -- by a line break
+    T.check(used[curve] or divided, label .. "no other tie")
+  end
 end
 local function read_row(text, row)
   local out = {}
@@ -141,6 +175,8 @@ end
 T.equal(#pdf.leaks, 0, "graphics state")
 T.equal(#pdf, 3 * #expected, name .. ": staves")
 for index, spec in ipairs(expected) do
+  if spec.free ~= nil then free = spec.free end
+  local sounding = { {}, {}, {} } -- the notes of each staff, for the ties
   local label = ("%s, system %d, "):format(name, index)
   local rows, items, all, bars, ys = {}, {}, {}, {}, {}
   for i = 1, 3 do rows[i] = pdf[3 * (index - 1) + i] end
@@ -303,13 +339,14 @@ for index, spec in ipairs(expected) do
           local x1, x2 = math.huge, -math.huge
           for k, note in ipairs(item.notes) do
             local head = group[k]
-            head.event, head.chord = own, #group > 1
+            head.event, head.chord, note.head = own, #group > 1, head
             if item.head then T.equal(head.code, item.head, where .. "colour of the heads on staff " .. i) end
             T.near(head.y - ys[i], note.y, tol, ("%sheight of note %d on staff %d"):format(where, k, i))
             if not note.displaced then stand((head.x1 + head.x2) / 2, ("note %d of staff %d"):format(k, i)) end
             x1, x2 = math.min(x1, head.x1), math.max(x2, head.x2)
           end
           T.check(x1 > edge, where .. "in order on staff " .. i)
+          table.insert(sounding[i], { x1 = x1, x2 = x2, notes = item.notes })
           for k = #item.notes, 1, -1 do
             if item.notes[k].sign then
               local place
@@ -334,6 +371,7 @@ for index, spec in ipairs(expected) do
     end
     edge = right
   end
+  for i = 1, 3 do check_ties(sounding[i], kind(items[i], "curve"), label .. "staff " .. i .. ", ") end
   T.equal(taken, #bars, label .. "no other strokes of bars")
   T.equal(#virgulas, 0, label .. "no other virgula")
   for i = 1, 3 do
@@ -393,4 +431,4 @@ for _, score in ipairs(scores) do
   end
 end
 T.check(syllables > 5, "syllables compared")
-T.finish((free and arg[4] .. " " or study and "organ study " or "organ ") .. name)
+T.finish((listed and arg[4] .. " " or study and "organ study " or "organ ") .. name)

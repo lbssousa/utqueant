@@ -77,6 +77,17 @@ function M.altered_unison(pitches, i)
   return same(pitches[i - 1]) or same(pitches[i + 1]) or false
 end
 
+-- Is such a note beside one that is not tied, as in g'4~ <g' gis'>4? Then it shows its sign
+-- even if it is tied itself. If both are tied, nothing begins and neither shows one.
+local function beside_new(event, i)
+  local held = event.held or {}
+  local function new(k)
+    local other = event.pitches[k]
+    return other and other.step == event.pitches[i].step and not held[k]
+  end
+  return new(i - 1) or new(i + 1) or false
+end
+
 -- Does a visible bar end the accidentals of the measure? Not a division inside it. A
 -- single or double bar that an organ has there is an ordinary one, and does.
 function M.ends_accidentals(bar) return not bar.inside or bars.is_metrical(bar.type) end
@@ -108,6 +119,8 @@ end
 -- tied: an organ under free chant, with its ties drawn. Each of its notes is compared with
 -- the signature alone too, but one tied to the note before does not repeat the sign, and
 -- two alterations of one step in a chord both show theirs.
+-- In a chord each note counts by itself: event.held says which ones are tied. The
+-- exception is a tied note beside another alteration of its step: see beside_new.
 function M.signs(events, key, mode, reminded, tied)
   local shown = {}
   local measured = mode == "measured"
@@ -127,10 +140,11 @@ function M.signs(events, key, mode, reminded, tied)
       local signs = {}
       if not event.rest then
         for i, pitch in ipairs(event.pitches) do
+          local held = event.held and event.held[i]
           if measured and M.altered_unison(event.pitches, i) then
-            if not event.tie_from or key_changed then signs[i], active[pitch.step] = pitch.alter, false end
+            if not held or key_changed or beside_new(event, i) then signs[i], active[pitch.step] = pitch.alter, false end
           elseif measured then
-            if event.tie_from then
+            if held then
               if key_changed then
                 if pitch.alter ~= M.alteration(key, pitch.step) then
                   signs[i] = pitch.alter
@@ -145,7 +159,7 @@ function M.signs(events, key, mode, reminded, tied)
                 active[pitch.step], again[pitch.step] = pitch.alter, nil
               end
             end
-          elseif not (tied and event.tie_from) or key_changed then
+          elseif not (tied and held) or key_changed or beside_new(event, i) then
             if pitch.alter ~= M.alteration(key, pitch.step) or M.altered_unison(event.pitches, i) then signs[i] = pitch.alter end
           end
         end
