@@ -2,7 +2,12 @@
 local T = { count = 0, failures = 0 }
 
 local root = os.getenv("UTQUEANT_ROOT") or "."
-package.path = root .. "/lua/?.lua;" .. root .. "/lua/?/init.lua;" .. package.path
+-- The modules of this tree, before any other place. package.path is not enough: require
+-- ignores it after kpse.set_program_name, and then looks only where LUAINPUTS says.
+table.insert(package.searchers, 2, function(name)
+  local path = root .. "/lua/" .. name:gsub("%.", "/") .. ".lua"
+  if lfs.isfile(path) then return assert(loadfile(path)), path end
+end)
 T.root = root
 
 function T.check(condition, message)

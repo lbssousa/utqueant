@@ -4,6 +4,9 @@
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 export UTQUEANT_ROOT="$root"
+# The Nix shell sets these and the container does not. Each test must find the files of
+# this tree by itself, and never those of another one; tests/tex.sh sets them for TeX.
+unset LUAINPUTS TEXINPUTS
 cd "$root"
 mkdir -p build/results
 

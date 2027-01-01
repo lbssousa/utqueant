@@ -3,7 +3,7 @@
 -- The document must set \pdfvariable compresslevel=0 and objcompresslevel=0.
 -- Positions are in TeX points, from the bottom left corner of the page.
 local T = dofile((os.getenv("UTQUEANT_ROOT") or ".") .. "/tests/lib.lua")
-local json = require("utqueant.json") -- before kpse changes the search path
+local json = require("utqueant.json")
 local P = { root = T.root }
 local bp = 72.27 / 72
 
