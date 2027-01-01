@@ -1,0 +1,21 @@
+% Proof of chord symbols. Run with just typeset examples/corpus/symbols.tex.
+\pdfvariable compresslevel=0
+\pdfvariable objcompresslevel=0
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=18mm,paperheight=180mm]{geometry}
+\usepackage{fontspec}
+\setmainfont{EB Garamond}
+\usepackage[geometry]{utqueant}
+\ifdefined\musicfont\else\def\musicfont{Bravura}\fi
+\ifdefined\staffsize\else\def\staffsize{18pt}\fi
+\edef\setup{\noexpand\utqsetup{music-font=\musicfont,staff-size=\staffsize}}\setup
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\begin{document}
+{\Large\textbf{Chord symbols}}\hfill uTqueanT\quad\musicfont\quad\staffsize\par
+\smallskip\hrule\medskip
+{\large\textbf{27}\quad Veni, Creator Spiritus}\hfill\textit{Two phrases}\par\bigskip
+\utqscore{corpus/27-chord-symbols.utq.tex}
+{\large\textbf{27}\quad The same}\hfill\texttt{chord-symbol-style=maj7}\par\bigskip
+\utqscore[chord-symbol-style=maj7]{corpus/27-chord-symbols.utq.tex}
+\end{document}

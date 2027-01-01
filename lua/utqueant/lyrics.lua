@@ -19,6 +19,7 @@
 
 local vowels = require("utqueant.vowels")
 local signs = require("utqueant.signs")
+local smufl = require("utqueant.smufl")
 local M = {}
 
 local glyph_id, glue_id, kern_id, disc_id = node.id("glyph"), node.id("glue"), node.id("kern"), node.id("disc")
@@ -72,6 +73,24 @@ local function font_colour(data)
   return rgb, alpha
 end
 
+-- A font file at a size in sp, with a colour and an opacity of its own, or nil: id, data
+local function instance(file, size, rgb, alpha)
+  -- the last option means nothing to luaotfload; it only makes a font of its own
+  -- for each colour
+  coloured = coloured + (rgb and 1 or 0)
+  local data = luaotfload.define_font(("[%s]:mode=base;utqueantsigns=%d"):format(file, rgb and coloured or 0), size)
+  local id = data
+  if type(data) == "table" then
+    id = font.define(data)
+    fonts.definers.register(data, id)
+  else
+    data = id and font.getfont(id)
+  end
+  if not data then return nil end
+  if rgb then data.properties.color_rgb, data.properties.color_a = rgb, alpha end
+  return { id = id, data = data }
+end
+
 -- greextra at a size in sp, with the colour of a text font, or nil without it.
 local function sign_font(size, like)
   size = math.floor(size + 0.5)
@@ -83,21 +102,7 @@ local function sign_font(size, like)
       without_font("the font " .. signs.font_name .. " was not found")
       return nil
     end
-    -- the last option means nothing to luaotfload; it only makes a font of its own
-    -- for each colour
-    coloured = coloured + (rgb and 1 or 0)
-    local data = luaotfload.define_font(("[%s]:mode=base;utqueantsigns=%d"):format(signs.font_file, rgb and coloured or 0), size)
-    local id = data
-    if type(data) == "table" then
-      id = font.define(data)
-      fonts.definers.register(data, id)
-    else
-      data = id and font.getfont(id)
-    end
-    if data then
-      if rgb then data.properties.color_rgb, data.properties.color_a = rgb, alpha end
-      sign_fonts[name] = { id = id, data = data }
-    end
+    sign_fonts[name] = instance(signs.font_file, size, rgb, alpha) or false
   end
   return sign_fonts[name] or nil
 end
@@ -262,6 +267,65 @@ local function put(head, first, box, others)
     node.free(n)
   end
   return head
+end
+
+-- ---- chord symbols ----
+
+local accidentals = {
+  accidentalSharp = { text = "♯", place = 0.5 }, accidentalDoubleSharp = { text = "♯♯", place = 0.5 },
+  accidentalFlat = { text = "♭" }, accidentalDoubleFlat = { text = "♭♭" },
+}
+local music_fonts = {} -- file, size in sp and colour -> { id, data }, or false
+
+-- An accidental of the music font in a chord symbol, in the current font: a box. Its size
+-- follows the height of the capitals: a sharp is a little taller than they are, in their
+-- middle; a flat stands on the baseline. name: of SMuFL; file: of the music font; metrics:
+-- see smufl.lua; tall: the height of a sharp in capitals; space: the white at its sides in em.
+function M.chord_sign(name, file, metrics, tall, space)
+  local id, attributes = font.current(), node.current_attr()
+  local data = font_data(id)
+  local capital = has(data, 0x48) -- H
+  local height = capital and capital.height or 0.7 * data.size
+  local sharp, box, sign = metrics:box("accidentalSharp"), metrics:box(name), accidentals[name]
+  local unit = tall * height / (sharp.top - sharp.bottom) -- a staff space at this size
+  local size = math.floor(4 * unit + 0.5)
+  local rgb, alpha = font_colour(data)
+  local key = ("%s %d %s %s"):format(file, size, rgb or "", alpha or "")
+  if music_fonts[key] == nil then music_fonts[key] = instance(file, size, rgb, alpha) or false end
+  local found = music_fonts[key]
+  if not found then return nil end
+  local function sp(value) return math.floor(value + 0.5) end
+  local side = space * data.size
+  local y = sp(sign.place and sign.place * height - (box.top + box.bottom) / 2 * unit or -box.bottom * unit)
+  local width = sp((box.right - box.left) * unit + 2 * side)
+  local inner = sign_box(sign, { { font = found.id, char = smufl.codepoints[name], x = sp(side - box.left * unit) } }, width, attributes)
+  inner.shift = -y
+  local outer = node.new("hlist")
+  outer.attr, outer.dir, outer.head = attributes, "TLT", inner
+  outer.width, outer.height, outer.depth = width, math.max(0, sp(box.top * unit) + y), math.max(0, -sp(box.bottom * unit) - y)
+  return outer
+end
+
+-- The characters in a list that their fonts do not have, each one once.
+local function missing(head, found)
+  for n in node.traverse(head) do
+    if n.id == glyph_id then
+      if not has(font_data(n.font), n.char) and not found[n.char] then
+        found[n.char] = true
+        found[#found + 1] = utf8.char(n.char)
+      end
+    elseif n.head then
+      missing(n.head, found)
+    end
+  end
+  return found
+end
+
+-- Take over the box of a chord symbol, which needs no more than its size. missing: what
+-- its fonts cannot print.
+function M.symbol(register, unit, source)
+  local box = node.copy_list(tex.box[register])
+  return { box = box, missing = missing(box.head, {}), width = box.width / unit, height = box.height / unit, depth = box.depth / unit, source = source }
 end
 
 -- The dagger, star or cross that a node is, as a character or already as the box of

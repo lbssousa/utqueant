@@ -328,6 +328,30 @@ expect versekey "The key 'utqueant/verse/bogus' is unknown" '\begin{utqverses}\p
 expect versesignfont "Key 'utqueant/verses/sign-font' accepts only a fixed set" '\begin{utqverses}[sign-font=gregorian]\end{utqverses}'
 expect versesnested "utqverses environment cannot contain another" '\begin{utqverses}\begin{utqverses}\end{utqverses}\end{utqverses}'
 expect versesinscore "utqverses environment cannot be used inside" "$(env '\begin{utqverses}\end{utqverses}')"
+# chord symbols
+expect chordoutside "only works inside" '\utqchord{C}'
+expect chordempty "the chord symbol is empty; for a passage without harmony, write \\chord{N.C.} ($root/build/error-chordempty.tex:3)" "$(env "\\chord{ }\\syl{a}{g'}")"
+expect chordtwice "the chord symbols 'F#m' and 'G7' are for the same note; write the note twice, with a tie if it sounds once" "$(env "\\chord{F#m}\\chord{G7}\\syl{a}{g'}" '[render=false]')"
+expect chordtaken "the note 'n' already has the chord symbol 'C'" "$(env "\\chord{C}\\utqnote[id=n]{g'}\\utqchord[note=n]{G7}")"
+expect chordlost "no note follows the chord symbol 'Bb7M' in its voice; write it before its note, or name the note or the voice, as in \\utqchord[note=...]{Bb7M}" "$(env "\\syl{a}{g'}\\chord{Bb7M}")"
+expect chordnote "there is no note with the identifier 'x'" "$(env "\\utqchord[note=x]{C}\\syl{a}{g'}")"
+expect chordvoice "there is no voice with the identifier 'x'" "$(env "\\utqchord[voice=x]{C}\\syl{a}{g'}")"
+expect chordkey "utqueant/chord/id' is unknown" "$(env "\\utqchord[id=x]{C}\\syl{a}{g'}")"
+expect chordsametime "the chord symbol 'G' of the note 'b' is at the same time as 'C' of the note 'a', in voice 'v'" "$(env "\\utqstaff\\utqvoice[id=v]\\chord{C}\\utqnote[id=a]{g'4}\\utqstaff\\utqvoice[id=w]\\chord{G}\\utqnote[id=b]{g'4}" '[mode=measured,render=false]')"
+expect chordstyle "Key 'utqueant/chord-symbol-style' accepts only a fixed set" "$(env "\\syl{a}{g'}" '[chord-symbol-style=jazz]')"
+expect chordsize "chord-symbol-size must be a positive number, not '0'" "$(env "\\chord{C}\\syl{a}{g'}" '[chord-symbol-size=0]')"
+expect chorddistance "chord-symbol-distance must be a non-negative number, not '2pt'" "$(env "\\syl{a}{g'}" '[render=false,chord-symbol-distance=2pt]')"
+expect chordwide "but the line has 11.1" "\\begin{minipage}{50pt}$(env "\\chord{C7(b9,#11,b13)/Bb}\\syl{a}{g'}")\\end{minipage}"
+warns chordunknown "the chord symbol 'H7#' is not recognised; it is printed as it was written ($root/build/warning-chordunknown.tex:3)" "$(env "\\chord{H7#}\\syl{a}{g'}")"
+warns chordunknownmodel "the chord symbol 'C7/9' is not recognised" "$(env "\\chord{C7/9}\\syl{a}{g'}" '[render=false]')"
+warns chordsigns "the chord symbol 'H♭7' is not recognised; it is printed as it was written" "$(env "\\chord{H♭7}\\syl{a}{g'}")"
+warns chordmissing "the chord symbol 'C△7△' is not recognised; the font of the symbols does not have '△', left out on the page" "$(env "\\chord{C△7△}\\syl{a}{g'}")"
+warns chordincomplete "the chord symbol 'Cø7' is not complete; the font of the symbols does not have 'C', 'ø', '7', left out on the page" "$(env "\\chord{Cø7}\\syl{a}{g'}" '[chord-symbol-style=written,chord-symbol-font=\font\x{file:Bravura.otf}\x]')"
+expect chordseparation "chord-symbol-separation must be a non-negative number, not '-1'" "$(env "\\chord{C}\\syl{a}{g'}" '[chord-symbol-separation=-1]')"
+expect chordclearance "chord-symbol-clearance must be a non-negative number, not 'x'" "$(env "\\chord{C}\\syl{a}{g'}" '[chord-symbol-clearance=x]')"
+expect chordsignheight "chord-symbol-sign-height must be a positive number, not '0'" "$(env "\\chord{C}\\syl{a}{g'}" '[chord-symbol-sign-height=0]')"
+expect chordsignspace "chord-symbol-sign-space must be a non-negative number, not '-1'" "$(env "\\chord{C}\\syl{a}{g'}" '[chord-symbol-sign-space=-1]')"
+warns chordknown "" "\\newcommand\\two[1]{\\chord{#1}\\syl{a}{g'}\\chord{F##m/A##}}$(env "\\two{Bb7M}\\syl{b}{a'}\\chord{N.C.}\\syl{c}{a'}\\chord{C\\#}\\syl{d}{a'}")"
 # what converted files have
 expect origin "origin= must be the line and the column in the source, as in 5:10, not '5'" "$(env "\\utqnote[id=n,origin=5]{g'}")"
 expect originplace "'x' is a note, not a bar (a b.gabc:5:10, in " "$(env "\\utqsource{a b.gabc}\\utqnote[id=x]{g'}\\utqsyllable[bar=x,origin=5:10]{a}")"

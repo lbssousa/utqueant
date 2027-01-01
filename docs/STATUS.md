@@ -1,6 +1,6 @@
 # Project status and handover
 
-> **Updated:** 2026-12-31, after the separate task on accidentals, ties and measures. Update this file at the end of every step, and before stopping for any reason.
+> **Updated:** 2027-01-01, after phase 4b part 3 (chord symbols). Update this file at the end of every step, and before stopping for any reason.
 > It lets another session, with any AI tool, continue the work. The [specification](SPECIFICATION.md) has the rules and decisions; this file only says where the work stands.
 
 ## How to resume
@@ -17,7 +17,7 @@
 - Design choices belong to the maintainer. New rules start as **[P]** and become **[D]** when confirmed. When a choice is visual, show images.
 - If the usage limit comes near, stop the tasks and update this file.
 
-> **Hold on commits.** On 2026-12-31 the maintainer asked for no further commit or push until they give the command. On 2027-01-01 they gave it for the separate task (accidentals, ties and measures). Part 3 of phase 4b still waits for a command: finish and review it, leave it uncommitted and ask.
+> **Hold on commits.** On 2026-12-31 the maintainer asked for no further commit or push until they give the command. On 2027-01-01 they gave it for the separate task (accidentals, ties and measures). On the same day they also gave it for part 3 of phase 4b (chord symbols), once the reviewer approves it, with the size of 2.0 applied, and the suite passes. Later parts still wait for a command.
 
 ## Done
 
@@ -81,6 +81,7 @@
 | `1b7a058` | One hymn on two and four staves, with the signs, spacing and repeated lyrics of several staves (part 5 of phase 4a) |
 | `38378f9` | Chords in measured music (part 1 of phase 4b) |
 | `585e799` | A voice above two organ staves (part 2 of phase 4b) |
+| `54913be` | Corrections of accidentals, ties and measures |
 
 ## Review notes
 
@@ -255,7 +256,12 @@ The maintainer approved this division into seven parts on 2026-12-31. Criterion:
    - different bars written in the two hands at the same instant are an error; the same bar in both is one bar. The error covers every bar that would be printed over another one, such as a division in one hand under a long bar of the other;
    - a *virgula* or *minimis* also gives a single organ bar, as A29 says. To be judged again with the complete accompaniment of part 7.
    Decided on 2026-12-31 (**[D]**): the organ staves are declared with `group=organ` in `\utqstaff`. The group brings the brace on those staves and the organ bars by default, and the initial line joins all three staves. A staff without `group=` stands alone, so scores on two and four staves do not change. Three staves without a group remain an error, whose message explains how to declare the organ.
-3. Engrave chord symbols written by the author.
+3. Engrave chord symbols written by the author. **Done** (`symbols.lua`, test group `symbols`, corpus piece 27); the full suite passed with Nix. The first review asked for changes; all were accepted and corrected, the full suite passed again, and the second round approved with one leftover comment to remove. The size of 2.0 and that correction were then applied, the full suite passed with Nix (672958 unit checks), and the reviewer approved. The container was not run. The first round had found two important findings (an unrecognised symbol with a Unicode sharp or flat loses the sign; the room between symbols has no setting) and four minor. Sheets for the choice of the font and the cases are in `build/review/4b3/`. On 2027-01-01 the maintainer decided (**[D]**, to be marked in the specification):
+   - the default font is `\sffamily`, in normal weight;
+   - two symbols that would be too close move their notes apart, inside a neume too: an exception to A33 only where symbols need the room;
+   - recognised symbols are printed in one normal spelling, `7M` by default; `chord-symbol-style` changes it and `written` keeps the source;
+   - different symbols at one instant in two voices are an error; equal ones are printed once;
+   - the default size is 2.0 staff spaces, chosen from `build/review/4b3/sizes/`.
 4. Engrave free chant with organ: align the chords with chant notes that have no measured duration, and draw the organ bars (A7, A29). Before starting, bring the maintainer a proposal for how the source links chords to chant notes.
 5. Engrave several voices, ties, slurs and reciting notes on the organ staves. The maintainer chooses the reciting sign from images.
    Decided on 2026-12-31 (**[D]**): `<c' e'~ g'>4` ties only that note, and `<c' e' g'>4~` ties the notes common to the next chord, as in LilyPond.
@@ -268,7 +274,14 @@ Decided by the maintainer on 2026-12-31 for the accompaniment of chant and psalm
 - the colour is automatic: white when the note or chord lasts through more than one chant note, black otherwise. An explicit choice prevails;
 - one option for the slurs of the organ staves, off by default, and one for their ties, on by default. Turning the ties off changes what is played, so the documentation must say so. The slurs of the chant are not affected.
 
-The colour assumes that each organ note begins with a chant note and lasts until the next one of its voice. The syntax of that link, and the names of the options, are still to be proposed to the maintainer before part 4.
+The colour assumes that each organ note begins with a chant note and lasts until the next one of its voice. Proposed to the maintainer on 2027-01-01, awaiting an answer (nothing of this is decided):
+
+- an organ note in `mode=free` is followed by the number of chant notes that it covers, `<a d' f'>*3`; without a number it covers one;
+- alternatively `at=n7` names the chant note, by its id, where the organ note begins;
+- a division of the chant must be the end of an organ note, or the log warns, so that a wrong count is found near its place; a total that differs from the chant is an error;
+- a reciting note counts as one; several organ notes over one chant note belong to part 5;
+- `head=white` or `head=black` prevails over the automatic colour;
+- the options are `organ-slurs=false` and `organ-ties=true`.
 
 Rules approved for chord symbols (every value is a configurable default):
 
@@ -296,7 +309,7 @@ The work moved again after phase 2a, on 2026-12-29. For another move, the reposi
 
 ## Queue
 
-1. **Phase 4b (organ):** part 3 of phase 4b above (chord symbols).
+1. **Phase 4b (organ):** part 4 of phase 4b above (chant with organ), once the maintainer answers the proposal on its syntax.
 2. **Human evaluations (when convenient):** editing tests for Decision A2 ([`docs/evaluations/a2-editing-tests.md`](evaluations/a2-editing-tests.md)), printed evaluation A5 (`bar-text-offset=flexible`), and editorial checks V1–V5.
 3. Later phases are in the specification, section 7 (4b Organ, then relative octaves as described below, 4c ABC input [A73], 5 Version 1.0, and 6 Mixed systems with GregorioTeX).
 
@@ -310,7 +323,7 @@ Decided by the maintainer on 2026-12-31 (**[D]**):
 
 4. With a meter, a chant division inside a measure no longer restarts the measure count of its voice, as the specification already says ("A chant division does not count measures").
 
-All four are implemented, the full suite passed with Nix. The first review asked for changes; all were accepted and corrected, the full suite passed again, and the second round approved with two minor findings. Both are corrected and the full suite passed again, and the third review confirmed them together with the decisions below (the findings: an `invisible` bar in the organ under a measured bar of the voice inside a measure, and the depth of ties given in the documents). The first round had found: one blocking finding (a bar written in the organ under a division inside a measure puts the measures of the staves out of step), one important (some automatic ties of single notes cross the ledger line of their own note) and three minor. Sheets before and after are in `build/review/acc/`. 
+All four are implemented, the full suite passed with Nix. The first review asked for changes; all were accepted and corrected, the full suite passed again, and the second round approved with two minor findings. Both are corrected and the full suite passed again, and the third review confirmed them together with the decisions below (the findings: an `invisible` bar in the organ under a measured bar of the voice inside a measure, and the depth of ties given in the documents). The first round had found: one blocking finding (a bar written in the organ under a division inside a measure puts the measures of the staves out of step), one important (some automatic ties of single notes cross the ledger line of their own note) and three minor. Sheets before and after are in `build/review/acc/`.
 Decided by the maintainer on 2026-12-31 (**[D]**), the first, fourth and fifth implemented, with the full suite passing:
 
 - after a *maior* or *finalis* inside a measure, an accidental still in force is printed again as a reminder;
@@ -319,7 +332,16 @@ Decided by the maintainer on 2026-12-31 (**[D]**), the first, fourth and fifth i
 - two accidentals of different widths on a shared staff no longer overlap;
 - after a measured bar of the voice with `span=mensurstrich` inside a measure, the organ follows the count of the voice, without a printed bar.
 
-The third review approved, with nothing disputed: the full suite passed with Nix, and 1200 random scores agreed with an independent model of the reminders. Its three minor findings, one missing test and two points in the documents, are corrected; the engine did not change after the full suite, and the `unit` group passed again. The details of the reminders are the developer's choice (**[P]** in the specification) and await the maintainer. The maintainer authorised the commit and push on 2027-01-01.
+The third review approved, with nothing disputed: the full suite passed with Nix, and 1200 random scores agreed with an independent model of the reminders. Its three minor findings, one missing test and two points in the documents, are corrected; the engine did not change after the full suite, and the `unit` group passed again. On 2027-01-01 the maintainer confirmed six details (**[D]**; the developer of part 3 changes their marks in section 2.3, to go with the commit of part 3):
+
+- the reminder is a plain sign without parentheses, once per step at its own octave, a natural against the signature included;
+- a note tied over the division gets none, and the next untied one does;
+- on a shared staff, a division in either voice counts for both;
+- `maior-dotted` also gives the reminder;
+- with `span=group` it also appears on the other staves;
+- under a bar of the voice with `span=mensurstrich` inside a measure, the accidentals of the organ end.
+
+ The maintainer authorised the commit and push on 2027-01-01.
 
 Points 1, 3 and 4 change scores that exist today, so the task has its own review and commit, with images before and after for the maintainer. The maintainer authorised its commit and push to `main`, once the reviewer approves it and the suite passes.
 

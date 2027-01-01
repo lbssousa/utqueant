@@ -1,6 +1,6 @@
 # uTqueanT: specification
 
-> **Status:** draft 42, 2026-12-31. Phases 0 through 2c (version 0.1.0) are complete. Phase 3 is complete. The maintainer approved the measured corpus on 2026-12-30. The maintainer approved the four-staff presentation of phase 4a on 2026-12-31. The maintainer accepted the hymn that completes phase 4a on the same day, with a bracket on four staves. Phase 4b has begun with chords (section 2.3), whose rules marked [P] await the maintainer; three were decided on 2026-12-31. A measured voice with an organ on three staves follows, with some rules decided on 2026-12-31 and others marked [P]. Four corrections decided on the same day concern the accidentals of single notes, accidentals an octave apart, ties across a clef change and divisions inside a measure. [Section 11](#11-what-works-today) lists what works.
+> **Status:** draft 42, 2026-12-31. Phases 0 through 2c (version 0.1.0) are complete. Phase 3 is complete. The maintainer approved the measured corpus on 2026-12-30. The maintainer approved the four-staff presentation of phase 4a on 2026-12-31. The maintainer accepted the hymn that completes phase 4a on the same day, with a bracket on four staves. Phase 4b has begun with chords (section 2.3), whose rules marked [P] await the maintainer; three were decided on 2026-12-31. A measured voice with an organ on three staves follows, with some rules decided on 2026-12-31 and others marked [P]. Four corrections decided on the same day concern the accidentals of single notes, accidentals an octave apart, ties across a clef change and divisions inside a measure. Chord symbols written by the author follow; their font, size, spelling and spacing were decided on 2027-01-01, and the rules marked [P] await the maintainer. [Section 11](#11-what-works-today) lists what works.
 > **Purpose:** the rules every part of the project follows. If another document disagrees, this one prevails.
 
 It consolidates three design plans, called alfa, beta and gama.
@@ -172,6 +172,7 @@ utqueant convert kyrie.gabc -o kyrie.utq.tex --report kyrie.json
 | `\utqpartial[...]{4}` **[D]** | `voice`, `origin` | `\partial` |
 | `\utqbreak[...]` | `id`, `voice`, `justify`, `origin` | `\scorebreak` |
 | `\utqpsalmpart[...]{tenor}` | `voice` | `\psalmpart` |
+| `\utqchord[...]{F#m}` **[D]** | `note`, `voice`, `origin` | `\chord` |
 | `\utqsyl[...]{Glo-}{g' a'}` | `voice`, `role`, `function`, `accent-group`, `beam` **[P]**, `tie` **[P]** | `\syl` |
 | `\utqsyl[...]{†}{minima}` | `id`, `voice` | `\syl` |
 | `\utqscorebar[...]{minima}` | `id`, `voice`, `span`, `above`, `below`, `align`, `place`, `affinity` | `\scorebar` |
@@ -401,10 +402,10 @@ Validity of accidentals:
 - **[D]** In chant, an accidental applies only to its own note. Every note that differs from the signature shows its sign, each time.
 - **[P]** In measured music, an accidental applies to the same diatonic step (same pitch and octave) until the end of the measure (reset at every visible barline and at key changes; `invisible` bars do not reset it, nor does a chant division inside a measure when there is a meter; the bar that the organ gets from that division does), with tie carry-over across barlines and line-break reprinting as specified above.
 - **[D]** With a meter, after a *maior* or a *finalis* inside a measure, an accidental still in force is printed again on the next note it applies to, as a reminder. It stays valid through the division as before. The other divisions give no reminder, and neither does one at the end of a measure, where the accidentals end, or one in `mode=free` or without a meter.
-  - **[P]** Each step in force at the division has one reminder, at its own octave, on its next note in the measure. It is the same sign as the first time, without parentheses. In a chord each note has its own.
-  - **[P]** It repeats any sign that differs from the signature, also a natural against it. A note that the signature alone explains has none. A note with another alteration shows its own sign, and then nothing is left to repeat.
-  - **[P]** A note tied over the division has none, and the next note of that step that is not tied shows it. This is also so after a line break, where the tied note shows its sign again. A sign that only a tie brought into the measure is not in force after it.
-  - **[P]** `maior-dotted` counts as a *maior*. A type made with `\utqnewbar` follows its base, whatever its look, unless it prints nothing. The reach of the division makes no difference on its own staff. With `span=group` the staves of the other voices have reminders too.
+  - **[D]** Each step in force at the division has one reminder, at its own octave, on its next note in the measure. It is the same sign as the first time, without parentheses. **[P]** In a chord each note has its own.
+  - **[D]** It repeats any sign that differs from the signature, also a natural against it. **[P]** A note that the signature alone explains has none. A note with another alteration shows its own sign, and then nothing is left to repeat.
+  - **[D]** A note tied over the division has none, and the next note of that step that is not tied shows it. **[P]** This is also so after a line break, where the tied note shows its sign again. A sign that only a tie brought into the measure is not in force after it.
+  - **[D]** `maior-dotted` counts as a *maior*. **[P]** A type made with `\utqnewbar` follows its base, whatever its look, unless it prints nothing. The reach of the division makes no difference on its own staff. **[D]** With `span=group` the staves of the other voices have reminders too.
 
 **Simultaneous measured voices** (phase 4a, parts 1 to 4)
 
@@ -425,7 +426,7 @@ Validity of accidentals:
 - **[D]** The names `system-skip`, `system-sign`, `system-line`, `repeat-lyrics`, `voice-seconds`, `bar-text-distance` and `mensurstrich-hides-bars`. Like `bar-text-padding`, they are given to `\utqsetup` or to one score, and other values are an error.
 - **[D]** In SATB on two staves, put exactly two voices on each staff. The first voice declared on that staff takes upward stems and the second takes downward stems, even when they cross. Apply this to beams as well. Separate rests vertically. Share a head for simultaneous unisons with the same pitch, alteration and duration. Separate the other heads.
 - **[D]** On a shared staff, require the same clef, key or meter change at the same instant in both voices while both are active. Compare the resulting settings, ignoring repetitions and cancelled changes. Engrave the change once. A change at the end of a part applies to the continuing part on that staff. A final meter change also governs automatic bars in the continuing part, with a single declaration in the source voice. Once both parts end, the staff keeps its last clef and key. The two voices share accidental memory for the measure. Show both alterations when the same diatonic step has different alterations at the same instant, and repeat the sign at its next attack.
-- **[P]** A *maior* or a *finalis* of either voice inside a measure gives the reminders of both. The first note of either voice has the sign, and both notes if they begin together, as where the sign first stands.
+- **[D]** A *maior* or a *finalis* of either voice inside a measure gives the reminders of both. **[P]** The first note of either voice has the sign, and both notes if they begin together, as where the sign first stands.
 - **[P]** Use the same common breaks and bar spans as on four staves, with a single gap for a mensurstrich. Engrave coincident automatic bars once on each staff. A shared head retains both stems when the figure has stems.
 - **[D]** In a second between the two voices of a shared staff, the upper note stands on the left and the lower one on the right, so that their stems nearly align. This is `voice-seconds=upper-left`, the default. With `lower-left` the lower note stands on the left and the upper one on the right.
 - **[P]** With `upper-left` the two heads touch. Accidentals stand before both heads, that of the upper note next to them. The accidentals of both voices keep 0.1 from the ledger lines of either. Dots stand after both, in one column; the dot of a lower note on a line goes to the space below, away from the upper note. A change of clef, key or meter stands before the accidentals. Lyrics stay centred on the note of the voice that sings them.
@@ -472,9 +473,41 @@ Validity of accidentals:
   - **[D]** Scope of that error: it concerns bars that reach the staff of the other hand. Two bars with `span=group` must be the same, `invisible` included. A bar with `span=group` cannot meet a different visible bar of the other hand, nor can two different mensurstriche meet. A bar of the organ under a different one of the voice with `span=group` is an error too.
 - **Long bars of the vocal staff.**
   - **[D]** `span=group` in the voice crosses the three staves. **[P]** It replaces the automatic strokes of the organ.
-  - **[P]** `span=mensurstrich` is drawn in both gaps and gives no organ bar. **[D]** A bar of measured music with this reach inside a measure starts a new measure on the organ staves too, without a bar of their own, so that the staves stay together. **[P]** Their beams are divided and counted again there, and their accidentals end, as those of the voice do: the stroke stands between the organ staves. As with any bar of measured music, no organ note may go on through it. Without a meter there are no measures to start again, and the accidentals of the organ go on. A bar that the organ has there, `invisible` included, follows its own rules. The automatic bars of the measures then stay on their own staves, and `mensurstrich-hides-bars=true` hides them. If the organ has a bar of its own between its staves, that one is drawn there.
+  - **[P]** `span=mensurstrich` is drawn in both gaps and gives no organ bar. **[D]** A bar of measured music with this reach inside a measure starts a new measure on the organ staves too, without a bar of their own, so that the staves stay together. **[P]** Their beams are divided and counted again there. **[D]** Their accidentals end, as those of the voice do: the stroke stands between the organ staves. **[P]** As with any bar of measured music, no organ note may go on through it. Without a meter there are no measures to start again, and the accidentals of the organ go on. A bar that the organ has there, `invisible` included, follows its own rules. The automatic bars of the measures then stay on their own staves, and `mensurstrich-hides-bars=true` hides them. If the organ has a bar of its own between its staves, that one is drawn there.
 - **[P]** An organ voice that has ended gets no more bars. While the other goes on, its bars still cross both staves. After the end of both, the organ has none: write rests up to the final bar.
 - **[P]** In the JSON report, the model gives `group` for a staff and, for a bar that comes from another one, `auto=true` and `source`, the ID of that bar.
+
+**Chord symbols** (phase 4b, part 3)
+
+```latex
+\chord{F#m}\syl{A-}{fis'4}      % before the note
+\utqnote[id=n1]{bes'4}
+\utqchord[note=n1]{Bb7M}        % the same with the ID of the note
+\chord{N.C.}\utqnote{r2}        % no harmony
+```
+
+- **[D]** `\chord{G7}` goes before a note and belongs to the next note of its voice. `\utqchord[note=...]{G7}` names the note, before or after it is written. The source has letters, `#` and `b`. The page has the sharps and flats of the music font.
+- **[D]** Symbols are letter names, printed above the highest staff of the system, whatever the voice they are written in. After a slash comes another bass. `N.C.` marks a passage without harmony.
+- **[D]** A symbol that is not recognised is printed as it was written, with a warning in the log. **[P]** It is typeset as a text in the same font, where `#` and `b` are ordinary characters. The characters `♯`, `♭`, `𝄪` and `𝄫` still come from the music font, because few text fonts have them. It can contain LaTeX commands. If the font does not have some other character, the warning names it and says that it is left out. This warning also comes for a recognised symbol.
+- **The note of a symbol.**
+  - **[P]** The next note may come after bars, changes and a line break. A rest counts as a note, and so does a note tied to the one before. In `\syl` the symbol belongs to the first note: for another note of the melisma, write the melisma with `\utqnote` and `\utqsyllable[note=..., last=...]`, and put `\chord` before the note. A reciting note over several lines has its symbol where it begins.
+  - **[P]** `\utqchord[voice=...]` means the next note of another voice. Otherwise the voice is the last one declared, even after a `\utqnote[voice=...]`. A symbol written before any voice waits for the next one declared.
+  - **[P]** A note has at most one symbol. For two harmonies over one note, write two tied notes. A second symbol, a symbol that no note follows and an empty one are errors.
+  - **[D]** Symbols of two voices at the same instant are printed once if they name the same chord, as `C7M` and `Cmaj7` do. Different ones are an error, which names both notes.
+  - **[P]** Equal symbols on consecutive notes are all printed: the author decides.
+- **[P] Recognised symbols.** After a letter from `A` to `G` in upper case come up to two sharps or two flats, and then one of these qualities. Another bass is a letter with its accidentals.
+  - Triads: nothing (major), `m` (also `min` and `-`), `dim` (`°`, `o`), `aug` (`+`), `5`, `sus2` and `sus4` (`sus`).
+  - Sixths and sevenths: `6`, `m6`, `6/9` (`69`), `m6/9`, `7`, `m7`, `7M` (`M7`, `maj7`), `m7M` (`mM7`, `m(maj7)`, and with a degree `m(maj7,9)`), `dim7` (`°7`, `o7`), `m7(b5)` (`m7b5`, `ø`, `ø7`), `7(#5)` (`7#5`, `+7`, `aug7`) and `7sus4`.
+  - Higher degrees: `9`, `11` and `13`, also after `m`; `9sus4`, `13sus4`, `7M(9)` (`maj9`) and `7M(13)` (`maj13`).
+  - Any of them can have altered or added degrees in parentheses, separated by commas, as in `7(b9,#11)`: `b5`, `#5`, `b9`, `9`, `#9`, `11`, `#11`, `b13`, `13`, `add2`, `add4`, `add9`, `add11` and `add13`. Those that begin with an accidental or with `add` need no parentheses.
+  - The accidentals of the root are read first: `Cb5` is C flat with a fifth, and C with a flat fifth is `C(b5)`. The characters `♯`, `♭`, `𝄪` and `𝄫`, and `\#` for `#`, are accepted too. Inside `\newcommand` TeX wants `##` for each `#`, as always, or `\#`.
+- **Spelling.** **[D]** A recognised symbol is printed in one normal spelling, with `7M` for a major seventh. `chord-symbol-style` changes it, and `written` keeps each quality as the author wrote it. **[P]** The normal spelling is the first of each one above, with the degrees in ascending order. The style `maj7` turns `F7M`, `F7M(9)`, `Fm7M` and `Fm7M(9)` into `Fmaj7`, `Fmaj9`, `Fm(maj7)` and `Fm(maj7,9)`; the style `M7` gives `FM7`, `FM9`, `FmM7` and `FmM7(9)`. Nothing is raised: everything stands on the baseline.
+- **Font.** **[D]** The symbols have a font of their own, independent of that of the text: `chord-symbol-font`, by default `\sffamily` in normal weight. `chord-symbol-size` gives its size, by default 2.0 staff spaces. **[P]** A size command in the font prevails. A sharp is a quarter taller than the capital letters (`chord-symbol-sign-height`), and in their middle. A flat has the same scale and stands on the baseline. Each has a white of 0.05 em at its sides (`chord-symbol-sign-space`). They have the colour of the font.
+- **[P] Height.** All the symbols of a system have one baseline. It is as low as it can be with `chord-symbol-distance` between the lowest ink of any symbol of the score and the highest ink under a symbol: the staff, notes, stems, beams, slurs, accents, marks and names of parts. What stands between two symbols does not push them up, unless it is nearer than 0.25 (`chord-symbol-clearance`), or 0.9 if it is a text. Under a sloped beam only the part below the symbol counts. The symbols are the outermost things above the staff, and the system grows with them.
+- **Width.** **[P]** A symbol begins at the left edge of the head of its note, or of the rest, without its accidental. It may go on over the next notes and bars. If it is wider than the room up to the last bar of a line, that bar moves to its end, so that the staff does not go on after the bar. No symbol passes the margin. Two symbols keep 1.2 between them (`chord-symbol-separation`). **[D]** Where they would be nearer, their notes move apart, also inside a neumatic group. This is an exception to the distances of section 5 (A33), only where symbols need the room.
+- **[P]** The alternative text of section 2.5 leaves the symbols out. The text can be copied from the PDF, with `♯` and `♭`; some programs put spaces beside these signs.
+- **[P]** In the JSON report, a note of the model has `symbol`, with `text`, `root`, `quality`, `bass` and `none`, and `origin=author`. The quality has the spelling of the style `7M`. On the page the role is `chord-symbol`.
+- Symbols generated from the harmony come in a later part. **[D]** One written by the author will always prevail.
 
 ### 2.4 Settings
 
@@ -496,6 +529,14 @@ Validity of accidentals:
 | `additional-notes` **[D]** | parentheses on `function=additional` notes: `auto` (when unsung or partially sung), `parentheses` (always); see section 2.3 | `auto` |
 | `additional-size` **[D]** | size of parenthesized `function=additional` notes: `normal`, `small` (`0.75` scale); see section 2.3 | `normal` |
 | `bar-text-distance` **[D]** | distance from a hyphen or an extender at which a group stroke is interrupted, in staff spaces (non-negative) | `0.25` |
+| `chord-symbol-font` **[D]** | font commands for chord symbols, independent of the text; see section 2.3 | `\sffamily` |
+| `chord-symbol-size` **[D]** | size of that font, in staff spaces (positive) | `2.0` |
+| `chord-symbol-distance` **[P]** | white between the row of chord symbols and what is below it, in staff spaces (non-negative) | `0.8` |
+| `chord-symbol-separation` **[P]** | least white between two chord symbols, in staff spaces (non-negative); nearer ones move their notes apart | `1.2` |
+| `chord-symbol-clearance` **[P]** | how near to the sides of a chord symbol the music still counts as below it, in staff spaces (non-negative); a text counts from 0.9, or from this value if it is larger | `0.25` |
+| `chord-symbol-sign-height` **[P]** | height of a sharp in a chord symbol, in heights of a capital letter of its font (positive); the other accidentals have the same scale | `1.25` |
+| `chord-symbol-sign-space` **[P]** | white on each side of an accidental in a chord symbol, in em of its font (non-negative) | `0.05` |
+| `chord-symbol-style` **[D]** | how a major seventh is spelled: `7M`, `maj7`, `M7`; `written` keeps every spelling of the author | `7M` |
 | `mensurstrich-hides-bars` **[D]** | whether a mensurstrich hides the simultaneous automatic bars: `true`, `false` | `false` |
 | `accent-signs` **[D]** | acute accents over `function=accent` notes and curly braces over `accent-group=` groups: `true`, `false`; see section 2.3 | `false` |
 | `part-names` **[D]** | names of the parts of a psalm tone above the staff: `true`, `false`; see section 2.3 | `false` |
@@ -896,7 +937,7 @@ uTqueanT reads the font directly. It does not load `gregoriosyms`, which defines
 
 - **[3]** Free chant is spaced by function: same neume, different neumes, syllables, words.
 - **[D]** In every free-rhythm score, with or without neumatic groups, these distances go from ink to ink, up to the accidental if there is one. The zigzag of a *quilisma* and the parentheses of an additional note are ink like a head. A syllable without `/` counts as one group.
-- **[D]** The preferred distances are those of the [model edition](references/nova-organi-harmonia.md) (A33), except those between the parts of a psalm tone (A63). **[P]** The minimums and the costs are initial values (check V5). Everything is in staff spaces, and ledger lines are not counted:
+- **[D]** The preferred distances are those of the [model edition](references/nova-organi-harmonia.md) (A33), except those between the parts of a psalm tone (A63) and where two chord symbols need more room (section 2.3). **[P]** The minimums and the costs are initial values (check V5). Everything is in staff spaces, and ledger lines are not counted:
 
   | Between | Preferred | Minimum | Cost of a line break |
   |---|---|---|---|
@@ -1172,6 +1213,10 @@ A set of [tests of accidentals](../tests/geometry/accidentals.tex) covers, in bo
 
 The [organ proof sheet](../examples/corpus/organ.tex) prints [pieces 10 and 26](../examples/corpus/README.md#a-voice-with-an-organ). The tests compile it and a set of [organ tests](../tests/geometry/organ.tex) with Bravura and Leland. In the PDF they compare each staff with a list written by hand: heads and accidentals, what stands together, and the ends of every stroke of every bar. They check the brace, the first line, the distances between staves, the lyrics, and that no two objects of the three staves overlap. The maintainer has not reviewed the proof yet.
 
+### 8.5 Chord symbols
+
+The [proof sheet of chord symbols](../examples/corpus/symbols.tex) prints [piece 27](../examples/corpus/README.md#chord-symbols) in two spellings. The tests compile it and a set of [symbol tests](../tests/geometry/symbols.tex) with Bravura and Leland: chant, one voice, two, three and four staves. In the PDF they compare the letters and accidentals of each symbol and the note under it with a list written by hand, and measure the height of each row, the white between symbols and the colour of the accidentals. Random music checks that no symbol touches another one or the music.
+
 ## 9. Decisions
 
 ### 9.1 Taken
@@ -1212,7 +1257,7 @@ On 2026-12-26, unless the decision has another date.
 | A30 | Distances (2026-12-27) | About ten pages of the model edition are measured first; the maintainer then approves the values |
 | A31 | *Minima* (2026-12-27) | From +1.2 to +2.8 on five lines, as in the model edition |
 | A32 | *Quilisma* (2026-12-27) | A zigzag sign, in phase 2a |
-| A33 | Values of the distances (2026-12-27) | Those of the model edition: white of 0.7 inside a group, 2.7 between groups, 3.0 between syllables and 3.3 between words |
+| A33 | Values of the distances (2026-12-27) | Those of the model edition: white of 0.7 inside a group, 2.7 between groups, 3.0 between syllables and 3.3 between words. Exception of 2027-01-01: two chord symbols that would be too close move their notes apart, also inside a group (section 2.3) |
 | A34 | Long melismas of several groups (2026-12-27) | Besides the slur of each group, a phrasing slur covers the whole melisma. Groups above the notes, phrasing slur below, from three groups on; section 5.1 has the other rules |
 | A35 | Marks at `staff-top` and `staff-bottom` (2026-12-27) | Beyond the staff, or beyond the mark's own bar if it goes further |
 | A36 | Room at the ends of a line (2026-12-27) | 2.0 between the clef or signature and the first note; at least 1.0 between the last note and the end of a line without a bar. Section 5 has the details |
@@ -1287,7 +1332,7 @@ Tablature, percussion, chord diagrams, part extraction, MIDI, MusicXML and MEI, 
 
 > For a user-facing summary of current limits and workarounds, see [LIMITS.md](LIMITS.md).
 
-**Engraved:** measured SATB on two staves with two voices per staff or four staves with one voice per staff (section 2.3), a measured voice with an organ on two staves of its own (section 2.3), and one voice on one staff, in both free-rhythm chant (`mode=free`) and measured notation (`mode=measured`, phase 3): clef, key signature and time signature (`\utqmeter`/`\meter`/`meter=`) and their mid-score and courtesy changes, pickup measures (`\utqpartial`/`\partial`), automatic measure barlines, measured noteheads (`1`–`64`), rests (`1`–`64`), augmentation dots, stems, flags, automatic and manual beaming (`auto-beam=`, `beam=`, secondary beams, fractional beamlets, slope and wedge-avoidance scoring), a brace or bracket and a line at the beginning of systems of several staves, lyrics repeated under other voices, ties (`~`, `tie=`, across barlines and line breaks with accidental carry-over), measured slurs (`\utqslur`/`\slur`, `(`/`)`, and automatic vocal melisma slurs clearing beams and ties), tuplets (`\utqtuplet`/`\tuplet`), chords where one voice has a staff to itself, measure-scoped accidentals, logarithmic duration spacing with optical stem correction, neumatic groups with their slurs and phrasing slurs (in `mode=free`), the *quilisma*, all chant divisions, `single`, `double` and `final` bars, repeat bars, marks on bars, texts of the lyrics under bars, liturgical signs from the Gregorio fonts, several stanzas, vowel centring, elision ties (`~` with `lyric-tie=`, `\utqundertie`, `\utqovertie`, `\utqdoubletie`), hyphens, melisma extenders, optional *custos*, reciting notes with their four signs and with texts over several lines, the space between the parts of a psalm tone, additional notes in parentheses (normal or small), accent signs and curly braces over accented groups, optional names of the parts of a psalm tone, reusable psalm tones (`\utqdefinetonus`, `\utqtonus`) and pointed psalm verses (`utqverses`), justification, global line breaking and line breaks chosen by the user. Every score has an alternative text for screen readers (section 2.5).
+**Engraved:** measured SATB on two staves with two voices per staff or four staves with one voice per staff (section 2.3), a measured voice with an organ on two staves of its own (section 2.3), and one voice on one staff, in both free-rhythm chant (`mode=free`) and measured notation (`mode=measured`, phase 3): clef, key signature and time signature (`\utqmeter`/`\meter`/`meter=`) and their mid-score and courtesy changes, pickup measures (`\utqpartial`/`\partial`), automatic measure barlines, measured noteheads (`1`–`64`), rests (`1`–`64`), augmentation dots, stems, flags, automatic and manual beaming (`auto-beam=`, `beam=`, secondary beams, fractional beamlets, slope and wedge-avoidance scoring), a brace or bracket and a line at the beginning of systems of several staves, lyrics repeated under other voices, ties (`~`, `tie=`, across barlines and line breaks with accidental carry-over), measured slurs (`\utqslur`/`\slur`, `(`/`)`, and automatic vocal melisma slurs clearing beams and ties), tuplets (`\utqtuplet`/`\tuplet`), chords where one voice has a staff to itself, chord symbols written by the author above any of these formations and chant (`\utqchord`/`\chord`), measure-scoped accidentals, logarithmic duration spacing with optical stem correction, neumatic groups with their slurs and phrasing slurs (in `mode=free`), the *quilisma*, all chant divisions, `single`, `double` and `final` bars, repeat bars, marks on bars, texts of the lyrics under bars, liturgical signs from the Gregorio fonts, several stanzas, vowel centring, elision ties (`~` with `lyric-tie=`, `\utqundertie`, `\utqovertie`, `\utqdoubletie`), hyphens, melisma extenders, optional *custos*, reciting notes with their four signs and with texts over several lines, the space between the parts of a psalm tone, additional notes in parentheses (normal or small), accent signs and curly braces over accented groups, optional names of the parts of a psalm tone, reusable psalm tones (`\utqdefinetonus`, `\utqtonus`) and pointed psalm verses (`utqverses`), justification, global line breaking and line breaks chosen by the user. Every score has an alternative text for screen readers (section 2.5).
 
 **GABC files:** converted with `utqueant check` and `utqueant convert` (section 2.1), or included directly with `\utqscore` (section 6). The result has the elements of section 6.1.
 
@@ -1295,6 +1340,7 @@ Tablature, percussion, chord diagrams, part extraction, MIDI, MusicXML and MEI, 
 
 **Not there yet:**
 
+- chord symbols generated from the harmony (phase 4b);
 - the structure inside a score, such as its lyrics, in a tagged document (after 1.0);
 - volta brackets, *segno* and *coda*;
 - `bar-text-offset=flexible` (phase 2b);

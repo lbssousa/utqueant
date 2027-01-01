@@ -1,0 +1,142 @@
+% Chord symbols on every formation. Each system is described in symbols.lua.
+\pdfvariable compresslevel=0
+\pdfvariable objcompresslevel=0
+\documentclass{article}
+\usepackage[margin=15mm,paperwidth=200mm,paperheight=290mm]{geometry}
+\usepackage{fontspec}
+\setmainfont{EB Garamond}
+\usepackage[geometry]{utqueant}
+\ifdefined\musicfont\else\def\musicfont{Bravura}\fi
+\edef\setup{\noexpand\utqsetup{music-font=\musicfont,staff-size=14pt}}\setup
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\newfontfamily\red[Color=CC0000]{lmsans10-regular.otf}
+\newcommand\cadence[1]{\chord{#1}}
+\utqdefinetonus{short}{\chord{C#m}\syl{a}{g' a'}\chord{Bbb}\syl{b}{f'}}
+\begin{document}
+% 1: accidentals, a slash, close neighbours, a rest, no harmony, and a symbol that waits through a bar
+\begin{utqueant}[mode=measured]
+  \meter{4/4}
+  \chord{F#m}\syl{Glo-}{fis'4} \chord{Bb7M}\syl{ri-}{bes'4} \chord{G7}\syl{a}{g'4 a'8 b'8}
+  \chord{Am7/C}\syl{in}{c''4} \chord{D7/F#}\syl{ex-}{d''4} \chord{Ebm7(b5)}\syl{cel-}{es''4} \chord{C7M(#11)}\utqnote{r4}
+  \chord{N.C.}\syl{sis}{c'1} \chord{F##dim}\scorebar{double}\syl{De-}{a''2}
+\end{utqueant}
+
+% 2: chant, with a recitation, names of the parts, an accent and a mark
+\begin{utqueant}[accent-signs,part-names]
+  \psalmpart{tenor}\chord{F7M}\syl[role=recite]{Dixit Dóminus Dómino}{a'}
+  \psalmpart{mediatio}\chord{Bb}\syl[function=accent]{Dó-}{bes'} \chord{F7M(9)}\syl{mi-}{a'} \syl{no}{g'} \chord{C/E}\syl{me-}{g'} \chord{Dm}\syl{o:}{a'}
+  \scorebar[above=\textit{Fine}]{minor}
+  \chord{Gm}\syl{se-}{g' a' / bes'' a' g'} \chord{A\#m}\syl{de}{a'} \scorebar{finalis}
+\end{utqueant}
+
+% 3: a tie, a break that the symbol crosses, a change of clef, and a tuplet
+\begin{utqueant}[mode=measured]
+  \meter{2/4} \chord{F#m7}\utqnote{fis'4} \chord{B7}\utqnote{b'4~} \chord{B6}\utqnote{b'4} \utqnote{a'4}
+  \chord{E}\scorebreak \clef{bass} \utqnote{e4}
+  \tuplet{3/2}{\chord{Gaug}\utqnote{g8}\chord{C}\utqnote{g8}\utqnote{g8}}
+\end{utqueant}
+
+% 4: two voices on each staff; the note with the last symbol is in the lowest voice
+\begin{utqueant}[mode=measured]
+  \utqstaff[id=u]\utqvoice[id=s]\utqvoice[id=a]\utqstaff[id=d,clef=bass]\utqvoice[id=t]\utqvoice[id=b]
+  \utqchord[note=b2]{G7(b9,#11)}
+  \utqchord[voice=a]{C}
+  \utqnote[voice=s]{g'4}\utqnote[voice=s]{a''4}\utqnote[voice=s]{d''8}\utqnote[voice=s]{e''8}\utqnote[voice=s]{f''4}
+  \utqnote[voice=a]{f'2}\utqnote[voice=a]{g'2}
+  \utqnote[voice=t]{c'2}\utqnote[voice=t]{b2}
+  \utqnote[voice=b]{c2}\utqnote[voice=b,id=b2]{g,2}
+  \utqbar[voice=s,span=group]{final}
+\end{utqueant}
+
+% 5: a voice and an organ; the first symbol is in two voices, and printed once
+\begin{utqueant}[mode=measured]
+  \utqstaff[id=vocal]\utqstaff[id=right,group=organ]\utqstaff[id=left,group=organ,clef=bass]
+  \utqvoice[id=lh,staff=left]\utqvoice[id=rh,staff=right]\utqvoice[id=chant,staff=vocal]
+  \chord{Dm}\syl{A-}{f'8 g'8} \syl{gnus}{a'4} \syl{De-}{g'8 f'8 e'4} \syl{i,}{d'2} \scorebar{minima}
+  \utqchord[voice=lh]{Dm}\utqnote[voice=lh]{d4} \utqnote[voice=lh]{c4} \utqnote[voice=lh]{bes,4} \utqnote[voice=lh]{a,4} \utqnote[voice=lh]{<d, d>2}
+  \utqnote[voice=rh]{<a d' f'>2} \utqchord[voice=rh]{Gm/Bb}\utqnote[voice=rh]{<g bes d'>4} \utqchord[voice=rh]{A}\utqnote[voice=rh]{<a cis' e'>4}
+  \utqchord[voice=rh]{Dm}\utqnote[voice=rh]{<f a d'>2}
+\end{utqueant}
+
+% 6: four staves
+\begin{utqueant}[mode=measured]
+  \utqstaff[id=1]\utqvoice[id=s]\utqstaff[id=2]\utqvoice[id=a]\utqstaff[id=3,clef=treble_8]\utqvoice[id=t]\utqstaff[id=4,clef=bass]\utqvoice[id=b]
+  \utqnote[voice=s]{e''4}\utqchord[voice=s]{F}\utqnote[voice=s]{c'''4}
+  \utqnote[voice=a]{g'4}\utqnote[voice=a]{a'4}
+  \utqnote[voice=t]{c'4}\utqnote[voice=t]{c'4}
+  \utqchord[voice=b]{C}\utqnote[voice=b]{c4}\utqnote[voice=b]{f4}
+\end{utqueant}
+
+% 7 to 9: the other spellings
+\begin{utqueant}[chord-symbol-style=maj7]
+  \cadence{F7M}\syl{a}{g'}\cadence{CM7(9)}\syl{b}{g'}\cadence{Cmin(7M)}\syl{c}{g'}\chord{G+7}\syl{d}{g'}
+\end{utqueant}
+\begin{utqueant}[chord-symbol-style=M7]
+  \chord{Fmaj7}\syl{a}{g'}\chord{Cmaj13(#11)}\syl{b}{g'}\chord{Cm7M}\syl{c}{g'}
+\end{utqueant}
+\begin{utqueant}[chord-symbol-style=written]
+  \chord{Fmaj7}\syl{a}{g'}\chord{C-7b5/Bb}\syl{b}{g'}\chord{Gmin}\syl{c}{g'}
+\end{utqueant}
+
+% 10: two symbols that are not recognised, one with a command; no distance
+\begin{utqueant}[chord-symbol-distance=0]
+  \chord{H7_#b&}\syl{a}{g'}\chord{C\textbf{x}#}\syl{b}{g'}
+\end{utqueant}
+
+% 11: another size, and the symbols of a psalm tone
+\utqtonus[chord-symbol-size=1.8,chord-symbol-distance=1.5]{short}
+
+% 12: the symbol of the first note goes below none of the others
+\begin{utqueant}
+  \syl{a}{c'''} \chord{C}\syl{b}{c'} \syl{c}{c'''}
+\end{utqueant}
+
+% 13: a recitation over two lines has its symbol on the first
+\begin{minipage}{60mm}
+\begin{utqueant}
+  \chord{F}\syl[role=recite]{Dixit Dóminus Dómino meo sede a dextris meis donec ponam}{a'} \syl{i-}{g'}
+\end{utqueant}
+\end{minipage}
+
+% 15 and 16: a last symbol wider than the room before the bar, which goes to its end
+\begin{utqueant}[mode=measured]
+  \meter{2/4}\syl{a}{g'4}\chord{C7M(#11)}\syl{b}{g'4}\scorebar{final}
+\end{utqueant}
+
+\begin{utqueant}[mode=measured]
+  \utqstaff[id=u]\utqvoice[id=s]\utqvoice[id=a]\utqstaff[id=d,clef=bass]\utqvoice[id=t]\utqvoice[id=b]
+  \utqnote[voice=s]{g'2}\utqchord[voice=s]{C7M(#11)}\utqnote[voice=s]{g'2}
+  \utqnote[voice=a]{e'2}\utqnote[voice=a]{e'2} \utqnote[voice=t]{c'2}\utqnote[voice=t]{c'2}
+  \utqnote[voice=b]{c2}\utqnote[voice=b]{c2}
+  \utqbar[voice=s,span=group]{final}
+\end{utqueant}
+
+% 18: under a sloped beam only the part below the symbol counts
+\begin{utqueant}[mode=measured]
+  \meter{4/4} \chord{C}\utqnote{d'8} \utqnote{f'8} \utqnote{a'8} \utqnote{c''8}
+\end{utqueant}
+
+% 19: the symbols of a voice whose first and last heads are displaced
+\begin{utqueant}[mode=measured]
+  \utqstaff[id=u]\utqvoice[id=s]\utqvoice[id=a]\utqstaff[id=d,clef=bass]\utqvoice[id=t]\utqvoice[id=b]
+  \utqnote[voice=s]{g'4}\utqnote[voice=s]{f'4}\utqnote[voice=s]{g'2}
+  \utqchord[voice=a]{C7(b9,#11)}\utqnote[voice=a]{f'4}\utqchord[voice=a]{Dm7(b5)}\utqnote[voice=a]{g'4}\utqchord[voice=a]{C7(b9,#11)}\utqnote[voice=a]{f'2}
+  \utqnote[voice=t]{c'4}\utqnote[voice=t]{c'4}\utqnote[voice=t]{c'2}\utqnote[voice=b]{c4}\utqnote[voice=b]{c4}\utqnote[voice=b]{c2}
+\end{utqueant}
+
+% 20: accidentals of Unicode in symbols that are not recognised, also inside a command
+\begin{utqueant}
+  \chord{H♭7}\syl{a}{g'}\chord{H𝄪♯b}\syl{b}{g'}\chord{C\textbf{♭𝄫}}\syl{c}{g'}
+\end{utqueant}
+
+% 21: the other settings
+\begin{utqueant}[chord-symbol-separation=3,chord-symbol-clearance=4,chord-symbol-sign-height=1.5,chord-symbol-sign-space=0.1]
+  \chord{F#}\syl{a}{g'} \syl{b}{c'''} \chord{Bb}\syl{c}{g'} \chord{D#m}\syl{d}{g'}
+\end{utqueant}
+
+% 22: the accidentals have the colour of the letters
+\begin{utqueant}[chord-symbol-font=\red]
+  \chord{F#m7(b5)}\syl{a}{g'}
+\end{utqueant}
+\end{document}

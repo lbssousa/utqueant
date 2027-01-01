@@ -30,6 +30,8 @@
 --     column, such as a courtesy sign
 -- }
 --
+-- The lane "symbol" has the chord symbols, on notes only: the bars pass below them.
+--
 -- text_row: true for the bars of a row in which one has a text of the lyrics, or
 -- that comes after a reciting note.
 --
@@ -316,7 +318,7 @@ local function close_row(state, column)
   local last = row.before
   local x = math.max(column.lead or 0, note.x + math.max(natural, d))
   for lane, extent in pairs(column.lanes) do
-    if type(lane) == "number" and not row.texts[lane] then
+    if (type(lane) == "number" or lane == "symbol") and not row.texts[lane] then
       local record = last[lane]
       x = math.max(x, record and record.x + record.right + extent.pad + extent.left
         or not record and (state.starts[lane] or 0) + (extent.first or extent.left))

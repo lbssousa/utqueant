@@ -22,6 +22,7 @@ local breaking = require("utqueant.breaking")
 local slur = require("utqueant.slur")
 local model = require("utqueant.model")
 local chord = require("utqueant.chord")
+local symbols = require("utqueant.symbols")
 
 local M = {}
 
@@ -739,6 +740,7 @@ local function recite_piece(column, from, to, base, options)
   local piece = setmetatable({ lanes = {}, repeated = from ~= nil or nil }, { __index = base or column })
   local texts = {}
   for lane, extent in pairs(column.lanes) do piece.lanes[lane] = extent end
+  if from then piece.lanes.symbol = nil end -- the chord symbol stands where the recitation begins
   for stanza, syllable in pairs(column.event.syllables) do
     local count = syllable.text.words and #syllable.text.words or 1
     local first, last = (from and from[stanza] or 0) + 1, to and to[stanza] or count
@@ -1273,6 +1275,9 @@ local function build_columns(voice, options, stanzas, skip_beams)
         }
         continues[stanza] = syllable.text.continues
         open[stanza] = syllable.last.index
+      end
+      if event.symbol and event.symbol.print and not event.symbol.same_as then
+        column.lanes.symbol = symbols.lane(event.symbol, column, options.chord_symbol_separation)
       end
       if previous and previous.kind == "bar" and previous.lanes.recited and not previous.ends_in_clef then
         local left = column.left -- the first thing of this note
@@ -3114,6 +3119,7 @@ local function render_lines(score, options, voice, columns, metrical, lines)
         width = options.width
       end
       recentre_bars(row, first, last, xs, width, justified, options.mode == "measured")
+      symbols.move_bar(row, first, last, xs)
     end
     local beam_stems, line_beams
     if groups and #groups > 0 then
@@ -3261,6 +3267,7 @@ local function render_lines(score, options, voice, columns, metrical, lines)
     options.beam_stems, options.line_beams = p.beam_stems, p.line_beams
     local system = draw_system(p.row, p.first, p.last, p.xs, p.width, options, score.stanzas)
     system.stretch, system.first, system.last = p.s, p.first, p.last
+    if not options.ensemble then symbols.draw(system, symbols.places(p.row, p.first, p.last, p.xs, 0, {}), options) end
     systems[i] = system
   end
   options.beam_stems, options.line_beams = nil, nil
@@ -3268,14 +3275,24 @@ local function render_lines(score, options, voice, columns, metrical, lines)
   return systems, nil, columns
 end
 
--- The settings that are a distance in staff spaces, 0.25 by default. Also used by
--- the LaTeX bridge when render=false.
-M.distances = { bar_text_padding = "bar-text-padding", bar_text_distance = "bar-text-distance" }
+-- The settings that are a number, with their defaults: a length in staff spaces, except the
+-- two of the signs, which count in heights of a capital and in em. Also used by the LaTeX
+-- bridge, which takes the defaults of the chord symbols from here.
+M.distances = {
+  bar_text_padding = { "bar-text-padding", 0.25 }, bar_text_distance = { "bar-text-distance", 0.25 },
+  chord_symbol_distance = { "chord-symbol-distance", 0.8 }, chord_symbol_size = { "chord-symbol-size", 2.0, positive = true },
+  -- the least white between two symbols, and how far beside one the music still counts as
+  -- below it; a text beside it needs word_pad
+  chord_symbol_separation = { "chord-symbol-separation", 1.2 }, chord_symbol_clearance = { "chord-symbol-clearance", 0.25 },
+  chord_symbol_sign_height = { "chord-symbol-sign-height", 1.25, positive = true },
+  chord_symbol_sign_space = { "chord-symbol-sign-space", 0.05 },
+}
 function M.distance(field, value)
-  if value == nil then return 0.25 end
+  local setting = M.distances[field]
+  if value == nil then return setting[2] end
   local n = tonumber(value)
-  if n and n >= 0 and n < math.huge then return n end
-  return nil, ("%s must be a non-negative number, not '%s'"):format(M.distances[field], tostring(value))
+  if n and n >= 0 and n < math.huge and not (setting.positive and n == 0) then return n end
+  return nil, ("%s must be a %s number, not '%s'"):format(setting[1], setting.positive and "positive" or "non-negative", tostring(value))
 end
 
 -- The settings of several staves: the default and the check of each one.
@@ -3346,6 +3363,7 @@ function M.score(score, options)
   local wrong = staff_settings(options)
   if wrong then return nil, { message = wrong } end
   options.ensemble, options.organ = multiple and true, formation
+  options.symbol_depth = symbols.depth(score)
   if multiple then
     return ensemble.score(score, options, build_columns, build_prefix, prepare_row, render_lines)
   end

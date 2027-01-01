@@ -1,6 +1,6 @@
 # Test corpus
 
-Twenty-six test pieces. A selection also appears in the [editing tests for decision A2](../../docs/evaluations/a2-editing-tests.md).
+Twenty-seven test pieces. A selection also appears in the [editing tests for decision A2](../../docs/evaluations/a2-editing-tests.md).
 
 - **Melodies are not editorial sources.** Piece 01 was written from memory and has not been compared with an edition. The tune of piece 24 was written from memory too, and has to be compared with an edition. The other melodies are test phrases.
 - **Texts** are traditional Latin texts in the public domain.
@@ -77,3 +77,14 @@ What to check in [10 · Kyrie](10-organ.utq.tex) and [26 · Agnus Dei](26-organ-
 - The bar at the *minor* has its place because the chord is tied there.
 - The accidentals: C sharp in the right hand, also in the chord with a second, and E flat in both hands at *-re-*.
 - The lyrics between the voice and the right hand, clear of both.
+
+## Chord symbols
+
+Run `just typeset examples/corpus/symbols.tex` from the repository root to produce `build/symbols.pdf`. The [proof sheet](symbols.tex) uses Bravura at 18 pt by default, and prints the piece with two spellings of the major seventh. Piece 27 is an original exercise: its melody and harmony were written for this corpus and come from no edition. Its text is the beginning of the hymn *Veni, Creator Spiritus*.
+
+What to check in [27 · Veni, Creator Spiritus](27-chord-symbols.utq.tex):
+
+- Each symbol begins over the head of its note, and all those of a system have one baseline.
+- The flats of the symbols, which come from the music font, beside the letters.
+- The slash with another bass, and `N.C.` over the pickup.
+- `F7M` in the first version and `Fmaj7` in the second.

@@ -13,6 +13,7 @@ local keys = require("utqueant.keys")
 local bars = require("utqueant.bars")
 local meter = require("utqueant.meter")
 local organ = require("utqueant.organ")
+local symbols = require("utqueant.symbols")
 
 local M = {}
 local Score = {}
@@ -34,7 +35,7 @@ function M.new(options)
   local mode = options.mode or "free"
   local score = setmetatable({
     mode = mode, staves = {}, voices = {}, syllables = {}, marks = {},
-    ties = {}, slurs = {},
+    ties = {}, slurs = {}, symbols = {},
     ids = {}, errors = {}, warnings = {}, auto = 0, stanzas = 0,
     neumes = {}, -- neumatic groups: a list, and "=name" for those named by the user
     accent_groups = {}, -- accented groups: a list, and "=name" for each named group
@@ -119,6 +120,7 @@ function Score:add_voice(t)
   local voice = self:register({ staff = staff, events = {}, origin = t.origin }, "voice", t.id)
   if voice then
     voice.part, self.next_part = self.next_part, nil
+    voice.waiting, self.next_symbol = self.next_symbol, nil
     self.voices[#self.voices + 1] = voice
     self.current_voice = voice
   end
@@ -439,6 +441,10 @@ function Score:append_note(parsed, t)
     voice.events[#voice.events + 1] = note
     note.index = #voice.events
     voice.latest, voice.sounds = note, true
+    if voice.waiting then
+      self:join_symbol(voice.waiting, note)
+      voice.waiting = nil
+    end
     for _, marker in ipairs(parsed.slur_markers or {}) do
       if marker == "(" then
         if voice.open_slur then
@@ -472,6 +478,91 @@ function Score:add_note(t)
   local parsed, message = pitch.parse(t.text)
   if not parsed then return self:fail(t.origin, "%s", message) end
   return self:append_note(parsed, t)
+end
+
+-- A chord symbol, for the note with the identifier t.note or for the next one of the
+-- voice. Before any voice, as for \psalmpart, it waits for the next one. by: who made it;
+-- a symbol of the author prevails over any other.
+function Score:add_symbol(t)
+  local symbol, known = symbols.parse(t.text)
+  if not symbol then return self:fail(t.origin, "the chord symbol is empty; for a passage without harmony, write \\chord{N.C.}") end
+  symbol.origin, symbol.print, symbol.by = t.origin, t.print, "author"
+  local missing = t.print and t.print.missing or {}
+  local lost = #missing > 0 and ("the font of the symbols does not have '%s', left out on the page"):format(table.concat(missing, "', '"))
+  if not known or lost then
+    self.warnings[#self.warnings + 1] = { origin = t.origin,
+      message = ("the chord symbol '%s' %s"):format(symbol.text, known and "is not complete; " .. lost
+        or "is not recognised; " .. (lost or "it is printed as it was written")) }
+  end
+  self.symbols[#self.symbols + 1] = symbol
+  local voice
+  if t.voice then
+    voice = self:find(t.voice, "voice", t.origin)
+    if not voice then return end
+  end
+  if t.note then
+    symbol.note_id, symbol.voice = t.note, voice -- the note can come later
+    return symbol
+  end
+  voice = voice or self.current_voice
+  local waiting = voice and voice.waiting or not voice and self.next_symbol
+  if waiting then
+    return self:fail(t.origin, "the chord symbols '%s' and '%s' are for the same note; write the note twice, with a tie if it sounds once",
+      waiting.text, symbol.text)
+  end
+  if voice then voice.waiting = symbol else self.next_symbol = symbol end
+  return symbol
+end
+
+function Score:join_symbol(symbol, note)
+  if note.symbol then
+    return self:fail(symbol.origin, "the note '%s' already has the chord symbol '%s'; write the note twice, with a tie if it sounds once",
+      note.id, note.symbol.text)
+  end
+  note.symbol, symbol.note = symbol, note
+end
+
+-- Symbols that name their note, and those that no note followed.
+function Score:check_symbols()
+  for _, symbol in ipairs(self.symbols) do
+    if symbol.note_id then
+      local note = self:find(symbol.note_id, "note", symbol.origin)
+      if note and symbol.voice and note.voice ~= symbol.voice then
+        self:fail(symbol.origin, "the note '%s' belongs to voice '%s', not to '%s'", note.id, note.voice.id, symbol.voice.id)
+      elseif note then
+        self:join_symbol(symbol, note)
+      end
+    end
+  end
+  local lost = { self.next_symbol }
+  for _, voice in ipairs(self.voices) do lost[#lost + 1] = voice.waiting end
+  for _, symbol in ipairs(lost) do
+    self:fail(symbol.origin, "no note follows the chord symbol '%s' in its voice; write it before its note, or name the note or the voice, as in \\utqchord[note=...]{%s}",
+      symbol.text, symbol.text)
+  end
+end
+
+-- All the symbols of a system stand in one row, whatever their voice: at one time there
+-- can be only one. Equal ones are printed once, over the highest staff that has them.
+function Score:check_common_symbols()
+  if #self.symbols < 2 or #self.voices < 2 then return end
+  local first = {}
+  for _, staff in ipairs(self.staves) do
+    for _, voice in ipairs(self.voices) do
+      for _, event in ipairs(voice.staff == staff and voice.events or {}) do
+        local symbol = event.symbol
+        local other = symbol and first[tostring(event.time)]
+        if other and symbols.equal(other, symbol) then
+          symbol.same_as = other
+        elseif other then
+          self:fail(symbol.origin, "the chord symbol '%s' of the note '%s' is at the same time as '%s' of the note '%s', in voice '%s'",
+            symbol.text, event.id, other.text, other.note.id, other.note.voice.id)
+        elseif symbol then
+          first[tostring(event.time)] = symbol
+        end
+      end
+    end
+  end
 end
 
 -- A line of music ends between the notes on both sides of the break. It has no sound
@@ -1089,6 +1180,7 @@ end
 -- Final checks, once every element is known.
 function Score:finish()
   if self.open_tuplet then self:fail(self.open_tuplet.origin, "unclosed tuplet") end
+  self:check_symbols()
   local count = 0
   for _, neume in ipairs(self.neumes) do
     if not neume.name then
@@ -1146,6 +1238,7 @@ function Score:finish()
   if self.mode == "measured" then
     self.timeline = timeline.build(self.voices)
     self:check_common_bars()
+    self:check_common_symbols()
   end
   return #self.errors == 0
 end
@@ -1205,6 +1298,10 @@ function Score:describe()
         item.tie_to = event.tie_to and event.tie_to.id or nil
         item.tie_from = event.tie_from and event.tie_from.id or nil
         item.duration = event.duration and tostring(event.duration)
+        local symbol = event.symbol
+        if symbol then
+          item.symbol = { text = symbol.text, root = symbol.root, quality = symbol.quality, bass = symbol.bass, none = symbol.none, origin = symbol.by }
+        end
         item.steps, item.alter = {}, {}
         for k, p in ipairs(event.pitches) do item.steps[k], item.alter[k] = p.step, p.alter end
         for stanza, syllable in pairs(event.syllables or {}) do

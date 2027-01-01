@@ -8,6 +8,7 @@ local smufl = require("utqueant.smufl")
 local layout = require("utqueant.layout")
 local lyrics = require("utqueant.lyrics")
 local signs = require("utqueant.signs")
+local symbols = require("utqueant.symbols")
 local render = require("utqueant.render")
 local json = require("utqueant.json")
 local alternative = require("utqueant.alternative")
@@ -73,6 +74,13 @@ local function metadata(name)
   return fonts[name]
 end
 
+local numbers = {} -- the settings checked by layout.distance, in a fixed order
+for field in pairs(layout.distances) do numbers[#numbers + 1] = field end
+table.sort(numbers)
+
+-- The default of one of them, for the key that sets it.
+function M.default(field) tex.sprint(-2, tostring(layout.distance(field))) end
+
 function M.begin(options)
   options.source, upcoming = upcoming, nil
   if score then
@@ -87,10 +95,10 @@ function M.begin(options)
     score:fail(origin(), "melisma-groups must be a whole number from 2, not '%s'", options.melisma_groups)
   end
   settings.melisma_groups = groups
-  for _, field in ipairs { "bar_text_padding", "bar_text_distance" } do
+  for _, field in ipairs(numbers) do
     local value, message = layout.distance(field, options[field])
     if not value then score:fail(origin(), "%s", message) end
-    settings[field] = value
+    settings[field] = value or layout.distance(field)
   end
   systems, hyphens, part_names = {}, {}, {}
   lyrics.install()
@@ -248,6 +256,38 @@ function M.scorebar_mark(t)
   M.mark(t)
 end
 
+-- A chord symbol. TeX typesets it in pieces: the letters with the font of the symbols, and
+-- the accidentals from the music font. Returns through TeX the size of the font in sp, and
+-- then how many pieces there are, or 0 for an unrecognised symbol with commands of LaTeX.
+local chord_pieces
+function M.chord_size() tex.sprint(-2, tostring(math.floor(settings.chord_symbol_size * settings.unit + 0.5))) end
+function M.chord_begin(text)
+  local symbol, known = symbols.parse(text)
+  chord_pieces = symbol and known and symbols.pieces(symbol, settings.chord_symbol_style) or nil
+  -- without commands the characters are printed as they are, whatever they mean to TeX
+  if symbol and not known and not text:find("\\", 1, true) then chord_pieces = symbols.literal(symbol.text) end
+  tex.sprint(-2, tostring(chord_pieces and #chord_pieces or 0))
+end
+
+-- An accidental: a name of SMuFL, or the character of Unicode.
+function M.chord_sign(name)
+  local metrics = metadata(settings.font)
+  local box = metrics and lyrics.chord_sign(symbols.unicode[name] or name, settings.font .. ".otf", metrics,
+    settings.chord_symbol_sign_height, settings.chord_symbol_sign_space)
+  if box then node.write(box) end
+end
+
+function M.chord_piece(index)
+  local piece = chord_pieces[index]
+  if piece.text then tex.sprint(-2, piece.text) else M.chord_sign(piece.sign) end
+end
+
+function M.chord_end(register, t, text)
+  t = blank_to_nil(t)
+  t.text, t.print = text, lyrics.symbol(register, settings.unit, text)
+  score:add_symbol(t)
+end
+
 function M.hyphen() settings.hyphen = take() end
 
 function M.part_name(name) part_names[name] = take() end
@@ -316,9 +356,8 @@ function M.finish(width, stray)
         .. "'; install its font package")
     else
       for stanza = 1, score.stanzas do hyphens[stanza] = settings.hyphen end
-      local result, problem = layout.score(score, {
+      local choices = {
         width = width / settings.unit, font = font, hyphens = hyphens,
-        bar_text_padding = settings.bar_text_padding, bar_text_distance = settings.bar_text_distance,
         system_sign = settings.system_sign, system_line = settings.system_line,
         voice_seconds = settings.voice_seconds, repeat_lyrics = settings.repeat_lyrics, mensurstrich_hides_bars = settings.mensurstrich_hides_bars,
         bar_style = settings.bar_style, neume_style = settings.neume_style, centering = settings.centering,
@@ -327,7 +366,9 @@ function M.finish(width, stray)
         additional_notes = settings.additional_notes, additional_size = settings.additional_size,
         accent_signs = settings.accent_signs, part_names = settings.part_names and part_names or nil,
         ragged_last = settings.ragged_last, warn = warn,
-      })
+      }
+      for _, field in ipairs(numbers) do choices[field] = settings[field] end
+      local result, problem = layout.score(score, choices)
       if result then
         systems = result
       else

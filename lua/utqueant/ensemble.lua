@@ -10,6 +10,7 @@ local spacing = require("utqueant.spacing")
 local paired = require("utqueant.paired")
 local repeated = require("utqueant.repeated")
 local start = require("utqueant.start")
+local symbols = require("utqueant.symbols")
 local M = {}
 
 -- The first and the last staff that a bar of this one crosses with span=group or
@@ -186,11 +187,11 @@ local function add_slice(slices, entries, d, parts)
     end
     if prev and line.positions[k - 1] == #slices then slice.gap = math.max(slice.gap, col.gap or 0) end
     for lane, extent in pairs(col.lanes) do
-      if type(lane) == "number" then
+      if type(lane) == "number" or lane == "symbol" then
         local shifted = dx ~= 0 and setmetatable({
           left = extent.left - dx, right = extent.right + dx,
         }, { __index = extent }) or extent
-        slice.lanes[lyric_lane(parts, entry.staff, lane)] = shifted
+        slice.lanes[lane == "symbol" and lane or lyric_lane(parts, entry.staff, lane)] = shifted
       end
     end
     if col.kind == "bar" then
@@ -355,6 +356,7 @@ local function choose(parts, cuts, options, prepare_row)
       xs, stretch = spacing.justify(slices, 1, #slices, width, starts)
       natural = width
     end
+    symbols.move_bar(slices, 1, #slices, xs)
     -- A virgula is wider than the bar that an organ has at the same place. At the end of
     -- a line all of them end with the staves.
     local right, comma = 0, false -- of the last bars of the organ there
@@ -537,6 +539,7 @@ local function engrave(score, options, copies, build_columns, build_prefix, prep
   options = setmetatable({ width = options.width - indent, system_sign = sign }, { __index = options })
   local parts, problem = parts_for(score, options, copies, build_columns, build_prefix)
   if not parts then return nil, problem end
+  local voices = parts -- below, two voices of a staff become one part
   local cuts, err = boundaries(score.timeline, parts, options)
   if not cuts then return nil, err end
   local ok, issue = choose(parts, cuts, options, prepare_row)
@@ -568,7 +571,15 @@ local function engrave(score, options, copies, build_columns, build_prefix, prep
     for _, part in ipairs(parts) do part.systems = render(part) end
   end
   local systems = {}
-  for i in ipairs(parts[1].systems) do systems[i] = assemble(parts, score, i, options, indent) end
+  for i in ipairs(parts[1].systems) do
+    systems[i] = assemble(parts, score, i, options, indent)
+    local places = {}
+    for _, part in ipairs(voices) do
+      local line = part.lines[i]
+      symbols.places(line.columns, line[1], line[2], line.xs, indent, places)
+    end
+    symbols.draw(systems[i], places, options)
+  end
   return systems
 end
 

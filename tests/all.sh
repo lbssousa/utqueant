@@ -185,6 +185,21 @@ organ() { # font
   texlua tests/geometry/organ.lua "build/$job.pdf" "build/$job.utqgeom.json" "$1" study
 }
 
+symbols() { # font
+  job="symbols-$1"
+  printf '\\def\\musicfont{%s}\\input{geometry/symbols.tex}\n' "$1" >"build/$job.tex"
+  tests/tex.sh "build/$job.tex"
+  if grep -E 'Overfull|Missing character' "build/$job.log"; then exit 1; fi
+  [ "$(grep -c 'utqueant Warning' "build/$job.log")" = 5 ] || { echo "five symbols are not recognised"; exit 1; }
+  texlua tests/geometry/symbols.lua "build/$job.pdf" "$1"
+  texlua tests/geometry/symbols_random.lua "$1"
+  job="symbol_study-$1"
+  printf '\\def\\musicfont{%s}\\input{corpus/symbols.tex}\n' "$1" >"build/$job.tex"
+  tests/tex.sh "build/$job.tex"
+  if grep -E 'utqueant Warning|Overfull|Missing character' "build/$job.log"; then exit 1; fi
+  texlua tests/geometry/symbols.lua "build/$job.pdf" "$1" study
+}
+
 beams() { # font
   job="beams-$1"
   printf '\\def\\musicfont{%s}\\input{geometry/beams.tex}\n' "$1" >"build/$job.tex"
@@ -543,6 +558,8 @@ if [ $# -gt 0 ]; then "$@"; exit; fi
   echo "beams Leland"
   echo "organ Bravura"
   echo "organ Leland"
+  echo "symbols Bravura"
+  echo "symbols Leland"
   echo "ties_slurs Bravura"
   echo "ties_slurs Leland"
   echo "tuplets Bravura"
