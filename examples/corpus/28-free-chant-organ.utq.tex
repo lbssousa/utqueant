@@ -1,0 +1,40 @@
+% Original exercise for free chant with an organ. The melody and the harmony were written
+% for this corpus and come from no edition. A number after a * says how many notes of the
+% chant an organ note lasts; the right hand of the last phrase names them with at= instead.
+\begin{utqueant}[mode=free]
+  \utqstaff[id=vocal]
+  \utqstaff[id=right, group=organ]
+  \utqstaff[id=left, group=organ, clef=bass]
+  \utqvoice[id=lh, staff=left]
+  \utqvoice[id=rh, staff=right]
+  \utqvoice[id=chant, staff=vocal]
+  % first phrase: 14 notes up to the minima, and 11 up to the finalis
+  \syl{A-}{d' e'} \syl{ve}{f'} \syl{ve-}{g' / a' g'} \syl{rum}{f'} \syl{cor-}{g'} \syl{pus}{a'} \syl{na-}{a' bes' a' / g'} \syl{tum}{a'} \scorebar{minima}
+  \syl{de}{a'} \syl{Ma-}{c''} \syl{ri-}{b' / a' g'} \syl{a}{a'} \syl{Vir-}{f' g'} \syl{gi-}{f' e'} \syl{ne:}{d'} \scorebar{finalis}
+  \scorebreak
+  \utqnote[voice=rh]{<a d'>*3} \utqnote[voice=rh]{<bes d'>*3} \utqnote[voice=rh]{<a c'>} \utqnote[voice=rh]{<bes d'>} \utqnote[voice=rh]{<c' e'>}
+  \utqnote[voice=rh]{<d' f'>*3} \utqnote[voice=rh]{<bes d'>} \utqnote[voice=rh]{<c' e'>}
+  \utqnote[voice=rh]{<c' e'>} \utqnote[voice=rh]{<e' g'>} \utqnote[voice=rh]{<d' g'>*3} \utqnote[voice=rh]{<c' f'>} \utqnote[voice=rh]{<a d'>*2}
+  \utqnote[voice=rh]{<a c'>} \utqnote[voice=rh]{<g c'>} \utqnote[voice=rh]{<f a>}
+  \utqnote[voice=lh]{d*3} \utqnote[voice=lh]{g*3} \utqnote[voice=lh]{f} \utqnote[voice=lh]{g} \utqnote[voice=lh]{a}
+  \utqnote[voice=lh]{d*3} \utqnote[voice=lh]{g,} \utqnote[voice=lh]{a,}
+  \utqnote[voice=lh]{a,} \utqnote[voice=lh]{c} \utqnote[voice=lh]{g,*3} \utqnote[voice=lh]{f,} \utqnote[voice=lh]{d*2}
+  \utqnote[voice=lh]{f,} \utqnote[voice=lh]{c} \utqnote[voice=lh]{<d, d>}
+  % second phrase: the chord at the minor is tied, so the bar of the organ has its place
+  \syl{ve-}{f'} \syl{re}{g'} \syl{pas-}{a' g' / f'} \syl{sum,}{e'} \scorebar{minor}
+  \syl{im-}{g'} \syl{mo-}{f'} \syl{la-}{e' d' / e' f'} \syl{tum}{e'} \scorebar{maior}
+  \utqnote[voice=rh]{<a c'>*2} \utqnote[voice=rh]{<c' e'>*2} \utqnote[voice=rh]{<a d'>} \utqnote[voice=rh]{<g c'>~}
+  \utqnote[voice=rh]{<g c'>} \utqnote[voice=rh]{<a c'>} \utqnote[voice=rh]{<g c'>} \utqnote[voice=rh]{<a d'>} \utqnote[voice=rh]{<g c'>} \utqnote[voice=rh]{<a c'>} \utqnote[voice=rh]{<gis b>}
+  \utqnote[voice=lh]{f*2} \utqnote[voice=lh]{a,*2} \utqnote[voice=lh]{d} \utqnote[voice=lh]{<c, c>~}
+  \utqnote[voice=lh]{<c, c>} \utqnote[voice=lh]{f,} \utqnote[voice=lh]{c} \utqnote[voice=lh]{f,} \utqnote[voice=lh]{c} \utqnote[voice=lh]{f,} \utqnote[voice=lh]{e}
+  % third phrase
+  \utqnote[id=in]{d'}\utqsyllable[note=in]{in}
+  \utqnote[id=cru, neume=cru]{f'}\utqnote[id=cru2, neume=cru]{e'}\utqsyllable[note=cru, last=cru2]{cru-}
+  \utqnote[id=ce]{d'}\utqsyllable[note=ce]{ce} \syl{pro}{c'}
+  \utqnote[id=ho, neume=ho]{d'}\utqnote[id=ho2, neume=ho]{f'}\utqnote[id=ho3]{e'}\utqsyllable[note=ho, last=ho3]{ho-}
+  \utqnote[id=mi, neume=mi]{d'}\utqnote[id=mi2, neume=mi]{c'}\utqsyllable[note=mi, last=mi2]{mi-}
+  \utqnote[id=ne]{d'}\utqsyllable[note=ne]{ne.} \scorebar{finalis}
+  \utqnote[voice=rh,at=in]{<f a>} \utqnote[voice=rh,at=cru]{<a c'>} \utqnote[voice=rh,at=ce]{<f bes>} \utqnote[voice=rh,at=ho]{<a d'>}
+  \utqnote[voice=rh,at=mi]{<g bes>} \utqnote[voice=rh,at=ne]{<fis a>}
+  \utqnote[voice=lh]{d} \utqnote[voice=lh]{f*2} \utqnote[voice=lh]{bes,*2} \utqnote[voice=lh]{d*3} \utqnote[voice=lh]{<g, d>*2} \utqnote[voice=lh]{<d, d>}
+\end{utqueant}

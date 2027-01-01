@@ -1,6 +1,6 @@
 # Project status and handover
 
-> **Updated:** 2027-01-01, after the correction of the tests for the container; phase 4b part 4 is in progress. Update this file at the end of every step, and before stopping for any reason.
+> **Updated:** 2027-01-01, after the correction of the tests for the container and phase 4b part 4 (free chant with organ). Update this file at the end of every step, and before stopping for any reason.
 > It lets another session, with any AI tool, continue the work. The [specification](SPECIFICATION.md) has the rules and decisions; this file only says where the work stands.
 
 ## How to resume
@@ -17,9 +17,9 @@
 - Design choices belong to the maintainer. New rules start as **[P]** and become **[D]** when confirmed. When a choice is visual, show images.
 - If the usage limit comes near, stop the tasks and update this file.
 
-> **GitHub Actions fails since `585e799`**, only in the container job: `tests/objects.lua` loads a module that it finds in the Nix shell alone (`LUAINPUTS`), so the groups `accidentals`, `chords` and `organ` stop there. Both Nix jobs passed for `585e799` and `54913be`. The coordinator noticed it only on 2027-01-01, after `f368da3`: check the workflow after every push. `f368da3` failed in the same way, with `symbols` too. The tests are corrected (`tests/lib.lua`, `tests/all.sh`) and the suite passes without the variables of the Nix shell, and the reviewer approved without findings; the maintainer authorised the commit on 2027-01-01. The container itself was not run here, so the next workflow run is the proof. If it fails, look first at the later steps of those eight groups, which never ran there.
+> **GitHub Actions** failed from `585e799` to `f368da3`, only in the container job, because some tests found modules through the `LUAINPUTS` of the Nix shell alone. `84afcd2` corrected it, and all three jobs passed on 2027-01-01. The coordinator had noticed it late: check the workflow after every push.
 
-> **Hold on commits.** On 2026-12-31 the maintainer asked for no further commit or push until they give the command. On 2027-01-01 they gave it for the separate task (accidentals, ties and measures). On the same day they also gave it for part 3 of phase 4b (chord symbols), once the reviewer approves it, with the size of 2.0 applied, and the suite passes. They gave it for the correction of the tests too. Parts 4 to 7 still wait for a command.
+> **Hold on commits.** On 2026-12-31 the maintainer asked for no further commit or push until they give the command. On 2027-01-01 they gave it for the separate task (accidentals, ties and measures). On the same day they also gave it for part 3 of phase 4b (chord symbols), once the reviewer approves it, with the size of 2.0 applied, and the suite passes. They gave it for the correction of the tests too. They gave it for part 4 after its approval. Parts 5 to 7 still wait for a command.
 
 ## Done
 
@@ -85,6 +85,7 @@
 | `585e799` | A voice above two organ staves (part 2 of phase 4b) |
 | `54913be` | Corrections of accidentals, ties and measures |
 | `f368da3` | Chord symbols written by the author (part 3 of phase 4b) |
+| `84afcd2` | Correction of the tests for the container |
 
 ## Review notes
 
@@ -265,7 +266,7 @@ The maintainer approved this division into seven parts on 2026-12-31. Criterion:
    - recognised symbols are printed in one normal spelling, `7M` by default; `chord-symbol-style` changes it and `written` keeps the source;
    - different symbols at one instant in two voices are an error; equal ones are printed once;
    - the default size is 2.0 staff spaces, chosen from `build/review/4b3/sizes/`.
-4. Engrave free chant with organ: align the chords with chant notes that have no measured duration, and draw the organ bars (A7, A29). **In progress** since 2027-01-01, with the developer.
+4. Engrave free chant with organ: align the chords with chant notes that have no measured duration, and draw the organ bars (A7, A29). **Done** (`organ_chant` tests, corpus piece 28, proofs in `build/review/4b4/`). The first review asked for changes (two important findings, on missing tests and on a fixed distance, and four minor), all accepted and corrected; the second round left one defect in an error message and one mark to split, both corrected (full suite passed with Nix, 673301 unit checks); the reviewer then approved, with nothing disputed. The maintainer authorised the commit and push on 2027-01-01. The container was not run, and no engraving manual was consulted. The smaller choices of the developer stay **[P]** in the specification, section 2.3.
 5. Engrave several voices, ties, slurs and reciting notes on the organ staves. The maintainer chooses the reciting sign from images.
    Decided on 2026-12-31 (**[D]**): `<c' e'~ g'>4` ties only that note, and `<c' e' g'>4~` ties the notes common to the next chord, as in LilyPond.
 6. Generate chord symbols automatically from the harmony in the staves.
@@ -277,14 +278,28 @@ Decided by the maintainer on 2026-12-31 for the accompaniment of chant and psalm
 - the colour is automatic: white when the note or chord lasts through more than one chant note, black otherwise. An explicit choice prevails;
 - one option for the slurs of the organ staves, off by default, and one for their ties, on by default. Turning the ties off changes what is played, so the documentation must say so. The slurs of the chant are not affected.
 
-The colour assumes that each organ note begins with a chant note and lasts until the next one of its voice. On 2027-01-01 the maintainer accepted the count as the main form and `at=` as the alternative (**[D]**). The other points were in the same proposal and the answer did not name them: they are implemented as proposed, stay **[P]**, and are to be confirmed with the images of part 4:
+The colour assumes that each organ note begins with a chant note and lasts until the next one of its voice. On 2027-01-01 the maintainer accepted the count as the main form and `at=` as the alternative (**[D]**). The maintainer confirmed the other points of the proposal on the same day, after part 4 was engraved:
 
 - an organ note in `mode=free` is followed by the number of chant notes that it covers, `<a d' f'>*3`; without a number it covers one (**[D]**);
 - alternatively `at=n7` names the chant note, by its id, where the organ note begins (**[D]**);
 - a division of the chant must be the end of an organ note, or the log warns, so that a wrong count is found near its place; a total that differs from the chant is an error;
-- a reciting note counts as one; several organ notes over one chant note belong to part 5;
+- a reciting note counts as one (**[D]**, settled by the decision on its colour below); several organ notes over one chant note belong to part 5;
 - `head=white` or `head=black` prevails over the automatic colour;
 - the options are `organ-slurs=false` and `organ-ties=true`.
+
+Decided by the maintainer on 2027-01-01, after seeing the proofs of part 4 (**[D]**):
+
+- an organ note that covers a reciting note is white automatically, though the reciting note still counts as one;
+- accidentals of the organ in free chant follow the chant rule: each note shows its own sign;
+- organ chords may move the notes of a neumatic group apart, only where they need the room (an exception to A33, as for chord symbols);
+- a rest of the organ held through a division suppresses the organ bar, with a warning; two rests give the bar;
+- a tied note does not repeat its accidental, except at the beginning of a line, after a change of key and with `organ-ties=false`;
+- each of two tied notes has the colour of its own number;
+- a rest over several chant notes is a half rest, over one a quarter rest, also under a reciting note;
+- a line never ends inside an organ note, so a long one is divided with a tie;
+- the default distances are 0.5 between organ notes and 1.2 for the tie of a single note.
+
+Left for later, as the coordinator proposed: the text of a reciting note does not continue on the next line above an organ (part 5); `at=` needs an `id`, and `\syl` gives none to its notes (a separate task after part 4).
 
 Rules approved for chord symbols (every value is a configurable default):
 
@@ -299,7 +314,7 @@ Rules approved for chord symbols (every value is a configurable default):
 
 ABC input (phase 4c) can reuse the authored symbols.
 
-The maintainer authorised one commit for part 1 and one for part 2, and their push to `main`, once the reviewer approves each and the suite passes. After the push of part 1, start part 2. On the same day the maintainer also authorised the commit and push of part 3, on the same conditions; its font is to be chosen from images first. Commits of parts 4 to 7 still need authorisation.
+The maintainer authorised one commit for part 1 and one for part 2, and their push to `main`, once the reviewer approves each and the suite passes. After the push of part 1, start part 2. On the same day the maintainer also authorised the commit and push of part 3, on the same conditions; its font is to be chosen from images first. Commits of parts 5 to 7 still need authorisation.
 
 ## Remote repository
 
@@ -312,7 +327,7 @@ The work moved again after phase 2a, on 2026-12-29. For another move, the reposi
 
 ## Queue
 
-1. **Phase 4b (organ):** part 4 of phase 4b above (chant with organ), in progress.
+1. **Phase 4b (organ):** part 5 of phase 4b above (several voices, ties, slurs and reciting notes on organ staves). Begin with images for the choice of the reciting sign.
 2. **Human evaluations (when convenient):** editing tests for Decision A2 ([`docs/evaluations/a2-editing-tests.md`](evaluations/a2-editing-tests.md)), printed evaluation A5 (`bar-text-offset=flexible`), and editorial checks V1–V5.
 3. Later phases are in the specification, section 7 (4b Organ, then relative octaves as described below, 4c ABC input [A73], 5 Version 1.0, and 6 Mixed systems with GregorioTeX).
 

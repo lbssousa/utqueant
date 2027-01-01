@@ -1,0 +1,19 @@
+% Proof of free chant with an organ. Run with just typeset examples/corpus/organ-chant.tex.
+\pdfvariable compresslevel=0
+\pdfvariable objcompresslevel=0
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=18mm,paperheight=170mm]{geometry}
+\usepackage{fontspec}
+\setmainfont{EB Garamond}
+\usepackage[geometry]{utqueant}
+\ifdefined\musicfont\else\def\musicfont{Bravura}\fi
+\ifdefined\staffsize\else\def\staffsize{18pt}\fi
+\edef\setup{\noexpand\utqsetup{music-font=\musicfont,staff-size=\staffsize}}\setup
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\begin{document}
+{\Large\textbf{Free chant and organ}}\hfill uTqueanT\quad\musicfont\quad\staffsize\par
+\smallskip\hrule\medskip
+{\large\textbf{28}\quad Ave verum}\hfill\textit{Organ notes that last one or more notes of the chant}\par\bigskip
+\utqscore{corpus/28-free-chant-organ.utq.tex}
+\end{document}

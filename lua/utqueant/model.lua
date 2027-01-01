@@ -27,6 +27,7 @@ local affinities = { ["end"] = true, start = true, both = true }
 local roles = { note = true, recite = true }
 local shapes = { quilisma = true } -- a note without a shape has an ordinary head
 local parts = { intonatio = true, tenor = true, flexa = true, mediatio = true, terminatio = true } -- of a psalm tone
+local heads = { white = true, black = true } -- of a note of an organ in free chant
 local functions = { preparatory = true, accent = true, additional = true } -- of a note in such a part
 M.cadences = { flexa = true, mediatio = true, terminatio = true }
 
@@ -322,6 +323,28 @@ function Score:end_tuplet()
   end
 end
 
+-- Is it a voice of an organ under free chant? Its notes last a number of chant notes.
+local function accompanies(score, voice)
+  return score.mode == "free" and voice ~= nil and voice.kind == "voice" and voice.staff.group == "organ"
+end
+
+-- What only such a note can have. Returns true if all is well.
+function Score:check_organ_note(parsed, t, voice)
+  local head = t.head
+  if head and not heads[head] then
+    return self:fail(t.origin, "unknown head '%s'; it is white or black", head)
+  end
+  local given = parsed.count and "*" .. parsed.count or t.at and "at=" .. t.at or head and "head=" .. head
+  if given and self.mode == "measured" then
+    return self:fail(t.origin, "%s is for an organ with mode=free, whose notes have no duration of their own", given)
+  elseif given and not accompanies(self, voice) then
+    return self:fail(t.origin, "%s is for the notes of an organ, and the staff of the voice '%s' does not have group=organ", given, voice.id)
+  elseif head and parsed.rest then
+    return self:fail(t.origin, "a rest cannot have head=%s", head)
+  end
+  return true
+end
+
 -- t.neume: the name of a group; t.group: a group made by the shorthand.
 -- parsed.written: how the shorthand writes a note with a shape
 function Score:append_note(parsed, t)
@@ -346,11 +369,14 @@ function Score:append_note(parsed, t)
     end
   end
   if self.mode == "free" and parsed.duration then
-    return self:fail(t.origin, "notes have no duration when mode=free; remove the number or use mode=measured")
+    return self:fail(t.origin, "notes have no duration when mode=free; remove the number or use mode=measured%s",
+      accompanies(self, voice) and "; the number of chant notes that an organ note lasts has a * before it, as in d'*3" or "")
   end
   if self.mode == "measured" and not parsed.duration then
     return self:fail(t.origin, "notes need a duration when mode=measured, as in g'4")
   end
+  if not self:check_organ_note(parsed, t, voice) then return end
+  local curves = self.mode == "measured" or accompanies(self, voice) -- can it have ties and slurs of its own?
   local beam_val
   if t.beam ~= nil and t.beam ~= "" then
     local trimmed = tostring(t.beam):match("^%s*(.-)%s*$")
@@ -378,7 +404,7 @@ function Score:append_note(parsed, t)
     if not tie_values[trimmed] then
       return self:fail(t.origin, "invalid tie='%s'; expected false, true, above, or below", tostring(t.tie))
     end
-    if self.mode ~= "measured" then
+    if not curves then
       return self:fail(t.origin, "tie=%s can only be used when mode=measured", trimmed)
     end
     if parsed.rest then
@@ -397,7 +423,7 @@ function Score:append_note(parsed, t)
     end
   end
   if parsed.tie then
-    if self.mode ~= "measured" then
+    if not curves then
       return self:fail(t.origin, "ties ('~') can only be used when mode=measured")
     end
     if parsed.rest then
@@ -409,7 +435,7 @@ function Score:append_note(parsed, t)
     tie_val = tie_val or "auto"
   end
   if parsed.slur_markers then
-    if self.mode ~= "measured" then
+    if not curves then
       return self:fail(t.origin, "slur markers '(' and ')' can only be used when mode=measured")
     end
     if parsed.rest then
@@ -423,6 +449,7 @@ function Score:append_note(parsed, t)
     voice = voice, role = role, shape = t.shape, pitches = parsed.pitches, rest = parsed.rest,
     duration = parsed.duration, head = parsed.head, dots = parsed.dots, origin = t.origin,
     part = part, ["function"] = t["function"], beam = beam_val, tie = tie_val,
+    count = parsed.count, at = t.at, asked_head = t.head,
   }, "note", t.id)
   if note then
     local group = self.open_tuplet
@@ -678,7 +705,7 @@ function Score:add_shorthand(t)
     if not tie_values[trimmed] then
       return self:fail(t.origin, "invalid tie='%s'; expected false, true, above, or below", tostring(t.tie))
     end
-    if self.mode ~= "measured" then
+    if self.mode ~= "measured" and not accompanies(self, t.voice and self.ids[t.voice] or self.current_voice) then
       return self:fail(t.origin, "tie=%s can only be used when mode=measured", trimmed)
     end
     if #parsed > 1 and trimmed ~= "false" then
@@ -722,9 +749,11 @@ function Score:add_bar(t)
   return bar
 end
 
--- Explicit measured slur: \utqslur[from=<id>, to=<id>, side=auto|above|below].
+-- Explicit slur, in measured music or on an organ: \utqslur[from=<id>, to=<id>, side=auto|above|below].
 function Score:add_slur(t)
-  if self.mode ~= "measured" then
+  local organ_staff = false
+  for _, staff in ipairs(self.staves) do organ_staff = organ_staff or staff.group == "organ" end
+  if self.mode ~= "measured" and not organ_staff then
     return self:fail(t.origin, "\\utqslur can only be used when mode=measured")
   end
   if not t.from then
@@ -1170,6 +1199,8 @@ function Score:check_slurs()
           from.id, from.voice.id, s.voice.id)
       elseif to.index <= from.index then
         self:fail(s.origin, "the end note '%s' of the slur must follow its start note '%s'", to.id, from.id)
+      elseif self.mode ~= "measured" and not accompanies(self, from.voice) then
+        self:fail(s.origin, "with mode=free, \\utqslur is only for the notes of an organ, and '%s' belongs to the voice '%s'", from.id, from.voice.id)
       else
         s.from, s.to, s.voice = from, to, from.voice
       end
@@ -1227,6 +1258,16 @@ function Score:finish()
       if #self.errors == 0 then organ.align(self, formation) end
     end
   end
+  -- Free chant has no time of its own. Above an organ, its notes are counted instead.
+  local accompanied = self.mode == "free" and #self.errors == 0 and organ.formation(self)
+  if accompanied then
+    organ.count(self, accompanied)
+    if #self.errors == 0 then
+      organ.check_divisions(self, accompanied)
+      organ.add_bars(self, accompanied)
+      organ.align(self, accompanied)
+    end
+  end
   self:check_ties()
   self:check_slurs()
   self:check_neumes()
@@ -1236,6 +1277,10 @@ function Score:finish()
   self:check_cadences()
   self:check_bar_syllables()
   if self.mode == "measured" then
+    self.timeline = timeline.build(self.voices)
+    self:check_common_bars()
+    self:check_common_symbols()
+  elseif accompanied and #self.errors == 0 then
     self.timeline = timeline.build(self.voices)
     self:check_common_bars()
     self:check_common_symbols()
@@ -1262,8 +1307,9 @@ function Score:check_common_bars()
       if column then
         for _, cell in ipairs(column.voices) do
           if cell.held then
-            self:fail(bar.origin, "the bar '%s' cuts the note '%s' of the voice '%s'",
-              bar.id, cell.held.id, cell.voice.id)
+            self:fail(bar.origin, "the bar '%s' cuts the %s '%s' of the voice '%s'%s",
+              bar.id, self.mode == "free" and cell.held.rest and "rest" or "note", cell.held.id, cell.voice.id,
+              self.mode == "free" and "; correct the numbers of chant notes before it, or " .. organ.division_advice { cell.held } or "")
           end
         end
       end
@@ -1298,6 +1344,10 @@ function Score:describe()
         item.tie_to = event.tie_to and event.tie_to.id or nil
         item.tie_from = event.tie_from and event.tie_from.id or nil
         item.duration = event.duration and tostring(event.duration)
+        if event.covers then -- an organ under free chant
+          item.covers, item.at = event.covers, event.begins.id
+          item.head = not event.rest and (event.white and "white" or "black") or nil
+        end
         local symbol = event.symbol
         if symbol then
           item.symbol = { text = symbol.text, root = symbol.root, quality = symbol.quality, bass = symbol.bass, none = symbol.none, origin = symbol.by }

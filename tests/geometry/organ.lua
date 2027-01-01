@@ -1,13 +1,16 @@
 -- A voice and an organ in the PDF: which heads each staff has, what stands together, and
 -- where every stroke of a bar begins and ends, against a list written by hand.
--- Usage: texlua tests/geometry/organ.lua file.pdf file.utqgeom.json font [study]
--- With study, the file is examples/corpus/organ.tex, else tests/geometry/organ.tex.
+-- Usage: texlua tests/geometry/organ.lua file.pdf file.utqgeom.json font [study | chant | chant_study]
+-- With study, the file is examples/corpus/organ.tex, else tests/geometry/organ.tex. The last
+-- two are of free chant: organ_chant.tex in this folder and
+-- examples/corpus/organ-chant.tex. Their lists are in
+-- organ_chant_list.lua.
 local P = dofile((os.getenv("UTQUEANT_ROOT") or ".") .. "/tests/pdf.lua")
 local T = dofile(P.root .. "/tests/lib.lua")
 local clear = assert(loadfile(P.root .. "/tests/clear.lua"))(P)
 local json = require("utqueant.json")
 
-local pdf, name, study = P.systems(arg[1]), arg[3], arg[4] == "study"
+local pdf, name, study, free = P.systems(arg[1]), arg[3], arg[4] == "study", (arg[4] or ""):find("^chant") ~= nil
 local scores = json.decode(T.read(arg[2])).scores
 local reader = assert(loadfile(P.root .. "/tests/objects.lua"))(P, name)
 local kind, defaults = reader.kind, reader.font.defaults
@@ -17,6 +20,8 @@ local tol = 0.02 -- staff spaces
 -- One system: the voice, the right hand and the left hand, column by column. What is in one
 -- column stands together. The notes of a chord go from the lowest to the highest:
 --   +  its accidental is printed        *  its head is on the other side of the stem
+--   o  before a note or chord: white heads, and black ones without it (only free chant)
+--   r  a short rest, or a long one; both only in free chant: R
 --   -  nothing begins here              .  nothing here, and the voice has ended
 --   key:2#  a change of key, with its signs (n: naturals)
 --   |name   a bar, in the row of the first staff that it touches. On the organ it goes
@@ -80,6 +85,8 @@ if study then
   }
 end
 
+if free then expected = dofile(P.root .. "/tests/geometry/organ_chant_list.lua")[arg[4]] end
+
 local middles, letters = { 34, 34, 22 }, { c = 0, d = 1, e = 2, f = 3, g = 4, a = 5, b = 6 }
 local codes = { is = 0xE262, isis = 0xE263, es = 0xE260, s = 0xE260, [""] = 0xE261, ["#"] = 0xE262, b = 0xE260, n = 0xE261 }
 local function read_note(text, row)
@@ -98,8 +105,12 @@ local function read_row(text, row)
       item = { key = token:sub(5) }
     elseif token == "-" or token == "." then
       item = { empty = true }
+    elseif token == "r" or token == "R" then
+      item = { rest = token == "r" and 0xE4E5 or 0xE4E4 }
     else
-      item = { notes = {} }
+      local white = token:sub(1, 1) == "o"
+      if white then token = token:sub(2) end
+      item = { notes = {}, head = free and (white and 0xE0A3 or 0xE0A4) or nil }
       for note in token:gsub("[<>]", ""):gmatch("[^_]+") do item.notes[#item.notes + 1] = read_note(note, row) end
     end
     out[#out + 1] = item
@@ -177,10 +188,12 @@ for index, spec in ipairs(expected) do
   T.equal(#parsed[2], #parsed[1], label .. "columns of the list")
   T.equal(#parsed[3], #parsed[1], label .. "columns of the list")
   table.sort(bars, function(a, b) return a.x1 < b.x1 end)
-  local heads, signs, taken, dots = {}, {}, 0, {}
+  local heads, signs, rests, taken, dots = {}, {}, {}, 0, {}
   local virgulas = P.symbols(first, 0xE4CE)
   for i, row in ipairs(rows) do
     heads[i], signs[i], dots[i] = kind(items[i], "head"), kind(items[i], "sign"), 0
+    rests[i] = kind(items[i], "rest")
+    if free then T.equal(#kind(items[i], "stem"), 0, label .. "no stems on staff " .. i) end
     local count, glyph = (spec.key or "0#"):match("^(%d)(.)$")
     for _ = 1, tonumber(count) do
       local sign = table.remove(signs[i], 1)
@@ -192,6 +205,7 @@ for index, spec in ipairs(expected) do
   T.equal(#P.symbols(rows[1], 0xE062) + #P.symbols(rows[2], 0xE062) + #P.symbols(rows[3], 0xE050), 0, label .. "no other clef")
 
   local edge = 0 -- the right end of the column before
+  local edges = { 0, 0, 0 } -- the same on each staff; for the accidentals of free chant, which can be under the note before
   for c = 1, #parsed[1] do
     local where = ("%scolumn %d, "):format(label, c)
     local x, right = nil, edge
@@ -246,7 +260,11 @@ for index, spec in ipairs(expected) do
         if x1 then
           stand((x1 + x2) / 2, "the bars of all staves stand together")
           right = math.max(right, x2)
-          if c == #parsed[1] then T.near(x2, (first.x2 - first.x1) / unit, tol, where .. "the last bar ends the staves") end
+          if c == #parsed[1] then -- or the lyrics, if they go on after it
+            local ending, last = (first.x2 - first.x1) / unit, 0
+            for _, text in ipairs(kind(items[1], "text")) do last = math.max(last, text.x2) end
+            T.near(math.max(x2, last), ending, last > x2 and 0.1 or tol, where .. "the last bar ends the staves")
+          end
         end
       end
       if x then T.check(x > edge, where .. "in order") end
@@ -263,15 +281,30 @@ for index, spec in ipairs(expected) do
               right = math.max(right, sign.x2)
             end
           end
+        elseif item.rest then
+          local rest = table.remove(rests[i], 1)
+          if T.check(rest and rest.code == item.rest, where .. "a rest on staff " .. i) then
+            stand((rest.x1 + rest.x2) / 2, "the rest of staff " .. i)
+            T.check(rest.x1 > edge, where .. "in order")
+            right = math.max(right, rest.x2)
+          end
         elseif item.notes then
           local group, own = {}, ("staff %d, column %d"):format(i, c)
           for _ = 1, #item.notes do group[#group + 1] = table.remove(heads[i], 1) end
           if not T.equal(#group, #item.notes, where .. "heads on staff " .. i) then break end
           table.sort(group, function(a, b) return a.y < b.y end)
+          for k = 2, #group do -- two heads at one height: the displaced one is further from the column
+            local a, b, lower, upper = group[k - 1], group[k], item.notes[k - 1], item.notes[k]
+            if x and math.abs(a.y - b.y) < tol and lower.displaced ~= upper.displaced
+              and (math.abs((a.x1 + a.x2) / 2 - x) > math.abs((b.x1 + b.x2) / 2 - x)) ~= lower.displaced then
+              group[k - 1], group[k] = b, a
+            end
+          end
           local x1, x2 = math.huge, -math.huge
           for k, note in ipairs(item.notes) do
             local head = group[k]
             head.event, head.chord = own, #group > 1
+            if item.head then T.equal(head.code, item.head, where .. "colour of the heads on staff " .. i) end
             T.near(head.y - ys[i], note.y, tol, ("%sheight of note %d on staff %d"):format(where, k, i))
             if not note.displaced then stand((head.x1 + head.x2) / 2, ("note %d of staff %d"):format(k, i)) end
             x1, x2 = math.min(x1, head.x1), math.max(x2, head.x2)
@@ -286,7 +319,7 @@ for index, spec in ipairs(expected) do
               if T.check(place, ("%sthe accidental of note %d on staff %d"):format(where, k, i)) then
                 local sign = table.remove(signs[i], place)
                 sign.event, sign.chord = own, #group > 1
-                T.check(sign.x1 > edge, where .. "the accidental comes after the column before")
+                T.check(sign.x1 > (free and edges[i] or edge), where .. "the accidental comes after the column before")
               end
             end
           end
@@ -295,7 +328,7 @@ for index, spec in ipairs(expected) do
               other.event, other.chord = own, #group > 1
             end
           end
-          right = math.max(right, x2)
+          right, edges[i] = math.max(right, x2), x2
         end
       end
     end
@@ -306,6 +339,7 @@ for index, spec in ipairs(expected) do
   for i = 1, 3 do
     T.equal(#heads[i], 0, label .. "no other heads on staff " .. i)
     T.equal(#signs[i], 0, label .. "no other accidentals on staff " .. i)
+    if free then T.equal(#rests[i], 0, label .. "no other rests on staff " .. i) end
     T.equal(#P.symbols(rows[i], 0xE044), dots[i], label .. "repeat dots of staff " .. i)
   end
 
@@ -350,7 +384,7 @@ for _, score in ipairs(scores) do
     local centres = {}
     for _, op in ipairs(system.objects) do
       if op.role == "note" and not op.displaced then centres[op.id] = op.center end
-      if op.role == "syllable" then
+      if op.role == "syllable" and not op.bar then
         syllables = syllables + 1
         T.equal(op.staff, "vocal", "the lyrics are under the staff of the voice")
         T.near(op.center, centres[op.note], 1e-6, "a syllable is under its note")
@@ -359,4 +393,4 @@ for _, score in ipairs(scores) do
   end
 end
 T.check(syllables > 5, "syllables compared")
-T.finish((study and "organ study " or "organ ") .. name)
+T.finish((free and arg[4] .. " " or study and "organ study " or "organ ") .. name)

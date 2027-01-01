@@ -105,7 +105,10 @@ end
 -- alterations of one step both show their signs, and so does the next note there.
 -- After a maior or a finalis inside a measure the signs in force go on, and the next note
 -- of each step that has one shows it again, if it is not tied to the note before.
-function M.signs(events, key, mode, reminded)
+-- tied: an organ under free chant, with its ties drawn. Each of its notes is compared with
+-- the signature alone too, but one tied to the note before does not repeat the sign, and
+-- two alterations of one step in a chord both show theirs.
+function M.signs(events, key, mode, reminded, tied)
   local shown = {}
   local measured = mode == "measured"
   local active = measured and {} or nil
@@ -142,8 +145,8 @@ function M.signs(events, key, mode, reminded)
                 active[pitch.step], again[pitch.step] = pitch.alter, nil
               end
             end
-          else
-            if pitch.alter ~= M.alteration(key, pitch.step) then signs[i] = pitch.alter end
+          elseif not (tied and event.tie_from) or key_changed then
+            if pitch.alter ~= M.alteration(key, pitch.step) or M.altered_unison(event.pitches, i) then signs[i] = pitch.alter end
           end
         end
       end

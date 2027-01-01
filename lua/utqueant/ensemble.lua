@@ -1,5 +1,5 @@
--- utqueant/ensemble.lua: common measured lines for SATB on two or four staves, and
--- for a voice with an organ.
+-- utqueant/ensemble.lua: common lines for measured SATB on two or four staves, and for a
+-- voice with an organ, measured or in free chant.
 -- Part of uTqueanT. Copyright (C) 2026 Laercio de Sousa.
 -- SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -40,6 +40,8 @@ local function reminded(timeline)
   end
   return notes
 end
+
+local function row_of_organ(organ, row) return organ ~= nil and row >= organ.first end
 
 -- Reuse the ordinary engraving of each voice, keeping its event indices,
 -- lyrics, ties and slurs local. Staff order is independent of voice order.
@@ -85,7 +87,8 @@ local function parts_for(score, options, copies, build_columns, build_prefix)
   end
   for _, part in ipairs(parts) do
     local v = part.voice
-    local policy = setmetatable({ voice_dir = part.direction, staff_signs = part.signs, bar_before = part.bar_before, reminded = after }, { __index = options })
+    part.accompaniment = options.mode == "free" and row_of_organ(options.organ, part.row) or nil
+    local policy = setmetatable({ accompaniment = part.accompaniment, voice_dir = part.direction, staff_signs = part.signs, bar_before = part.bar_before, reminded = after }, { __index = options })
     local view = part.events and setmetatable({ events = part.events }, { __index = v }) or v
     local columns, extra, metrical = build_columns(view, policy, part.stanzas)
     if not columns then return nil, extra end
@@ -107,7 +110,8 @@ end
 local function boundaries(timeline, parts, options)
   local cuts = {}
   for t, tick in ipairs(timeline) do
-    local cut = { tick = t, after = {}, penalty = options.metrics.break_mid_measure }
+    -- In free chant the notes of the voice decide the cost of a break.
+    local cut = { tick = t, after = {}, penalty = options.mode == "measured" and options.metrics.break_mid_measure or math.huge }
     local blocked, forced, attack
     for i, part in ipairs(parts) do
       local cell = tick.voices[part.index]
@@ -124,7 +128,7 @@ local function boundaries(timeline, parts, options)
             after = part.columns[k - 1].break_at or k - 1
             local prev = part.columns[after]
             if not prev.penalty then blocked = event end
-            cut.penalty = math.min(cut.penalty, prev.penalty or cut.penalty)
+            if not part.accompaniment then cut.penalty = math.min(cut.penalty, prev.penalty or cut.penalty) end
             if prev.forced then
               forced = part.columns[k].line_break
               cut.ragged = cut.ragged or prev.ragged
@@ -133,6 +137,11 @@ local function boundaries(timeline, parts, options)
         end
       end
       cut.after[i] = t == 1 and 0 or after
+    end
+    if blocked and forced and blocked.covers then
+      return nil, { origin = forced.origin,
+        message = ("the line break '%s' is inside the %s '%s' of the voice '%s', which lasts %d chant notes from '%s' on; %s there")
+          :format(forced.id, blocked.rest and "rest" or "note", blocked.id, blocked.voice.id, blocked.covers, blocked.begins.id, organs.division_advice { blocked }) }
     end
     if blocked and forced then
       return nil, { origin = forced.origin,
@@ -156,6 +165,34 @@ end
 -- so the ordinary bar-centering rules still apply to every lyric line.
 local function lyric_lane(parts, staff, stanza)
   return (stanza - 1) * #parts + staff
+end
+
+-- The long strokes of a bar, and the staves that they cross.
+local function add_strokes(slice, col, staff, parts)
+  slice.text_row = slice.text_row or col.text_row
+  if col.event.span ~= "group" and col.event.span ~= "mensurstrich" then return end
+  -- not crossed: the lyrics below the last staff that the stroke reaches
+  local top, last = crossed(parts.organ, staff, #parts - (parts[1].direction and 1 or 0))
+  for _, stroke in ipairs(col.bar.strokes) do
+    slice.stroke_left = math.max(slice.stroke_left or 0, -stroke.x1)
+    slice.stroke_right = math.max(slice.stroke_right or 0, stroke.x2)
+    slice.stroke_top, slice.stroke_last = math.min(slice.stroke_top or top, top), math.max(slice.stroke_last or last, last)
+  end
+end
+
+-- A long stroke crosses all lyric bands except those below its
+-- lowest staff. Keep neighbouring texts clear of the stroke itself.
+local function clear_strokes(slice, parts, d)
+  if not slice.stroke_left then return end
+  for i = slice.stroke_top, slice.stroke_last - 1 do
+    for stanza = 1, parts[i].stanzas do
+      local lane = lyric_lane(parts, i, stanza)
+      slice.lanes[lane] = slice.lanes[lane] or {
+        left = slice.stroke_left, right = slice.stroke_right, pad = d.word_pad,
+      }
+      slice.text_row = true
+    end
+  end
 end
 
 local function add_slice(slices, entries, d, parts)
@@ -195,40 +232,65 @@ local function add_slice(slices, entries, d, parts)
       end
     end
     if col.kind == "bar" then
-      slice.text_row = slice.text_row or col.text_row
-      -- not crossed: the lyrics below the last staff that the stroke reaches
-      local top, last = crossed(parts.organ, entry.staff, #parts - (parts[1].direction and 1 or 0))
+      add_strokes(slice, col, entry.staff, parts)
       -- The final attack may be in a different part from the closing
       -- stroke. Preserve the measured minimum even in a compressed system.
       if col.event.type == "final" and col.event.span == "group" and prev and prev.kind == "note" then
         rod.pad = math.max(rod.pad, d.measured_bar_before_min)
       end
-      if col.event.span == "group" or col.event.span == "mensurstrich" then
-        for _, stroke in ipairs(col.bar.strokes) do
-          slice.stroke_left = math.max(slice.stroke_left or 0, -stroke.x1)
-          slice.stroke_right = math.max(slice.stroke_right or 0, stroke.x2)
-          slice.stroke_top, slice.stroke_last = math.min(slice.stroke_top or top, top), math.max(slice.stroke_last or last, last)
-        end
-      end
     end
   end
-  -- A long stroke crosses all lyric bands except those below its
-  -- lowest staff. Keep neighbouring texts clear of the stroke itself.
-  if slice.stroke_left then
-    for i = slice.stroke_top, slice.stroke_last - 1 do
-      for stanza = 1, parts[i].stanzas do
-        local lane = lyric_lane(parts, i, stanza)
-        slice.lanes[lane] = slice.lanes[lane] or {
-          left = slice.stroke_left, right = slice.stroke_right, pad = d.word_pad,
-        }
-        slice.text_row = true
-      end
-    end
-  end
+  clear_strokes(slice, parts, d)
   if prev then
     slice.body = prev.rhythm_right + rod.left
     if slice.gap == 0 then slice.gap = d.measured_pad_min end
   end
+  slices[#slices + 1] = slice
+end
+
+-- In free chant a slice is the column of the voice, with the distances that it has without
+-- an organ. Each staff of the organ adds a lane of its own, which moves the notes apart only
+-- where a chord needs more room. A bar that only the organ has stands like one of the voice.
+local function add_chant_slice(slices, entries, options, parts)
+  local d = options.metrics
+  local sung, lanes, slice
+  for _, entry in ipairs(entries) do
+    entry.line.positions[entry.index] = #slices + 1
+    if entry.staff == 1 then sung = entry end
+  end
+  local own = (sung or entries[1]).line.columns[(sung or entries[1]).index]
+  local prev = slices[#slices]
+  lanes = {}
+  slice = setmetatable({ lanes = lanes }, { __index = own })
+  if sung then
+    for lane, extent in pairs(own.lanes) do
+      lanes[type(lane) == "number" and lyric_lane(parts, 1, lane) or lane] = extent
+    end
+    if prev and prev.added then
+      slice.body, slice.gap = prev.right + own.left, d.bar_after
+    end
+  else
+    slice.added = true
+    slice.body, slice.gap = prev and prev.right + own.left or 0, prev and d.bar_before or 0
+  end
+  for _, entry in ipairs(entries) do
+    local col = entry.line.columns[entry.index]
+    if entry.staff > 1 then
+      lanes[spacing.organ_lanes[entry.staff - 1]] = col.lanes.staff
+      for lane, extent in pairs(col.lanes) do
+        if type(lane) == "number" then lanes[lyric_lane(parts, entry.staff, lane)] = extent end
+      end
+      lanes.symbol = lanes.symbol or col.lanes.symbol
+      -- a wide mark on a bar of the organ stays inside the margins
+      slice.lead = math.max(slice.lead or 0, col.lead or 0)
+      slice.reach = math.max(slice.reach or 0, col.reach or 0)
+      if entry.index == entry.line[2] then
+        slice.reach = math.max(slice.reach, (col.room or 0) + (col.ending or 0))
+      end
+    end
+    if col.kind == "bar" then add_strokes(slice, col, entry.staff, parts) end
+  end
+  clear_strokes(slice, parts, d)
   slices[#slices + 1] = slice
 end
 
@@ -238,6 +300,10 @@ local function candidate(parts, a, b, options, prepare_row)
   local lines, ticks, slices = {}, {}, {}
   local starts = { staff = 0 }
   local closing, division = {}, nil
+  local function add(list)
+    if options.mode == "free" then return add_chant_slice(slices, list, options, parts) end
+    return add_slice(slices, list, options.metrics, parts)
+  end
   for i, part in ipairs(parts) do
     local first, last, row = 1, 0, {}
     if a.after[i] < b.after[i] then
@@ -289,7 +355,11 @@ local function candidate(parts, a, b, options, prepare_row)
       -- Both use the final staff state once the whole staff has ended.
       line.prefix = lines[i + parts[i].direction].prefix
     end
-    starts.staff = math.max(starts.staff, line.prefix.starts.staff)
+    if parts[i].accompaniment then
+      starts[spacing.organ_lanes[i - 1]] = line.prefix.starts.staff
+    else
+      for lane, place in pairs(line.prefix.starts) do starts[lane] = math.max(starts[lane] or 0, place) end
+    end
   end
   for t = a.tick, b.tick do
     local tick = ticks[t]
@@ -297,7 +367,7 @@ local function candidate(parts, a, b, options, prepare_row)
       local first, text = #slices + 1
       for place = 1, tick.last or 0 do
         if tick.bars[place] then
-          add_slice(slices, tick.bars[place], options.metrics, parts)
+          add(tick.bars[place])
           text = text or slices[#slices].text_row
         end
       end
@@ -306,16 +376,36 @@ local function candidate(parts, a, b, options, prepare_row)
       end
       if #tick.notes > 0 then
         if parts[1].direction then paired.arrange(tick.notes, options) end
-        add_slice(slices, tick.notes, options.metrics, parts)
+        add(tick.notes)
       end
     end
   end
   return slices, starts, lines
 end
 
+-- Why the chant between two neighbouring cuts, which does not fit on a line, cannot be
+-- divided, and what to do about it. vocal: the voice of the chant. The voices of the timeline
+-- are in the order of their declaration, so it can be any of them.
+local function undivided(timeline, from, to, vocal)
+  local held, seen, recited = {}, {}, false
+  for t = from, to - 1 do
+    for _, cell in ipairs(timeline[t].voices) do
+      if t > from and cell.voice ~= vocal and cell.held and not seen[cell.held] then
+        seen[cell.held] = true
+        held[#held + 1] = cell.held
+      end
+      for _, event in ipairs(cell.events) do
+        if event.kind == "note" and event.role == "recite" and next(event.syllables or {}) then recited = true end
+      end
+    end
+  end
+  return (#held > 0 and "; a line cannot end inside an organ note or rest: " .. organs.division_advice(held) or "")
+    .. (recited and "; above an organ the text of a reciting note does not go on to the next line, so divide it between two reciting notes" or "")
+end
+
 -- Dynamic programming over legal common boundaries. Only a chosen system
 -- is justified, once, with the same stretch factor for all voices.
-local function choose(parts, cuts, options, prepare_row)
+local function choose(timeline, parts, cuts, options, prepare_row, recentre_bars)
   local best, width = { [1] = { cost = 0 } }, options.width
   local needed
   for i = 1, #cuts - 1 do
@@ -342,6 +432,21 @@ local function choose(parts, cuts, options, prepare_row)
       end
     end
   end
+  if not best[#cuts] and options.mode == "free" then
+    local i = #cuts -- the last place that can be reached; what follows it is too wide
+    while not best[i] do i = i - 1 end
+    local from, to = cuts[i].tick, cuts[i + 1].tick
+    local slices, starts = candidate(parts, cuts[i], cuts[i + 1], options, prepare_row)
+    local _, width_needed = spacing.place(slices, 1, #slices, 0, starts)
+    local vocal, origin = options.organ.vocal, nil
+    for _, cell in ipairs(timeline[from].voices) do
+      for _, event in ipairs(cell.voice == vocal and cell.events or {}) do
+        if event.kind == "note" then origin = event.origin end
+      end
+    end
+    return nil, { origin = origin, message = ("the music from here to the next place where a line can end needs %.1f staff spaces, but the line has %.1f%s")
+      :format(width_needed, width, undivided(timeline, from, to, vocal)) }
+  end
   if not best[#cuts] then
     return nil, { message = ("the music between common breaks needs %.1f staff spaces, but the line has %.1f")
       :format(needed or 0, width) }
@@ -355,6 +460,9 @@ local function choose(parts, cuts, options, prepare_row)
     if not cuts[j].ragged or natural > width then
       xs, stretch = spacing.justify(slices, 1, #slices, width, starts)
       natural = width
+    end
+    if options.mode == "free" then
+      recentre_bars(slices, 1, #slices, xs, natural, natural == width and stretch ~= 1, false)
     end
     symbols.move_bar(slices, 1, #slices, xs)
     -- A virgula is wider than the bar that an organ has at the same place. At the end of
@@ -531,7 +639,7 @@ local function assemble(parts, score, index, options, indent)
   return system
 end
 
-local function engrave(score, options, copies, build_columns, build_prefix, prepare_row, render_lines)
+local function engrave(score, options, copies, build_columns, build_prefix, prepare_row, render_lines, recentre_bars)
   local organ = options.organ
   local joined = organ and organ.last - organ.first + 1 or #score.staves -- by the sign
   local sign = start.resolve(options.system_sign, joined)
@@ -542,12 +650,12 @@ local function engrave(score, options, copies, build_columns, build_prefix, prep
   local voices = parts -- below, two voices of a staff become one part
   local cuts, err = boundaries(score.timeline, parts, options)
   if not cuts then return nil, err end
-  local ok, issue = choose(parts, cuts, options, prepare_row)
+  local ok, issue = choose(score.timeline, parts, cuts, options, prepare_row, recentre_bars)
   if not ok then return nil, issue end
   -- stage: "notes" or "curves" gives only the ink up to there. around is what
   -- the curves and tuplets avoid, and partner what the marks avoid as well.
   local function render(part, stage, around, partner)
-    local policy = setmetatable({ melismas = part.melismas, voice_dir = part.direction,
+    local policy = setmetatable({ melismas = part.melismas, accompaniment = part.accompaniment, voice_dir = part.direction,
       stage = stage, around = around, partner = partner }, { __index = options })
     return render_lines(part, policy, part.voice, part.columns, part.metrical, part.lines)
   end

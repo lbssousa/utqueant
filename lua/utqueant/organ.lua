@@ -5,9 +5,10 @@
 --
 -- No geometry here. The staves of the organ have group=organ. They do not repeat the
 -- divisions of the voice (decisions A7 and A29): counterparts says which bars they
--- have instead, in any mode, and add_bars puts them in measured voices.
+-- have instead, and add_bars puts them in the voices of the organ, in any mode.
 
 local bars = require("utqueant.bars")
+local fraction = require("utqueant.fraction")
 local M = {}
 
 M.groups = { organ = true } -- the values of group=
@@ -76,6 +77,171 @@ function M.default_span(staff, type)
   return "voice"
 end
 
+-- ---- free chant ----
+--
+-- The notes of the chant have no duration. Time is then the number of chant notes before
+-- an event, and the notes of the organ last a number of them.
+
+-- A bar for a message, with its place in the source
+local function named(bar)
+  return ("%s '%s'%s"):format(bar.type, bar.id, bar.origin and " (" .. bar.origin .. ")" or "")
+end
+
+-- The note of the voice that goes on through this time, if any.
+local function held(voice, time)
+  local note
+  for _, event in ipairs(voice.events) do
+    if event.kind == "note" then
+      if event.time >= time then break end
+      note = event
+    end
+  end
+  return note and note.time + (note.duration or note.lasts) > time and note
+end
+
+-- Where the numbers of a voice stop agreeing with the bars of the chant: a text for the
+-- message about its total, and the organ note that sounds through the first of these bars.
+local function agreement(voice, chant)
+  local agreed
+  for _, bar in ipairs(chant.events) do
+    if bar.kind == "bar" and bars.is_visible(bar.type) then
+      local note = bar.time > voice.length and voice.last_note or held(voice, bar.time)
+      if note then
+        return ("; the first bar where no note of '%s' ends is the %s%s"):format(voice.id, named(bar),
+          agreed and ", and the one before it, which agrees, is the " .. named(agreed) or ""), note
+      end
+      agreed = bar
+    end
+  end
+  return agreed and ("; its notes agree with every bar of the chant up to the %s"):format(named(agreed)) or ""
+end
+
+-- Give every event of the three voices its time, and every note of the organ covers, the
+-- number of chant notes that it lasts; begins, the first of them; and white, the colour of
+-- its head. A note has the number that the author wrote, or 1. With at= and no number it
+-- lasts up to the next note, if that one has at= too, or to the end of the chant.
+function M.count(score, organ)
+  local chant, number = {}, {} -- number: of each note of the chant, from 1
+  for _, event in ipairs(organ.vocal.events) do
+    event.time = fraction.new(#chant)
+    if event.kind == "note" then
+      chant[#chant + 1] = event
+      number[event] = #chant
+    end
+  end
+  organ.vocal.length = fraction.new(#chant)
+  local total = #chant
+  if total == 0 then
+    return score:fail(organ.vocal.origin, "the voice '%s' has no notes, so an organ with mode=free has nothing to follow", organ.vocal.id)
+  end
+
+  local function begin(note) -- where a note with at= begins
+    local target = note.at and score:find(note.at, "note", note.origin)
+    if target and not number[target] then
+      score:fail(note.origin, "at=%s must name a note of the chant, and '%s' belongs to the voice '%s'", note.at, target.id, target.voice.id)
+    end
+    return number[target]
+  end
+
+  for _, voice in ipairs { organ.upper, organ.lower } do
+    local notes, starts = {}, {}
+    for _, event in ipairs(voice.events) do
+      if event.kind == "note" then
+        notes[#notes + 1] = event
+        starts[event] = begin(event)
+      end
+    end
+    voice.last_note = notes[#notes]
+    local done, k = 0, 0 -- the chant notes and the organ notes so far
+    for _, event in ipairs(voice.events) do
+      event.time = fraction.new(done)
+      if event.kind == "note" then
+        k = k + 1
+        local start, before, after = starts[event], notes[k - 1], notes[k + 1]
+        if start and start ~= done + 1 then
+          if before and start == number[before.begins] then
+            score:fail(event.origin, "the notes '%s' and '%s' of the voice '%s' both begin at the chant note '%s'; several organ notes over one chant note are not engraved yet",
+              before.id, event.id, voice.id, event.at)
+          elseif start <= done then
+            score:fail(event.origin, "the note '%s' begins at the chant note '%s', but '%s' before it lasts up to '%s'",
+              event.id, event.at, before.id, chant[math.min(done, total)].id)
+          else
+            score:fail(event.origin, "the note '%s' begins at the chant note '%s', but nothing in the voice '%s' sounds at '%s' before it; correct the numbers of chant notes, or write a rest, as in r*%d",
+              event.id, event.at, voice.id, chant[done + 1].id, start - done - 1)
+          end
+          done = start - 1
+          event.time = fraction.new(done)
+        end
+        local covers = event.count or 1
+        if not event.count and start then
+          if not after then
+            covers = total - done
+          elseif starts[after] then
+            covers = math.max(1, starts[after] - start)
+          end
+        end
+        event.begins = chant[math.min(done + 1, total)]
+        event.covers, event.lasts = covers, fraction.new(covers)
+        -- a recitation is sustained, although it counts as one note
+        event.white = covers > 1 or event.begins.role == "recite" -- no effect on a rest
+        if event.asked_head then event.white = event.asked_head == "white" end
+        done = done + covers
+      end
+    end
+    voice.length = fraction.new(done)
+    if #notes == 0 then
+      score:fail(voice.origin, "the voice '%s' of the organ has no notes; write a rest for the %d notes of the chant, as in r*%d", voice.id, total, total)
+    elseif done ~= total then
+      local where, crossed = agreement(voice, organ.vocal)
+      local last = notes[#notes]
+      for _, note in ipairs(notes) do
+        if note.time + note.lasts > organ.vocal.length then last = note break end
+      end
+      score:fail((crossed or last).origin, "the notes of the voice '%s' last %d chant notes, but the voice '%s' has %d: %s%s",
+        voice.id, done, organ.vocal.id, total,
+        done < total and ("nothing sounds from its note %d ('%s') on"):format(done + 1, chant[done + 1].id) or ("the chant ends before the end of '%s'"):format(last.id), where)
+    end
+  end
+end
+
+-- How to divide what sounds through a place: a rest cannot be tied. The list has notes and
+-- rests of the organ.
+function M.division_advice(list)
+  local note, rest
+  for _, event in ipairs(list) do if event.rest then rest = true else note = true end end
+  if note and rest then return "divide the note with a tie, and write two rests instead of one" end
+  return rest and "write two rests instead of one" or "divide the note with a tie"
+end
+
+-- A division of the chant is the end of an organ note in both hands. If it is not, a number
+-- before it is probably wrong, so the log says where.
+function M.check_divisions(score, organ)
+  local chant, seen = {}, {}
+  for _, event in ipairs(organ.vocal.events) do if event.kind == "note" then chant[#chant + 1] = event end end
+  for _, bar in ipairs(organ.vocal.events) do
+    local time = bar.kind == "bar" and bars.is_visible(bar.type) and not bars.is_metrical(bar.type) and bar.time
+    if time and not seen[time.n] then
+      seen[time.n] = true
+      local found, through = {}, {}
+      for _, voice in ipairs { organ.upper, organ.lower } do
+        local note = held(voice, time)
+        if note then
+          through[#through + 1] = note
+          found[#found + 1] = ("'%s' of the voice '%s' lasts from note %d ('%s') to note %d ('%s') of the chant")
+            :format(note.id, voice.id, note.time.n + 1, note.begins.id, note.time.n + note.covers, chant[note.time.n + note.covers].id)
+        end
+      end
+      if #found > 0 then
+        score.warnings[#score.warnings + 1] = { origin = bar.origin, message =
+          ("the %s '%s' is not the end of an organ note: %s; correct the numbers of chant notes before it, or %s")
+            :format(bar.type, bar.id, table.concat(found, ", and "), M.division_advice(through)) }
+      end
+    end
+  end
+end
+
+-- ---- the bars of the organ ----
+
 -- What a voice has at each time, by the text of the time: { written = bars that the
 -- author wrote, at = index of the first event then, or one more than the last event }.
 -- So a bar comes before the changes and the line break at its place.
@@ -96,18 +262,6 @@ local function places(voice)
   local last = place(voice.length)
   last.at = last.at or #voice.events + 1
   return out
-end
-
--- The note of the voice that goes on through this time, if any.
-local function held(voice, time)
-  local note
-  for _, event in ipairs(voice.events) do
-    if event.kind == "note" then
-      if event.time >= time then break end
-      note = event
-    end
-  end
-  return note and note.time + note.duration > time and note
 end
 
 local function any(list, test)
@@ -194,7 +348,7 @@ function M.add_bars(score, organ)
           local others = written[3 - i]
           if #written[i] == 0 and not any(others, through) then add(i, name, list, #others == 0 and "group" or "staff") end
         end
-      elseif #list > 0 and not any(row, through) and not bars.is_metrical(list[1].source.type) then
+      elseif #list > 0 and score.mode == "measured" and not any(row, through) and not bars.is_metrical(list[1].source.type) then
         local bar = list[1].source
         score.warnings[#score.warnings + 1] = { origin = bar.origin, message =
           ("the %s '%s' has no bar on the organ staves, because '%s' of the voice '%s' sounds through it; divide that note with a tie to have one")

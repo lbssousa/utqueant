@@ -40,8 +40,20 @@ end
 
 local parse_duration = M.parse_duration
 
+-- The number of chant notes that a note of an organ lasts, as in d'*3~: returns it, or nil,
+-- and the rest of the text without it; or false and a message.
+local function take_count(rest, token)
+  local before, digits, after = rest:match("^([^*]*)%*(%d*)(.*)$")
+  if not before then return nil, rest end
+  if before:find("[~()]") or not digits:find("^[1-9]%d?%d?%d?$") or after:find("^[^~()]") then
+    return false, ("'%s' needs a whole number of chant notes after the note, as in d'*3 or d'*3~; several organ notes over one chant note are not engraved yet"):format(token)
+  end
+  return tonumber(digits), before .. after
+end
+
 -- One note, rest or chord: { pitches = {...} } or { rest = true }, plus
--- duration (a fraction), head (1, 2, 4...) and dots when a number is given.
+-- duration (a fraction), head (1, 2, 4...) and dots when a number is given, and count,
+-- the number after a *.
 function M.parse(text)
   local token = text:match("^%s*(.-)%s*$")
   local result = { pitches = {} }
@@ -49,6 +61,9 @@ function M.parse(text)
   if names then
     for name in names:gmatch("%S+") do
       local pitch = parse_pitch(name)
+      if not pitch and parse_pitch((name:gsub("~$", ""))) then
+        return nil, ("a tie of one note inside the chord '%s' is not engraved yet; write '~' after the chord to tie all its notes"):format(token)
+      end
       if not pitch then return nil, ("cannot read the pitch '%s' in '%s'"):format(name, token) end
       result.pitches[#result.pitches + 1] = pitch
     end
@@ -73,6 +88,9 @@ function M.parse(text)
       result.pitches[1] = pitch
     end
   end
+  local count
+  count, rest = take_count(rest, token)
+  if count == false then return nil, rest end
   local dur_part, markers = rest:match("^([^~()]*)(.*)$")
   if markers ~= "" and markers:find("[^~()]") then
     return nil, ("cannot read the duration '%s' in '%s'"):format(rest, token)
@@ -91,7 +109,7 @@ function M.parse(text)
       end
     end
   end
-  result.duration, result.head, result.dots = duration, head, dots or 0
+  result.duration, result.head, result.dots, result.count = duration, head, dots or 0, count
   return result
 end
 

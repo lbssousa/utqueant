@@ -1,0 +1,71 @@
+% Free chant above the two staves of an organ. How much room the organ takes: organ_chant_room.lua measures each score.
+\pdfvariable compresslevel=0
+\pdfvariable objcompresslevel=0
+\documentclass{article}
+\usepackage[margin=15mm,paperwidth=200mm,paperheight=290mm]{geometry}
+\usepackage{fontspec}
+\setmainfont{EB Garamond}
+\usepackage[geometry]{utqueant}
+\ifdefined\musicfont\else\def\musicfont{Bravura}\fi
+\ifdefined\staffsize\else\def\staffsize{18pt}\fi
+\edef\setup{\noexpand\utqsetup{music-font=\musicfont,staff-size=\staffsize}}\setup
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\newcommand\three[1][]{%
+  \utqstaff[id=vocal,#1]\utqstaff[id=right,group=organ,#1]\utqstaff[id=left,group=organ,clef=bass,#1]
+  \utqvoice[id=rh,staff=right]\utqvoice[id=lh,staff=left]\utqvoice[id=chant,staff=vocal]}
+\newcommand\R[2][]{\utqnote[voice=rh,#1]{#2}}
+\renewcommand\L[2][]{\utqnote[voice=lh,#1]{#2}}
+\begin{document}
+% The scores are in the order of organ_chant_room.lua. 1 to 3: the tie of a single note, in a group and before a bar
+\begin{utqueant}
+  \three \syl{A-}{g' a' g'} \syl{ve}{g'} \scorebar{finalis}
+  \R{d'~} \R{d'} \R{e'} \R{d'} \L{g*4}
+\end{utqueant}
+
+\begin{utqueant}[organ-tie-separation=2.5]
+  \three \syl{A-}{g' a' g'} \syl{ve}{g'} \scorebar{finalis}
+  \R{d'~} \R{d'} \R{e'} \R{d'} \L{g*4}
+\end{utqueant}
+
+\begin{utqueant}[organ-tie-separation=4]
+  \three \syl{A-}{g'} \scorebar{minima} \syl{ve}{g'} \scorebar{finalis}
+  \R{d'~} \R{d'} \L{g} \L{g}
+\end{utqueant}
+
+% 4: chord symbols on the notes of an organ
+\begin{utqueant}
+  \three \syl{A-}{g' a' g'} \scorebar{finalis}
+  \chord[voice=rh]{Gmaj7} \R{<b d'>} \chord[voice=rh]{D7} \R{<c' d'>*2} \L{g*3}
+\end{utqueant}
+
+% 5: the custos of an organ staff, with an accidental, at the end of a line
+\begin{utqueant}[custos]
+  \three \syl{A-}{g'} \syl{ve}{a'} \scorebreak[justify=false] \syl{ma-}{g'} \scorebar{finalis}
+  \R{<b d'>} \R{<c' e'>} \R{<ees'' aes''>} \L{g} \L{<g b>} \L{e}
+\end{utqueant}
+
+% 6: the long bars of the chant between the lyrics
+\begin{utqueant}
+  \three \syl{Sanctus}{g' a'} \scorebar[span=group]{maior} \syl{Dominus}{g'} \scorebar[span=mensurstrich]{minor} \syl{Deus}{g'} \scorebar{finalis}
+  \R{<b d'>*2} \R{<c' e'>} \R{<c' e'>} \L{g*2} \L{g} \L{e}
+\end{utqueant}
+
+% 7: lyrics under an organ staff
+\begin{utqueant}
+  \three \syl{A-}{g' a' g'} \scorebar{finalis}
+  \R[id=x]{d'} \R[id=y]{e'} \R{d'} \L{g*3}
+  \utqsyllable[note=x]{Dominus} \utqsyllable[note=y]{Dominus}
+\end{utqueant}
+
+% 8 to 11: white heads under a reciting note, whatever its sign
+\newcommand\recitation[1]{%
+  \begin{utqueant}[recite-note=#1]
+    \three \syl{Di-}{g'} \syl[role=recite]{Dominus}{a'} \syl[role=recite]{Domino}{a'} \syl{me-}{g'} \scorebar{finalis}
+    \R{d'} \R{<c' e'>} \R[head=black]{<c' e'>} \R{d'} \L{g} \L{a} \L{r} \L{g}
+  \end{utqueant}\par}
+\recitation{double-whole}
+\recitation{breve}
+\recitation{breve-wide}
+\recitation{breve-wide-filled}
+\end{document}

@@ -51,6 +51,8 @@
 \tl_new:N \l__utqueant_chord_clearance_tl
 \tl_new:N \l__utqueant_chord_sign_height_tl
 \tl_new:N \l__utqueant_chord_sign_space_tl
+\tl_new:N \l__utqueant_organ_note_separation_tl
+\tl_new:N \l__utqueant_organ_tie_separation_tl
 \tl_new:N \l__utqueant_chord_style_tl
 \tl_new:N \l__utqueant_chord_text_tl
 \tl_new:N \l__utqueant_system_sign_tl
@@ -78,6 +80,8 @@
 \bool_new:N \l__utqueant_accent_signs_bool
 \bool_new:N \l__utqueant_part_names_bool
 \bool_new:N \l__utqueant_custos_bool
+\bool_new:N \l__utqueant_organ_slurs_bool
+\bool_new:N \l__utqueant_organ_ties_bool
 \bool_new:N \l__utqueant_auto_beam_bool
 \bool_new:N \l__utqueant_melisma_extender_bool
 \bool_new:N \l__utqueant_ragged_last_bool
@@ -175,6 +179,14 @@
     melisma-extender  .initial:n  = true,
     custos            .bool_set:N = \l__utqueant_custos_bool,
     custos            .initial:n  = false,
+    organ-slurs       .bool_set:N = \l__utqueant_organ_slurs_bool,
+    organ-slurs       .initial:n  = false,
+    organ-ties        .bool_set:N = \l__utqueant_organ_ties_bool,
+    organ-ties        .initial:n  = true,
+    organ-note-separation .tl_set:N = \l__utqueant_organ_note_separation_tl,
+    organ-note-separation .initial:e = \lua_now:n { utqueant.default("organ_note_separation") },
+    organ-tie-separation .tl_set:N = \l__utqueant_organ_tie_separation_tl,
+    organ-tie-separation .initial:e = \lua_now:n { utqueant.default("organ_tie_separation") },
     recite-note       .choices:nn = { double-whole, breve, breve-wide, breve-wide-filled }
       { \tl_set_eq:NN \l__utqueant_recite_note_tl \l_keys_choice_tl },
     recite-note       .initial:n  = double-whole,
@@ -417,7 +429,7 @@
 % ---- keys of the commands -----------------------------------------------
 
 \clist_map_inline:nn
-  { id, clef, key, meter, staff, voice, role, part, function, accent-group, beam, tie, shape, stanza, note, last, neume, type, span, bar, side, align, place, affinity,
+  { id, clef, key, meter, staff, voice, role, part, function, accent-group, beam, tie, shape, at, head, stanza, note, last, neume, type, span, bar, side, align, place, affinity,
     from, to, strokes, style, base, justify, origin, format, sha256 }
   { \tl_new:c { l__utqueant_key_ #1 _tl } }
 
@@ -439,7 +451,7 @@
 
 \__utqueant_command_keys:nn { staff }    { id, group, clef, key, meter, origin }
 \__utqueant_command_keys:nn { voice }    { id, staff, origin }
-\__utqueant_command_keys:nn { note }     { id, voice, role, part, function, accent-group, beam, tie, shape, neume, origin }
+\__utqueant_command_keys:nn { note }     { id, voice, role, part, function, accent-group, beam, tie, shape, neume, at, head, origin }
 \__utqueant_command_keys:nn { slur }     { id, voice, from, to, side, origin }
 \__utqueant_command_keys:nn { syllable } { stanza, note, last, bar, origin }
 \__utqueant_command_keys:nn { clef }     { id, voice, origin }
@@ -1069,6 +1081,10 @@
           melisma_groups = \__utqueant_q:N \l__utqueant_melisma_groups_tl ,
           melisma_extender = \__utqueant_b:N \l__utqueant_melisma_extender_bool ,
           custos = \__utqueant_b:N \l__utqueant_custos_bool ,
+          organ_slurs = \__utqueant_b:N \l__utqueant_organ_slurs_bool ,
+          organ_ties = \__utqueant_b:N \l__utqueant_organ_ties_bool ,
+          organ_note_separation = \__utqueant_q:N \l__utqueant_organ_note_separation_tl ,
+          organ_tie_separation = \__utqueant_q:N \l__utqueant_organ_tie_separation_tl ,
           auto_beam = \__utqueant_b:N \l__utqueant_auto_beam_bool ,
           recite_note = \__utqueant_q:N \l__utqueant_recite_note_tl ,
           additional_notes = \__utqueant_q:N \l__utqueant_additional_notes_tl ,

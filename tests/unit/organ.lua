@@ -451,7 +451,6 @@ refused("voo", "121", "two voices on one staff of the organ are not engraved yet
 refused("voo", "112", "two voices on one staff of the organ are not engraved yet; the staff 's3'")
 refused("voo", "211", "the staff of the voice above an organ needs exactly one voice")
 refused("voo", "110", "the staff 's3' has no voice")
-refused("voo", "111", "mode=free is not engraved yet", "free")
 do
   local s = model.new { mode = "measured" }
   s:add_staff { group = "piano" }

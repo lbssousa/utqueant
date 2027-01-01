@@ -188,6 +188,27 @@ organ() { # font
   texlua tests/geometry/organ.lua "build/$job.pdf" "build/$job.utqgeom.json" "$1" study
 }
 
+organ_chant() { # font
+  for size in 10 14 22; do
+    job="organ_chant-$1-$size"
+    printf '\\def\\musicfont{%s}\\def\\staffsize{%spt}\\input{geometry/organ_chant.tex}\n' "$1" "$size" >"build/$job.tex"
+    tests/tex.sh "build/$job.tex"
+    if grep -E 'utqueant Warning|Overfull|Missing character' "build/$job.log"; then exit 1; fi
+    texlua tests/geometry/organ.lua "build/$job.pdf" "build/$job.utqgeom.json" "$1" chant
+  done
+  job="organ_chant_room-$1"
+  printf '\\def\\musicfont{%s}\\input{geometry/organ_chant_room.tex}\n' "$1" >"build/$job.tex"
+  tests/tex.sh "build/$job.tex"
+  if grep -E 'utqueant Warning|Overfull|Missing character' "build/$job.log"; then exit 1; fi
+  texlua tests/geometry/organ_chant_room.lua "build/$job.pdf" "$1"
+  texlua tests/geometry/organ_chant_random.lua "$1"
+  job="organ_chant_study-$1"
+  printf '\\def\\musicfont{%s}\\input{corpus/organ-chant.tex}\n' "$1" >"build/$job.tex"
+  tests/tex.sh "build/$job.tex"
+  if grep -E 'utqueant Warning|Overfull|Missing character' "build/$job.log"; then exit 1; fi
+  texlua tests/geometry/organ.lua "build/$job.pdf" "build/$job.utqgeom.json" "$1" chant_study
+}
+
 symbols() { # font
   job="symbols-$1"
   printf '\\def\\musicfont{%s}\\input{geometry/symbols.tex}\n' "$1" >"build/$job.tex"
@@ -561,6 +582,8 @@ if [ $# -gt 0 ]; then "$@"; exit; fi
   echo "beams Leland"
   echo "organ Bravura"
   echo "organ Leland"
+  echo "organ_chant Bravura"
+  echo "organ_chant Leland"
   echo "symbols Bravura"
   echo "symbols Leland"
   echo "ties_slurs Bravura"

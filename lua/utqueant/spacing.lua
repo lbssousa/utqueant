@@ -30,6 +30,9 @@
 --     column, such as a courtesy sign
 -- }
 --
+-- The lanes of organ_lanes are the staves of an organ under free chant. The lane "staff" is then
+-- that of the chant alone.
+--
 -- The lane "symbol" has the chord symbols, on notes only: the bars pass below them.
 --
 -- text_row: true for the bars of a row in which one has a text of the lyrics, or
@@ -48,6 +51,9 @@
 -- after them is placed; until then they are where they would end the line.
 
 local M = {}
+
+M.organ_lanes = { "organ 1", "organ 2" } -- upper, lower
+local organ_lanes = { ["organ 1"] = true, ["organ 2"] = true }
 
 -- A sweep places columns one by one for a fixed s.
 function M.start(s, first_lane_start)
@@ -87,6 +93,10 @@ local function staff_rod(column, following)
   local rod = column.lanes.staff.right + staff.pad + staff.left
   local before = column.lanes.recited
   if recited and before then rod = math.max(rod, before.right + recited.pad + recited.left) end
+  for _, lane in ipairs(M.organ_lanes) do
+    local one, other = column.lanes[lane], following.lanes[lane]
+    if one and other then rod = math.max(rod, one.right + other.pad + other.left) end
+  end
   return rod
 end
 
@@ -318,7 +328,7 @@ local function close_row(state, column)
   local last = row.before
   local x = math.max(column.lead or 0, note.x + math.max(natural, d))
   for lane, extent in pairs(column.lanes) do
-    if (type(lane) == "number" or lane == "symbol") and not row.texts[lane] then
+    if (type(lane) == "number" or lane == "symbol" or organ_lanes[lane]) and not row.texts[lane] then
       local record = last[lane]
       x = math.max(x, record and record.x + record.right + extent.pad + extent.left
         or not record and (state.starts[lane] or 0) + (extent.first or extent.left))

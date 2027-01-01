@@ -332,7 +332,7 @@ local function custos_extra_ending(column, custos, d, extension)
   elseif column.kind == "bar" and column.after then
     return d.custos_gap + custos.width + d.sign_end
   else
-    local tied = column.chord and column.event.tie_to
+    local tied = column.chord and column.event.tie_to and not column.untied
     local ledger = tied and math.abs(custos.y) >= 3 and extension + 0.1 or 0 -- see fit_measured_tie
     return (d.custos_gap - d.line_right) + custos.width + d.sign_end + ledger
   end
@@ -359,7 +359,7 @@ local function apply_measured_parts(column, font, d, beamed_info)
     -- a stem they overlap as much, but two heads at one height only touch.
     local width = head_box.right - head_box.left
     local shift = width - font.defaults.stemThickness
-    if note.head >= 2 then
+    if note.head and note.head >= 2 then
       local anchor = font:anchor(head, dir == 1 and "stemUpSE" or "stemDownNW")
       if anchor then shift = shift - (dir == 1 and raw_box.right - anchor[1] or anchor[1] - raw_box.left) end
     else
@@ -498,7 +498,7 @@ end
 -- The room that a note needs up to the end of the staff.
 local function note_room(column, d)
   local room = column.right + d.line_right
-  if column.chord and column.event.tie_to then room = math.max(room, chord.tie_start(column) + d.chord_tie_cut + 0.08) end
+  if column.chord and column.event.tie_to and not column.untied then room = math.max(room, chord.tie_start(column) + d.chord_tie_cut + 0.08) end
   return room
 end
 
@@ -548,7 +548,7 @@ local function note_column(note, signs, font, clef, options, parenthesized, beam
   local d = options.metrics
   local measured = options.mode == "measured"
   if note.rest then
-    local head = rest_glyphs[note.head]
+    local head = rest_glyphs[note.head or note.covers > 1 and 2 or 4] -- without a duration: of an organ under free chant
     local raw_box = font:box(head)
     local head_box = { left = raw_box.left, right = raw_box.right, bottom = raw_box.bottom, top = raw_box.top }
     local head_half = (head_box.right - head_box.left) / 2
@@ -588,6 +588,8 @@ local function note_column(note, signs, font, clef, options, parenthesized, beam
     head = "noteheadWhole"
   elseif measured and note.head == 2 then
     head = "noteheadHalf"
+  elseif options.accompaniment then
+    head = note.white and "noteheadHalf" or "noteheadBlack"
   else
     head = "noteheadBlack"
   end
@@ -630,6 +632,10 @@ local function note_column(note, signs, font, clef, options, parenthesized, beam
     half = half, ink = ink, right = ink, box = box, -- half/right/ink include parentheses; ink also grows for wide breve, flags, dots
     positions = {}, accidentals = {}, lanes = {},
   }
+  if options.accompaniment then
+    column.untied = not options.organ_ties -- its ties are not drawn
+    column.tie_room = not column.untied and #note.pitches == 1 and note.tie_to and options.organ_tie_separation or nil
+  end
   local left = half
   for i, p in ipairs(note.pitches) do
     column.positions[i] = pitch.position(p, clef)
@@ -643,7 +649,7 @@ local function note_column(note, signs, font, clef, options, parenthesized, beam
   column.base_ink, column.base_left = ink, left
   column.rhythm_right = ink
   column.left = left
-  if measured then
+  if measured or options.accompaniment then
     if #note.pitches > 1 then
       for i in ipairs(note.pitches) do
         local name = accidentals[signs[i]]
@@ -945,7 +951,8 @@ local function follow_bar(column, previous, d, measured)
     local clef, before = column.begins == "clef-change", previous.after
     pad, column.gap = clef and d.virgula_clef or before.small and d.small_bar_key or d.bar_key, 0
   end
-  if previous and previous.chord and previous.event.tie_to then -- half of each tie can end the line here
+  if previous and previous.tie_room then pad = math.max(pad, previous.tie_room) end
+  if previous and previous.chord and previous.event.tie_to and not previous.untied then -- half of each tie can end the line here
     pad = math.max(pad, chord.tie_start(previous) - previous.right + d.chord_tie_cut + 0.1)
   end
   column.lanes.staff = { left = column.left, right = column.right, pad = pad }
@@ -1078,11 +1085,22 @@ local function break_penalty(columns, k, usual, d)
   return direct and following and usual + d.break_part or usual
 end
 
+-- What the staves of an organ under free chant cannot have yet, for the message of an
+-- error, or nil.
+local function beyond_accompaniment(event)
+  return event.role == "recite" and "a reciting note is not engraved yet"
+    or event["function"] == "additional" and "a note with function=additional is not engraved yet"
+    or event.shape and event.shape ~= "normal" and ("a note with shape=%s is not engraved yet"):format(event.shape)
+    or event.neume and "a neumatic group is not engraved; write a slur with ( and ), which organ-slurs=true shows"
+end
+
 -- Returns the columns and the melismas: for each stretch of notes without a new
 -- syllable in any stanza, { first, last = columns, groups = how many, named }.
 -- Without separators or names the notes are one group, whatever bars divide them.
 local function build_columns(voice, options, stanzas, skip_beams)
   local d, font, measured = options.metrics, options.font, options.mode == "measured"
+  local accompaniment = options.accompaniment -- a voice of an organ under free chant
+  local ties = measured or accompaniment and options.organ_ties -- are they drawn?
   local columns, melismas, melisma = {}, {}, nil
   local states, carried, trailing = changes.resolve(voice.events, voice.staff.clef, voice.staff.key, voice.staff.meter)
   local metrical = measured and beam.annotate(voice, options.bar_before) or nil
@@ -1093,7 +1111,7 @@ local function build_columns(voice, options, stanzas, skip_beams)
     prefixes[name] = prefixes[name] or build_prefix(state, font, d, shown_meter, meter_id)
     return prefixes[name]
   end
-  local signs = options.staff_signs or keys.signs(voice.events, voice.staff.key, options.mode, options.reminded)
+  local signs = options.staff_signs or keys.signs(voice.events, voice.staff.key, options.mode, options.reminded, ties)
   local function hyphen_room(stanza)
     local hyphen = options.hyphens[stanza]
     return hyphen and hyphen.width + 2 * d.hyphen_pad or 0
@@ -1116,11 +1134,13 @@ local function build_columns(voice, options, stanzas, skip_beams)
     local previous = columns[#columns]
     local column
     if event.kind == "note" then
-      if event.rest and not measured then
+      local beyond = accompaniment and beyond_accompaniment(event)
+      if beyond then return nil, { origin = event.origin, message = ("the note '%s': on the staves of an organ under free chant, %s"):format(event.id, beyond) } end
+      if event.rest and not measured and not accompaniment then
         return nil, { origin = event.origin, message = "rests are not supported yet when mode=free" }
       end
       if #event.pitches > 1 then
-        local problem = not measured and "chords are not supported yet when mode=free"
+        local problem = not measured and not accompaniment and "chords are not supported yet when mode=free"
           or options.voice_dir and "chords are not supported yet on a staff shared by two voices"
           or event.role == "recite" and "a reciting note cannot be a chord yet"
         if problem then return nil, { origin = event.origin, message = problem } end
@@ -1218,12 +1238,13 @@ local function build_columns(voice, options, stanzas, skip_beams)
           gap, pad = 0, d.measured_pad_min
         end
       else
-        pad = d[column.link.pad]
+        pad = accompaniment and options.organ_note_separation or d[column.link.pad]
         if previous and previous.kind == "bar" then pad = d.bar_pad end
+        if previous and previous.kind == "note" and previous.tie_room then pad = math.max(pad, previous.tie_room) end
       end
       local own_left = column.left
       column.own_left = own_left
-      if measured and event.tie_from then
+      if ties and event.tie_from then
         local missing, reminders = false, {}
         for i, p in ipairs(event.pitches) do
           local name = accidentals[p.alter]
@@ -1235,7 +1256,7 @@ local function build_columns(voice, options, stanzas, skip_beams)
           if column.chord then
             local again = clone_column(column)
             again.accidentals = reminders
-            apply_measured_parts(again, font, d, predicted_beams[event])
+            apply_measured_parts(again, font, d, predicted_beams and predicted_beams[event])
             column.break_accidentals, column.break_left = again.accidentals, again.left
           else
             local x, reach = lone_accidental(reminders[1].name, column.positions[1], column.half, column.head_half, font, d)
@@ -1245,7 +1266,7 @@ local function build_columns(voice, options, stanzas, skip_beams)
           end
         end
       end
-      if column.chord and event.tie_from and previous then -- room for the ties
+      if ties and column.chord and event.tie_from and previous then -- room for the ties
         local after = chord.tie_end(column) + column.left
         if previous.kind == "bar" then
           pad = math.max(pad, d.chord_tie_cut + 0.15 - after)
@@ -2222,7 +2243,7 @@ end
 local function find_slurs(columns, first, last, xs, width, options)
   local d, defaults = options.metrics, options.font.defaults
   local found = {}
-  if options.mode == "measured" then
+  if options.mode == "measured" or options.accompaniment then
     return find_measured_curves(columns, first, last, xs, width, options)
   end
   if options.neume_style == "spacing" then return found end
@@ -3067,6 +3088,7 @@ end
 -- Prepare these before taking the maximum spacing requirements of all parts.
 local function prepare_row(row, first, last, continuation, metrical, options)
   row = apply_line_break_accidental(row, first, last, continuation and 2 or 1)
+  if options.mode ~= "measured" then return row end
   local groups, in_group = beam.group_line(row, first, last, metrical, options)
   row = restore_line_singletons(row, first, last, in_group, options)
   return turn_chords(row, first, last, groups, options), groups
@@ -3092,6 +3114,8 @@ local function render_lines(score, options, voice, columns, metrical, lines)
   options.stanza_extents = extents
   options.extenders = extenders
   options.mark_baseline = mark_baseline(score, options)
+  local measured = options.mode == "measured"
+  local curves = measured or options.accompaniment -- ties, and slurs that the author wrote
 
   -- Pass 1: justify every system, compute beams and final stem directions across
   -- the whole score so ties and measured slurs split across line breaks choose one
@@ -3130,7 +3154,7 @@ local function render_lines(score, options, voice, columns, metrical, lines)
         for _, b in ipairs(res.beams) do line_beams[#line_beams + 1] = b end
       end
     end
-    if options.mode == "measured" then
+    if curves then
       for k = first, last do
         local col = row[k]
         if col.kind == "note" and not col.rest then
@@ -3148,9 +3172,9 @@ local function render_lines(score, options, voice, columns, metrical, lines)
   end
 
   -- Precompute tie and measured-slur side directions once across the whole score.
-  if options.mode == "measured" then
+  if curves then
     local score_ties = {}
-    for _, t in ipairs(score.ties or {}) do
+    for _, t in ipairs((measured or options.organ_ties) and score.ties or {}) do
       local dir
       if t.side == "above" then
         dir = 1
@@ -3215,7 +3239,7 @@ local function render_lines(score, options, voice, columns, metrical, lines)
     end
 
     local score_slurs, covered = {}, {}
-    for _, s in ipairs(score.slurs or {}) do
+    for _, s in ipairs((measured or options.organ_slurs) and score.slurs or {}) do
       if s.from and s.to then
         local key = s.from.index .. ":" .. s.to.index
         covered[key] = true
@@ -3230,7 +3254,7 @@ local function render_lines(score, options, voice, columns, metrical, lines)
     -- Automatic vocal melisma slurs in mode=measured (when neume-style=slur and
     -- melisma-slur ~= "none"), skipping pure tie chains and spans already covered
     -- by an explicit slur. Repeated lyrics (repeated.lua) bring none: nobody wrote it.
-    if options.neume_style ~= "spacing" and options.melisma_slur ~= "none" then
+    if measured and options.neume_style ~= "spacing" and options.melisma_slur ~= "none" then
       local function is_pure_tie_chain(a, b)
         local cur = a
         while cur and cur ~= b do
@@ -3286,6 +3310,10 @@ M.distances = {
   chord_symbol_separation = { "chord-symbol-separation", 1.2 }, chord_symbol_clearance = { "chord-symbol-clearance", 0.25 },
   chord_symbol_sign_height = { "chord-symbol-sign-height", 1.25, positive = true },
   chord_symbol_sign_space = { "chord-symbol-sign-space", 0.05 },
+  -- the least white between two notes of an organ staff under free chant
+  organ_note_separation = { "organ-note-separation", 0.5 },
+  -- the same between two tied notes, and between a tied note and a bar; chords have their own
+  organ_tie_separation = { "organ-tie-separation", 1.2 },
 }
 function M.distance(field, value)
   local setting = M.distances[field]
@@ -3302,6 +3330,8 @@ local function staff_settings(options)
   if options.system_line == nil then options.system_line = true end
   if options.repeat_lyrics == nil then options.repeat_lyrics = "auto" end
   if options.mensurstrich_hides_bars == nil then options.mensurstrich_hides_bars = false end
+  if options.organ_slurs == nil then options.organ_slurs = false end
+  if options.organ_ties == nil then options.organ_ties = true end
   if not start.signs[options.system_sign] then
     return ("system-sign must be auto, brace, bracket or none, not '%s'"):format(tostring(options.system_sign))
   end
@@ -3311,7 +3341,8 @@ local function staff_settings(options)
   if options.voice_seconds ~= "upper-left" and options.voice_seconds ~= "lower-left" then
     return ("voice-seconds must be upper-left or lower-left, not '%s'"):format(tostring(options.voice_seconds))
   end
-  for field, name in pairs { system_line = "system-line", mensurstrich_hides_bars = "mensurstrich-hides-bars" } do
+  for field, name in pairs { system_line = "system-line", mensurstrich_hides_bars = "mensurstrich-hides-bars",
+    organ_slurs = "organ-slurs", organ_ties = "organ-ties" } do
     if type(options[field]) ~= "boolean" then
       return ("%s must be true or false, not '%s'"):format(name, tostring(options[field]))
     end
@@ -3330,16 +3361,12 @@ function M.score(score, options)
   if empty then return nil, { message = "the score has no notes" } end
   local formation, wrong_organ = organ.formation(score)
   if wrong_organ then return nil, wrong_organ end
-  if formation and score.mode ~= "measured" then
-    return nil, { origin = score.staves[formation.first].origin,
-      message = "the organ accompaniment of chant with mode=free is not engraved yet; only that of mode=measured is" }
-  end
-  local multiple = score.mode == "measured" and (formation or #score.staves == 2 or #score.staves == 4)
+  local multiple = formation or score.mode == "measured" and (#score.staves == 2 or #score.staves == 4)
   if not multiple and #score.staves == 3 then
     return nil, { origin = score.staves[2].origin, message = "three staves are engraved only as a voice with an organ: "
       .. "declare the staff of the voice first, and give group=organ to the other two, as in \\utqstaff[group=organ, clef=bass]" }
   elseif not multiple and #score.staves > 1 then
-    return nil, { message = "engraving needs one staff, four measured voices on two or four staves, or a measured voice with an organ (group=organ)" }
+    return nil, { message = "engraving needs one staff, four measured voices on two or four staves, or a voice with an organ (group=organ)" }
   end
   if not multiple and #score.voices ~= 1 then
     return nil, { message = "only one voice can be engraved at present" }
@@ -3365,7 +3392,7 @@ function M.score(score, options)
   options.ensemble, options.organ = multiple and true, formation
   options.symbol_depth = symbols.depth(score)
   if multiple then
-    return ensemble.score(score, options, build_columns, build_prefix, prepare_row, render_lines)
+    return ensemble.score(score, options, build_columns, build_prefix, prepare_row, render_lines, recentre_bars)
   end
   local columns, extra, metrical = build_columns(voice, options, score.stanzas)
   if not columns then return nil, extra end

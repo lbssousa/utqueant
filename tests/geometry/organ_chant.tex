@@ -1,0 +1,90 @@
+% Free chant above the two staves of an organ. Each system is described in organ_chant_list.lua.
+\pdfvariable compresslevel=0
+\pdfvariable objcompresslevel=0
+\documentclass{article}
+\usepackage[margin=15mm,paperwidth=200mm,paperheight=290mm]{geometry}
+\usepackage{fontspec}
+\setmainfont{EB Garamond}
+\usepackage[geometry]{utqueant}
+\ifdefined\musicfont\else\def\musicfont{Bravura}\fi
+\ifdefined\staffsize\else\def\staffsize{14pt}\fi
+\edef\setup{\noexpand\utqsetup{music-font=\musicfont,staff-size=\staffsize}}\setup
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\newcommand\three[1][]{%
+  \utqstaff[id=vocal,#1]\utqstaff[id=right,group=organ,#1]\utqstaff[id=left,group=organ,clef=bass,#1]
+  \utqvoice[id=rh,staff=right]\utqvoice[id=lh,staff=left]\utqvoice[id=chant,staff=vocal]}
+\newcommand\R[2][]{\utqnote[voice=rh,#1]{#2}}
+\renewcommand\L[2][]{\utqnote[voice=lh,#1]{#2}}
+\begin{document}
+% 1: the numbers of chant notes, the colours and every division
+\begin{utqueant}
+  \three
+  \syl{Ky-}{g' / a' b'} \scorebar{virgula} \syl{ri-}{a'} \scorebar{minimis} \syl{e}{g' f' / g' a' / g'} \scorebar{minima} \syl{e-}{b'} \scorebar{minor}
+  \syl{le-}{a'} \scorebar{maior} \syl{i-}{g'} \scorebar{dominican(3)} \syl{son.}{g'} \scorebar{finalis}
+  \R{<b d'>*3} \R{<c' e'>} \R{<b d'>*2} \R{d'*3} \R{<d' g'>} \R{<c' e'>} \R{d'} \R{<b d'>}
+  \L{g*3} \L{a} \L{<g, g>*5} \L{g} \L{a} \L{b} \L{<g, g>}
+\end{utqueant}
+
+% 2: ties over a division and over a line break, where the accidentals are printed again
+\begin{utqueant}
+  \three[key=-1]
+  \syl{Glo-}{g' a'} \syl{ri-}{bes'} \syl{a}{a'} \scorebar{minor} \syl{in}{g'} \syl{ex-}{a'} \scorebreak \syl{cel-}{g' / fis' g'} \syl{sis}{g'} \scorebar{finalis}
+  \R{<bes d'>*3} \R{<c' fis'>~} \R{<c' fis'>} \R{<cis' es'>~} \R{<cis' es'>*3} \R{d'}
+  \L{g*2} \L{es*2~} \L{es*2~} \L{es} \L{b,~} \L{b,} \L{<g, g>}
+\end{utqueant}
+
+% 3: with the slurs and without the ties of the organ
+\begin{utqueant}[organ-slurs,organ-ties=false]
+  \three
+  \syl{A-}{g' a'} \syl{ve}{b'} \syl{ma-}{a'} \syl{ris}{g'} \syl{stel-}{a'} \syl{la}{g'} \scorebar{finalis}
+  \utqslur[from=la,to=lb]
+  \R{b*2(} \R{<cis' e'>~} \R{<cis' e'>)} \R{d'*3}
+  \L[id=la]{g*2} \L{f} \L[id=lb]{e} \L{d*3}
+\end{utqueant}
+
+% 4: the same, with the ties and without the slurs, as by default
+\begin{utqueant}
+  \three
+  \syl{A-}{g' a'} \syl{ve}{b'} \syl{ma-}{a'} \syl{ris}{g'} \syl{stel-}{a'} \syl{la}{g'} \scorebar{finalis}
+  \utqslur[from=ka,to=kb]
+  \R{b*2(} \R{<cis' e'>~} \R{<cis' e'>)} \R{d'*3}
+  \L[id=ka]{g*2} \L{f} \L[id=kb]{e} \L{d*3}
+\end{utqueant}
+
+% 5: rests, colours that the author chooses, at=, and bars written for the organ
+\begin{utqueant}[system-sign=bracket]
+  \three
+  \utqnote[id=n1]{g'}\utqnote[id=n2]{a'}\utqnote[id=n3]{b'} \scorebar{minima}
+  \utqnote[id=n4]{c''}\utqnote[id=n5]{b'}\utqnote[id=n6]{a'} \utqnote[id=n7]{g'}\utqnote[id=n8]{a'} \scorebar{maior} \utqnote[id=n9]{g'} \scorebar{finalis}
+  \utqsyllable[note=n1]{San-}\utqsyllable[note=n2]{ctus,}\utqsyllable[note=n3]{san-}\utqsyllable[note=n4]{ctus,}\utqsyllable[note=n5]{san-}\utqsyllable[note=n6,last=n7]{ctus}
+  \utqsyllable[note=n8]{De-}\utqsyllable[note=n9]{us}
+  \R{r*2} \R[head=white]{<b d'>} \utqbar[voice=rh]{double} \R[at=n4,head=black]{<c' e'>} \utqbar[voice=rh]{single} \R[at=n7]{<d' g'>} \utqbar[voice=rh]{invisible} \R[at=n9]{<b d'>}
+  \L{r} \L[at=n2]{g} \L[at=n4]{a*3} \L[at=n7]{d} \L{d} \L{g,}
+\end{utqueant}
+
+% 6: chords that need more room than the chant: accidentals, seconds and ledger lines
+\begin{utqueant}
+  \three
+  \syl{Do-}{g' a' b' c''} \syl{mi-}{a' g'} \scorebar{minima} \syl{ne}{g' / a' g' f'} \scorebar{finalis}
+  \R{<cis' dis' gis'>} \R{<c'' d'' a''>} \R{<bes cis' e'>} \R{<fis' gis'>} \R{<ges aes ees'>} \R{g} \R{<d' dis' a'>} \R{<cis' e'>} \R{<cis' e'>} \R{<b d'>}
+  \L{<fis g>} \L{<bes, cis fis>} \L{<c, d,>} \L{<cis' d'>} \L{<des, aes,>} \L{<e' fis'>} \L{<g, g>*3} \L{<gis b>}
+\end{utqueant}
+
+% 7: changes of key, repeats, a bar between the staves, and texts under bars
+\begin{utqueant}
+  \three
+  \syl{San-}{g' a'} \syl{cte}{b'} \syl[id=b1]{ij.}{minima} \syl{De-}{a'} \syl{us}{g'} \scorebar[span=mensurstrich]{maior} \syl{for-}{g' a'} \scorebar{maior} \key{-1}
+  \syl{tis}{f'} \scorebar{finalis} \scorebar{repeat-start} \syl{mi-}{g'} \syl{se-}{a' bes'} \syl{re}{a'} \scorebar{repeat-end}
+  \R{<b d'>*3} \R{<c' e'>} \R{<b d'>} \R{<b d'>*2} \key[voice=rh]{-1} \R{<a c'>} \R{<bes d'>*3} \R{<a c'>}
+  \L{g*3} \L{a} \L{g} \L{g,*2} \key[voice=lh]{-1} \L{f} \L{g*3} \L{f}
+\end{utqueant}
+
+% 8: a tie over a change of key, where the accidental is printed again
+\begin{utqueant}
+  \three[key=1]
+  \syl{Sal-}{g' a'} \scorebar{minima} \key{0} \syl{ve}{g'} \syl{Re-}{a'} \syl{gi-}{g'} \syl{na}{a'} \scorebar{finalis}
+  \R{fis'*2~} \key[voice=rh]{0} \R{fis'~} \R{fis'*2} \R{<d' fis'>}
+  \L{<d a>*2~} \key[voice=lh]{0} \L{<d a>*4}
+\end{utqueant}
+\end{document}

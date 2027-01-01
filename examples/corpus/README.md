@@ -1,6 +1,6 @@
 # Test corpus
 
-Twenty-seven test pieces. A selection also appears in the [editing tests for decision A2](../../docs/evaluations/a2-editing-tests.md).
+Twenty-eight test pieces. A selection also appears in the [editing tests for decision A2](../../docs/evaluations/a2-editing-tests.md).
 
 - **Melodies are not editorial sources.** Piece 01 was written from memory and has not been compared with an edition. The tune of piece 24 was written from memory too, and has to be compared with an edition. The other melodies are test phrases.
 - **Texts** are traditional Latin texts in the public domain.
@@ -77,6 +77,19 @@ What to check in [10 · Kyrie](10-organ.utq.tex) and [26 · Agnus Dei](26-organ-
 - The bar at the *minor* has its place because the chord is tied there.
 - The accidentals: C sharp in the right hand, also in the chord with a second, and E flat in both hands at *-re-*.
 - The lyrics between the voice and the right hand, clear of both.
+
+## Free chant with an organ
+
+Run `just typeset examples/corpus/organ-chant.tex` from the repository root to produce `build/organ-chant.pdf`. The [proof sheet](organ-chant.tex) uses Bravura at 18 pt by default. Piece 28 is an original exercise: **its melody and its harmony were written for this corpus** and come from no edition. Its text is the beginning of *Ave verum corpus*.
+
+What to check in [28 · Ave verum](28-free-chant-organ.utq.tex):
+
+- Each organ note stands under the chant note where it begins. White heads last through several chant notes, black ones through one, and none has a stem.
+- The *minima*, *minor*, *maior* and *finalis* on the staff of the voice only, with single and double bars through both organ staves.
+- The chords tied at the *minor*, so that the bar of the organ has its place.
+- The accidentals: each chord shows its own.
+- The groups of the chant as tight as without an organ. In *la-*, two chords stand under one group.
+- The last phrase, whose right hand names the chant notes with `at=` instead of counting them.
 
 ## Chord symbols
 
