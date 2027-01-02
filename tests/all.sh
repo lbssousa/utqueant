@@ -322,6 +322,15 @@ shared_ink() { # font
   texlua tests/geometry/shared_ink.lua "build/$job.pdf" "$1"
 }
 
+shared_staff() { # font
+  job="shared_staff-$1"
+  printf '\\def\\musicfont{%s}\\input{geometry/shared_staff.tex}\n' "$1" >"build/$job.tex"
+  tests/tex.sh "build/$job.tex"
+  if grep -E 'utqueant Warning|Overfull|Missing character' "build/$job.log"; then exit 1; fi
+  texlua tests/geometry/shared_staff.lua "build/$job.pdf" "$1"
+  texlua tests/geometry/shared_staff_random.lua "$1"
+}
+
 choir() { # font
   job="choir-$1"
   printf '\\def\\musicfont{%s}\\input{geometry/choir.tex}\n' "$1" >"build/$job.tex"
@@ -658,6 +667,8 @@ if [ $# -gt 0 ]; then "$@"; exit; fi
   echo "satb_lyrics Leland"
   echo "shared_ink Bravura"
   echo "shared_ink Leland"
+  echo "shared_staff Bravura"
+  echo "shared_staff Leland"
   echo "two_staves Bravura"
   echo "two_staves Leland"
   for variant in untagged hidden tagged memoir; do echo "verses $variant"; done

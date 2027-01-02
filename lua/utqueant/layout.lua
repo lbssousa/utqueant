@@ -3467,15 +3467,18 @@ function M.score(score, options)
   if empty then return nil, { message = "the score has no notes" } end
   local formation, wrong_organ = organ.formation(score)
   if wrong_organ then return nil, wrong_organ end
-  local multiple = formation or score.mode == "measured" and (#score.staves == 2 or #score.staves == 4)
+  local hymn = #score.staves == 1 and #score.voices > 1 -- two voices on the only staff
+  if hymn and score.mode ~= "measured" then
+    return nil, { origin = score.voices[2].origin, message = "two voices on one staff are engraved only with mode=measured at present" }
+  elseif hymn and #score.voices > 2 then
+    return nil, { origin = score.voices[3].origin, message = ("one staff has at most two voices at present, and this score has %d"):format(#score.voices) }
+  end
+  local multiple = formation or score.mode == "measured" and (hymn or #score.staves == 2 or #score.staves == 4)
   if not multiple and #score.staves == 3 then
     return nil, { origin = score.staves[2].origin, message = "three staves are engraved only as a voice with an organ: "
       .. "declare the staff of the voice first, and give group=organ to the other two, as in \\utqstaff[group=organ, clef=bass]" }
   elseif not multiple and #score.staves > 1 then
-    return nil, { message = "engraving needs one staff, four measured voices on two or four staves, or a voice with an organ (group=organ)" }
-  end
-  if not multiple and #score.voices ~= 1 then
-    return nil, { message = "only one voice can be engraved at present" }
+    return nil, { message = "engraving needs one staff with one voice or two, four measured voices on two or four staves, or a voice with an organ (group=organ)" }
   end
   local voice = score.voices[1]
   options.mode = score.mode

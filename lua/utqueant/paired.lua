@@ -1,4 +1,4 @@
--- utqueant/paired.lua: two independent measured voices on each staff.
+-- utqueant/paired.lua: two independent measured voices on one staff.
 -- Part of uTqueanT. Copyright (C) 2026 Laercio de Sousa.
 -- SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -8,21 +8,36 @@ local keys = require("utqueant.keys")
 local meter = require("utqueant.meter")
 local M = {}
 
+-- The two voices of each staff that has two are neighbours among the parts, the first
+-- declared before the other one: for i, up, down in M.pairs(parts) do
+function M.pairs(parts)
+  return function(_, i)
+    for k = i + 1, #parts do
+      if parts[k].direction == 1 then return k, parts[k], parts[k + 1] end
+    end
+  end, nil, 0
+end
+
 -- The changes and the note of a cell, whether it has a visible bar, whether that bar ends
--- the measure, and whether signs are printed again after it. A chant division inside a
--- measure does not end it.
+-- the measure, whether signs are printed again after it, and whether the accidentals end
+-- there. A chant division inside a measure does not end it, but a bar that an organ has
+-- there ends the accidentals, and so does a measure that begins without a bar (see
+-- organ.restarts).
 local function collect(cell)
-  local changes, note, printed, reset, reminds = {}
+  local changes, note, printed, reset, reminds, ends = {}
   for _, event in ipairs(cell.events) do
     local kind = event.kind
-    if kind == "note" then note = event
+    if kind == "note" then
+      note = event
+      ends = ends or event.restarts
     elseif kind == "bar" then
       local visible = bars.is_visible(event.type)
       printed, reset = printed or visible, reset or visible and not event.inside
       reminds = reminds or event.inside and bars.reminds(event.type)
+      ends = ends or visible and keys.ends_accidentals(event)
     elseif kind == "clef" or kind == "meter" or kind == "key" then changes[kind] = event end
   end
-  return changes, note, printed, reset, reminds
+  return changes, note, printed, reset, reminds, ends
 end
 
 -- Read both attacks against the same state. A split alteration leaves
@@ -88,21 +103,23 @@ local function staff_changes(up, down, tick, state, ac, bc)
   return true
 end
 
+-- Resolve what the two voices of each shared staff have in common: changes, accidentals
+-- and bars.
 function M.prepare(parts, timeline)
   local group_bar, group_reset, group_reminds = {}, {}, {}
   for _, tick in ipairs(timeline) do
     for _, cell in ipairs(tick.voices) do
       for _, event in ipairs(cell.events) do
         if event.kind == "bar" and event.span == "group" and bars.is_visible(event.type) then
-          group_bar[tick] = true
-          group_reset[tick] = group_reset[tick] or not event.inside
+          -- an organ has bars of its own under those of the voice
+          group_bar[tick] = not parts.organ
+          group_reset[tick] = group_reset[tick] or not parts.organ and not event.inside
           group_reminds[tick] = group_reminds[tick] or event.inside and bars.reminds(event.type)
         end
       end
     end
   end
-  for i = 1, #parts, 2 do
-    local up, down = parts[i], parts[i + 1]
+  for _, up, down in M.pairs(parts) do
     local active, again, shown, key = {}, {}, {}, up.staff.key
     local old_a, old_b = key, key
     local state = { clef = up.staff.clef, key = key, meter = up.staff.meter }
@@ -111,8 +128,8 @@ function M.prepare(parts, timeline)
     up.signs, down.signs = shown, shown
     up.bar_before, down.bar_before = {}, {}
     for _, tick in ipairs(timeline) do
-      local ac, a, ap, ar, am = collect(tick.voices[up.index])
-      local bc, b, bp, br, bm = collect(tick.voices[down.index])
+      local ac, a, ap, ar, am, ae = collect(tick.voices[up.index])
+      local bc, b, bp, br, bm, be = collect(tick.voices[down.index])
       local ok, problem = staff_changes(up, down, tick, state, ac, bc)
       if not ok then return nil, problem end
       local printed, boundary = ap or bp or group_bar[tick], ar or br or group_reset[tick]
@@ -120,7 +137,7 @@ function M.prepare(parts, timeline)
       local other = boundary and true or "inside"
       if a and (printed and not ap or boundary and not ar) then up.bar_before[a] = other end
       if b and (printed and not bp or boundary and not br) then down.bar_before[b] = other end
-      if boundary or state.key ~= key then active, again = {}, {} end
+      if ae or be or group_reset[tick] or state.key ~= key then active, again = {}, {} end
       key = state.key
       if am or bm or group_reminds[tick] then keys.remind(again, active, key) end
       signs_at(a, key, old_a, active, again, shown)
@@ -277,13 +294,13 @@ end
 
 -- Line-start reminders and singleton flags affect collisions. Work on
 -- the candidate's actual columns. No trial may alter a later candidate.
-function M.arrange(entries, options)
-  local pair = {}
+function M.arrange(parts, entries, options)
+  local found = {}
   for _, entry in ipairs(entries) do
     local row, k = entry.line.columns, entry.index
-    local col = setmetatable({}, { __index = row[k] })
-    row[k], pair[entry.staff] = col, col
-    if col.rest then
+    local col = parts[entry.staff].direction and setmetatable({}, { __index = row[k] })
+    if col then row[k], found[entry.staff] = col, col end
+    if col and col.rest then
       col.positions = { col.positions[1] }
       if col.dots then
         local dots = {}
@@ -292,8 +309,8 @@ function M.arrange(entries, options)
       end
     end
   end
-  for i = 1, 4, 2 do
-    local a, b = pair[i], pair[i+1]
+  for i in M.pairs(parts) do
+    local a, b = found[i], found[i + 1]
     if a and a.rest then move_rest(a, 1, b) end
     if b and b.rest then move_rest(b, -1, a) end
     if a and b and not a.rest and not b.rest then arrange_notes(a, b, options) end
@@ -314,13 +331,16 @@ end
 
 -- Each part was laid out using its own beams and curves. Use their
 -- combined ink bounds for the staff, then stack their text below.
-local function overlay(up, down, index, d, translate, ids)
+-- alone: the only staff of the score. There a change stands after the bar that is printed. On
+-- two staves it stands where the narrowest bar would leave it, also if that one is hidden.
+local function overlay(up, down, index, d, translate, ids, alone)
   local a, b = up.systems[index], down.systems[index]
   local result = { width = a.width, stretch = a.stretch, top = math.max(a.top, b.top),
     bottom = math.min(a.bottom, b.bottom), ops = {} }
   local edge = math.min(a.lyric_edge or a.bottom - d.lyric_gap, b.lyric_edge or b.bottom - d.lyric_gap)
   local prefix = up.lines[index][1] <= up.lines[index][2] and up or down
   local seen, positions, explicit, changes = {}, {}, {}, {}
+  local written = { [up] = {}, [down] = {} } -- by time, whether the author wrote a bar there
   for _, part in ipairs { up, down } do
     local line = part.lines[index]
     for k = line[1], line[2] do
@@ -329,14 +349,22 @@ local function overlay(up, down, index, d, translate, ids)
       positions[event.id] = at
       if event.kind == "bar" and not event.auto and event.span ~= "mensurstrich" then
         if event.span == "group" or not explicit[at] then explicit[at] = event end
+        written[part][tostring(event.time)] = alone
       end
     end
+  end
+  for _, part in ipairs { up, down } do
     -- A change can travel with a bar in one voice and with the next
     -- note in the other. Keep the whole leftmost run of glyphs once.
+    -- hidden: the change does not stand at a bar that its own voice wrote.
     for _, op in ipairs(part.systems[index].ops) do
       if op.role:match("%-change$") then
-        local key = op.role .. tostring(ids[op.id].time)
-        if not changes[key] or op.x < changes[key].x then changes[key] = op end
+        local time = tostring(ids[op.id].time)
+        local key, hidden = op.role .. time, not written[part][time]
+        local last = changes[key]
+        if not last or last.hidden and not hidden or last.hidden == hidden and op.x < last.op.x then
+          changes[key] = { op = op, hidden = hidden }
+        end
       end
     end
   end
@@ -351,7 +379,7 @@ local function overlay(up, down, index, d, translate, ids)
       if op.role == "clef" or op.role == "key" or op.role == "meter" then
         skip = part ~= prefix
       elseif op.role:match("%-change$") then
-        skip = changes[op.role .. tostring(event.time)].id ~= op.id
+        skip = changes[op.role .. tostring(event.time)].op.id ~= op.id
       elseif op.role == "bar" and event then
         local other = explicit[positions[op.id]]
         if other and (event.auto or other.span == "group" and other ~= event) then skip = true end
@@ -375,14 +403,17 @@ local function overlay(up, down, index, d, translate, ids)
   return result, positions
 end
 
+-- One part for each staff: that of its only voice, or both of a shared staff together.
 function M.combine(parts, d, translate, ids)
   local rows = {}
-  for i = 1, #parts, 2 do
-    local up, down = parts[i], parts[i+1]
+  for _, part in ipairs(parts) do
+    if not part.direction then rows[part.row] = part end
+  end
+  for _, up, down in M.pairs(parts) do
     local row = { staff = up.staff, systems = {}, positions = {} }
-    rows[#rows+1] = row
+    rows[up.row] = row
     for index in ipairs(up.systems) do
-      row.systems[index], row.positions[index] = overlay(up, down, index, d, translate, ids)
+      row.systems[index], row.positions[index] = overlay(up, down, index, d, translate, ids, parts.rows == 1)
     end
   end
   return rows

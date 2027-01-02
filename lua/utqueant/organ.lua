@@ -14,7 +14,8 @@ local M = {}
 M.groups = { organ = true } -- the values of group=
 
 -- The staves and voices of a score with an organ: { first, last = the numbers of the
--- organ staves, vocal, upper, lower = voices }. Without any organ staff, nil; if
+-- organ staves, vocal = the voice, voices = those of the organ, from the upper staff to the
+-- lower one }. In measured music an organ staff can have two. Without any organ staff, nil; if
 -- they cannot be engraved, nil and the error.
 function M.formation(score)
   local found, others = {}, 0
@@ -35,20 +36,25 @@ function M.formation(score)
   if found[1] ~= 2 then
     return problem(top, "the staff of the voice must be declared before the two staves with group=organ, because it stands above them")
   end
-  local voices = {}
+  local formation = { first = 2, last = 3, voices = {} }
   for i, staff in ipairs(score.staves) do
+    local count = 0
     for _, voice in ipairs(score.voices) do
       if voice.staff == staff then
-        if voices[i] then
-          return problem(voice, i > 1 and "two voices on one staff of the organ are not engraved yet; the staff '%s' has more than one"
-            or "the staff of the voice above an organ needs exactly one voice, and '%s' has more", staff.id)
+        count = count + 1
+        if i == 1 and count > 1 then
+          return problem(voice, "the staff of the voice above an organ needs exactly one voice, and '%s' has more", staff.id)
+        elseif count > 1 and score.mode ~= "measured" then
+          return problem(voice, "two voices on one staff of the organ are engraved only with mode=measured at present; the staff '%s' has more than one", staff.id)
+        elseif count > 2 then
+          return problem(voice, "a staff of the organ has one voice or two, and '%s' has more", staff.id)
         end
-        voices[i] = voice
+        if i == 1 then formation.vocal = voice else table.insert(formation.voices, voice) end
       end
     end
-    if not voices[i] then return problem(staff, "the staff '%s' has no voice; each staff above or of an organ needs one", staff.id) end
+    if count == 0 then return problem(staff, "the staff '%s' has no voice; each staff above or of an organ needs one", staff.id) end
   end
-  return { first = 2, last = 3, vocal = voices[1], upper = voices[2], lower = voices[3] }
+  return formation
 end
 
 -- The bars of the organ staves where the voice has these ones, in order: a list of
@@ -143,7 +149,7 @@ function M.count(score, organ)
     return number[target]
   end
 
-  for _, voice in ipairs { organ.upper, organ.lower } do
+  for _, voice in ipairs(organ.voices) do
     local notes, starts = {}, {}
     for _, event in ipairs(voice.events) do
       if event.kind == "note" then
@@ -223,7 +229,7 @@ function M.check_divisions(score, organ)
     if time and not seen[time.n] then
       seen[time.n] = true
       local found, through = {}, {}
-      for _, voice in ipairs { organ.upper, organ.lower } do
+      for _, voice in ipairs(organ.voices) do
         local note = held(voice, time)
         if note then
           through[#through + 1] = note
@@ -286,67 +292,91 @@ local function clash(score, a, b, advice)
 end
 local one_hand = "write the bar of the organ in one of its voices only"
 
--- Give the organ voices their bars, before the automatic ones of the measures: those of
--- the other organ voice that go through both staves, or else those that stand for the
--- bars of the vocal staff. The bars that the author wrote in an organ voice, one
--- invisible among them, take their place. A bar that comes from another one has it as
--- source. Those that go through both staves must be the same in both voices.
-function M.add_bars(score, organ)
-  local vocal, pair = places(organ.vocal), { organ.upper, organ.lower }
-  local own = { places(pair[1]), places(pair[2]) }
-  local added = { {}, {} } -- per voice: { place, bars }
+-- Report the first difference between two rows of bars that must be the same, if any.
+local function compare(score, row, other)
+  for k = 1, #row > 0 and #other > 0 and math.max(#row, #other) or 0 do
+    local a, b = row[k] or row[#row], other[k] or other[#other]
+    if #row < k or #other < k or a.type ~= b.type then return clash(score, a, b, one_hand) end
+  end
+end
 
+-- Give the organ voices their bars, before the automatic ones of the measures: those of
+-- the other voice of their staff, those of the other staff that go through both staves, or
+-- else those that stand for the bars of the vocal staff. The bars that the author wrote in an
+-- organ voice, one invisible among them, take their place on its staff. A bar that comes from
+-- another one has it as source. Those that go through both staves must be the same in all
+-- voices, and so must those of one staff. A mensurstrich stands between the staves and
+-- replaces only the bar of its own voice, as on any staff that two voices share.
+function M.add_bars(score, organ)
+  local vocal, voices = places(organ.vocal), organ.voices
+  local own, added, given = {}, {}, {} -- added, per voice: { place, bars }; given: by time
+  for i, voice in ipairs(voices) do own[i], added[i], given[i] = places(voice), {}, {} end
+  local function written(i, name) return own[i][name] and own[i][name].written or {} end
+
+  -- Whether the voice has a note or rest at this time or later
+  local function goes_on(voice, time)
+    for _, event in ipairs(voice.events) do
+      if event.kind == "note" and not (event.time < time) then return true end
+    end
+  end
   local function add(i, name, list, span)
     local place = own[i][name]
-    if not place or not place.at then return end -- held, or already at its end
+    if given[i][name] or not place or not place.at then return end -- held, or already at its end
+    -- Where one voice of a staff has ended, the other one has the bar. At the end of a line
+    -- the ended one would keep a bar that belongs to the next line.
+    if not goes_on(voices[i], place.time) then
+      for _, other in ipairs(voices) do
+        if other ~= voices[i] and other.staff == voices[i].staff and goes_on(other, place.time) then return end
+      end
+    end
     local new = {}
     for _, item in ipairs(list) do
-      new[#new + 1] = score:register({ voice = pair[i], type = item.type, span = span, marks = {}, auto = true,
+      new[#new + 1] = score:register({ voice = voices[i], type = item.type, span = item.span or span, marks = {}, auto = true,
         source = item.source, origin = item.source.origin, time = place.time }, "bar")
     end
+    given[i][name] = true
     added[i][#added[i] + 1] = { at = place.at, bars = new }
   end
-
-  for i = 1, 2 do
-    local other = own[3 - i]
-    -- in the order of the events, so that the identifiers are the same in every run
-    local seen = {}
-    for _, event in ipairs(pair[i].events) do
-      local name = tostring(event.time)
-      if event.kind == "bar" and not seen[name] then
-        seen[name] = true
-        local long, copies = select(own[i][name].written, through), {}
-        for k, bar in ipairs(long) do copies[k] = { type = bar.type, source = bar } end
-        local others = other[name] and other[name].written or {}
-        if #copies > 0 and #others == 0 then add(3 - i, name, copies, "group") end
-        local theirs = select(others, through)
-        if i == 1 and #long > 0 and #theirs > 0 then
-          for k = 1, math.max(#long, #theirs) do
-            local a, b = long[k] or long[#long], theirs[k] or theirs[#theirs]
-            if #long < k or #theirs < k or a.type ~= b.type then clash(score, a, b, one_hand) break end
+  -- The bars of each voice go to the others that have none. shared: to those of its own
+  -- staff, or to those of the other one.
+  local function copy(shared, test, span)
+    for i, voice in ipairs(voices) do
+      local seen = {} -- in the order of the events, so that the identifiers are the same in every run
+      for _, event in ipairs(voice.events) do
+        local name = tostring(event.time)
+        if event.kind == "bar" and not seen[name] then
+          seen[name] = true
+          local row, copies = select(own[i][name].written, test), {}
+          for k, bar in ipairs(row) do copies[k] = { type = bar.type, source = bar, span = through(bar) and "group" or span } end
+          for j, other in ipairs(voices) do
+            if j ~= i and (voice.staff == other.staff) == shared then
+              if #copies > 0 and #written(j, name) == 0 then add(j, name, copies) end
+              if j > i then compare(score, row, select(written(j, name), test)) end
+            end
           end
         end
       end
     end
   end
+  copy(true, function(bar) return bar.span ~= "mensurstrich" end, "staff")
+  copy(false, through, "group")
 
   local seen = {}
   for _, event in ipairs(organ.vocal.events) do
     local name = tostring(event.time)
     if event.kind == "bar" and not seen[name] then
       seen[name] = true
-      local row = {}
-      for _, bar in ipairs(vocal[name].written) do
-        if bar.span ~= "mensurstrich" then row[#row + 1] = bar end
-      end
+      local row = select(vocal[name].written, function(bar) return bar.span ~= "mensurstrich" end)
       local list = M.counterparts(row)
-      local written = {}
-      for i = 1, 2 do written[i] = own[i][name] and own[i][name].written or {} end
-      local crossed = held(pair[1], event.time) or held(pair[2], event.time)
+      local crossed -- a note that sounds through this place
+      for _, voice in ipairs(voices) do crossed = crossed or held(voice, event.time) or nil end
       if #list > 0 and not crossed then
-        for i = 1, 2 do
-          local others = written[3 - i]
-          if #written[i] == 0 and not any(others, through) then add(i, name, list, #others == 0 and "group" or "staff") end
+        for i in ipairs(voices) do
+          local others = {}
+          for j in ipairs(voices) do
+            if j ~= i then table.move(written(j, name), 1, #written(j, name), #others + 1, others) end
+          end
+          if #written(i, name) == 0 and not any(others, through) then add(i, name, list, #others == 0 and "group" or "staff") end
         end
       elseif #list > 0 and score.mode == "measured" and not any(row, through) and not bars.is_metrical(list[1].source.type) then
         local bar = list[1].source
@@ -357,7 +387,7 @@ function M.add_bars(score, organ)
     end
   end
 
-  for i, voice in ipairs(pair) do
+  for i, voice in ipairs(voices) do
     table.sort(added[i], function(a, b) return a.at > b.at end) -- from the end, so that the places stay right
     for _, item in ipairs(added[i]) do
       for k = #item.bars, 1, -1 do table.insert(voice.events, item.at, item.bars[k]) end
@@ -385,7 +415,7 @@ function M.counted(organ)
   end
   local function measured(bar) return bars.is_visible(bar.type) and bars.is_metrical((bar.source or bar).type) end
   local sung, out = rows(organ.vocal), {}
-  for _, voice in ipairs { organ.upper, organ.lower } do
+  for _, voice in ipairs(organ.voices) do
     for name, row in pairs(rows(voice, true)) do
       local above = sung[name]
       local all = above and any(above, measured) and not any(row, measured) -- only others under a measured bar
@@ -407,7 +437,7 @@ function M.restarts(organ)
   end
   if not next(times) then return end
   local out = {}
-  for _, voice in ipairs { organ.upper, organ.lower } do
+  for _, voice in ipairs(organ.voices) do
     local own = {}
     for time in pairs(times) do own[time] = true end
     for _, event in ipairs(voice.events) do
@@ -422,15 +452,17 @@ end
 -- one has a bar of its own there, or a mensurstrich of the voice fills the space between
 -- them.
 function M.join_measures(organ)
-  local pair = { organ.upper, organ.lower }
-  local vocal = places(organ.vocal)
-  local own = { places(pair[1]), places(pair[2]) }
-  for i, voice in ipairs(pair) do
+  local vocal, own = places(organ.vocal), {}
+  for i, voice in ipairs(organ.voices) do own[i] = places(voice) end
+  for i, voice in ipairs(organ.voices) do
     for _, event in ipairs(voice.events) do
       if event.kind == "bar" and event.auto and not event.source then
         local name = tostring(event.time)
-        local other, above = own[3 - i][name], vocal[name]
-        event.span = (other and any(other.written, on_staff) or above and any(above.written, between)) and "staff" or "group"
+        local alone = vocal[name] and any(vocal[name].written, between)
+        for j, other in ipairs(own) do
+          alone = alone or j ~= i and other[name] and any(other[name].written, on_staff)
+        end
+        event.span = alone and "staff" or "group"
       end
     end
   end
@@ -463,7 +495,7 @@ local function number(rows, links)
 end
 
 -- The links between the bars of one time, the most important first. rows: those of the
--- voice, the right hand and the left hand.
+-- voice and those of each voice of the organ.
 local function linked(rows)
   local links, tied = {}, {} -- tied: by bar, the rows where it already has a partner
   local slot = number(rows, links)
@@ -483,15 +515,19 @@ local function linked(rows)
       for _, b in ipairs(rows[j]) do if test(a, b) then link(i, a, j, b) end end
     end
   end
-  -- the strokes through both organ staves are the same in both rows
-  local right, left = select(rows[2], crosses), select(rows[3], crosses)
-  for k = 1, math.min(#right, #left) do link(2, right[k], 3, left[k]) end
-  for i = 2, 3 do match(1, i, function(a, b) return b.source == a end) end
-  for i = 2, 3 do match(1, i, function(a, b) return b.type == a.type end) end
-  for i = 2, 3 do match(1, i, function(a, b) return b.type == bars.for_organ(a.type) end) end
-  match(2, 3, function(a, b) return a.type == b.type end)
-  for i = 2, 3 do
-    if #rows[1] == 1 then match(1, i, function(_, b) return through(b) end) match(1, i, function() return true end) end
+  local function each(f) for i = 2, #rows do f(i) end end
+  local function pairs_of(f) each(function(i) for j = i + 1, #rows do f(i, j) end end) end
+  -- the strokes through both organ staves are the same in all its rows
+  pairs_of(function(i, j)
+    local one, other = select(rows[i], crosses), select(rows[j], crosses)
+    for k = 1, math.min(#one, #other) do link(i, one[k], j, other[k]) end
+  end)
+  each(function(i) match(1, i, function(a, b) return b.source == a end) end)
+  each(function(i) match(1, i, function(a, b) return b.type == a.type end) end)
+  each(function(i) match(1, i, function(a, b) return b.type == bars.for_organ(a.type) end) end)
+  pairs_of(function(i, j) match(i, j, function(a, b) return a.type == b.type end) end)
+  if #rows[1] == 1 then
+    each(function(i) match(1, i, function(_, b) return through(b) end) match(1, i, function() return true end) end)
   end
   return slot
 end
@@ -501,12 +537,14 @@ end
 -- wrote cannot stand under a different one that crosses its staff.
 function M.align(score, organ)
   local times, order = {}, {}
-  for i, voice in ipairs { organ.vocal, organ.upper, organ.lower } do
+  local voices = { organ.vocal, table.unpack(organ.voices) }
+  for i, voice in ipairs(voices) do
     for _, event in ipairs(voice.events) do
       if event.kind == "bar" then
         local name = tostring(event.time)
         if not times[name] then
-          times[name] = { {}, {}, {} }
+          times[name] = {}
+          for k in ipairs(voices) do times[name][k] = {} end
           order[#order + 1] = times[name]
         end
         table.insert(times[name][i], event)
@@ -526,9 +564,14 @@ function M.align(score, organ)
             and not M.same_stroke(sung, bar) then
           clash(score, sung, bar, "write only one of them, or the bar of the voice without span=group")
         elseif i > 1 and not bar.auto and bars.is_visible(bar.type) then
-          local other = crossing[bar.slot]
-          if other and other.type ~= bar.type and (crosses(other) or crosses(bar) or between(other) and between(bar)) then clash(score, other, bar, one_hand) end
-          crossing[bar.slot] = bar
+          crossing[bar.slot] = crossing[bar.slot] or {}
+          for _, other in ipairs(crossing[bar.slot]) do
+            if other.type ~= bar.type and (crosses(other) or crosses(bar) or between(other) and between(bar)) then
+              clash(score, other, bar, one_hand)
+              break
+            end
+          end
+          table.insert(crossing[bar.slot], bar)
         end
       end
     end

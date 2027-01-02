@@ -26,8 +26,8 @@ Decided by the maintainer with this plan:
 | #8 Chant refinements | *Custos*, elisions, extenders | `bar-text-offset=flexible`, printed evaluation A5, ligature carets (V2), calibration (V5) |
 | #9 Version 0.x | Examples, guide, version 0.1.0, the kit of the editing tests | The editing tests themselves (A2), by people |
 | #10 Foundations | A timeline with exact fractions, and columns for several staves | A general skyline, a registry of glyphs beyond the present table |
-| #11 Measured rhythm | Heads from whole to 64th, stems, flags, dots, rests, meters with courtesy signs, pickup, accidentals of the measure, automatic bars, spacing | Forced (`!`) and cautionary (`?`) accidentals, bar numbers, breve and *longa*, 128th rests, full-measure and invisible rests in measured music, stacked flags, shorter ledger lines |
-| #12 Beams, tuplets, ties, slurs | Beams with slopes and wedges, tuplets, ties and chord ties, slurs between syllables, line breaks | Nested, dashed and dotted slurs. Ties of some notes of a chord are in step 5a |
+| #11 Measured rhythm | Heads from whole to 64th, stems, flags, dots, rests, meters with courtesy signs, pickup, accidentals of the measure, automatic bars, spacing | Forced (`!`) and cautionary (`?`) accidentals, bar numbers, *longa* (the breve comes in 0.3.0), 128th rests, full-measure and invisible rests in measured music, stacked flags, shorter ledger lines |
+| #12 Beams, tuplets, ties, slurs | Beams with slopes and wedges, tuplets, ties and chord ties, slurs between syllables, line breaks | Nested slurs. Dashed and dotted ones come in 0.2.0, after step 5b. Ties of some notes of a chord are in step 5a |
 | #13 Polyphony | Chords, two voices on a staff, four staves, brace and bracket, `span=`, repeated lyrics, one hymn on two and four staves | Chords on a shared staff (step 5b), three and four voices on a staff, other formations, names of voices and groups |
 | #14 Organ | Brace, organ bars, measured and free chant with organ, authored chord symbols | Steps 5a to 5e, parts 6 and 7 of phase 4b |
 

@@ -979,17 +979,15 @@ end
 -- part of that staff. Keep the declaration in its original event stream.
 local function final_meters(score)
   local changes, pairs_by_staff = {}, {}
-  if #score.staves ~= 2 or #score.voices ~= 4 then return changes end
   for _, voice in ipairs(score.voices) do
     local pair = pairs_by_staff[voice.staff] or {}
     pairs_by_staff[voice.staff] = pair
     pair[#pair + 1] = voice
   end
   for _, pair in pairs(pairs_by_staff) do
-    if #pair ~= 2 then return {} end
     local short, long = pair[1], pair[2]
-    if long.length < short.length then short, long = long, short end
-    if short.length < long.length then
+    if #pair == 2 and long.length < short.length then short, long = long, short end
+    if #pair == 2 and short.length < long.length then
       for i = #short.events, 1, -1 do
         local event = short.events[i]
         if event.kind == "note" then break end

@@ -1,0 +1,80 @@
+% Two voices on the only staff of a score, and on the staves of an organ. Each score is
+% described in shared_staff.lua.
+\pdfvariable compresslevel=0
+\pdfvariable objcompresslevel=0
+\documentclass{article}
+\usepackage[margin=12mm,paperwidth=170mm,paperheight=420mm]{geometry}
+\usepackage{fontspec}
+\setmainfont{EB Garamond}
+\usepackage[geometry]{utqueant}
+\ifdefined\musicfont\else\def\musicfont{Bravura}\fi
+\edef\setup{\noexpand\utqsetup{music-font=\musicfont}}\setup
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\newcommand\V[2]{\utqnote[voice=#1]{#2}}
+\newcommand\N[3]{\utqnote[voice=#1,id=#2]{#3}}
+\newcommand\stanzas[4]{\utqsyllable[note=#1]{#2}\utqsyllable[note=#1,stanza=2]{#3}\utqsyllable[note=#1,stanza=3]{#4}}
+\newcommand\hymn[1]{\utqstaff[id=st,#1]\utqvoice[id=S,staff=st]\utqvoice[id=A,staff=st]}
+\newcommand\organ[3]{\utqstaff[id=v,#1]\utqstaff[id=r,group=organ,#1]\utqstaff[id=l,group=organ,clef=bass,#1]%
+  \utqvoice[id=V,staff=v]#2#3}
+\newcommand\rights{\utqvoice[id=R,staff=r]\utqvoice[id=Q,staff=r]}
+\newcommand\lefts{\utqvoice[id=L,staff=l]\utqvoice[id=K,staff=l]}
+\begin{document}
+% 1: a pickup, a second, a unison, a tie and a slur of each voice, a symbol over the second voice
+\begin{utqueant}[mode=measured]\hymn{key=1,meter=3/4}\utqpartial[voice=S]{4}\utqpartial[voice=A]{4}
+  \utqchord[voice=S]{D7}\syl[voice=S]{O}{d'4}
+  \utqchord[voice=S]{G}\syl[voice=S]{come}{g'2}\syl[voice=S]{and}{a'4}
+  \utqchord[voice=S]{C}\syl[voice=S]{praise}{b'2}\syl[voice=S]{the}{c''4}
+  \syl[voice=S]{Name}{d''2.~}\V S{d''2.}\scorebar[voice=S]{final}
+  \V A{d'4}\V A{d'2}\V A{g'4}\V A{g'2}\V A{e'4}\V A{g'4(}\N A{x}{fis'4}\V A{g'4)}\V A{g'2.}
+  \utqchord[note=x]{D7}
+\end{utqueant}\par
+% 2: three stanzas, rests, accidentals of both voices, dots, eighths and a triplet
+\begin{utqueant}[mode=measured]\hymn{key=-1,meter=4/4}
+  \N S{w1}{f'4}\stanzas{w1}{Ho-}{Lamb}{Now}%
+  \N S{w2}{g'4}\stanzas{w2}{ly}{of}{and}%
+  \N S{w3}{a'2}\stanzas{w3}{God}{God}{now}
+  \V S{r2}%
+  \N S{w4}{b'4.}\stanzas{w4}{on}{on}{for}%
+  \N S{w5}{a'8}\stanzas{w5}{high}{high}{aye}
+  \utqtuplet{3/2}{\V S{g'8}\V S{a'8}\V S{b'8}}\V S{g'4}\V S{f'2}\scorebar[voice=S]{final}
+  \V A{c'4}\V A{e'4}\V A{fis'2}\V A{bes4}\V A{f'4}\V A{r2}\V A{d'4}\V A{e'4}\V A{a'2}
+\end{utqueant}\par
+% 3: lyrics of both voices
+\begin{utqueant}[mode=measured]\hymn{meter=2/4}
+  \syl[voice=S]{High}{c''2}\syl[voice=S]{er}{b'2}\syl[voice=A]{Deep}{e'4}\syl[voice=A]{ly}{f'4}\syl[voice=A]{low}{g'2}
+\end{utqueant}\par
+% 4, 5, 6: a break inside a measure, under a tie of each voice; guides; repeats; changes
+\begin{utqueant}[mode=measured,custos=true]\hymn{meter=4/4}
+  \V S{g'2}\V S{a'2~}\scorebreak[voice=S]\V S{a'2}\V S{b'2}\scorebar[voice=S]{repeat-start}
+  \V A{e'4}\V A{f'4}\V A{f'2~}\V A{f'2}\V A{g'2}
+  \key[voice=S]{2}\meter[voice=S]{2/4}\key[voice=A]{2}\meter[voice=A]{2/4}
+  \V S{c''2}\V A{a'2}\scorebreak[voice=S]
+  \utqclef[voice=S]{alto}\utqclef[voice=A]{alto}\V S{e'2}\V A{cis'4}\V A{r4}\scorebar[voice=S]{repeat-end}
+\end{utqueant}\par
+% 7: both hands with two voices; the bars come from the voice
+\begin{utqueant}[mode=measured]\organ{key=-1,meter=3/4}\rights\lefts
+  \utqchord[voice=V]{F}\syl[voice=V]{Be}{f'4}\syl[voice=V]{thou}{g'4}\syl[voice=V]{my}{a'4}
+  \utqchord[voice=V]{Bb}\syl[voice=V]{light}{bes'2.}\scorebar[voice=V]{final}
+  \V R{c'4}\V R{e'4}\V R{f'4~}\V R{f'2.}\V Q{a4~}\V Q{a4}\V Q{c'4}\V Q{d'2.}
+  \V L{f2}\V L{f4}\V L{f4}\V L{g4}\V L{bes4}\V K{f,4}\V K{c4}\V K{f4}\V K{bes,2.}
+\end{utqueant}\par
+% 8: the right hand alone with two voices, chords in the left one, a division of the chant
+\begin{utqueant}[mode=measured]\organ{}\rights{\utqvoice[id=L,staff=l]}
+  \V V{g'4}\V V{a'4}\utqbar[voice=V]{minima}\V V{b'2}\utqbar[voice=V]{finalis}
+  \V R{d'2}\V R{g'2}\V Q{b4}\V Q{c'4}\V Q{d'2}
+  \V L{<g d'>2}\V L{<g, g>2}
+\end{utqueant}\par
+% 9: the left hand alone with two voices, and a bar written in the lower one
+\begin{utqueant}[mode=measured]\organ{}{\utqvoice[id=R,staff=r]}\lefts
+  \V V{g'2}\V V{a'2}
+  \V R{<b d'>2}\V R{<c' e'>2}
+  \V L{g2}\V L{a2}\V K{g,4}\V K{b,4}\utqbar[voice=K]{double}\V K{c2}
+\end{utqueant}\par
+% 10: names of the parts, accents, marks above and below
+\begin{utqueant}[mode=measured,part-names=true,accent-signs=true]\hymn{meter=2/4}
+  \utqnote[voice=S,part=intonatio]{g'2}\utqnote[voice=S,part=tenor,function=accent]{a'2}
+  \utqbar[voice=S,id=b]{final}\utqmark[bar=b]{Fine}\utqmark[bar=b,side=below]{D.C.}
+  \V A{e'2}\V A{f'2}
+\end{utqueant}
+\end{document}

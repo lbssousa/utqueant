@@ -1,6 +1,6 @@
 # Project status and handover
 
-> **Updated:** 2027-01-02, after the corrections of issues #2 and #3, with the test of #7, and more room between notes and bars in measured music. Line breaks under a tie cost more. In progress: step 5b, widened (see "What real booklets need"), first with single notes, in a copy outside the tree; then with chords. Update this file at the end of every step, and before stopping for any reason.
+> **Updated:** 2027-01-02, after the corrections of issues #2 and #3, with the test of #7, and more room between notes and bars in measured music. Line breaks under a tie cost more. In progress: step 5b, widened (see "What real booklets need"), whose first part, single notes, is done; the second, chords, is made in a copy outside the tree. After it: two corrections of bars in SATB (see "Two voices with single notes on one staff"), broken slurs where only some stanzas sing a melisma, then a staff as large as that of GregorioTeX, then the new *quilisma*, then the new wide breve. Update this file at the end of every step, and before stopping for any reason.
 > It lets another session, with any AI tool, continue the work. The [specification](SPECIFICATION.md) has the rules and decisions; this file only says where the work stands.
 
 ## How to resume
@@ -93,7 +93,8 @@
 | `2ff0a1f` | Plan of what real booklets need; all three workflow jobs passed for both commits. Issues #2, #3 and #7 were then closed |
 | `0787b84` | More room between notes and bars in measured music. The x86_64 job failed once: two error tests had the same name and wrote the same file at the same time. It passed when run again, and the next commit corrects the names |
 | `8e2fd13` | Own names for those two error tests, and a check against repeated names. Only a test changed, so the three roles were skipped. All three workflow jobs passed |
-| (this commit) | Line breaks under a tie cost more, and cut ties reach their bar more often |
+| `83953e7` | Line breaks under a tie cost more, and cut ties reach their bar more often. All three workflow jobs passed |
+| (this commit) | Two voices with single notes on one staff (step 5b, first part), and the plans decided on 2027-01-02 |
 
 ## Review notes
 
@@ -365,7 +366,7 @@ The work moved again after phase 2a, on 2026-12-29. For another move, the reposi
 1. **Phase 4b (organ):** part 5 of phase 4b above (several voices, ties, slurs and reciting notes on organ staves). The maintainer accepted the proposal on 2027-01-01 (see the decisions of part 5 above). Step 5a, ties of some notes of a chord, is **done** (corpus pieces 29 and 30, proofs in `build/review/4b5a/`) and the first review asked for changes (marks wider than the decisions, and missing tests; no wrong engraving), all accepted and corrected; the second round approved, with nothing disputed, after one sentence of the specification was made exact. The full suite passed with Nix (674415 unit checks). The container job passed on GitHub after the push; no engraving manual was consulted.
 2. **Human evaluations (when convenient):** editing tests for Decision A2 ([`docs/evaluations/a2-editing-tests.md`](evaluations/a2-editing-tests.md)), printed evaluation A5 (`bar-text-offset=flexible`), and editorial checks V1–V5.
 3. **Version 0.2.0, at the end of phase 4b**, decided by the maintainer on 2027-01-01 (**[D]**). Before it, correct issues #2 (`\href` in a syllable) and #3 (bars at line ends), and add a test of the *tonus peregrinus* (#7); none touches the organ, so they can come between two steps of part 5. After part 7: write its entry in `CHANGELOG.md` (rhythm, SATB and organ), update the version number in `tex/utqueant.sty` and `lua/utqueant/convert.lua` with the files that carry it, and review the README and `docs/LIMITS.md`. The tag and the GitHub release need the maintainer's command.
-4. **Releases 0.2.0 to 1.0** follow [`docs/proposals/releases.md`](proposals/releases.md) (**[D]**, 2027-01-01). After 0.2.0 comes 0.3.0: relative octaves, centred lyric blocks, and ids for the notes of `\syl`.
+4. **Releases 0.2.0 to 1.0** follow [`docs/proposals/releases.md`](proposals/releases.md) (**[D]**, 2027-01-01). After 0.2.0 comes 0.3.0: relative octaves, centred lyric blocks, ids for the notes of `\syl`, and what two kinds of real booklets need (see "What real booklets need").
 5. Later phases are in the specification, section 7 (4b Organ, then relative octaves and centred lyric blocks as described below, 4c ABC input [A73], 4d square notation as described below, 4e what remains of the open issues, 4f the review of fixed values ([plan](proposals/configurable-values.md)), 5 Version 1.0, and after it the triple notation and phases 7 to 11). The plan for the open issues (19, after #4 and #5 were closed), with what is missing in each, is in [`docs/proposals/open-issues.md`](proposals/open-issues.md) (**[D]**, 2027-01-01). Issues are closed or edited only at the maintainer's command.
 
 ## Separate task, between parts 2 and 3 of phase 4b: accidentals, ties and measures, done
@@ -437,6 +438,14 @@ On the same day the maintainer authorised the commit and the push of this task, 
 
 On 2027-01-02 the maintainer decided (**[D]**) that the general rule replaces the older fixed 1.2 before a group `final` on four staves (section 2.3), and that the next task, line breaks under a tie, also reviews the limit of 2.4 for a tie cut at the end of a line. With the new distances such a tie reaches its bar less often.
 
+## Two voices with single notes on one staff (step 5b, first part)
+
+Approved by the reviewer in the second round on 2027-01-02; the maintainer authorised the commit and the push on the same day. The full suite passed with Nix on the final tree. In measured music: two voices on either organ staff or on both, and two voices on the staff of a score with one staff, with chord symbols, lyrics and curves of each voice (specification, sections 2.3 and 8.9). Scores that were valid before are identical. Proofs: `build/review/5b/`. Chords in a voice of a shared staff are the second part.
+
+On 2027-01-02 the maintainer accepted (**[D]**): no sign or line at the start of a system on one staff; `span=` makes no difference there, except that a mensurstrich replaces the automatic bar only in its own voice; a bar written in one voice of an organ staff is that of the staff, and two different ones are an error; `repeat-lyrics=auto` copies nothing on one staff; chord symbols of both voices in one row.
+
+Two older points, found by this step, are to be corrected together in a small task right after the chords (**[D]**): in SATB on two and four staves, a wide bar that only some voices have touches, or stands too near, a change that follows it (`docs/LIMITS.md` has the workaround: the same bar in all the voices); and different bars in two voices of a hymn or of a shared SATB staff are drawn one over the other, and are to be an error.
+
 ## Line breaks under a tie
 
 Done and approved by the reviewer in the second round on 2027-01-02; the maintainer authorised the commit and the push on the same day. The full suite passed with Nix for the developer and for the reviewer. Measured music only (specification, sections 5 and 8.8; proofs in `build/review/tiebreak/`, made before the corrections of the first round):
@@ -462,7 +471,83 @@ Chord symbols over reciting notes without a text already work, and so does a lin
 
 The scores of the booklets have living or recent authors: tests use music written for them, and nothing of the booklets enters the repository. At the end of 0.3.0 the coordinator engraves a copy of the booklets with uTqueanT alone; the maintainer's own files change only if asked.
 
-The known limits and the specification (sections 7 and 11) name release 0.3.0 for the signs of return; volta brackets stay later.
+The known limits and the specification (sections 7 and 11) name release 0.3.0 for the signs of return.
+
+On 2027-01-02 the maintainer approved a second plan (**[D]**), so that a booklet of the Mass can be engraved with uTqueanT alone too. Two of its scores are not transcribed yet, a song with a refrain and a *Gloria* for four voices. The coordinator tried parts of both at `83953e7` with the first part of step 5b. SATB with chord symbols, `C`, a bracket, repeats, a first pickup and elisions work. Missing, all for release 0.3.0, which grows from 5 to 8 steps:
+
+1. **Volta brackets**, with a line and a number above the staff, and **a pickup in the middle of a score**: after a double bar inside a measure, the next note counts as the beginning of a measure, so the bars and beams after it are wrong. One step, right after the signs of return.
+2. **Fermatas on notes**, above and below the staff, one for each voice (today only bars have marks), **a tempo mark** with a note and a number, and the chord symbol `A4`, which is printed with a warning today. One step.
+3. **Recitation in measured music for four voices:** a breve with a duration, and a measure of free length whose meter is not printed. Today the breve is an error and the change of meter is printed. One step, right after the psalm tones without a text.
+
+Decided with it: bar numbers stay in release 0.6.0; `ø` is still printed as `m7(b5)` by default, and `chord-symbol-style=written` keeps the written form. At the end of 0.3.0 the coordinator engraves a copy of this booklet too, and compares it with the originals. The rules above on authors and on the maintainer's files hold for it.
+
+## Staff as large as that of GregorioTeX
+
+Decided by the maintainer on 2027-01-02 (**[D]**): a test document has a Gregorian score engraved by GregorioTeX and its transcription by uTqueanT on one page. The default staff of uTqueanT (total height and thickness of the lines) is adjusted to agree with GregorioTeX for the same scale factor.
+
+Measured by the coordinator with GregorioTeX 6.1.0 and Bravura (`build/review/staffsize/`, from a prototype outside the tree):
+
+| | GregorioTeX, factor 17 (default) | uTqueanT today | For the same height and lines |
+|---|---|---|---|
+| Height, between the centres of the outer lines | 24.51pt (four lines) | 18pt (five lines) | `staff-size` of 24.51pt |
+| Thickness of a line | 0.389pt | 0.585pt (0.13 spaces, from the font) | 0.0635 spaces |
+| Distance between two lines | 8.17pt | 4.5pt | 6.13pt |
+
+Both grow in proportion to the factor in GregorioTeX, so a factor `f` is a `staff-size` of `f * 1.442pt`. The thickness of the lines has no option yet. Nothing is implemented.
+
+On the same day the maintainer accepted (**[D]**):
+
+- the default height is that of GregorioTeX at factor 17, 24.51pt, for every score;
+- a new option `staff-line-thickness`, which follows the size of the staff. At the default size a line is 0.389pt thick;
+- ledger lines become thinner in the same proportion. Stems and bars keep the design of the font;
+- a new option `staff-factor` with the scale of GregorioTeX: `staff-factor=17` gives the height that factor 17 has there;
+- the comparison joins the suite, and measures both staves in the PDF;
+- the task comes after step 5b and the broken slurs, in release 0.2.0, with a commit of its own, because it changes almost every score.
+
+## A new drawing of the *quilisma*
+
+Decided by the maintainer on 2027-01-02 (**[D]**): the *quilisma* is to look more like a small handwritten w, inspired by the signs of the notation of St. Gall in the fonts gregall (GregorioTeX) and grehartker (GitHub). This replaces the zigzag of A54; the rest of section 2.3 of the specification stays.
+
+The outline must be our own. gregall has the SIL Open Font License, and the tracings of grehartker do not allow commercial use, so no outline of either font enters the project. The coordinator looked at both and drew three candidates with a pen of variable width (`build/review/quilisma/`; the script is `cand.py`): A, two bowls; B, two bowls and a rising stroke; C, three bowls and a rising stroke. Nothing is implemented.
+
+On the same day the maintainer decided (**[D]**):
+
+- C is the default, and an option of the score and of `\utqsetup` chooses B. Its name is still to be proposed (**[P]**);
+- the outline must be smooth, without the corners that the candidates still have where the bowls meet and along the curves;
+- the strokes become a little heavier, because beside the heads the candidates look light at 18pt. The maintainer sees the final version;
+- the zigzag disappears, without an option for it. The input (`w` and `shape=quilisma`) does not change;
+- the task comes with the staff of GregorioTeX, after it and in a commit of its own, so that the weight is chosen at the final size of the staff.
+
+## A new drawing of the wide breve
+
+Decided by the maintainer on 2027-01-02 (**[D]**), after a comparison with traditional breves: in `recite-note=breve-wide` the rectangle is as high as the distance between two staff lines, as it was before 0.7 and 0.56 (A65, A66), and its horizontal strokes are thicker than the staff lines, so that a breve on a line is easily told apart from the staff.
+
+Measured by the coordinator, in staff spaces (`build/review/breve/`, from a prototype outside the tree). No printed edition was compared, and a search of the web found no rule.
+
+| Square breve | Height, outer edges | Horizontal strokes |
+|---|---|---|
+| Bravura | 1.0 | 0.30 |
+| Leland | 1.12 | 0.27 |
+| LilyPond (Emmentaler, mensural and neomensural) | 1.1 | 0.35 |
+| uTqueanT today | 0.56 | 0.12 (a staff line has 0.13) |
+
+Candidates, with the lines of GregorioTeX (0.0635): 1, height 1.0 between the outer edges and strokes of 0.20; 2, the same with 0.25; 3, height 1.0 between the middles of the strokes, as a staff is measured, and strokes of 0.25. Nothing is implemented.
+
+On the same day the maintainer accepted (**[D]**): candidate 3; `breve-wide-filled` stays as it is; the task comes with the staff of GregorioTeX and the *quilisma*, after them and in a commit of its own.
+
+## Slurs that only some stanzas sing
+
+Decided by the maintainer on 2027-01-02 (**[D]**): with several stanzas, where a slur joins two notes that one stanza sings on a single syllable and another stanza on two syllables, one for each note, the slur is drawn broken (dotted or dashed). Today it is solid.
+
+On the same day the maintainer accepted (**[D]**):
+
+- the package compares the stanzas by itself. The slur stays solid where every stanza that sings there has one syllable; a stanza without text there does not count;
+- dashed by default, with an option for dotted or solid;
+- an option of `\utqslur` changes the stroke of one slur;
+- a tie follows the same rule, where one stanza holds the note and another repeats it on a new syllable;
+- syllables of three or more notes that the stanzas divide in different ways are decided from proofs, when the task begins;
+- measured music only. In free chant a neumatic group that a syllable of any stanza divides stays an error (specification, section 2.3); to accept it would be a task of its own, because it changes the spacing of the groups;
+- the task comes right after step 5b, in release 0.2.0.
 
 ## Future lyrics: a block with fewer lines, centred
 

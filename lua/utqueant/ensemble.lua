@@ -1,5 +1,5 @@
--- utqueant/ensemble.lua: common lines for measured SATB on two or four staves, and for a
--- voice with an organ, measured or in free chant.
+-- utqueant/ensemble.lua: common lines for measured SATB on two or four staves, for two
+-- measured voices on one staff, and for a voice with an organ, measured or in free chant.
 -- Part of uTqueanT. Copyright (C) 2026 Laercio de Sousa.
 -- SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -46,11 +46,13 @@ local function row_of_organ(organ, row) return organ ~= nil and row >= organ.fir
 
 -- Reuse the ordinary engraving of each voice, keeping its event indices,
 -- lyrics, ties and slurs local. Staff order is independent of voice order.
+-- Parts stand in the order of the staves, and the two of a shared staff have a direction.
+-- first: by staff, its first part.
 local function parts_for(score, options, copies, build_columns, build_prefix)
-  local parts, by_voice = { organ = options.organ }, {}
-  local shared = #score.staves == 2
+  local parts, by_voice = { organ = options.organ, first = {}, rows = #score.staves }, {}
   for row, staff in ipairs(score.staves) do
     local count = 0
+    parts.first[row] = #parts + 1
     for i, voice in ipairs(score.voices) do
       if voice.staff == staff then
         count = count + 1
@@ -58,21 +60,20 @@ local function parts_for(score, options, copies, build_columns, build_prefix)
           staff = staff, row = row, voice = voice, index = i,
           syllables = {}, slurs = {}, ties = {}, marks = {}, stanzas = 0, lines = {},
         }
-        if shared then part.direction = count == 1 and 1 or -1 end
         parts[#parts + 1], by_voice[voice] = part, part
       end
     end
-    if count ~= (shared and 2 or 1) then
-      return nil, { origin = staff.origin, message = shared
+    -- the formations of an organ and of one staff are checked before
+    if #score.staves == 2 and count ~= 2 or #score.staves == 4 and count ~= 1 then
+      return nil, { origin = staff.origin, message = #score.staves == 2
         and "two-staff engraving needs exactly two voices per staff"
         or "four-staff engraving needs exactly one voice per staff" }
     end
+    if count == 2 then parts[#parts - 1].direction, parts[#parts].direction = 1, -1 end
   end
-  if shared then
-    local ok, problem = paired.prepare(parts, score.timeline)
-    if not ok then return nil, problem end
-  end
-  local after = not shared and reminded(score.timeline) or nil
+  local ok, problem = paired.prepare(parts, score.timeline)
+  if not ok then return nil, problem end
+  local after = reminded(score.timeline)
   for _, list in ipairs { score.syllables, copies } do
     for _, syl in ipairs(list) do
       local part = by_voice[(syl.note or syl.bar).voice]
@@ -176,8 +177,9 @@ end
 local function add_strokes(slice, col, staff, parts)
   slice.text_row = slice.text_row or col.text_row
   if col.event.span ~= "group" and col.event.span ~= "mensurstrich" then return end
-  -- not crossed: the lyrics below the last staff that the stroke reaches
-  local top, last = crossed(parts.organ, staff, #parts - (parts[1].direction and 1 or 0))
+  -- as numbers of parts; not crossed: the lyrics below the last staff that the stroke reaches
+  local top, last = crossed(parts.organ, parts[staff].row, parts.rows)
+  top, last = parts.first[top], parts.first[last]
   for _, stroke in ipairs(col.bar.strokes) do
     slice.stroke_left = math.max(slice.stroke_left or 0, -stroke.x1)
     slice.stroke_right = math.max(slice.stroke_right or 0, stroke.x2)
@@ -420,7 +422,7 @@ local function candidate(parts, a, b, options, prepare_row)
       end
       if text then join_row(slices, first, options.metrics) end
       if #tick.notes > 0 then
-        if parts[1].direction then paired.arrange(tick.notes, options) end
+        paired.arrange(parts, tick.notes, options)
         add(tick.notes)
       end
     end
@@ -688,9 +690,10 @@ end
 local function engrave(score, options, copies, build_columns, build_prefix, prepare_row, render_lines, recentre_bars)
   local organ = options.organ
   local joined = organ and organ.last - organ.first + 1 or #score.staves -- by the sign
-  local sign = start.resolve(options.system_sign, joined)
+  local alone = #score.staves == 1 -- nothing to join
+  local sign = alone and "none" or start.resolve(options.system_sign, joined)
   local indent = start.room(sign, joined, options)
-  options = setmetatable({ width = options.width - indent, system_sign = sign }, { __index = options })
+  options = setmetatable({ width = options.width - indent, system_sign = sign, system_line = options.system_line and not alone }, { __index = options })
   local parts, problem = parts_for(score, options, copies, build_columns, build_prefix)
   if not parts then return nil, problem end
   local voices = parts -- below, two voices of a staff become one part
@@ -705,25 +708,23 @@ local function engrave(score, options, copies, build_columns, build_prefix, prep
       stage = stage, around = around, partner = partner }, { __index = options })
     return render_lines(part, policy, part.voice, part.columns, part.metrical, part.lines)
   end
-  if parts[1].direction then
-    -- Fit the first voice's curves and tuplets around the second's music. Then
-    -- fit those of the second voice around both the first's music and its curves.
-    -- The marks come last, when all the other ink of the staff is known.
-    for i = 1, #parts, 2 do
-      local a, b = parts[i], parts[i+1]
-      a.staff_marks = table.move(b.marks, 1, #b.marks, #a.marks + 1, table.move(a.marks, 1, #a.marks, 1, {}))
-      b.staff_marks = a.staff_marks
-      local notes = render(b, "notes")
-      local upper = render(a, "curves", notes)
-      local lower = render(b, "curves", upper)
-      a.systems = render(a, nil, notes, lower)
-      for j, system in ipairs(a.systems) do upper[j].extras = system.extras end
-      b.systems = render(b, nil, upper, upper)
-    end
-    parts = paired.combine(parts, options.metrics, translate, score.ids)
-  else
-    for _, part in ipairs(parts) do part.systems = render(part) end
+  for _, part in ipairs(parts) do
+    if not part.direction then part.systems = render(part) end
   end
+  -- Fit the first voice's curves and tuplets around the second's music. Then
+  -- fit those of the second voice around both the first's music and its curves.
+  -- The marks come last, when all the other ink of the staff is known.
+  for _, a, b in paired.pairs(parts) do
+    a.staff_marks = table.move(b.marks, 1, #b.marks, #a.marks + 1, table.move(a.marks, 1, #a.marks, 1, {}))
+    b.staff_marks = a.staff_marks
+    local notes = render(b, "notes")
+    local upper = render(a, "curves", notes)
+    local lower = render(b, "curves", upper)
+    a.systems = render(a, nil, notes, lower)
+    for j, system in ipairs(a.systems) do upper[j].extras = system.extras end
+    b.systems = render(b, nil, upper, upper)
+  end
+  parts = paired.combine(parts, options.metrics, translate, score.ids)
   local systems = {}
   for i in ipairs(parts[1].systems) do
     systems[i] = assemble(parts, score, i, options, indent)
@@ -737,9 +738,23 @@ local function engrave(score, options, copies, build_columns, build_prefix, prep
   return systems
 end
 
+-- With one staff every bar is drawn on it, whatever its reach, as for one voice. This is for
+-- the engraving only: returns a function that gives the bars their reach again.
+local function shorten_bars(score)
+  local reaches = {}
+  for _, voice in ipairs(#score.staves == 1 and score.voices or {}) do
+    for _, event in ipairs(voice.events) do
+      if event.kind == "bar" then reaches[event], event.span = event.span, "staff" end
+    end
+  end
+  return function() for bar, span in pairs(reaches) do bar.span = span end end
+end
+
 function M.score(score, options, ...)
   local copies, remove = repeated.add(score, options.repeat_lyrics, options.warn)
+  local restore = shorten_bars(score)
   local systems, problem = engrave(score, options, copies, ...)
+  restore()
   remove()
   return systems, problem
 end
