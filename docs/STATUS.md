@@ -1,6 +1,6 @@
 # Project status and handover
 
-> **Updated:** 2027-01-01, after step 5a of phase 4b (ties of some notes of a chord), and the plans up to version 1.0. Next: step 5b. Update this file at the end of every step, and before stopping for any reason.
+> **Updated:** 2027-01-02, after the corrections of issues #2 and #3, with the test of #7, and more room between notes and bars in measured music. Next: line breaks under a tie, then step 5b, widened (see "What real booklets need"). Update this file at the end of every step, and before stopping for any reason.
 > It lets another session, with any AI tool, continue the work. The [specification](SPECIFICATION.md) has the rules and decisions; this file only says where the work stands.
 
 ## How to resume
@@ -88,6 +88,8 @@
 | `84afcd2` | Correction of the tests for the container |
 | `60d7d71` | Free chant with an organ (part 4 of phase 4b); all three workflow jobs passed |
 | `04a268c` | Ties of some notes of a chord (step 5a of phase 4b) |
+| `e7a9a85` | Plans of the releases up to version 1.0; all three workflow jobs passed for both commits |
+| `f633c36` | Corrections of issues #2 and #3, and the test of the *tonus peregrinus* (#7) |
 
 ## Review notes
 
@@ -356,7 +358,7 @@ The work moved again after phase 2a, on 2026-12-29. For another move, the reposi
 
 ## Queue
 
-1. **Phase 4b (organ):** part 5 of phase 4b above (several voices, ties, slurs and reciting notes on organ staves). The maintainer accepted the proposal on 2027-01-01 (see the decisions of part 5 above). Step 5a, ties of some notes of a chord, is **done** (corpus pieces 29 and 30, proofs in `build/review/4b5a/`) and the first review asked for changes (marks wider than the decisions, and missing tests; no wrong engraving), all accepted and corrected; the second round approved, with nothing disputed, after one sentence of the specification was made exact. The full suite passed with Nix (674415 unit checks). The container was not run before the commit, and no engraving manual was consulted.
+1. **Phase 4b (organ):** part 5 of phase 4b above (several voices, ties, slurs and reciting notes on organ staves). The maintainer accepted the proposal on 2027-01-01 (see the decisions of part 5 above). Step 5a, ties of some notes of a chord, is **done** (corpus pieces 29 and 30, proofs in `build/review/4b5a/`) and the first review asked for changes (marks wider than the decisions, and missing tests; no wrong engraving), all accepted and corrected; the second round approved, with nothing disputed, after one sentence of the specification was made exact. The full suite passed with Nix (674415 unit checks). The container job passed on GitHub after the push; no engraving manual was consulted.
 2. **Human evaluations (when convenient):** editing tests for Decision A2 ([`docs/evaluations/a2-editing-tests.md`](evaluations/a2-editing-tests.md)), printed evaluation A5 (`bar-text-offset=flexible`), and editorial checks V1–V5.
 3. **Version 0.2.0, at the end of phase 4b**, decided by the maintainer on 2027-01-01 (**[D]**). Before it, correct issues #2 (`\href` in a syllable) and #3 (bars at line ends), and add a test of the *tonus peregrinus* (#7); none touches the organ, so they can come between two steps of part 5. After part 7: write its entry in `CHANGELOG.md` (rhythm, SATB and organ), update the version number in `tex/utqueant.sty` and `lua/utqueant/convert.lua` with the files that carry it, and review the README and `docs/LIMITS.md`. The tag and the GitHub release need the maintainer's command.
 4. **Releases 0.2.0 to 1.0** follow [`docs/proposals/releases.md`](proposals/releases.md) (**[D]**, 2027-01-01). After 0.2.0 comes 0.3.0: relative octaves, centred lyric blocks, and ids for the notes of `\syl`.
@@ -394,6 +396,55 @@ The third review approved, with nothing disputed: the full suite passed with Nix
 
 Points 1, 3 and 4 change scores that exist today, so the task has its own review and commit, with images before and after for the maintainer. The maintainer authorised its commit and push to `main`, once the reviewer approves it and the suite passes.
 
+## Issues #2, #3 and #7, corrected
+
+Decided by the maintainer on 2027-01-01 (**[D]**):
+
+- a recited text may break inside a link, with a link area on each line, although scores with a link on part of a long recited text can then get other line breaks;
+- after an ordinary note, the rule for bars after a recited text holds only if the text goes beyond that note; otherwise the bar stays between the heads, at least 1.0 from the text;
+- at the end of a line, the staff can go on a little after the last bar when a wide mark or text reaches the margin, to keep the 1.0 of section 3.3.
+
+Four reviews, the last of which approved. They found two crashes in scores with an organ, which came from combinations of bars that nobody had listed, so a sweep of such combinations is now part of the unit tests. The full suite passed with Nix. Proofs are in `build/review/issues/`.
+
+In free chant with an organ, on a narrow line that one recited text almost fills, some scores now stop because the line is too narrow. Before, a bar stood over the text or nearer to it than 1.0. The message says how to divide the text or the organ note.
+
+On 2027-01-01 the maintainer authorised the commit of the corrections and of the planning documents, the push to `main` and the closing of the three issues, once the reviewer approves and the full suite passes.
+
+## Next task: more room between notes and bars in measured music
+
+On 2027-01-01 the maintainer reported, from real booklets, that some notes stand too near the barlines, so that a bar can be taken for a stem. The minimum distance between notes and bars is to be reviewed. The maintainer placed this task before step 5b (**[D]**). The values were chosen from proofs; see below.
+
+Measured by the coordinator at `e7a9a85`, in five scores of those booklets (17 pt, Bravura), in staff spaces from ink to ink:
+
+- before a bar: 0.51 after a flag, 0.96 after a ledger line, 1.36 after the stem of an eighth note; the median of 88 bars is 2.4;
+- after a bar: 1.4 at least; the median of 76 bars is 2.1.
+
+All of the smallest distances are on lines that are not stretched: the last line of a score, or its only one. So the preferred distances are too small there, and not only the minimum ones. They are `measured_bar_before_min`, `measured_bar_before_scale`, `measured_bar_after` and `bar_pad` in `lua/utqueant/layout.lua` (specification, section 5, **[P]**; check V5). The task should bring proofs with several values, count flags and ledger lines as ink before a bar, and make the values configurable. It changes the spacing of every measured score.
+
+The proposal and the proofs are in `build/review/barroom/` (three sets of values; the prototype is `prototype.diff`, not ready for review). On 2027-01-01 the maintainer decided (**[D]**):
+
+- **Set B:** at least 1.25 on both sides of a bar; preferred before it `max(2.0, 0.75 g)`, where `g` is the gap of the duration; preferred after it 2.0. Flags, dots, accidentals and ledger lines count as part of the note.
+- Three options: `bar-note-separation` (1.25), `bar-distance-before` (2.0) and `bar-distance-after` (2.0). The ratio 0.75 stays internal.
+- An accidental after a bar keeps the same minimum as a note.
+- Free chant, and the organ under it, stay as they are.
+- A line break under a tie is to cost more, so that no tied note is left alone on a line: a **separate task, after this one**.
+
+On the same day the maintainer authorised the commit and the push of this task, without the separate one, once the reviewer approves it and the full suite passes.
+
+## What real booklets need
+
+On 2027-01-01 the maintainer approved a plan (**[D]**) so that two real booklets of Vespers, partly engraved with LilyPond, can be engraved with uTqueanT alone. The coordinator tried each element at `e7a9a85` and compared the scores with the printed originals. Three things are missing:
+
+1. **Two voices on the staff of a score with one staff**, with chord symbols above, one text, and slurs of each voice. Today: "only one voice can be engraved at present". It joins step 5b (release 0.2.0), because the problem is that of two voices on an organ staff.
+2. **Psalm tones without a text** (release 0.3.0): a rest in `mode=free` (today an error), and `†` and `*` above the staff at the end of a part. An option puts these signs above; below stays the default. This is an exception to the rule that they are always texts of the lyrics (specification, section 3.2).
+3. **Signs of return** (release 0.3.0): a *segno* over a note inside a measure, *Fine*, *Dal segno* and *D.C. al Fine* beside the bars, and *coda*.
+
+Chord symbols over reciting notes without a text already work, and so does a line break between the parts of a tone. No filled square sign is needed: the originals have the double whole note, the default of `recite-note`.
+
+The scores of the booklets have living or recent authors: tests use music written for them, and nothing of the booklets enters the repository. At the end of 0.3.0 the coordinator engraves a copy of the booklets with uTqueanT alone; the maintainer's own files change only if asked.
+
+The known limits and the specification (sections 7 and 11) name release 0.3.0 for the signs of return; volta brackets stay later.
+
 ## Future lyrics: a block with fewer lines, centred
 
 Decided by the maintainer on 2027-01-01 (**[D]**): with several stanzas, where a block of text has fewer lines than the others, such as a refrain common to all stanzas, offer an option that centres it vertically in relation to the largest block of stanzas. Today each stanza has a fixed baseline across the system (specification, section 4), so a refrain in the first stanza stands on the first line.
@@ -424,9 +475,6 @@ The maintainer requested configurable engraving dimensions on 2026-12-31. See th
 - With other random seeds, the unit test of single slurs can draw notes closer than the layout ever sets them, and fail.
 - A long melisma without `/` in a narrow column can leave one very loose line (corpus piece 05 at 50 mm).
 - In narrow columns, a single syllable can be left alone on the last line. To be looked at when the costs of line breaks are calibrated.
-- A wide mark or text on an earlier bar of a row that ends a line can leave the last bar further from its signs than 1.0, against section 3.3. Also at `0469884`.
-- A link (`\href`) inside a syllable stops the score with a message about its width. Reported by the developer of the alternative text, also at `0469884`; not examined yet.
-- If a recited text goes on over an ordinary note (`last=`), a bar after that note can stand over the text (score 3 of `build/review/a41r5/w.tex`).
 - Two bars in a row share the minimum distance of the notes of a group.
 - The costs of line breaks, the minimum distances and the room around bars are initial values (check V5).
 - Not checked: the devcontainer opened in an editor. ARM is checked only by the automatic tests on GitHub.

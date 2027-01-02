@@ -17,12 +17,12 @@ Decided by the maintainer with this plan:
 | Issue | Done | Still missing |
 |---|---|---|
 | #1 Four-line staves, phase 1 | The criterion of phase 1, on five lines. A44 took four lines out of it | Four lines on the page (phase 4d). Piece 01 against an edition |
-| #2 `\href` in a syllable | | The correction |
-| #3 Bars at line ends | | Both corrections |
+| #2 `\href` in a syllable | The correction, with tests of the link areas | Nothing |
+| #3 Bars at line ends | Both corrections, with tests | Nothing |
 | #4 Tests on GitHub | Everything: Nix, container and ARM on every push and pull request | Nothing |
 | #5 GABC | Reader, `check`, `convert`, direct inclusion, report, protection of edited files, neutralised TeX, and their tests | Nothing |
 | #6 *Quilisma* and special shapes | The *quilisma* | Liquescent notes and other shapes: today they are ordinary notes, with a warning |
-| #7 Psalmody | Parts, recitation over several lines, additional notes, accents, names, verses, tones. A64 decided that there is no whole note | The *tonus peregrinus*, which the design lists as a check, has no test of its own |
+| #7 Psalmody | Parts, recitation over several lines, additional notes, accents, names, verses, tones, and a test of the *tonus peregrinus*. A64 decided that there is no whole note | Nothing |
 | #8 Chant refinements | *Custos*, elisions, extenders | `bar-text-offset=flexible`, printed evaluation A5, ligature carets (V2), calibration (V5) |
 | #9 Version 0.x | Examples, guide, version 0.1.0, the kit of the editing tests | The editing tests themselves (A2), by people |
 | #10 Foundations | A timeline with exact fractions, and columns for several staves | A general skyline, a registry of glyphs beyond the present table |
@@ -33,7 +33,7 @@ Decided by the maintainer with this plan:
 
 Two items of #12 differ from decided rules, so they are to be refused or decided again: a tuplet stays on one line, and its number is always N, never `5:4` or hidden.
 
-**Closed:** #4 and #5. **Close to it:** #7, after a test of the *tonus peregrinus*. #14 closes with phase 4b. #16 closes with phase 4d, once its text says that uTqueanT draws the square notation itself.
+**Closed:** #4 and #5. **Ready to close:** #2, #3 and #7, once their corrections are on `main`. #14 closes with phase 4b. #16 closes with phase 4d, once its text says that uTqueanT draws the square notation itself.
 
 ## 3. Order of the work
 

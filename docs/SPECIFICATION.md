@@ -1238,7 +1238,7 @@ The headers are only in comments, where nothing needs an escape. TeX code is dro
 | **3. Rhythm** | Measures, stems, beams, tuplets, the other slurs |
 | **4a. SATB** | Simultaneous voices, on two and on four staves |
 | **4b. Organ** | Chords, brace, divisions on the vocal staff only by default, accompaniment of free chant, and chord symbols written by the author or generated from the harmony |
-| **Relative octaves** (after 4b) | An optional mode like LilyPond's `\relative`, so that octave marks need not be repeated. The syntax is not decided. Two more small tasks go with it: centred lyric blocks (`lyric-block-align`), and ids for the notes of `\syl` |
+| **Relative octaves** (after 4b) | An optional mode like LilyPond's `\relative`, so that octave marks need not be repeated. The syntax is not decided. Two more small tasks go with it: centred lyric blocks (`lyric-block-align`), and ids for the notes of `\syl`. Release 0.3.0 also has psalm tones without a text and signs of return (*segno*, *coda*, *Fine*) |
 | **4c. ABC input** | Preprocessor (`check` and `convert` to `.utq.tex`) and direct inclusion (`\utqscore{file.abc}`, without shell escape) for modern music in ABC notation (melodies, lyrics, chords, and multi-voice SATB/organ) |
 | **4d. Square notation** | The chant in square notation, drawn by uTqueanT with the fonts of the Gregorio project, above organ staves in modern notation |
 | **4e. Open issues** | What remains of the issues of phases 1 to 4 ([plan](proposals/open-issues.md)) |
@@ -1427,7 +1427,7 @@ Tablature, percussion, chord diagrams, part extraction, MIDI, MusicXML and MEI, 
 
 - chord symbols generated from the harmony (phase 4b);
 - the structure inside a score, such as its lyrics, in a tagged document (after 1.0);
-- volta brackets, *segno* and *coda*;
+- *segno*, *coda* and the other signs of return (release 0.3.0), and volta brackets (later);
 - `bar-text-offset=flexible` (phase 2b);
 - in free rhythm, slurs between syllables, liquescence and special note shapes other than the *quilisma*;
 - in psalm tones, automatic syllable placement (level 3 of the [design](proposals/psalmody.md), planned after version 1.0);
