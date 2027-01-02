@@ -3299,6 +3299,7 @@ assert(loadfile(T.root .. "/tests/unit/beam.lua"))(T)
 assert(loadfile(T.root .. "/tests/unit/ties_slurs.lua"))(T)
 assert(loadfile(T.root .. "/tests/unit/tuplets.lua"))(T)
 assert(loadfile(T.root .. "/tests/unit/timeline.lua"))(T)
+assert(loadfile(T.root .. "/tests/unit/harmony.lua"))(T)
 
 -- GABC
 assert(loadfile(T.root .. "/tests/unit/gabc.lua"))(T)
