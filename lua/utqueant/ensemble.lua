@@ -195,9 +195,11 @@ local function clear_strokes(slice, parts, d)
   end
 end
 
-local function add_slice(slices, entries, d, parts)
+local function add_slice(slices, entries, options, parts)
+  local d = options.metrics
   local rod = { left = 0, right = 0, first = 0, pad = 0 }
-  local slice = { lanes = { staff = rod }, body = 0, gap = 0, right = 0, rhythm_right = 0, half = 0, left = 0 }
+  local edge = { left = 0, right = 0, first = 0, pad = spacing.free } -- towards a bar
+  local slice = { lanes = { staff = rod, bar = edge }, body = 0, gap = 0, right = 0, rhythm_right = 0, half = 0, left = 0 }
   local prev = slices[#slices]
   for _, entry in ipairs(entries) do
     local line, k = entry.line, entry.index
@@ -209,7 +211,11 @@ local function add_slice(slices, entries, d, parts)
     rod.first = math.max(rod.first, (staff.first or staff.left) - dx)
     rod.right = math.max(rod.right, staff.right + dx)
     rod.pad = math.max(rod.pad, staff.pad or 0)
+    edge.left = math.max(edge.left, spacing.left_edge(col) - dx)
+    edge.right = math.max(edge.right, spacing.right_edge(col) + dx)
     slice.kind = col.kind
+    slice.bar_gap = math.max(slice.bar_gap or 0, col.bar_gap or 0)
+    slice.sign_pad = slice.sign_pad or col.sign_pad
     slice.half = math.max(slice.half, col.half or 0)
     slice.left = math.max(slice.left, col.left - dx)
     slice.right = math.max(slice.right, col.right + dx)
@@ -233,17 +239,20 @@ local function add_slice(slices, entries, d, parts)
     end
     if col.kind == "bar" then
       add_strokes(slice, col, entry.staff, parts)
-      -- The final attack may be in a different part from the closing
-      -- stroke. Preserve the measured minimum even in a compressed system.
-      if col.event.type == "final" and col.event.span == "group" and prev and prev.kind == "note" then
-        rod.pad = math.max(rod.pad, d.measured_bar_before_min)
-      end
     end
   end
   clear_strokes(slice, parts, d)
   if prev then
     slice.body = prev.rhythm_right + rod.left
-    if slice.gap == 0 then slice.gap = d.measured_pad_min end
+    -- A bar can belong to one part only, and the notes beside it to the others. So its
+    -- distances come from all the notes of the two slices, and not from its own part.
+    if slice.kind == "bar" and prev.kind == "note" then
+      slice.body, slice.gap = prev.lanes.bar.right + rod.left, prev.bar_gap
+      edge.pad = options.bar_note_separation
+    elseif slice.kind == "note" and prev.kind == "bar" and not prev.sign_pad then
+      slice.body, edge.pad = prev.right + edge.left, options.bar_note_separation
+      if slice.gap == 0 then slice.gap = options.bar_distance_after end
+    elseif slice.gap == 0 then slice.gap = d.measured_pad_min end
   end
   slices[#slices + 1] = slice
 end
@@ -335,7 +344,7 @@ local function candidate(parts, a, b, options, prepare_row)
   local closing, division = {}, nil
   local function add(list)
     if options.mode == "free" then return add_chant_slice(slices, list, options, parts) end
-    return add_slice(slices, list, options.metrics, parts)
+    return add_slice(slices, list, options, parts)
   end
   for i, part in ipairs(parts) do
     local first, last, row = 1, 0, {}

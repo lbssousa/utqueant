@@ -378,7 +378,7 @@ do
 end
 
 -- ---------------------------------------------------------------------------
--- Score 10: repeat-both with meter change at line break (1.4 gap after repeat-start dots in PDF)
+-- Score 10: repeat-both with meter change at line break (1.5 gap after repeat-start dots in PDF)
 -- ---------------------------------------------------------------------------
 do
   local s1 = pdf_sys(10, 1)
@@ -389,13 +389,13 @@ do
   T.equal(#l1_4, 3, "score 10 line 1: initial 4/4 + courtesy 4")
   local _, court_x2 = P.ink(l1_4[3])
   T.near((s1.x2 - court_x2) / space, 0.5, tol / space, "score 10 line 1: courtesy 3/4 ends 0.5 before staff end")
-  -- Line 2 starts with clef, 3/4, repeat-start (2 dots), then e'2. at 1.4 spaces (not 2.0)
+  -- Line 2 starts with clef, 3/4, repeat-start (2 dots), then e'2. at 1.5 spaces (not 2.0)
   local l2_dots = P.symbols(s2, 0xE044)
   local l2_half = P.symbols(s2, 0xE0A3)[1]
   T.equal(#l2_dots, 4, "score 10 line 2: 2 repeat-start dots + 2 repeat-end dots")
   local _, start_dot_x2 = P.ink(l2_dots[1])
   local note_x1 = P.ink(l2_half)
-  T.near((note_x1 - start_dot_x2) / space, 1.4, tol / space, "score 10 line 2: 1.4 spaces from opening repeat-start dots to note")
+  T.near((note_x1 - start_dot_x2) / space, 1.5, tol / space, "score 10 line 2: 1.5 spaces from opening repeat-start dots to note")
 end
 
 T.finish("measured " .. font_name)

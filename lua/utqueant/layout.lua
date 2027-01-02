@@ -44,8 +44,8 @@ M.defaults = {
   measured_base_gap = 0.65, measured_log_slope = 1.85, measured_log_ref = 0.20,
   measured_optical_up_down = 0.25, measured_optical_down_up = -0.15,
   measured_pad_min = 0.5, measured_pad_scale = 0.45,
-  measured_bar_before_min = 1.2, measured_bar_before_scale = 0.7,
-  measured_bar_after = 1.4,
+  -- Before a bar, this part of the distance after a note, and at least bar-distance-before.
+  measured_bar_before_scale = 0.75,
   break_mid_measure = 5000,
   -- Clef and key changes, from ink to ink too: from a small clef to the note or
   -- bar after it, and the same inside a group; from a bar to a signature; from a
@@ -166,6 +166,29 @@ local function measured_gap(previous, column, d)
     gap = gap + d.measured_optical_down_up
   end
   return math.max(d.measured_pad_min, gap)
+end
+
+-- The preferred distance from a note to a bar after it in mode=measured.
+local function bar_gap(event, options)
+  local d = options.metrics
+  return math.max(options.bar_distance_before, d.measured_bar_before_scale * duration_gap(event, d))
+end
+
+-- The place of a note or a bar in the lane "bar" of spacing.lua.
+local function bar_lane(column, pad)
+  return { left = spacing.left_edge(column), right = spacing.right_edge(column), first = 0, pad = pad or spacing.free }
+end
+
+-- What never stretches between two neighbours in mode=measured. A flag goes over the
+-- distance to the next note, but it counts before a bar, and so do ledger lines, also
+-- after a bar. Where signs follow the bar, the distance from them has its own rules.
+local function body_between(before, column)
+  if before.kind == "bar" then
+    return before.right + (column.lanes.bar and not before.sign_pad and spacing.left_edge(column) or column.left)
+  elseif column.kind == "bar" then
+    return (column.lanes.bar and spacing.right_edge(before) or before.right) + column.left
+  end
+  return before.rhythm_right + column.left
 end
 
 -- The clef, key signature and optional time signature that begin a system: the
@@ -482,6 +505,15 @@ local function apply_measured_parts(column, font, d, beamed_info)
   end
   column.ink, column.right = right_ink, right_ink
   column.left = left
+  column.ledger_left, column.ledger_right = nil, nil
+  if not note.rest then
+    local lines = column.chord and column.chord.ledgers
+      or chord.ledgers(column.positions, { 0 }, head_half, font.defaults.legerLineExtension)
+    for _, line in ipairs(lines) do
+      column.ledger_left = math.max(column.ledger_left or 0, -line.x1)
+      column.ledger_right = math.max(column.ledger_right or 0, line.x2)
+    end
+  end
 end
 
 -- Shallow-copy a column while flattening any __index metatable proxy chain
@@ -511,6 +543,7 @@ local function apply_break_accidental(orig)
     left = col.left, first = col.own_left, right = orig.lanes.staff.right,
     pad = orig.lanes.staff.pad,
   }
+  lanes.bar = lanes.bar and bar_lane(col, lanes.bar.pad)
   col.lanes = lanes
   return col
 end
@@ -549,6 +582,7 @@ local function restore_flagged_column(orig, font, d, beamed)
     left = col.left, first = col.own_left, right = col.right,
     pad = orig.lanes.staff.pad,
   }
+  lanes.bar = lanes.bar and bar_lane(col, lanes.bar.pad)
   col.lanes = lanes
   return col
 end
@@ -948,12 +982,14 @@ local function bar_column(event, change, options, lyric_pad, variant)
 end
 
 -- The distances between a bar and what comes before it on its line.
-local function follow_bar(column, previous, font, d, measured)
+local function follow_bar(column, previous, options)
+  local font, d, measured = options.font, options.metrics, options.mode == "measured"
   local bar = column.bar
   local visible = #bar.strokes > 0 or bar.glyph
-  local pad = previous and previous.kind == "bar" and d.neume_pad or d.bar_pad
+  -- in measured music the lane "bar" keeps the least white from a note
+  local pad = previous and previous.kind == "bar" and d.neume_pad or measured and 0 or d.bar_pad
   if measured and previous and previous.kind == "note" then
-    column.gap = math.max(d.measured_bar_before_min, d.measured_bar_before_scale * duration_gap(previous.event, d))
+    column.gap = bar_gap(previous.event, options)
   else
     column.gap = d.bar_before
   end
@@ -978,6 +1014,9 @@ local function follow_bar(column, previous, font, d, measured)
     pad = math.max(pad, tie_start(previous, font) - previous.right + d.chord_tie_cut + 0.1)
   end
   column.lanes.staff = { left = column.left, right = column.right, pad = pad }
+  if measured then
+    column.lanes.bar = bar_lane(column, previous and previous.kind == "note" and options.bar_note_separation)
+  end
   -- After a recited text, see spacing.lua
   local recited = previous and previous.kind == "note" and previous.recited
   if recited then
@@ -996,7 +1035,7 @@ local function follow_bar(column, previous, font, d, measured)
   if recited or previous and previous.kind == "bar" and previous.lanes.recited then
     column.lanes.recited = { left = column.left, right = column.right, pad = pad }
   end
-  column.body = previous and previous.right + column.left or 0
+  column.body = previous and body_between(previous, column) or 0
 end
 
 -- The last column is the first note after one or more bars. If the music begins with
@@ -1026,7 +1065,7 @@ local function split_row(columns, prefix, options)
     closing = { first = index, last = index, [index] = column.closing }
   elseif not changes.line_ends(row, opener) then
     closing = { first = index, last = index, [index] = bar_column(column.event, column.change, options, nil, "single") }
-    follow_bar(closing[index], columns[index - 1], font, d, measured)
+    follow_bar(closing[index], columns[index - 1], options)
   elseif column.change then
     -- a small division ends the line: there, and not within a line, it has the signs
     local carrier = first + changes.last_visible(row, opener) - 1
@@ -1035,14 +1074,14 @@ local function split_row(columns, prefix, options)
     for k = carrier, index - 1 do
       local function pad(stanza) return columns[k].lanes[stanza].pad end
       closing[k] = bar_column(columns[k].event, k == carrier and column.change, options, pad)
-      follow_bar(closing[k], closing[k - 1] or columns[k - 1], font, d, measured)
+      follow_bar(closing[k], closing[k - 1] or columns[k - 1], options)
     end
   end
   local bar = bar_column(column.event, nil, options, function() return 0 end, column.closing and "start")
-  follow_bar(bar, nil, font, d, measured)
+  follow_bar(bar, nil, options)
   bar.gap, bar.prefix, bar.starts = 0, prefix, prefix.starts
   local opening = { [index] = bar }
-  local next_col = { body = bar.right + following.left }
+  local next_col = { body = body_between(bar, following) }
   if column.sign_pad then
     -- On the new line, the signs moved into bar.prefix, so the note after the
     -- repeat bar uses the normal post-bar gap and pad rather than sign_pad.
@@ -1050,10 +1089,11 @@ local function split_row(columns, prefix, options)
       local target = k == index + 1 and next_col or {}
       local orig = columns[k]
       if orig.kind == "note" then
-        target.gap = measured and d.measured_bar_after or d.bar_after
+        target.gap = measured and options.bar_distance_after or d.bar_after
         local lanes = {}
         for lane, extent in pairs(orig.lanes) do lanes[lane] = extent end
-        lanes.staff = setmetatable({ pad = d.bar_pad }, { __index = orig.lanes.staff })
+        lanes.staff = setmetatable({ pad = measured and 0 or d.bar_pad }, { __index = orig.lanes.staff })
+        lanes.bar = lanes.bar and bar_lane(orig, options.bar_note_separation)
         target.lanes = lanes
       else
         target.sign_pad, target.ending = false, false
@@ -1067,7 +1107,7 @@ local function split_row(columns, prefix, options)
     local base_note = opening[last] or columns[last]
     local with_acc = apply_break_accidental(base_note)
     local prev_col = opening[last - 1] or columns[last - 1]
-    with_acc.body = prev_col.right + with_acc.left
+    with_acc.body = body_between(prev_col, with_acc)
     opening[last] = with_acc
   end
   column.split = { closing = closing, opening = opening }
@@ -1255,8 +1295,8 @@ local function build_columns(voice, options, stanzas, skip_beams)
       local gap, pad
       if measured then
         if previous and previous.kind == "bar" then
-          gap = previous.ends_in_clef and 0 or (previous.sign_pad or d.measured_bar_after)
-          pad = previous.sign_pad or d.bar_pad
+          gap = previous.ends_in_clef and 0 or (previous.sign_pad or options.bar_distance_after)
+          pad = previous.sign_pad or 0 -- see bar_lane
         elseif previous then
           gap = measured_gap(previous, column, d)
           pad = math.max(d.measured_pad_min, gap * d.measured_pad_scale)
@@ -1313,6 +1353,11 @@ local function build_columns(voice, options, stanzas, skip_beams)
         pad = previous.sign_pad
       end
       column.lanes.staff = { left = column.left, first = column.break_left or own_left, right = column.right, pad = pad }
+      if measured then
+        local beside = previous and previous.kind == "bar" and not previous.sign_pad
+        column.lanes.bar = bar_lane(column, beside and options.bar_note_separation)
+        column.bar_gap = bar_gap(event, options) -- for several staves
+      end
       for stanza, syllable in pairs(event.syllables or {}) do
         local left, right = syllable_extent(syllable, syllable.text, column, options)
         column.lanes[stanza] = {
@@ -1365,10 +1410,10 @@ local function build_columns(voice, options, stanzas, skip_beams)
       if carried[event] and carried[event].meter then
         row_meter, row_meter_id = carried[event].meter, carried[event].meter_id
       end
-      follow_bar(column, previous, font, d, measured)
+      follow_bar(column, previous, options)
       if bars.repeats(event.type) == "both" then
         column.closing = bar_column(event, carried[event], options, lyric_pad, "end")
-        follow_bar(column.closing, previous, font, d, measured)
+        follow_bar(column.closing, previous, options)
       end
       for stanza in pairs(event.syllables or {}) do continues[stanza] = false end
       for _, mark in ipairs(event.marks) do
@@ -1383,8 +1428,7 @@ local function build_columns(voice, options, stanzas, skip_beams)
     if previous and previous.kind == "note" and column.link == links.neume and not column.signs then
       left = column.half -- a group stays tight: only the pad comes before its accidentals
     end
-    local prev_right = previous and (measured and previous.kind == "note" and previous.rhythm_right or previous.right) or 0
-    column.body = previous and prev_right + left or 0
+    column.body = previous and (measured and body_between(previous, column) or previous.right + left) or 0
     if #columns == 0 then
       column.prefix = prefix_for(states[event], voice.staff.meter, nil)
     elseif event.kind == "note" then
@@ -3061,14 +3105,11 @@ local function restore_line_singletons(row, first, last, in_group, options)
       cloned[k] = restore_flagged_column(col, options.font, options.metrics)
       singletons[#singletons + 1] = col.event
       if k > first then
-        local prev = cloned[k - 1]
-        local prev_r = prev.kind == "note" and prev.rhythm_right or prev.right
-        cloned[k].body = prev_r + cloned[k].left
+        cloned[k].body = body_between(cloned[k - 1], cloned[k])
       end
       if k < last then
         local nxt = clone_column(cloned[k + 1])
-        local cur_r = nxt.kind == "note" and cloned[k].rhythm_right or cloned[k].right
-        nxt.body = cur_r + nxt.left
+        nxt.body = body_between(cloned[k], nxt)
         cloned[k + 1] = nxt
       end
     end
@@ -3086,9 +3127,7 @@ local function apply_line_break_accidental(row, first, last, line_idx)
         for idx = first, last do cloned[idx] = row[idx] end
         cloned[k] = apply_break_accidental(col)
         if k > first then
-          local prev = cloned[k - 1]
-          local prev_r = prev.kind == "note" and prev.rhythm_right or prev.right
-          cloned[k].body = prev_r + cloned[k].left
+          cloned[k].body = body_between(cloned[k - 1], cloned[k])
         end
         return cloned
       end
@@ -3119,8 +3158,7 @@ local function turn_chords(row, first, last, groups, options)
     local before = turned[k - 1]
     if before and (turned[k] ~= row[k] or before ~= row[k - 1]) then
       if turned[k] == row[k] then turned[k] = clone_column(row[k]) end
-      local right = before.kind == "note" and turned[k].kind == "note" and before.rhythm_right or before.right
-      turned[k].body = right + turned[k].left
+      turned[k].body = body_between(before, turned[k])
     end
   end
   return turned or row
@@ -3369,6 +3407,9 @@ M.distances = {
   chord_symbol_sign_space = { "chord-symbol-sign-space", 0.05 },
   -- the least white between two notes of an organ staff under free chant
   organ_note_separation = { "organ-note-separation", 0.5 },
+  -- measured music: the least white between a bar and a note, and the preferred one on each side
+  bar_note_separation = { "bar-note-separation", 1.25 },
+  bar_distance_before = { "bar-distance-before", 2.0 }, bar_distance_after = { "bar-distance-after", 2.0 },
   -- the same between two tied notes, and between a tied note and a bar; chords have their own
   organ_tie_separation = { "organ-tie-separation", 1.2 },
 }

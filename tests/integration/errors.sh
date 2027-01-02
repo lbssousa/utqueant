@@ -248,6 +248,12 @@ expect barpaddingnegative "bar-text-padding must be a non-negative number, not '
 expect barpaddingunit "bar-text-padding must be a non-negative number, not '1pt'" "$(env "\\syl{a}{g'}" '[bar-text-padding=1pt]')"
 expect bardistancenegative "bar-text-distance must be a non-negative number, not '-1'" "$(env "\\syl{a}{g'}" '[bar-text-distance=-1,render=false]')"
 expect bardistanceunit "bar-text-distance must be a non-negative number, not '2pt'" "$(env "\\syl{a}{g'}" '[bar-text-distance=2pt]')"
+for option in bar-note-separation bar-distance-before bar-distance-after; do
+  for value in -1 2pt nan; do
+    expect "$option$value" "$option must be a non-negative number, not '$value'" "$(env "\\syl{a}{g'4}" "[mode=measured,$option=$value]")"
+  done
+  expect "setup-$option" "$option must be a non-negative number, not '-1'" "\\utqsetup{$option=-1}$(env "\\syl{a}{g'4}" '[mode=measured,render=false]')"
+done
 for value in -1 2pt; do
   expect "setup-bardistance$value" "bar-text-distance must be a non-negative number, not '$value'" "\\utqsetup{bar-text-distance=$value}$(env "\\syl{a}{g'}")"
   expect "setup-barpadding$value" "bar-text-padding must be a non-negative number, not '$value'" "\\utqsetup{bar-text-padding=$value}$(env "\\syl{a}{g'}")"

@@ -491,7 +491,8 @@ do
 end
 
 -- 12. Regression: repeat-start and repeat-both carrying a meter change at a line break
--- reset post-bar gap (1.4) and pad (0.5) on the new line to match an initial-meter line.
+-- reset post-bar gap and pad (1.25) on the new line to match an initial-meter line.
+-- The gap is 1.5 here, because the default would be that of a signature, 2.0.
 do
   -- Reference line starting directly with 3/4 + repeat-start + e'2. + repeat-end
   local ref = model.new { mode = "measured" }
@@ -500,7 +501,7 @@ do
   ref:add_note { id = "n", text = "e'2." }
   ref:add_bar { type = "repeat-end" }
   ref:finish()
-  local ref_sys = assert(layout.score(ref, { width = 60, font = mfont }))
+  local ref_sys = assert(layout.score(ref, { width = 60, font = mfont, bar_distance_after = 1.5 }))
   local ref_width = ref_sys[1].width
   local function repeat_to_note_gap(sys)
     local dot_right, note_left = -math.huge, nil
@@ -516,7 +517,7 @@ do
     return note_left - dot_right
   end
   local ref_gap = repeat_to_note_gap(ref_sys[1])
-  T.near(ref_gap, 1.4, 1e-6, "reference repeat-start to note natural gap is 1.4")
+  T.near(ref_gap, 1.5, 1e-6, "reference repeat-start to note natural gap is 1.5")
 
   for _, bar_type in ipairs { "repeat-start", "repeat-both" } do
     local s = model.new { mode = "measured" }
@@ -530,16 +531,16 @@ do
     T.check(s:finish(), bar_type .. " with meter change finishes")
 
     -- Natural spacing on line 2 matches reference line exactly
-    local sys = assert(layout.score(s, { width = 60, font = mfont }))
+    local sys = assert(layout.score(s, { width = 60, font = mfont, bar_distance_after = 1.5 }))
     T.equal(#sys, 2, bar_type .. " break produces 2 systems")
-    T.near(repeat_to_note_gap(sys[2]), ref_gap, 1e-6, bar_type .. " line 2 repeat-start to note gap matches reference (1.4)")
+    T.near(repeat_to_note_gap(sys[2]), ref_gap, 1e-6, bar_type .. " line 2 repeat-start to note gap matches reference (1.5)")
     T.near(sys[2].width, ref_width, 1e-6, bar_type .. " line 2 natural width matches reference")
 
-    -- Tight width (below the buggy pad=2.0 minimum of ~15.1) must fit line 2 (pad resets to 0.5)
-    local tight_w = bar_type == "repeat-start" and 14.5 or 14.8
-    local tight_ref = assert(layout.score(ref, { width = tight_w, font = mfont }))
+    -- Tight width (below the minimum of ~16.1 with the wrong pad=2.0) must fit line 2 (pad resets to 1.25)
+    local tight_w = bar_type == "repeat-start" and 15.5 or 16
+    local tight_ref = assert(layout.score(ref, { width = tight_w, font = mfont, bar_distance_after = 1.5 }))
     T.check(tight_ref ~= nil, "reference fits at tight width " .. tight_w)
-    local tight_sys, err = layout.score(s, { width = tight_w, font = mfont })
+    local tight_sys, err = layout.score(s, { width = tight_w, font = mfont, bar_distance_after = 1.5 })
     T.check(tight_sys ~= nil, bar_type .. " with meter change fits at tight width " .. tight_w .. ": " .. tostring(err and err.message))
 
     -- Without a break (mid-line), meter change stays after the repeat bar with 2.0 gap before e'2.
@@ -568,6 +569,7 @@ do
 end
 
 -- Four parts use the same test font as the single voice above.
+assert(loadfile(T.root .. "/tests/unit/bar_room.lua"))(T, mfont)
 assert(loadfile(T.root .. "/tests/unit/four_staves.lua"))(T, mfont)
 assert(loadfile(T.root .. "/tests/unit/two_staves.lua"))(T, mfont)
 assert(loadfile(T.root .. "/tests/unit/organ.lua"))(T, mfont)

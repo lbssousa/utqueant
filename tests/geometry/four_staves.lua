@@ -78,7 +78,9 @@ for n, score in ipairs(scores) do
         if bar.y2 - bar.y1 > 20 * unit then edge = math.min(edge, bar.x1) end
       end
       local _, right = P.ink(heads[#heads])
-      T.near(edge - right, 1.2 * unit, tol, "alto quarter note before group final")
+      -- the preferred distance after a quarter note: specification, section 5
+      local preferred = 0.75 * (0.65 + 1.85 * math.log(1 + 0.25 / 0.20, 2))
+      T.near(edge - right, preferred * unit, tol, "alto quarter note before group final")
     elseif n > 3 then
       T.equal(#bars, ({2, 3, 1, 3, 5, 3, 3, 3})[n-3], "stroke segments")
       local bar = bars[1]

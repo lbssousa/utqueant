@@ -33,6 +33,11 @@
 -- The lanes of organ_lanes are the staves of an organ under free chant. The lane "staff" is then
 -- that of the chant alone.
 --
+-- The lane "bar" exists in measured music only, and holds apart a bar and the notes beside
+-- it. There the ledger lines of a note count too, so its extents are larger than those of
+-- the lane "staff". Between two notes, and between two bars, its pad is free, which asks
+-- for nothing.
+--
 -- The lane "symbol" has the chord symbols, on notes only: the bars pass below them.
 --
 -- text_row: true for the bars of a row in which one has a text of the lyrics, or
@@ -61,6 +66,14 @@ local M = {}
 
 M.organ_lanes = { "organ 1", "organ 2" } -- upper, lower
 local organ_lanes = { ["organ 1"] = true, ["organ 2"] = true }
+local rod_lanes = { "organ 1", "organ 2", "bar" } -- beside the staff, between two neighbours
+
+M.free = -math.huge
+
+-- The edges of a note towards a bar after it and before it: with flags, dots and
+-- accidentals, which left and right have, and with ledger lines.
+function M.right_edge(column) return math.max(column.right, column.ledger_right or 0) end
+function M.left_edge(column) return math.max(column.left, column.ledger_left or 0) end
 
 -- A sweep places columns one by one for a fixed s.
 function M.start(s, first_lane_start)
@@ -131,7 +144,7 @@ local function staff_rod(column, following)
   local rod = from and staff and from.right + staff.pad + staff.left or (column.right or column.half) + following.left
   local before = column.lanes.recited
   if recited and before then rod = math.max(rod, before.right + recited.pad + recited.left) end
-  for _, lane in ipairs(M.organ_lanes) do
+  for _, lane in ipairs(rod_lanes) do
     local one, other = column.lanes[lane], following.lanes[lane]
     if one and other then rod = math.max(rod, one.right + other.pad + other.left) end
   end
@@ -438,7 +451,7 @@ function M.advance(state, column)
       local minimum
       if record then
         local rod = record.right + extent.pad + extent.left
-        minimum = record.x + rod + math.max(0, (extent.gap or 0) * state.s - extent.pad)
+        minimum = record.x + rod + (extent.gap and math.max(0, extent.gap * state.s - extent.pad) or 0)
         if record.column == previous and rod > tight then tight = rod end
       else
         minimum = (state.starts[lane] or 0) + (extent.first or extent.left)

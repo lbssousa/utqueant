@@ -744,7 +744,7 @@ do
     sd:add_break {}
     sd:add_note { id = "bd2", text = "b'1" }
     sd:finish()
-    local sysd = assert(layout.score(sd, { width = 18.5, font = font }))
+    local sysd = assert(layout.score(sd, { width = 19.25, font = font }))
     local dot_op, tie_op
     for _, op in ipairs(sysd[1].ops) do
       if op.role == "dot" and op.note == "bd1" then dot_op = op end
@@ -762,7 +762,7 @@ do
     T.check(not hit_dot, ("tight dotted outgoing tie [%.2f..%.2f] clears dot [%.2f..%.2f]"):format(tie_op.x1, tie_op.x2, dot_x1, dot_x2))
   end
 
-  for _, w in ipairs { 20.0, 20.2 } do
+  for _, w in ipairs { 20.75, 20.95 } do
     local sc = model.new { mode = "measured" }
     sc:set_meter("4/4")
     sc:add_note { text = "c'4" }

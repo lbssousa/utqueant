@@ -1,0 +1,88 @@
+% The white between notes and bars in measured music. Each score is described in bar_room.lua.
+\pdfvariable compresslevel=0
+\pdfvariable objcompresslevel=0
+\documentclass{article}
+\usepackage[margin=12mm,paperwidth=300mm,paperheight=420mm]{geometry}
+\usepackage{fontspec}
+\setmainfont{EB Garamond}
+\usepackage[geometry]{utqueant}
+\ifdefined\musicfont\else\def\musicfont{Bravura}\fi
+\edef\setup{\noexpand\utqsetup{music-font=\musicfont,staff-size=12pt}}\setup
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\newcommand\N[1]{\utqnote{#1}}
+\newcommand\B{\scorebar{single}}
+% every kind of ink before a bar and after it; the list in bar_room.lua has the same order
+\newcommand\kinds{%
+  \N{g'8}\N{a'8}\B \N{c''4}\N{g'8}\B \N{fis'4}\N{c''8}\B \N{c'4}\N{c'4}\B \N{cis'4}\N{c'''4}\B
+  \N{c'''4}\N{g'4.}\B \N{r4}\N{g'2}\B \N{<c' e'>4}\N{g'1}\B \N{<cis' e'>4}\N{r4}\B \N{g'8}\N{<c' d'>4}\B
+  \N{<a d'>4}\N{g'4~}\B \N{g'4}\N{<c' g'>4~}\B \N{<c' g'>4}\N{c'8}\scorebar{final}}
+\newcommand\score[2]{\begin{minipage}{#1}\begin{utqueant}[mode=measured,#2]}
+\newcommand\closescore{\end{utqueant}\end{minipage}\par\medskip}
+\newcommand\voice[2]{\utqnote[voice=#1]{#2}}
+\newcommand\two{\utqstaff[id=up]\utqstaff[id=low,clef=bass]
+  \utqvoice[id=S,staff=up]\utqvoice[id=A,staff=up]\utqvoice[id=T,staff=low]\utqvoice[id=B,staff=low]}
+\newcommand\four{\utqstaff[id=s]\utqstaff[id=a]\utqstaff[id=t,clef=treble_8]\utqstaff[id=b,clef=bass]
+  \utqvoice[id=S,staff=s]\utqvoice[id=A,staff=a]\utqvoice[id=T,staff=t]\utqvoice[id=B,staff=b]}
+% The bars belong to the soprano alone, and what comes nearest to them to other voices: a
+% ledger line, a flag, a dot, and the last of two notes under a longer one.
+\newcommand\choir{%
+  \voice S{g'4}\voice A{b4}\voice T{b4}\voice B{g4}
+  \utqbar[voice=S,span=group]{single}
+  \voice S{g'4}\voice A{b4}\voice T{d'8}\voice T{d'8}\voice B{g4}
+  \utqbar[voice=S,span=group]{single}
+  \voice S{g'2}\voice A{d'4}\voice A{b4}\voice T{b4}\voice T{cis'4}\voice B{g4.}\voice B{e,8}
+  \utqbar[voice=S,span=group]{single}
+  \voice S{g'4}\voice A{cis'4}\voice T{b4}\voice B{e,4}
+  \utqbar[voice=S,span=group]{final}}
+% One measure between two bars, where a long bass note keeps the line whole.
+\newcommand\held{%
+  \utqbar[voice=S,span=group]{double}
+  \voice S{g'4}\voice S{g'4}\voice A{cis'4}\voice A{b4}\voice T{b4}\voice T{cis'4}\voice B{g2}
+  \utqbar[voice=S,span=group]{final}}
+\newcommand\organ{\utqstaff[id=v]\utqstaff[id=r,group=organ]\utqstaff[id=l,group=organ,clef=bass]
+  \utqvoice[id=V,staff=v]\utqvoice[id=R,staff=r]\utqvoice[id=L,staff=l]
+  \voice V{g'4}\voice V{a'8}\scorebar[voice=V]{single}\voice V{b'4}\voice V{g'4}\scorebar[voice=V]{final}
+  \voice R{<c' e'>4.}\voice R{<a c'>4}\voice R{<c' e'>4}
+  \voice L{g4.}\voice L{<e, e>4}\voice L{c4}}
+\begin{document}
+% 1: natural distances
+\score{276mm}{}\kinds\closescore
+% 2-4: narrower lines
+\score{90mm}{}\kinds\closescore
+\score{58mm}{}\kinds\closescore
+\score{41mm}{}\kinds\closescore
+% 5-7: the options
+\score{276mm}{bar-distance-before=3,bar-distance-after=3.5}\kinds\closescore
+\score{58mm}{bar-note-separation=2.5}\kinds\closescore
+\score{276mm}{bar-note-separation=0,bar-distance-before=0,bar-distance-after=0}\kinds\closescore
+% 8: dots of repeats, and the signs of a change on both sides of a bar
+\score{276mm}{}\N{g'8}\scorebar{repeat-start}\N{c'4}\N{g'8}\scorebar{repeat-both}\N{c''4}\N{c'4}\scorebar{repeat-end}
+  \N{g'4}\N{c'8}\clef{bass}\B \N{c4}\N{c4}\B \key{2}\N{e4}\N{c4}\scorebar{final}\closescore
+% 9-10: two staves, 11-12: four, 13-14: a voice and an organ. The second of each is narrow
+\score{276mm}{}\two\choir\closescore
+\score{19.3mm}{}\two\held\closescore
+\score{276mm}{}\four\choir\closescore
+\score{18.3mm}{}\four\held\closescore
+\score{276mm}{}\organ\closescore
+\score{24mm}{}\organ\closescore
+% 15-17: a text under a bar, natural and tight
+\newcommand\T[2]{\utqbar[id=#1]{single}\utqsyllable[bar=#1]{#2}}
+\newcommand\texts{\N{g'4}\N{c'8}\T{x}{i}\N{cis'4}\N{c'8}\T{y}{Ah}\N{<cis' e'>4}\N{g'8}\T{z}{i}\B\N{cis'4}\N{g'4}\scorebar{final}}
+\score{276mm}{}\texts\closescore
+\score{41mm}{}\texts\closescore
+\score{36mm}{}\texts\closescore
+% 18-20: a new line that begins with a repeat, after a new meter: natural, with the option, tight
+\newcommand\divided{\N{g'1}\meter{3/4}\scorebar{repeat-start}\scorebreak\N{cis'4}\N{g'2}\scorebar{repeat-end}}
+\score{276mm}{}\divided\closescore
+\score{276mm}{bar-distance-after=1.5}\divided\closescore
+\score{20.5mm}{}\divided\closescore
+% 21-22: seconds of two voices beside the bars, where one of the notes moves aside
+\newcommand\seconds{\utqbar[voice=S,span=group]{double}\voice S{b'4}\voice S{b'4}\voice A{a'4}\voice A{a'4}
+  \voice T{b4}\voice T{b4}\voice B{g2}\utqbar[voice=S,span=group]{final}}
+\score{276mm}{}\two\seconds\closescore
+\score{18.8mm}{}\two\seconds\closescore
+% 23: the longest of the notes that begin last, 24: the voice of the bar ends there
+\score{276mm}{}\four\voice S{g'4}\voice A{g'1}\voice T{g4}\voice B{g4}\utqbar[voice=A,span=group]{final}\closescore
+\score{276mm}{}\four\voice S{g'4}\utqbar[voice=S,span=group]{double}\voice A{g'4}\voice A{g'4}\voice T{g4}\voice T{g4}\voice B{g4}\voice B{g4}\closescore
+\end{document}

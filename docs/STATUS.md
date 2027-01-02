@@ -410,7 +410,7 @@ In free chant with an organ, on a narrow line that one recited text almost fills
 
 On 2027-01-01 the maintainer authorised the commit of the corrections and of the planning documents, the push to `main` and the closing of the three issues, once the reviewer approves and the full suite passes.
 
-## Next task: more room between notes and bars in measured music
+## More room between notes and bars in measured music, done
 
 On 2027-01-01 the maintainer reported, from real booklets, that some notes stand too near the barlines, so that a bar can be taken for a stem. The minimum distance between notes and bars is to be reviewed. The maintainer placed this task before step 5b (**[D]**). The values were chosen from proofs; see below.
 
@@ -429,7 +429,9 @@ The proposal and the proofs are in `build/review/barroom/` (three sets of values
 - Free chant, and the organ under it, stay as they are.
 - A line break under a tie is to cost more, so that no tied note is left alone on a line: a **separate task, after this one**.
 
-On the same day the maintainer authorised the commit and the push of this task, without the separate one, once the reviewer approves it and the full suite passes.
+On the same day the maintainer authorised the commit and the push of this task, without the separate one, once the reviewer approves it and the full suite passes. The reviewer approved in the second round, and the suite passed with Nix.
+
+Still for the maintainer: whether the general rule replaces the older fixed 1.2 before a group `final` on four staves (**[P]**, section 2.3), and whether the limit of 2.4 for a tie cut at the end of a line is reviewed with the next task. With the new distances such a tie reaches its bar less often.
 
 ## What real booklets need
 

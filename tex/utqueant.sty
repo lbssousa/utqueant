@@ -44,6 +44,9 @@
 \tl_new:N \l__utqueant_bar_style_tl
 \tl_new:N \l__utqueant_bar_text_padding_tl
 \tl_new:N \l__utqueant_bar_text_distance_tl
+\tl_new:N \l__utqueant_bar_note_separation_tl
+\tl_new:N \l__utqueant_bar_distance_before_tl
+\tl_new:N \l__utqueant_bar_distance_after_tl
 \tl_new:N \l__utqueant_chord_font_tl
 \tl_new:N \l__utqueant_chord_size_tl
 \tl_new:N \l__utqueant_chord_distance_tl
@@ -148,6 +151,12 @@
     bar-text-padding  .initial:n  = 0.25,
     bar-text-distance .tl_set:N   = \l__utqueant_bar_text_distance_tl,
     bar-text-distance .initial:n  = 0.25,
+    bar-note-separation .tl_set:N = \l__utqueant_bar_note_separation_tl,
+    bar-note-separation .initial:e = \lua_now:n { utqueant.default("bar_note_separation") },
+    bar-distance-before .tl_set:N = \l__utqueant_bar_distance_before_tl,
+    bar-distance-before .initial:e = \lua_now:n { utqueant.default("bar_distance_before") },
+    bar-distance-after .tl_set:N = \l__utqueant_bar_distance_after_tl,
+    bar-distance-after .initial:e = \lua_now:n { utqueant.default("bar_distance_after") },
     chord-symbol-font .tl_set:N   = \l__utqueant_chord_font_tl,
     chord-symbol-font .initial:n  = \sffamily,
     chord-symbol-size .tl_set:N = \l__utqueant_chord_size_tl,
@@ -1064,6 +1073,9 @@
           bar_style = \__utqueant_q:N \l__utqueant_bar_style_tl ,
           bar_text_padding = \__utqueant_q:N \l__utqueant_bar_text_padding_tl ,
           bar_text_distance = \__utqueant_q:N \l__utqueant_bar_text_distance_tl ,
+          bar_note_separation = \__utqueant_q:N \l__utqueant_bar_note_separation_tl ,
+          bar_distance_before = \__utqueant_q:N \l__utqueant_bar_distance_before_tl ,
+          bar_distance_after = \__utqueant_q:N \l__utqueant_bar_distance_after_tl ,
           mensurstrich_hides_bars = \__utqueant_b:N \l__utqueant_mensurstrich_hides_bars_bool ,
           chord_symbol_size = \__utqueant_q:N \l__utqueant_chord_size_tl ,
           chord_symbol_distance = \__utqueant_q:N \l__utqueant_chord_distance_tl ,

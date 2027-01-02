@@ -13,6 +13,8 @@ With several staves, `bar-text-padding` controls only the vertical clearance whe
 
 `bar-text-distance` controls how near a hyphen or an extender may stand to such a stroke without interrupting it. It takes the same kind of number.
 
+`bar-note-separation` (1.25), `bar-distance-before` (2.0) and `bar-distance-after` (2.0) take the same kind of number, and only affect measured music. The first is the least white between a bar and a note, the others the preferred white on each side. The least white is never given up, so a measure in a narrow column may be divided, or stop with an error, where it fitted before. Write a smaller `bar-note-separation` there. The small clef before a bar is always 1.0 from it, and not `bar-note-separation`. A tie cut at the end of a line goes up to the bar only if it is then at most 2.4 long, so with these distances it ends before the bar more often.
+
 | Feature | Current state | Planned phase | Workaround |
 |---|---|---|---|
 | **Tuplets across systems** | `\tuplet{N/D}{...}` (long form `\utqtuplet`) fits on one line. Use distinct integers N (2–16) and D (1–16), and at least two notes or rests in one voice. | No split planned | Widen the column or reduce the staff size. |

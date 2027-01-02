@@ -29,6 +29,8 @@ Run `just typeset examples/corpus/measured.tex` from the repository root to prod
 | [22 · Dividing the beat](22-dividing-the-beat.utq.tex) | A manually beamed pair, beamed triplet and quintuplet, a bracketed quarter-note triplet and a triplet with a rest. |
 | [23 · Changing register](23-changing-register.utq.tex) | The bass clef gives way to treble, common time to 3/4. Check the courtesy signs and the repeated sharp on the tied C at the start of the second line. |
 
+In every measured piece of this corpus, check that no bar can be read as the stem of a note beside it. The white there is at least 1.25 staff spaces, and 2.0 or more at the natural distances. Proofs made before 2027-01-01 have less, so their spacing differs.
+
 ## A hymn on two and four staves
 
 Piece 24 is a complete hymn for four voices, with two stanzas. Run `just typeset examples/corpus/hymn.tex` from the repository root to produce `build/hymn.pdf`. The [proof sheet](hymn.tex) has one page for each arrangement, in Bravura at 18 pt by default.

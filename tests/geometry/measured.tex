@@ -121,8 +121,9 @@
   \utqbar{final}
 \end{utqueant}
 
-% Score 10: repeat-both carrying a meter change at a line break (gap after opening repeat bar is 1.4, not 2.0)
-\begin{utqueant}[mode=measured]
+% Score 10: repeat-both carrying a meter change at a line break (gap after opening repeat bar is
+% bar-distance-after, here 1.5, and not the 2.0 of a signature)
+\begin{utqueant}[mode=measured,bar-distance-after=1.5]
   \clef{treble} \meter{4/4}
   \utqnote{c'1}
   \utqmeter[id=m10]{3/4} \utqbar{repeat-both} \scorebreak
