@@ -134,6 +134,14 @@ bar_room() { # font
   texlua tests/geometry/bar_room.lua "build/$job.pdf" "build/$job.utqgeom.json" "$1"
 }
 
+tie_breaks() { # font
+  job="tie_breaks-$1"
+  printf '\\def\\musicfont{%s}\\input{geometry/tie_breaks.tex}\n' "$1" >"build/$job.tex"
+  tests/tex.sh "build/$job.tex"
+  if grep -E 'utqueant Warning|Overfull|Missing character' "build/$job.log"; then exit 1; fi
+  texlua tests/geometry/tie_breaks.lua "build/$job.pdf" "build/$job.utqgeom.json" "$1"
+}
+
 peregrinus() { # font
   job="peregrinus-$1"
   printf '\\def\\musicfont{%s}\\input{geometry/peregrinus.tex}\n' "$1" >"build/$job.tex"
@@ -609,6 +617,8 @@ if [ $# -gt 0 ]; then "$@"; exit; fi
   echo "bar_places Leland"
   echo "bar_room Bravura"
   echo "bar_room Leland"
+  echo "tie_breaks Bravura"
+  echo "tie_breaks Leland"
   echo "peregrinus Bravura"
   echo "peregrinus Leland"
   echo "links Bravura"

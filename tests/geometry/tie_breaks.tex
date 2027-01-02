@@ -1,0 +1,76 @@
+% Line breaks under a tie. Each score is described in tie_breaks.lua.
+\pdfvariable compresslevel=0
+\pdfvariable objcompresslevel=0
+\documentclass{article}
+\usepackage[margin=12mm,paperwidth=170mm,paperheight=420mm]{geometry}
+\usepackage{fontspec}
+\setmainfont{EB Garamond}
+\usepackage[geometry]{utqueant}
+\ifdefined\musicfont\else\def\musicfont{Bravura}\fi
+\edef\setup{\noexpand\utqsetup{music-font=\musicfont,staff-size=17pt}}\setup
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\newcommand\N[1]{\utqnote{#1}}
+\newcommand\B{\scorebar{single}}
+\newcommand\F{\scorebar{final}}
+\newcommand\score[3][measured]{\begin{minipage}{#2}\begin{utqueant}[mode=#1]#3\end{utqueant}\end{minipage}\par\medskip}
+\newcommand\V[2]{\utqnote[voice=#1]{#2}}
+\newcommand\GB{\utqbar[voice=S,span=group]{single}}\newcommand\GF{\utqbar[voice=S,span=group]{final}}
+\newcommand\tune{\N{b8}\N{b8}\B\N{e'4}\N{e'8}\N{g'4}\N{g'8}\B\N{fis'4.}\N{d'8}\N{d'4}\B\N{b'4}\N{b'8}\N{a'8}\N{g'4}\B
+  \N{a'2}\N{g'8}\N{fis'8}\B\N{g'4.}\N{fis'8}\N{e'4}\B\N{fis'2}\N{fis'4}\B\N{g'4}\N{fis'8}\N{e'4}\N{e'8}\B
+  \N{dis'4}\N{e'8}\N{fis'8}\N{a'8}\N{g'8}\B\N{fis'4}\N{e'2~}\B\N{e'2.}\F}
+\newcommand\two{\utqstaff[id=up]\utqstaff[id=low,clef=bass]\utqvoice[id=S,staff=up]\utqvoice[id=A,staff=up]\utqvoice[id=T,staff=low]\utqvoice[id=B,staff=low]}
+\newcommand\four{\utqstaff[id=s]\utqstaff[id=a]\utqstaff[id=t,clef=treble_8]\utqstaff[id=b,clef=bass]\utqvoice[id=S,staff=s]\utqvoice[id=A,staff=a]\utqvoice[id=T,staff=t]\utqvoice[id=B,staff=b]}
+\newcommand\organ{\utqstaff[id=v]\utqstaff[id=r,group=organ]\utqstaff[id=l,group=organ,clef=bass]\utqvoice[id=S,staff=v]\utqvoice[id=R,staff=r]\utqvoice[id=L,staff=l]}
+\newcommand\choir{%
+  \V S{g'4}\V S{a'4}\V S{b'4}\GB\V S{c''4.}\V S{b'8}\V S{a'4}\GB\V S{b'4}\V S{a'4}\V S{g'4}\GB\V S{a'2}\V S{b'4}\GB\V S{g'4}\V S{fis'4}\V S{e'4}\GB\V S{a'4}\V S{g'2~}\GB\V S{g'2.}\GF
+  \V A{d'4}\V A{d'4}\V A{g'4}\V A{e'2}\V A{d'4}\V A{d'2}\V A{e'4}\V A{fis'2}\V A{d'4}\V A{e'4}\V A{d'4}\V A{c'4}\V A{d'4}\V A{d'2~}\V A{d'2.}
+  \V T{b4}\V T{a4}\V T{g4}\V T{a4.}\V T{b8}\V T{c'4}\V T{b2}\V T{b4}\V T{d'2}\V T{d'4}\V T{b2}\V T{g4}\V T{fis4}\V T{b2~}\V T{b2.}
+  \V B{g4}\V B{fis4}\V B{e4}\V B{a,2}\V B{d4}\V B{g2}\V B{e4}\V B{d2}\V B{b,4}\V B{e2}\V B{c4}\V B{d4}\V B{g,2~}\V B{g,2.}}
+\newcommand\accomp{%
+  \V S{g'4}\V S{a'4}\V S{b'4}\GB\V S{c''4.}\V S{b'8}\V S{a'4}\GB\V S{b'4}\V S{a'4}\V S{g'4}\GB\V S{a'2}\V S{b'4}\GB\V S{g'4}\V S{fis'4}\V S{e'4}\GB\V S{a'4}\V S{g'2~}\GB\V S{g'2.}\GF
+  \V R{<b d' g'>2.}\V R{<c' e' a'>2~}\V R{<c' d' a'>4}\V R{<b d' g'>2~}\V R{<b e' g'>4}\V R{<a d' fis'>2~}\V R{<b d' fis'>4}\V R{<b e' g'>2}\V R{<g c' e'>4}\V R{<a c' d'>4}\V R{<g b d'>2~}\V R{<g b d'>2.}
+  \V L{g2 }\V L{e4}\V L{a,2}\V L{d4}\V L{g2}\V L{e4}\V L{d2}\V L{b,4}\V L{e2}\V L{c4}\V L{d4}\V L{g,2~}\V L{g,2.}}
+\newcommand\chordal{\N{<b d' g'>4}\N{<c' d' a'>4}\N{<d' g' b'>4}\B\N{<e' a' c''>4.}\N{<d' g' b'>8}\N{<c' e' a'>4}\B\N{<b d' g'>2}\N{<c' e' g'>4}\B\N{<d' fis' a'>2}\N{<b d' g'>4}\B\N{<c' d' fis'>4}\N{<b d' g'>2~}\B\N{<b d' g'>2.}\F}
+% Chords of the organ tied over every division of a chant
+\newcommand\chant{\organ
+  \V S{g'}\V S{a'}\scorebar[voice=S]{maior}\V S{g'}\V S{a'}\scorebar[voice=S]{minor}\V S{b'}\V S{a'}\scorebar[voice=S]{maior}\V S{g'}\V S{g'}\scorebar[voice=S]{finalis}
+  \V R{<c' e'>*2~}\V R{<c' e'>*2~}\V R{<c' e'>*2~}\V R{<c' e'>*2}
+  \V L{c*2~}\V L{c*2~}\V L{c*2~}\V L{c*2}}
+\newcommand\short{%
+  \V S{g'2}\V S{g'2}\GB\V S{g'8}\V S{a'8}\V S{b'8}\V S{a'8}\V S{g'8}\V S{a'8}\V S{g'4~}\GB\V S{g'1}\GF
+  \V A{e'1}\V A{e'2}\V A{e'4}\V A{e'4~}\V A{e'1}\V T{c'1}\V T{c'2}\V T{c'4}\V T{c'4~}\V T{c'1}\V B{c1}\V B{c2}\V B{c4}\V B{c4~}\V B{c1}}
+\begin{document}
+% 1: one voice; the last note would be alone
+\score{113mm}{\key{1}\meter{3/4}\partial{4}\tune}
+% 2: a rest after the tied note, on a tight line
+\score{91mm}{\meter{3/4}\N{g'4}\N{a'4}\N{b'4}\B\N{c''4.}\N{b'8}\N{a'4}\B\N{b'4}\N{a'4}\N{g'4}\B\N{a'4}\N{g'2~}\B\N{g'2}\N{r4}\F}
+% 3: two voices on each of two staves
+\score{127mm}{\two\choir}
+% 4: four staves
+\score{65mm}{\four\choir}
+% 5: a voice with an organ
+\score{129mm}{\organ\accomp}
+% 6: chords with every note tied
+\score{101mm}{\key{1}\meter{3/4}\chordal}
+% 7: some notes of a chord tied
+\score{62mm}{\meter{3/4}\N{<c' g'>4}\N{<d' a'>4}\N{<e' b'>4}\B\N{<f' c''>4.}\N{<e' b'>8}\N{<d' a'>4}\B\N{<d' b'>4}\N{<c'~ g'>2}\B\N{<c' e'>2.}\F}
+% 8: a rest after the tied note
+\score{85mm}{\meter{3/4}\N{g'4}\N{a'4}\N{b'4}\B\N{c''4.}\N{b'8}\N{a'4}\B\N{b'4}\N{a'4}\N{g'4}\B\N{a'4}\N{g'2~}\B\N{g'2}\N{r4}\F}
+% 9: manual breaks that leave the note alone
+\score{79mm}{\meter{3/4}\N{g'4}\N{a'4}\N{b'4}\B\N{a'4}\N{g'2~}\B\utqbreak\N{g'2.}\F}
+% 10: a tie between two full measures
+\score{71mm}{\meter{4/4}\N{g'4}\N{a'4}\N{g'4}\N{a'4}\B\N{b'4}\N{a'4}\N{g'4}\N{a'4~}\B\N{a'4}\N{g'4}\N{a'4}\N{b'4}\B\N{a'2}\N{g'2}\F}
+% 11: every bar under a tie, and one measure on each line
+\score{17mm}{\N{g'1~}\B\N{g'1~}\B\N{g'1}\F}
+% 12: a measure between breaks: how far a cut tie goes, at natural distances
+\score{60mm}{\N{g'4}\N{a'4~}\B\utqbreak[justify=false]\N{a'4}\N{a'2~}\B\utqbreak[justify=false]\N{a'4}\N{c''1~}\B\utqbreak[justify=false]\N{c''4}\N{<e' g' c''>1~}\B\utqbreak[justify=false]\N{<e' g' c''>4}\N{g'4}\B}
+% 13: the same, stretched: the second one reaches the bar and the third does not
+\score{46mm}{\N{g'4}\N{a'4}\N{g'4}\N{a'4}\N{a'4~}\B\utqbreak\N{a'4}\N{b'4}\N{g'4}\N{a'2~}\B\utqbreak\N{a'4}\N{b'4}\N{c''1~}\B\utqbreak\N{c''4}\B}
+% 14: free chant over tied chords
+\score[free]{56mm}{\chant}
+% 15: one voice: the line before is loose, which the cost of a cut tie alone would not accept
+\score{45mm}{\N{g'2}\N{g'2}\B\N{g'8}\N{a'8}\N{b'8}\N{a'8}\N{g'8}\N{a'8}\N{g'4~}\B\N{g'1}\F}
+% 16: the same on four staves
+\score{51mm}{\four\short}
+\end{document}

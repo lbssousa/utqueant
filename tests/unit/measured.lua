@@ -570,6 +570,7 @@ end
 
 -- Four parts use the same test font as the single voice above.
 assert(loadfile(T.root .. "/tests/unit/bar_room.lua"))(T, mfont)
+assert(loadfile(T.root .. "/tests/unit/tie_breaks.lua"))(T, mfont)
 assert(loadfile(T.root .. "/tests/unit/four_staves.lua"))(T, mfont)
 assert(loadfile(T.root .. "/tests/unit/two_staves.lua"))(T, mfont)
 assert(loadfile(T.root .. "/tests/unit/organ.lua"))(T, mfont)

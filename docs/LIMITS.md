@@ -13,7 +13,7 @@ With several staves, `bar-text-padding` controls only the vertical clearance whe
 
 `bar-text-distance` controls how near a hyphen or an extender may stand to such a stroke without interrupting it. It takes the same kind of number.
 
-`bar-note-separation` (1.25), `bar-distance-before` (2.0) and `bar-distance-after` (2.0) take the same kind of number, and only affect measured music. The first is the least white between a bar and a note, the others the preferred white on each side. The least white is never given up, so a measure in a narrow column may be divided, or stop with an error, where it fitted before. Write a smaller `bar-note-separation` there. The small clef before a bar is always 1.0 from it, and not `bar-note-separation`. A tie cut at the end of a line goes up to the bar only if it is then at most 2.4 long, so with these distances it ends before the bar more often.
+`bar-note-separation` (1.25), `bar-distance-before` (2.0) and `bar-distance-after` (2.0) take the same kind of number, and only affect measured music. The first is the least white between a bar and a note, the others the preferred white on each side. The least white is never given up, so a measure in a narrow column may be divided, or stop with an error, where it fitted before. Write a smaller `bar-note-separation` there. The small clef before a bar is always 1.0 from it, and not `bar-note-separation`. A tie cut at the end of a line goes up to the bar only if it is then at most 6 long, so on a loose line it ends before the bar.
 
 | Feature | Current state | Planned phase | Workaround |
 |---|---|---|---|
@@ -65,6 +65,8 @@ All unsupported GABC items are reported with file, line, and column (`warning` o
 ## 3. Engraving, spacing, and layout limits
 
 - **Measure boundaries:** without `\meter` or `meter=`, the package leaves bar placement to the author. With a meter, an event that overflows a measure raises a warning. The package does not split the event into tied notes. Write the two durations and their tie explicitly, as in [piece 20](../examples/corpus/20-pickup.utq.tex).
+- **Tied notes alone on a line:** in measured music, line breaks avoid a line with nothing but a note tied from the line before. Such a line remains if the only other choice is to divide a measure or to make another line very loose (stretched to about 6 times its preferred distances or more), or if the breaks of the author ask for it.
+  *Workaround:* put a line break earlier, also inside the measure before.
 - **Measured beams and line breaks:** a beam stops at a system break, even if grouped manually. A note left alone gets its flag back. A tuplet stays together, including when it contains rests.
 - **`bar-text-offset=flexible` deferred past 0.1.0:** bar texts currently always use `bar-text-offset=strict` (the bar stays strictly centred between its neighbouring notes, pushing the notes apart when the text needs room). Printed evaluation of `flexible` (decision A5) comes after 0.1.0.
 - **Ties towards ledger lines:** a tie that turns towards the staff from a note with ledger lines, such as one below a note above the staff, clears those lines with a deep, U-shaped arch. This also happens on a staff with one voice.

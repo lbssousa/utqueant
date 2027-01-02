@@ -1,6 +1,6 @@
 # Project status and handover
 
-> **Updated:** 2027-01-02, after the corrections of issues #2 and #3, with the test of #7, and more room between notes and bars in measured music. Next: line breaks under a tie, then step 5b, widened (see "What real booklets need"). Update this file at the end of every step, and before stopping for any reason.
+> **Updated:** 2027-01-02, after the corrections of issues #2 and #3, with the test of #7, and more room between notes and bars in measured music. Line breaks under a tie cost more. In progress: step 5b, widened (see "What real booklets need"), first with single notes, in a copy outside the tree; then with chords. Update this file at the end of every step, and before stopping for any reason.
 > It lets another session, with any AI tool, continue the work. The [specification](SPECIFICATION.md) has the rules and decisions; this file only says where the work stands.
 
 ## How to resume
@@ -92,7 +92,8 @@
 | `f633c36` | Corrections of issues #2 and #3, and the test of the *tonus peregrinus* (#7) |
 | `2ff0a1f` | Plan of what real booklets need; all three workflow jobs passed for both commits. Issues #2, #3 and #7 were then closed |
 | `0787b84` | More room between notes and bars in measured music. The x86_64 job failed once: two error tests had the same name and wrote the same file at the same time. It passed when run again, and the next commit corrects the names |
-| (this commit) | Own names for those two error tests, and a check against repeated names. Only a test changed, so the three roles were skipped |
+| `8e2fd13` | Own names for those two error tests, and a check against repeated names. Only a test changed, so the three roles were skipped. All three workflow jobs passed |
+| (this commit) | Line breaks under a tie cost more, and cut ties reach their bar more often |
 
 ## Review notes
 
@@ -434,7 +435,20 @@ The proposal and the proofs are in `build/review/barroom/` (three sets of values
 
 On the same day the maintainer authorised the commit and the push of this task, without the separate one, once the reviewer approves it and the full suite passes. The reviewer approved in the second round, and the suite passed with Nix.
 
-Still for the maintainer: whether the general rule replaces the older fixed 1.2 before a group `final` on four staves (**[P]**, section 2.3), and whether the limit of 2.4 for a tie cut at the end of a line is reviewed with the next task. With the new distances such a tie reaches its bar less often.
+On 2027-01-02 the maintainer decided (**[D]**) that the general rule replaces the older fixed 1.2 before a group `final` on four staves (section 2.3), and that the next task, line breaks under a tie, also reviews the limit of 2.4 for a tie cut at the end of a line. With the new distances such a tie reaches its bar less often.
+
+## Line breaks under a tie
+
+Done and approved by the reviewer in the second round on 2027-01-02; the maintainer authorised the commit and the push on the same day. The full suite passed with Nix for the developer and for the reviewer. Measured music only (specification, sections 5 and 8.8; proofs in `build/review/tiebreak/`, made before the corrections of the first round):
+
+- a break that cuts a tie costs 100 more (`break_tie`);
+- a line that begins with a cut tie and on which no note begins costs 2500 more (`tie_alone`), half of a break inside a measure. So the note still stays alone if the other choice is to divide a measure, to ask for a very loose line (about 6 times its preferred distances), or if the author breaks there;
+- a cut tie goes on to the bar if it is then at most 6 long (`cut_tie_reach`, 2.4 before), also on an organ under free chant;
+- free chant has neither cost.
+
+On 2027-01-02 the maintainer accepted (**[D]**) the two costs, measures that stay whole, what counts as alone on several staves, the limit of 6, free chant without costs, and no options for the author: the three values stay internal, for the later review of fixed values.
+
+The same change corrects an older fault, to be named in the commit message: with `custos=true`, the automatic *custos* was missing when the first note after a repeat had its accidental reprinted and was the last of its line.
 
 ## What real booklets need
 

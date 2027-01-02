@@ -49,13 +49,14 @@
 \end{utqueant}
 \end{minipage}
 
-% Score 4: Automatic line break across tie with reprinted accidental and custos=true
+% Score 4: Automatic line break across tie with reprinted accidental and custos=true; every
+% bar is under a tie, so the break cannot avoid one
 \begin{minipage}{42mm}
 \begin{utqueant}[mode=measured, custos=true]
   \clef{treble} \meter{4/4}
   \utqnote{c'2.} \utqnote[id=ab1]{fis'4~}
-  \utqnote[id=ab2]{fis'2} \utqnote{g'2}
-  \utqnote{a'1}
+  \utqnote[id=ab2]{fis'2} \utqnote{fis'2~}
+  \utqnote{fis'1}
   \utqbar{final}
 \end{utqueant}
 \end{minipage}

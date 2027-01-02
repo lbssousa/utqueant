@@ -96,6 +96,9 @@ end
 -- columns[k].penalty is the cost of breaking after column k; nil forbids it,
 -- and columns[k].forced makes it mandatory; with ragged too, the line that ends
 -- there is not stretched, as the last one.
+-- cuts_tie: a break after this column cuts a tie, which costs options.break_tie more. begins:
+-- a note begins here, and does not only go on from a tie. A line after such a break on which
+-- no note begins costs options.tie_alone more.
 -- Returns a list of { first, last, columns = those of the line, ragged, opened }, with
 -- its total cost, or nil, k, width when column k starts a piece that cannot fit. Two lines
 -- share the index of a divided bar, each with its own part of it, and so do lines
@@ -153,10 +156,12 @@ function M.choose(columns, options)
     local start = origin.start
     local states, kept = {}, {}
     local first, _, line = line_view(columns, start, nil, origin.at)
+    local alone = not origin.at and start > 0 and columns[start].cuts_tie and options.tie_alone or 0
     for i, s in ipairs(samples) do states[i] = spacing.start(s, line[first].starts or starts) end
     for k = first, n do
       local column = line[k]
       local split = column.split
+      if column.begins then alone = 0 end
       if column.parts then end_inside(origin, k, column, states, k == start + 1 and origin.at or nil, k == first) end
       local w0, w1, w2 -- with only the part of a divided bar that ends the line
       if split then
@@ -178,8 +183,8 @@ function M.choose(columns, options)
           goto continue
         end
         w1, w2 = w1 or spacing.width(states[2]), w2 or spacing.width(states[3])
-        local penalty = final and 0 or columns[k].forced and 0 or columns[k].penalty
-        reach(best, k, origin.cost + M.cost(target, w0, w1, w2, ragged(k), penalty), k, nil, origin)
+        local penalty = final and 0 or columns[k].forced and 0 or columns[k].penalty + (columns[k].cuts_tie and options.break_tie or 0)
+        reach(best, k, origin.cost + M.cost(target, w0, w1, w2, ragged(k), penalty + alone), k, nil, origin)
         if columns[k].forced then break end
       end
       ::continue::

@@ -676,6 +676,16 @@ function Score:add_bar_syllable(t)
   return syllable
 end
 
+-- Does a note, or one of a chord, begin with this event? Rests and notes that only go on
+-- from a tie do not.
+function M.begins(event)
+  if event.kind ~= "note" then return false end
+  for i in ipairs(event.pitches) do -- none for a rest
+    if not (event.held and event.held[i]) then return true end
+  end
+  return false
+end
+
 -- The bar type that the second argument of \syl names, or nil if it has notes.
 function M.bar_type(text)
   local name = text:match("^%s*(.-)%s*$")

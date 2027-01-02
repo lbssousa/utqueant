@@ -47,6 +47,10 @@ M.defaults = {
   -- Before a bar, this part of the distance after a note, and at least bar-distance-before.
   measured_bar_before_scale = 0.75,
   break_mid_measure = 5000,
+  -- Measured music: what a line break costs more if it cuts a tie, and what a line costs more
+  -- if it begins with a cut tie and no note begins on it.
+  break_tie = 100, tie_alone = 2500,
+  cut_tie_reach = 6, -- the longest cut tie that goes on to the bar at the end of its line
   -- Clef and key changes, from ink to ink too: from a small clef to the note or
   -- bar after it, and the same inside a group; from a bar to a signature; from a
   -- signature to the music; from the last note to a courtesy sign when no bar
@@ -531,7 +535,9 @@ end
 -- Materialize a reprinted accidental on a tied-to note that starts a new line.
 local function apply_break_accidental(orig)
   if not orig or not orig.break_accidentals then return orig end
-  local col = clone_column(orig)
+  -- what build_columns gives the original later, such as its room at the end of a line, is
+  -- also that of the copy
+  local col = setmetatable(clone_column(orig), { __index = orig })
   col.accidentals, col.break_accidentals = orig.break_accidentals, false
   local sign_room = orig.signs and (orig.left - orig.own_left) or 0
   col.base_left = math.max(orig.base_left or orig.half, orig.break_left)
@@ -1453,6 +1459,7 @@ local function build_columns(voice, options, stanzas, skip_beams)
   end
 
   for k, column in ipairs(columns) do
+    column.begins = measured and model.begins(column.event)
     local next_column = columns[k + 1]
     local group = next_column and next_column.event.tuplet
     if next_column and next_column.kind ~= "bar" and (not group or next_column.event == group.first) then
@@ -1465,6 +1472,7 @@ local function build_columns(voice, options, stanzas, skip_beams)
       else
         column.penalty = break_penalty(columns, k, d[next_column.link.penalty], d)
       end
+      if at then columns[at].cuts_tie = measured and next_column.event.tie_from ~= nil end
       local line_break = next_column.line_break
       if at and line_break then columns[at].forced, columns[at].ragged = true, line_break.ragged end
       if at and options.custos and not next_column.rest then
@@ -1859,7 +1867,7 @@ local function fit_measured_tie(tie, columns, first, last, xs, width, event_col,
       if bar_x1 then limit = math.min(limit, bar_x1 - 0.10) end
     end
     local start_for_dot = (dot_right and limit - (dot_right + 0.14) >= 0.30) and math.max(tx1, dot_right + 0.14) or tx1
-    if bar_x1 and bar_x1 - 0.10 <= limit and bar_x1 - 0.10 - start_for_dot >= 0.35 and bar_x1 - 0.10 - start_for_dot <= 2.4 then
+    if bar_x1 and bar_x1 - 0.10 <= limit and bar_x1 - 0.10 - start_for_dot >= 0.35 and bar_x1 - 0.10 - start_for_dot <= d.cut_tie_reach then
       tx2 = bar_x1 - 0.10
     else
       tx2 = math.min(limit, start_for_dot + 1.8)
@@ -3501,6 +3509,7 @@ function M.score(score, options)
   for _ = 1, 8 do
     lines, column, needed = breaking.choose(columns, {
       target = options.width, ragged_last = options.ragged_last,
+      break_tie = options.metrics.break_tie, tie_alone = options.metrics.tie_alone,
     })
     if not lines or options.mode ~= "measured" then break end
     local widened = false

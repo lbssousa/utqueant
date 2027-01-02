@@ -6,6 +6,7 @@
 local bars = require("utqueant.bars")
 local organs = require("utqueant.organ")
 local breaking = require("utqueant.breaking")
+local model = require("utqueant.model")
 local spacing = require("utqueant.spacing")
 local paired = require("utqueant.paired")
 local repeated = require("utqueant.repeated")
@@ -108,11 +109,12 @@ end
 -- A cut stores the last column on each staff. At a repeated section it
 -- names the dividing bar, whose two views come from the usual line breaker.
 local function boundaries(timeline, parts, options)
-  local cuts = {}
+  local cuts, begun = {}, 0
   for t, tick in ipairs(timeline) do
     -- In free chant the notes of the voice decide the cost of a break.
     local cut = { tick = t, after = {}, penalty = options.mode == "measured" and options.metrics.break_mid_measure or math.huge }
     local blocked, forced, attack
+    cut.begun = begun -- how many notes begin before it, without those that go on from a tie
     for i, part in ipairs(parts) do
       local cell = tick.voices[part.index]
       if cell.held then blocked = cell.held end
@@ -122,6 +124,7 @@ local function boundaries(timeline, parts, options)
         if k then part.ticks[k] = t end
         if event.kind == "note" then
           attack = true
+          if model.begins(event) then begun = begun + 1 end
           if t == 1 then
             after = 0
           else
@@ -129,6 +132,7 @@ local function boundaries(timeline, parts, options)
             local prev = part.columns[after]
             if not prev.penalty then blocked = event end
             if not part.accompaniment then cut.penalty = math.min(cut.penalty, prev.penalty or cut.penalty) end
+            cut.cuts_tie = cut.cuts_tie or prev.cuts_tie
             if prev.forced then
               forced = part.columns[k].line_break
               cut.ragged = cut.ragged or prev.ragged
@@ -151,6 +155,7 @@ local function boundaries(timeline, parts, options)
     if not blocked and (attack or t == #timeline) then
       cut.forced = forced ~= nil
       if t == #timeline then cut.ragged = options.ragged_last ~= false end
+      if cut.cuts_tie then cut.penalty = cut.penalty + options.metrics.break_tie end
       if cut.forced or t == #timeline then cut.penalty = 0 end
       cuts[#cuts + 1] = cut
     end
@@ -457,7 +462,8 @@ local function choose(timeline, parts, cuts, options, prepare_row, recentre_bars
         if w0 <= width + 1e-6 then
           local _, w1 = spacing.place(slices, 1, #slices, 1, starts)
           local _, w2 = spacing.place(slices, 1, #slices, 2, starts)
-          local cost = best[i].cost + breaking.cost(width, w0, w1, w2, cut.ragged, cut.penalty)
+          local alone = cuts[i].cuts_tie and cuts[i].begun == cut.begun and options.metrics.tie_alone or 0
+          local cost = best[i].cost + breaking.cost(width, w0, w1, w2, cut.ragged, cut.penalty + alone)
           if not best[j] or cost < best[j].cost then best[j] = { cost = cost, before = i } end
         else
           needed = w0
