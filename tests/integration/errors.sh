@@ -6,6 +6,9 @@ set -eu
 root=$(cd "$(dirname "$0")/../.." && pwd)
 part=${1:-1} parts=${2:-1}
 failures=0 errors=0 warnings=0 run=0
+# the parts run side by side, so two cases with one name would write the same file
+repeated=$(grep -oE '^(expect|warns) [^ ]+' "$0" | sort | uniq -d)
+[ -z "$repeated" ] || { echo "  FAIL: two cases have the same name: $repeated"; failures=1; }
 mine() { # whether the next case belongs to this part
   [ $(((errors + warnings) % parts + 1)) = "$part" ] || return 1
   run=$((run + 1))
@@ -352,8 +355,8 @@ expect versesnested "utqverses environment cannot contain another" '\begin{utqve
 expect versesinscore "utqverses environment cannot be used inside" "$(env '\begin{utqverses}\end{utqverses}')"
 # chord symbols
 expect chordoutside "only works inside" '\utqchord{C}'
-expect chordempty "the chord symbol is empty; for a passage without harmony, write \\chord{N.C.} ($root/build/error-chordempty.tex:3)" "$(env "\\chord{ }\\syl{a}{g'}")"
-expect chordtwice "the chord symbols 'F#m' and 'G7' are for the same note; write the note twice, with a tie if it sounds once" "$(env "\\chord{F#m}\\chord{G7}\\syl{a}{g'}" '[render=false]')"
+expect symbolempty "the chord symbol is empty; for a passage without harmony, write \\chord{N.C.} ($root/build/error-symbolempty.tex:3)" "$(env "\\chord{ }\\syl{a}{g'}")"
+expect symboltwice "the chord symbols 'F#m' and 'G7' are for the same note; write the note twice, with a tie if it sounds once" "$(env "\\chord{F#m}\\chord{G7}\\syl{a}{g'}" '[render=false]')"
 expect chordtaken "the note 'n' already has the chord symbol 'C'" "$(env "\\chord{C}\\utqnote[id=n]{g'}\\utqchord[note=n]{G7}")"
 expect chordlost "no note follows the chord symbol 'Bb7M' in its voice; write it before its note, or name the note or the voice, as in \\utqchord[note=...]{Bb7M}" "$(env "\\syl{a}{g'}\\chord{Bb7M}")"
 expect chordnote "there is no note with the identifier 'x'" "$(env "\\utqchord[note=x]{C}\\syl{a}{g'}")"

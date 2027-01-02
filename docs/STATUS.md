@@ -90,6 +90,9 @@
 | `04a268c` | Ties of some notes of a chord (step 5a of phase 4b) |
 | `e7a9a85` | Plans of the releases up to version 1.0; all three workflow jobs passed for both commits |
 | `f633c36` | Corrections of issues #2 and #3, and the test of the *tonus peregrinus* (#7) |
+| `2ff0a1f` | Plan of what real booklets need; all three workflow jobs passed for both commits. Issues #2, #3 and #7 were then closed |
+| `0787b84` | More room between notes and bars in measured music. The x86_64 job failed once: two error tests had the same name and wrote the same file at the same time. It passed when run again, and the next commit corrects the names |
+| (this commit) | Own names for those two error tests, and a check against repeated names. Only a test changed, so the three roles were skipped |
 
 ## Review notes
 
