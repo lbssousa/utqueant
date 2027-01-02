@@ -3,6 +3,15 @@
 > **Updated:** 2027-01-02, after the corrections of issues #2 and #3, with the test of #7, and more room between notes and bars in measured music. Line breaks under a tie cost more. Step 5b, widened (see "What real booklets need"), is done, with single notes and with chords. In progress after it, in a copy outside the tree: two corrections of bars in SATB and two of heads and signs (see the two sections on step 5b). Then: broken slurs where only some stanzas sing a melisma, then a staff as large as that of GregorioTeX, then the new *quilisma*, then the new wide breve. Update this file at the end of every step, and before stopping for any reason.
 > It lets another session, with any AI tool, continue the work. The [specification](SPECIFICATION.md) has the rules and decisions; this file only says where the work stands.
 
+## Parallel work started on 2027-01-02
+
+The four corrections after 5b remain first in the queue. These local proofs are in the ignored build directory and may need to be regenerated after cleaning.
+
+- Broken slurs: the maintainer chose C for 3 against 2+1 (one arc with a change of stroke) and B for 2+1 against 1+2 (two separate arcs). See `build/review/stanza/options.png` and `build/review/stanza/crossed.png`.
+- Step 5c: the maintainer chose 1B and 2B in `build/review/5c/choices.pdf` (a slanted line at a change of staff and two white heads side by side at a unison).
+- Part 6: the reviewer found no issues in `lua/utqueant/harmony.lua` or its unit tests and checked 1,776 additional combinations. The first pass lists possible symbols for a complete sonority, preserving spelling and bass. Phrase analysis and integration remain open.
+- Part 7: [draft transcription](../examples/chant/ad-te-levavi.md) from the maintainer's volume I, printed pages 3–4 (PDF pages 11–12). The reviewer confirmed both corrections (the small A in *non* and the slur in *ru-*). The 213 events in eight systems cover the introit, psalm verse and *Gloria Patri*. Check the shared F at *ru-* and the D tie in *Amen* against the scan. Engraving awaits 5c–5e.
+
 ## How to resume
 
 1. Read [`AGENTS.md`](../AGENTS.md), [`CONTRIBUTING.md`](../CONTRIBUTING.md) and the [review process](AI_DEVELOPMENT.md).
@@ -95,7 +104,7 @@
 | `8e2fd13` | Own names for those two error tests, and a check against repeated names. Only a test changed, so the three roles were skipped. All three workflow jobs passed |
 | `83953e7` | Line breaks under a tie cost more, and cut ties reach their bar more often. All three workflow jobs passed |
 | `8099737` | Two voices with single notes on one staff (step 5b, first part), and the plans decided on 2027-01-02. All three workflow jobs passed |
-| (this commit) | Chords in the voices of a shared staff (step 5b, second part) |
+| `c2bdeec` | Chords in the voices of a shared staff (step 5b, second part). All three workflow jobs passed |
 
 ## Review notes
 
@@ -300,14 +309,14 @@ The maintainer approved this division into seven parts on 2026-12-31. Criterion:
 7. Present one complete accompaniment, with chord symbols, for visual review. The maintainer chooses the chant and says whether the harmony is written for the corpus.
    On 2027-01-01 the maintainer chose the introit *Ad te levavi* (first Sunday of Advent), as published in the *Nova Organi Harmonia* (**[D]**): pages 3 and 4 of the first volume, images 10 and 11 of the [scan](references/nova-organi-harmonia.md), with psalm verse and *Gloria Patri*. What the coordinator saw there:
    - the edition has two staves. The melody is the upper voice of the right hand, with its neumatic slurs, a *quilisma*, small liquescent notes and *mora* dots; a second voice is below it, and two voices are in the left hand. So steps 5c and 5e need two voices in free chant, and a neumatic group or a *quilisma* on an organ staff is an error today;
-   - a black and a white head on one pitch stand side by side, and so do two white heads on one pitch. The accepted proposal shares the head when the colours are equal;
-   - a slanted line shows a voice that moves into the other staff or into a unison. Nothing like it is planned.
+   - a black and a white head on one pitch stand side by side, and so do two white heads on one pitch;
+   - a slanted line shows a voice that moves into the other staff or into a unison.
 
    Decided by the maintainer on 2027-01-01 (**[D]**):
    - **rights:** the harmony of the edition is of the 1940s and may still be protected. The coordinator first proposed to keep its transcription out of the repository; informed of this, the maintainer decided that **the transcription goes into the repository, with credit to the authors**, and takes the risk of a complaint. The page names no author, so the credit goes to the edition and to the teachers of the Lemmens Institute under Jules Van Nuffel, without attributing the piece to one of them. The transcription stays in a file of its own, with a note that the licence of the project does not cover the harmony, so that it is easy to remove. The scan and its images stay out. The file is left out of the CTAN package, as the maintainer decided on the same day;
    - **layout:** three staves, with the melody on the vocal staff and also in the right hand, as the organist reads it in the edition. So step 5c must allow neumatic groups with their slurs, and the *quilisma*, in an organ voice. Two staves as in the edition are left for a later version.
 
-   Undecided: the slanted line, and two white heads on one pitch (the accepted proposal prints one).
+   **[D]** For step 5c the maintainer chose a slanted line when a voice changes staff and two white heads side by side on one pitch. This supersedes the earlier proposal to share a white head in free chant. The decision on the line does not cover a move into a unison on the same staff.
 
 Decided by the maintainer on 2026-12-31 for the accompaniment of chant and psalmody (parts 4 and 5), after the model of the *Nova Organi Harmonia*: the organ is written basically with white and black heads, white for sustained notes and black for quick movement. Approved on the same day (**[D]**, for `mode=free` with an organ; measured scores do not change):
 
@@ -559,9 +568,13 @@ On the same day the maintainer accepted (**[D]**):
 - dashed by default, with an option for dotted or solid;
 - an option of `\utqslur` changes the stroke of one slur;
 - a tie follows the same rule, where one stanza holds the note and another repeats it on a new syllable;
-- syllables of three or more notes that the stanzas divide in different ways are decided from proofs, when the task begins;
+- for a melisma of three notes against a division of 2+1, draw one arc, solid between the first two notes and broken between the last two (proof C);
 - measured music only. In free chant a neumatic group that a syllable of any stanza divides stays an error (specification, section 2.3); to accept it would be a task of its own, because it changes the spacing of the groups;
 - the task comes right after step 5b, in release 0.2.0.
+
+**[D]** For 2+1 against 1+2, draw two separate arcs, one from note 1 to 2 and one from note 2 to 3, both dashed by default (proof B).
+
+**[D]** Apply C whenever one syllable spans the full group of three or more notes and another stanza divides it. Keep one arc and choose the stroke for each successive pair of notes. The score option is `stanza-slur=dashed|dotted|solid`. For one `\utqslur`, use `stroke=auto|solid|dashed|dotted`. With `auto`, follow the stanza comparison. See section 2.3. Implementation is pending.
 
 ## Future lyrics: a block with fewer lines, centred
 
