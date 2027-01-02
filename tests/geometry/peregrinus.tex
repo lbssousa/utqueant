@@ -1,0 +1,35 @@
+% The tonus peregrinus, which has another reciting note in each half. peregrinus.lua measures
+% the PDF and has the expected values, in the same order.
+% The melody was written from memory for this test. It was not compared with an edition, so
+% do not take it as a model of the tone.
+\documentclass{article}
+\pdfvariable compresslevel=0 \pdfvariable objcompresslevel=0
+\usepackage[paperwidth=300mm,paperheight=400mm,margin=15mm]{geometry}
+\usepackage{fontspec}\setmainfont{EB Garamond}
+\ifdefined\musicfont\else\def\musicfont{Bravura}\fi
+\usepackage{utqueant}
+\edef\setup{\noexpand\utqsetup{music-font=\musicfont}}\setup
+\pagestyle{empty}\parindent0pt
+\newcommand\column[3]{\begin{minipage}{#1}\begin{utqueant}[#2]#3\end{utqueant}\end{minipage}\par}
+% Psalm 113, verse 5. Two of the parts begin with a word, and one inside a word.
+\newcommand\sung{%
+  \psalmpart{intonatio}\syl{Quid}{a'}\syl[function=accent]{est}{bes'}%
+  \psalmpart{tenor}\syl[role=recite]{tibi, ma-}{a'}%
+  \psalmpart{mediatio}\syl{re,}{g'}\syl{quod}{bes'}\syl{fu-}{a'}\syl[function=accent]{gís-}{g'}\syl{ti:}{f'}\syl{*}{maior}%
+  \psalmpart{tenor}\syl[role=recite]{et tu, Iordánis, quia convérsus es}{g'}%
+  \psalmpart{terminatio}\syl{re-}{d'}\syl[function=accent]{trór-}{f'}\syl{sum?}{d'}\scorebar{finalis}}
+% the formula alone: the notes decide the spaces
+\newcommand\formula{%
+  \psalmpart{intonatio}\utqnote{a'}\utqnote[function=accent]{bes'}%
+  \psalmpart{tenor}\utqnote[role=recite]{a'}%
+  \psalmpart{mediatio}\utqnote{g'}\utqnote{bes'}\utqnote{a'}\utqnote[function=accent]{g'}\utqnote{f'}\utqbar{maior}%
+  \psalmpart{tenor}\utqnote[role=recite]{g'}%
+  \psalmpart{terminatio}\utqnote{d'}\utqnote[function=accent]{f'}\utqnote[function=additional]{e'}\utqnote{d'}\utqbar{finalis}}
+\begin{document}
+\column{200mm}{}{\sung}
+\column{90mm}{}{\sung}
+\column{45mm}{}{\sung}
+\column{200mm}{}{\formula}
+\column{70mm}{}{\formula}
+\column{45mm}{}{\formula}
+\end{document}

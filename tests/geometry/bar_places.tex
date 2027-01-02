@@ -1,0 +1,50 @@
+% Bars after a recited text that goes on over an ordinary note, and the last bar of a line
+% after the signs of a change. bar_places.lua measures the PDF and has the expected values,
+% in the same order. The last part is the line after a divided repeat.
+\documentclass{article}
+\pdfvariable compresslevel=0 \pdfvariable objcompresslevel=0
+\usepackage[paperwidth=300mm,paperheight=500mm,margin=15mm]{geometry}
+\usepackage{fontspec}\setmainfont{EB Garamond}
+\ifdefined\musicfont\else\def\musicfont{Bravura}\fi
+\usepackage{utqueant}
+\edef\setup{\noexpand\utqsetup{music-font=\musicfont}}\setup
+\pagestyle{empty}\parindent0pt
+\newcommand\column[3]{\begin{minipage}{#1}\begin{utqueant}[#2]#3\end{utqueant}\end{minipage}\par}
+\newcommand\s{\syl{a}{g'}}
+\begin{document}
+% 1. #1: width, #2: settings, #3: the recited text, #4: the bars, #5: the next syllable
+\newcommand\held[5]{\column{#1}{#2}{\utqnote[id=r,role=recite]{a'}\utqnote[id=n]{g'}#4\utqnote[id=z]{g'}%
+  \utqsyllable[note=r,last=n]{#3}\utqsyllable[note=z]{#5}}}
+\held{150mm}{}{mmm mm mmm}{\scorebar{maior}}{a}
+\held{150mm}{}{mmm mm mmm}{\scorebar{maior}}{aaaaaaa}
+\held{150mm}{}{mmm mm mmm}{\syl{*}{minor}}{aaaaaaa}
+\held{150mm}{}{mmm mm mmm}{\scorebar{repeat-end}\scorebar{repeat-start}}{aaaaaaa}
+\held{70mm}{justify-last}{mmm~mm~mmm}{\scorebar{minor}}{a}
+% the bar ends the line, and the text goes on over two lines
+\held{60mm}{}{mmm~mm~mmm}{\scorebar{maior}\scorebreak}{a}
+\held{48mm}{}{mmm mmm mmm mmm}{\scorebar{maior}}{a}
+% a text that ends before the ordinary note changes nothing: the bar is between the heads
+\held{150mm}{}{m}{\scorebar{maior}}{aaaaaaa}
+% 2. the signature between two bars at the end of a line, with something wide before the last
+\newcommand\signed[1]{\column{60mm}{justify-last}{\s#1\key{2}\scorebar{repeat-start}}}
+\signed{\s\scorebar{repeat-end}}
+\signed{\s\scorebar[above=mmmmmmm]{repeat-end}}
+\signed{\s\syl{mmmmmmm}{repeat-end}}
+\signed{\syl{mmmmmmmmmm}{g'}\scorebar{repeat-end}}
+\signed{\s\scorebar{maior}}
+\signed{\s\scorebar[above=mmmmmmm]{maior}}
+\signed{\s\scorebar[above=mmmmmmmmmmm]{maior}}
+\signed{\s\syl{mmmmmmmmm}{maior}}
+\signed{\s\scorebar[above=mmmmmmmmm]{minima}}
+% 3. the line after a divided repeat, with nothing recited before it, and then with a text
+% of the first note, and of both. #1: settings of the first note, #2: its last one, #3: the bars
+\newcommand\divided[3]{\column{60mm}{}{\utqnote[id=r#1]{a'}\utqnote[id=n]{g'}#3\scorebreak
+  \utqnote[id=z]{g'}\s\utqsyllable[note=r,last=#2]{m}\utqsyllable[note=z]{aaaaaaa}}}
+\newcommand\direct[2]{\column{60mm}{}{\utqnote[id=r#1]{a'}#2\scorebreak
+  \utqnote[id=z]{g'}\s\utqsyllable[note=r]{mmm}\utqsyllable[note=z]{aaaaaaa}}}
+\newcommand\three[1]{\divided{}{n}{#1}\divided{,role=recite}{n}{#1}\direct{,role=recite}{#1}}
+\three{\scorebar{minimis}\scorebar{repeat-start}\scorebar{minimis}}
+\three{\scorebar{repeat-both}\scorebar{virgula}}
+\three{\scorebar{repeat-start}}
+\three{\scorebar{repeat-end}\key{2}\scorebar{repeat-start}\scorebar{minimis}}
+\end{document}

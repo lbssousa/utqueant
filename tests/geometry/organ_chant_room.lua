@@ -13,7 +13,7 @@ local tol = 0.02
 -- The staff `row` of the system `number`, and the white between two of its objects
 local function items(number, row, kind) return reader.kind(reader.objects(assert(pdf[3 * (number - 1) + row])), kind) end
 local function white(a, b) return b.x1 - a.x2 end
-T.equal(#pdf, 3 * 12, name .. ": staves") -- the fifth score has two systems
+T.equal(#pdf, 3 * 18, name .. ": staves") -- the fifth score has two systems
 
 -- the tie of a single note
 for number, wanted in ipairs { distances.organ_tie_separation[2], 2.5 } do
@@ -84,6 +84,39 @@ for number = 9, 12 do
     for i, head in ipairs(heads) do codes[i] = ("%X"):format(head.code) end
     for i, code in ipairs(wanted) do names[i] = ("%X"):format(code) end
     T.equal(table.concat(codes, " "), table.concat(names, " "), ("%s: heads under a recitation, system %d, staff %d"):format(name, number, row))
+  end
+end
+-- several bars of the organ where the chant has one: in order, and after the recited text
+for number = 13, 18 do
+  local label = ("%s: bars in a row, system %d"):format(name, number)
+  local count, place = number % 2 == 1 and 2 or 3, number % 2 == 1 and 1 or 2 -- place: that of the bar of the chant
+  local function strokes(row) -- the thin lines of a double bar are one bar
+    local out = {}
+    local list = items(number, row, "bar")
+    table.sort(list, function(a, b) return a.x1 < b.x1 end)
+    for _, bar in ipairs(list) do
+      local last = out[#out]
+      if last and white(last, bar) < 0.6 then last.x2 = math.max(last.x2, bar.x2) else out[#out + 1] = { x1 = bar.x1, x2 = bar.x2 } end
+    end
+    return out
+  end
+  local chant = strokes(1)
+  T.equal(#items(number, 3, "bar"), 0, label .. ": the strokes of the right hand go through both staves")
+  local found = strokes(2)
+  T.equal(#found, count + 1, label .. ": bars of the organ, with the last one")
+  for i = 2, #found do T.check(white(found[i - 1], found[i]) >= defaults.neume_pad - tol, ("%s: bar %d is near"):format(label, i)) end
+  for i = 1, count do
+    local double = found[i] and found[i].x2 - found[i].x1 > 0.3
+    T.equal(double, (i == place) == false, ("%s: the kind of bar %d"):format(label, i))
+  end
+  T.near(chant[1].x1, found[place].x1, tol, label .. ": the bar of the chant")
+  if number <= 16 then
+    local last
+    for _, item in ipairs(items(number, 1, "text")) do if item.x1 < found[1].x1 then last = math.max(last or 0, item.x2) end end
+    T.check(last and found[1].x1 - last >= defaults.recite_pad - tol, ("%s: %.2f between the text and the bars"):format(label, found[1].x1 - (last or 0)))
+    local after = math.huge
+    for _, item in ipairs(items(number, 1, "text")) do if item.x1 > last then after = math.min(after, item.x1) end end
+    T.check(after > found[count].x2 + defaults.recite_pad - tol, label .. ": the next syllable after the bars")
   end
 end
 T.finish("room of an organ under free chant, " .. name)

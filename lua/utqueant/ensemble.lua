@@ -269,6 +269,16 @@ local function add_chant_slice(slices, entries, options, parts)
     if prev and prev.added then
       slice.body, slice.gap = prev.right + own.left, d.bar_after
     end
+    -- At the end of a line, a repeat can stand with the division before it. If a recited text
+    -- ends before the division, it ends before both.
+    for _, entry in ipairs(entries) do
+      local before = entry.staff == 1 and entry ~= sung and entry.line.columns[entry.index]
+      if before and before.recited then
+        slice.recited = before.recited
+        lanes.recited = { left = math.max(before.left, own.left), right = own.right, pad = d.recite_pad }
+        for _, lane in ipairs(before.recited) do lanes[lane] = lanes.recited end
+      end
+    end
   else
     slice.added = true
     slice.body, slice.gap = prev and prev.right + own.left or 0, prev and d.bar_before or 0
@@ -292,6 +302,29 @@ local function add_chant_slice(slices, entries, options, parts)
   end
   clear_strokes(slice, parts, d)
   slices[#slices + 1] = slice
+end
+
+-- The bars from the slice `first` on are a row in which one has a text, or that comes after
+-- a recited text, so they are placed as a whole, with those that only the organ has. If one
+-- of these is the first, the recited text ends before it.
+local function join_row(slices, first, d)
+  local sung -- the first bar after a recited text, in the voice
+  for k = first, #slices do
+    slices[k].text_row = true
+    if slices[k].recited then sung = slices[k] end
+  end
+  if not sung then return end
+  local function extent(bar, pad) return { left = bar.left, right = bar.right, pad = pad } end
+  for k = first, #slices do
+    if slices[k].added then slices[k].lanes.recited = extent(slices[k], 0) end
+  end
+  local bar = slices[first]
+  if bar.added then
+    bar.lanes.recited = extent(bar, d.recite_pad)
+    for _, lane in ipairs(sung.recited) do bar.lanes[lane], sung.lanes[lane] = bar.lanes.recited, nil end
+    bar.recited, bar.held, sung.recited = sung.recited, sung.held, false
+    sung.lanes.recited = extent(sung, 0)
+  end
 end
 
 -- Measure a proposed system using the actual line-end variants of signs,
@@ -368,12 +401,10 @@ local function candidate(parts, a, b, options, prepare_row)
       for place = 1, tick.last or 0 do
         if tick.bars[place] then
           add(tick.bars[place])
-          text = text or slices[#slices].text_row
+          text = text or slices[#slices].text_row or slices[#slices].recited
         end
       end
-      if text then
-        for k = first, #slices do slices[k].text_row = true end
-      end
+      if text then join_row(slices, first, options.metrics) end
       if #tick.notes > 0 then
         if parts[1].direction then paired.arrange(tick.notes, options) end
         add(tick.notes)

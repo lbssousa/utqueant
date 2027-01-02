@@ -960,6 +960,7 @@ local function follow_bar(column, previous, font, d, measured)
   column.after = visible and bar or previous and previous.after -- the last visible bar in the row
   if previous and previous.sign_pad and visible then
     pad, column.gap = d.sign_repeat, 0 -- a repeat starts after the signs of another bar
+    column.beside_signs = true
   elseif previous and previous.sign_pad then -- keep room even across an invisible bar
     column.ending, column.sign_pad = previous.ending, previous.sign_pad
     if previous.ends_in_clef then
@@ -970,6 +971,7 @@ local function follow_bar(column, previous, font, d, measured)
     -- the signs of a bar that starts a repeat come after another bar
     local clef, before = column.begins == "clef-change", previous.after
     pad, column.gap = clef and d.virgula_clef or before.small and d.small_bar_key or d.bar_key, 0
+    column.beside_signs = true
   end
   if previous and previous.tie_room then pad = math.max(pad, previous.tie_room) end
   if previous and previous.kind == "note" and chord_tie_from(previous) then -- half of each tie can end the line here
@@ -990,6 +992,7 @@ local function follow_bar(column, previous, font, d, measured)
       column.recited[#column.recited + 1] = lane
     end
   end
+  column.held = previous and previous.held
   if recited or previous and previous.kind == "bar" and previous.lanes.recited then
     column.lanes.recited = { left = column.left, right = column.right, pad = pad }
   end
@@ -1204,13 +1207,16 @@ local function build_columns(voice, options, stanzas, skip_beams)
       local neume, before = event.neume, previous and previous.kind == "note" and previous.event.neume
       local held = recited
       recited = {}
-      if event.role == "recite" and not event.rest then
+      if not event.rest then
         for stanza, note in pairs(held) do
           if event.index <= open[stanza] then recited[stanza] = note end
         end
-        for stanza in pairs(event.syllables or {}) do recited[stanza] = column end
+        if event.role == "recite" then
+          for stanza in pairs(event.syllables or {}) do recited[stanza] = column end
+        end
       end
       column.recited = next(recited) and recited or nil
+      column.held = column.recited and event.role ~= "recite" or nil
       local link
       if not measured then
         link = starts_word and "word" or "syllable"
@@ -1475,17 +1481,18 @@ local function recentre_bars(columns, first, last, xs, width, justified, measure
     local column = columns[k]
     if column.kind == "bar" and not xs.placed[k] then
       local low, high = column.lead, width - column.reach
-      for lane, extent in pairs(column.lanes) do
+      local function lanes(i) return (xs.plain[i] or columns[i]).lanes end
+      for lane, extent in pairs(lanes(k)) do
         local lane_low, lane_high = extent.left, width - extent.right
         for p = k - 1, first, -1 do
-          local other = columns[p].lanes[lane]
+          local other = lanes(p)[lane]
           if other then
             lane_low = xs[p] + other.right + extent.pad + extent.left
             break
           end
         end
         for n = k + 1, last do
-          local other = columns[n].lanes[lane]
+          local other = lanes(n)[lane]
           if other then
             lane_high = xs[n] - other.left - other.pad - extent.right
             break
@@ -1496,9 +1503,18 @@ local function recentre_bars(columns, first, last, xs, width, justified, measure
       local before, after = columns[k - 1], columns[k + 1]
       if k == last then
         if justified then
-          local edge = math.max(column.reach, (column.room or 0) + (column.ending or 0))
-          for lane, extent in pairs(column.lanes) do edge = math.max(edge, extent.right) end
-          xs[k] = math.max(xs[k], width - edge)
+          local function room(i, edge) -- how far this bar can go to the right
+            for _, extent in pairs(columns[i].lanes) do edge = math.max(edge, extent.right) end
+            return width - edge - xs[i]
+          end
+          local shift = math.max(0, room(k, math.max(column.reach, (column.room or 0) + (column.ending or 0))))
+          -- a bar with the signs of a change before it goes with the bar before them, if there is one
+          local from = k
+          while from > first and columns[from - 1].kind == "bar" and columns[from].beside_signs do
+            from = from - 1
+            shift = math.min(shift, math.max(0, room(from, columns[from].reach)))
+          end
+          for i = from, k do xs[i] = xs[i] + shift end
         end
       elseif column.ends_in_clef then
         -- Keep the small clef beside the note even when the lyrics push it away.

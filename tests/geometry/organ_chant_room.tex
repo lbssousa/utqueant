@@ -68,4 +68,25 @@
 \recitation{breve}
 \recitation{breve-wide}
 \recitation{breve-wide-filled}
+
+% 12 to 17: two and three bars of the organ where the chant has one, after a recited text that goes on
+% over an ordinary note, after a reciting note, and with a text under the bar. #1: the chant, #2: how
+% many of its notes are before the bar, #3: the bars of the organ
+\newcommand\rowbars[3]{%
+  \begin{utqueant}
+    \three #1 \syl{et}{g'} \scorebar{finalis}
+    \R{c'*#2} #3{rh} \R{d'} \L{c*#2} #3{lh} \L{g}
+  \end{utqueant}\par}
+\newcommand\two[1]{\utqbar[voice=#1]{single}\utqbar[voice=#1]{double}}
+\newcommand\more[1]{\utqbar[voice=#1]{double}\utqbar[voice=#1]{single}\utqbar[voice=#1]{double}}
+\newcommand\overnote{\utqnote[voice=chant,id=r,role=recite]{a'}\utqnote[voice=chant,id=n]{g'}%
+  \utqsyllable[note=r,last=n]{Dominus Domino meo}\utqbar[voice=chant]{maior}}
+\newcommand\direct{\syl{Di-}{g'} \syl[role=recite]{Dominus Domino}{a'} \scorebar{maior}}
+\newcommand\under{\syl{Di-}{g'} \syl{xit}{a'} \syl{*}{maior}}
+\rowbars{\overnote}{2}{\two}
+\rowbars{\overnote}{2}{\more}
+\rowbars{\direct}{2}{\two}
+\rowbars{\direct}{2}{\more}
+\rowbars{\under}{2}{\two}
+\rowbars{\under}{2}{\more}
 \end{document}

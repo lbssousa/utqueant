@@ -118,7 +118,7 @@ Level 1 needs only sections 3 and 4. Level 2 is implemented (A68, A69) with `\ut
 - A tenor whose text takes more than one line, with two stanzas of different lengths.
 - A part that begins inside a word, as in `Dómi-nus`, and an additional note sung by one stanza of two.
 - No break inside a cadence when another break is possible.
-- A verse with and without flex, a tone with one accent and with two, an additional syllable, and the *tonus peregrinus*.
+- A verse with and without flex, a tone with one accent and with two, an additional syllable, and the *tonus peregrinus*. The last one has a [test of its own](../../tests/geometry/peregrinus.tex), whose melody was written from memory and not compared with an edition.
 - A visual comparison with printed editions, chosen by the maintainer.
 
 ## Sources

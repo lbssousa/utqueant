@@ -406,3 +406,217 @@ do -- the voices can be declared in any order: the page and every message stay t
     end
   end
 end
+
+-- An organ with more bars than the chant has at one place: also in a row with a text, or after
+-- a recited text, the bars stand in order, and the row as a whole after the text
+do
+  local d = layout.defaults
+  local orders = { -- the bars of the organ, and the one under the maior of the chant
+    { { "single" }, 1 }, { { "single", "double" }, 1 }, { { "double", "single" }, 2 }, { { "single", "double", "double" }, 1 },
+    { { "double", "double", "single" }, 3 }, { { "double", "single", "double" }, 2 },
+  }
+  local function edges(system, id)
+    local x1, x2 = math.huge, -math.huge
+    for _, op in ipairs(system.ops) do
+      if op.role == "bar" and op.id == id then x1, x2 = math.min(x1, op.x1), math.max(x2, op.x2) end
+    end
+    return x1, x2
+  end
+  for _, case in ipairs {
+    { "a text over an ordinary note", held = true, wide = 12 }, { "a short text over an ordinary note", held = true, wide = 0.35 },
+    { "a text just past an ordinary note", held = true, wide = 4 }, { "a text on a reciting note", wide = 12 }, { "a short text on a reciting note", wide = 1 }, { "a text under the bar", star = true },
+    { "a text over an ordinary note and one under the bar", held = true, wide = 12, star = true },
+  } do
+    for _, order in ipairs(orders) do
+      for _, options in ipairs { { width = 300, ragged_last = true }, { width = 60 }, { width = 34 }, { cut = true, width = 60 } } do
+        for _, chord in ipairs { "c'", "<c' d' e' f'>" } do
+          local label = ("organ %s, %s, %s, width %d%s"):format(table.concat(order[1], " "), case[1], chord, options.width, options.cut and ", a break" or "")
+          local score = model.new { mode = "free" }
+          score:add_staff { id = "v" }
+          score:add_staff { id = "right", group = "organ" }
+          score:add_staff { id = "left", group = "organ", clef = "bass" }
+          score:add_voice { id = "c", staff = "v" }
+          score:add_voice { id = "rh", staff = "right" }
+          score:add_voice { id = "lh", staff = "left" }
+          score:add_note { voice = "c", id = "first", text = "g'" }
+          score:add_note { voice = "c", id = "r", text = "a'", role = case.wide and "recite" or nil }
+          if case.held then score:add_note { voice = "c", id = "n", text = "g'" } end
+          score:add_bar { voice = "c", id = "m", type = "maior" }
+          if options.cut then score:add_break { voice = "c" } end
+          score:add_note { voice = "c", id = "z", text = "g'" }
+          score:add_syllable { note = "first", text = T.text(1) }
+          score:add_syllable { note = "r", last = case.held and "n" or "r", text = T.text(case.wide or 1) }
+          if case.star then score:add_syllable { bar = "m", text = T.text(0.6) } end
+          score:add_syllable { note = "z", text = T.text(4) }
+          for _, voice in ipairs { "rh", "lh" } do
+            score:add_note { voice = voice, text = "c" .. (case.held and "*2" or "*1") }
+            score:add_note { voice = voice, id = voice .. 1, text = voice == "rh" and chord or "c" } -- under the note before the bars
+            for i, kind in ipairs(order[1]) do score:add_bar { voice = voice, id = voice .. "-bar" .. i, type = kind } end
+            score:add_note { voice = voice, text = "c" }
+          end
+          T.check(score:finish(), label .. ": " .. tostring(score.errors[1] and score.errors[1].message))
+          local systems, why = layout.score(score, { width = options.width, font = font, ragged_last = options.ragged_last, hyphens = { T.text(0.5) } })
+          if T.check(systems, label .. ": " .. tostring(why and why.message)) then
+            local system = systems[1]
+            local places = {}
+            for i = 1, #order[1] do
+              places[i] = { edges(system, "rh-bar" .. i) }
+              local x1, x2 = edges(system, "lh-bar" .. i)
+              if x1 < math.huge then places[i] = { math.min(x1, places[i][1]), math.max(x2, places[i][2]) } end
+              T.check(places[i][1] < math.huge, label .. ": an organ bar is missing")
+              if i > 1 then T.check(places[i][1] - places[i - 1][2] > d.neume_pad - 1e-6, ("%s: bar %d near the one before"):format(label, i)) end
+            end
+            local x1, x2 = edges(system, "m")
+            T.near((x1 + x2) / 2, (places[order[2]][1] + places[order[2]][2]) / 2, 0.1, label .. ": the maior over its organ bar")
+            local text, head, after = 0, 0, math.huge
+            for _, op in ipairs(system.ops) do
+              if op.role == "syllable" and op.note == "r" then text = op.x + op.text.width end
+              if op.role == "syllable" and op.note == "z" then after = math.min(after, op.x) end
+              if op.role == "note" and (op.id == "n" or op.id == "r") then head = math.max(head, op.x + font:box(op.name).right) end
+              if op.role == "note" and op.id == "rh1" then
+                T.check(places[1][1] - op.x - font:box(op.name).right > d.bar_pad - 1e-6, label .. ": a bar near an organ head")
+              end
+            end
+            if case.wide then
+              T.check(places[1][1] - text > d.recite_pad - 1e-6, label .. ": a bar near the recited text")
+              if case.wide == 12 and not case.star and options.width == 300 then
+                T.near(places[1][1] - math.max(text, head), after - places[#places][2], case.held and 2 or 1e-6, label .. ": the row in the middle")
+              end
+            end
+          end
+        end
+      end
+    end
+  end
+end
+
+-- The first bars of such a row are only those of the organ
+do
+  local d = layout.defaults
+  local function row(text, held, kinds, type, cut, width, ragged)
+    local s = score("g'/id=a", "", "")
+    s:add_note { voice = "chant", id = "t", text = "a'", role = "recite" }
+    if held then s:add_note { voice = "chant", id = "n", text = "g'" } end
+    s:add_bar { voice = "chant", id = "m", type = type }
+    if cut then s:add_break { voice = "chant" } end
+    s:add_note { voice = "chant", id = "z", text = "g'" }
+    s:add_syllable { note = "t", last = held and "n" or "t", text = T.text(text) }
+    s:add_syllable { note = "z", text = T.text(4) }
+    for _, voice in ipairs { "rh", "lh" } do
+      s:add_note { voice = voice, text = held and "c'*3" or "c'*2" }
+      for i, kind in ipairs(kinds) do s:add_bar { voice = voice, id = voice .. i, type = kind } end
+      s:add_note { voice = voice, text = "c'" }
+    end
+    T.check(s:finish(), "organ bars first: " .. tostring(s.errors[1] and s.errors[1].message))
+    local systems = engrave(s, { width = width, ragged_last = ragged, hyphens = { T.text(0.5) } })
+    if not systems then return end
+    local found = { count = #systems, heads = {}, bars = {}, syllable = {} }
+    for _, op in ipairs(systems[1].ops) do
+      if op.role == "note" then found.heads[op.id] = { op.x + font:box(op.name).left, op.x + font:box(op.name).right } end
+      if op.role == "syllable" then found.syllable[op.note] = { op.x, op.x + op.text.width } end
+      if op.role == "bar" then
+        local bar = found.bars[op.id] or { math.huge, -math.huge }
+        found.bars[op.id] = { math.min(bar[1], op.x1), math.max(bar[2], op.x2) }
+      end
+    end
+    return found
+  end
+  -- a short text leaves the row between the heads
+  local found = row(0.35, true, { "double", "single" }, "maior", false, 300, true)
+  T.near(found.bars.rh1[1] - found.heads.n[2], found.heads.z[1] - found.bars.m[2], 0.2 + 1e-6, "a short text: the row between the heads")
+  -- the line ends at a divided repeat
+  for _, held in ipairs { false, true } do
+    found = row(20, held, { "single", "double", "single" }, "repeat-start", true, 60)
+    for id, bar in pairs(found.bars) do
+      T.check(bar[1] - found.syllable.t[2] > d.recite_pad - 1e-6, ("a divided repeat: %.2f between the text and %s"):format(bar[1] - found.syllable.t[2], id))
+    end
+  end
+  -- the 1.0 is only before the first bar: on the tightest line the others are nearer
+  for _, cut in ipairs { false, true } do
+    local least, width = math.huge, 50
+    repeat
+      found = row(13, false, { "double", "single" }, "maior", cut, width, false)
+      if found and (cut or found.count == 1) then least = math.min(least, found.bars.m[1] - found.bars.rh1[2]) end
+      width = width - 0.1
+    until not found or width < 20
+    T.near(least, d.bar_pad, 0.15, "the distance to the second bar on the tightest line, " .. (cut and "at its end" or "within it"))
+  end
+end
+
+-- Rows of every two kinds of bar, and some of three, with and without an organ, after a
+-- recited text or with a text under one of them: each row can be engraved, on one line or
+-- divided, and its first bar stands after the recited text
+do
+  local kinds = { "virgula", "minima", "maior", "finalis", "repeat-start", "repeat-end", "repeat-both", "invisible" }
+  local rows = {}
+  for _, a in ipairs(kinds) do
+    rows[#rows + 1] = { a }
+    for _, b in ipairs(kinds) do
+      rows[#rows + 1] = { a, b }
+      if a == "virgula" or a == "invisible" then rows[#rows + 1] = { a, b == "virgula" and "maior" or "invisible", b } end
+    end
+  end
+  local situations = { { "a reciting note", wide = 13 }, { "a held note", wide = 13, held = true }, { "a short text", wide = 0.4, held = true }, { "a text under a bar" } }
+  local engraved = 0
+  for r, row in ipairs(rows) do
+    for k, case in ipairs(situations) do
+      for o, organ in ipairs { false, {}, { "single" }, { "double", "single" } } do
+        local turn = r + k + o -- the other variants take turns
+        local label = ("%s after %s, organ %s, variant %d"):format(table.concat(row, " "), case[1], organ and "with " .. table.concat(organ, " ") or "none", turn % 9)
+        local s = model.new { mode = "free" }
+        s:add_staff { id = "v" }
+        if organ then
+          s:add_staff { id = "right", group = "organ" }
+          s:add_staff { id = "left", group = "organ", clef = "bass" }
+        end
+        s:add_voice { id = "c", staff = "v" }
+        for voice, staff in pairs(organ and { rh = "right", lh = "left" } or {}) do
+          s:add_voice { id = voice, staff = staff }
+          s:add_note { voice = voice, text = case.held and "c'*3" or "c'*2" }
+          for i, kind in ipairs(organ) do s:add_bar { voice = voice, id = voice .. i, type = kind } end
+          s:add_note { voice = voice, text = "c'*2" }
+        end
+        s:add_note { voice = "c", id = "a", text = "g'" }
+        s:add_note { voice = "c", id = "r", text = "a'", role = case.wide and "recite" or nil }
+        if case.held then s:add_note { voice = "c", id = "n", text = "g'" } end
+        for i, kind in ipairs(row) do
+          if i == #row and turn % 3 == 1 then s:set_key(2, { voice = "c" }) elseif i == #row and turn % 3 == 2 then s:set_clef("bass", { voice = "c" }) end
+          s:add_bar { voice = "c", id = "b" .. i, type = kind }
+        end
+        s:add_note { voice = "c", id = "z", text = "g'" }
+        s:add_note { voice = "c", id = "y", text = "g'" }
+        s:add_bar { voice = "c", id = "end", type = "finalis" }
+        s:add_syllable { note = "r", last = case.held and "n" or "r", text = T.text(case.wide or 1) }
+        if not case.wide then s:add_syllable { bar = "b" .. turn % #row + 1, text = T.text(turn % 2 == 0 and 0.6 or 6) } end
+        s:add_syllable { note = "z", text = T.text(2) }
+        T.check(s:finish(), label .. ": " .. tostring(s.errors[1] and s.errors[1].message))
+        -- long, tight and divided lines
+        local long = case.wide == 13
+        local widths = { 300, long and 48 or 38, long and 34 or 24 }
+        for _, width in ipairs(row[#row] == "repeat-start" and widths or { widths[(r // 3 + o) % 3 + 1] }) do
+          local ok, systems, why = pcall(layout.score, s, { width = width, font = font, ragged_last = width ~= 48 and width ~= 38, hyphens = { T.text(0.5) } })
+          T.check(ok, ("%s, width %d: %s"):format(label, width, tostring(systems)))
+          T.check(not ok or systems or width < 48 and why.message:find("needs", 1, true), ("%s, width %d: %s"):format(label, width, tostring(why and why.message)))
+          for i, system in ipairs(ok and systems or {}) do
+            engraved = engraved + 1
+            local text, first, last = nil, math.huge, 0
+            for _, op in ipairs(system.ops) do
+              if op.role == "syllable" and op.note == "r" then text = math.max(text or 0, op.x + op.text.width) end
+              if op.role == "bar" and op.id and op.id:match("^b%d") then -- a virgula is a glyph
+                first = math.min(first, op.x1 or op.x + font:box(op.name).left)
+              end
+              if op.role == "bar" and op.x2 then last = math.max(last, op.x2) end
+            end
+            if table.concat(row, " ") == "virgula repeat-start" and case.wide and i < #systems and first < math.huge and turn % 3 ~= 1 then -- not before a new signature
+              T.near(last, system.width, 1e-6, ("%s, width %d: the last bar at the end of the line"):format(label, width))
+            end
+            if case.wide and text then
+              T.check(first - text > layout.defaults.recite_pad - 1e-6, ("%s, width %d: %.2f between the text and the first bar"):format(label, width, first - text))
+            end
+          end
+        end
+      end
+    end
+  end
+  T.check(engraved > 1500, "systems of rows of bars: " .. engraved)
+end

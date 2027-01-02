@@ -79,10 +79,11 @@ All unsupported GABC items are reported with file, line, and column (`warning` o
   *Workaround:* split long melismas into smaller groups with `/`, try `melisma-slur=above` or `melisma-slur=none`, or use `neume-style=spacing`.
 - **Narrow columns (long unsplit melismas and single-syllable last lines):** in narrow columns (for example 35–50 mm at 18 pt), a long melisma without `/` can leave one very loose line (or break inside a group), and a single syllable can occasionally be left alone on the last line. Very narrow columns (~20 mm or less at 18 pt, or ~26 mm under seven sharps, or where leading bars plus the first note do not fit) stop with a width-overflow error rather than shrinking margins or setting a bar-only line.
   *Workaround:* divide long melismas with `/`, lower `staff-size`, or place a manual `\scorebreak`.
-- **Wide mark or text on an earlier bar in a multi-bar line ending:** when a line ends with several bars in a row and an earlier bar carries a wide mark or text that sets the line width, the last bar can sit further from its preceding signs than the `1.0` staff space of [section 3.3](SPECIFICATION.md#33-repeat-bars).
+- **Invisible bar between signs and a repeat:** in `\scorebar{maior}\scorebar{invisible}\key{2}\scorebar{repeat-start}`, the signature is further from the last bar than the `1.0` of [section 3.3](SPECIFICATION.md#33-repeat-bars), and much further at the end of a justified line.
+  *Workaround:* leave out the invisible bar.
+- **Wide organ bar under a bar of the chant after a recited text:** the `1.0` after the text is measured to the bar of the chant. An organ bar that is wider than that bar can begin up to `0.36` nearer: a `double` is at least `0.72` from the text under a *maior*, and `0.64` under an `invisible` bar, where a `single` is at least `0.92` from it.
 - **Two consecutive bars:** two bars written back-to-back share the intra-group minimum distance (`0.35` spaces).
-- **Recited text spanning onto an ordinary note via `last=`:** if a recited text continues via `last=` onto an ordinary note directly before a bar, that bar can stand over the recited text.
-  *Workaround:* end the recitation on its reciting note (or notes) rather than spanning it with `last=` onto an ordinary note before a bar.
+- **Bars after a recited text over several notes:** the end of a text that is sung on more than one note is taken at the least distance between these notes. On a loose line, a bar after it stands a little to the right of the middle.
 - **Wide syllables vs inter-word spacing:** a wide syllable text pushes its note away from neighbouring notes, so two syllables can sit further apart than two words elsewhere on the line (the text never separates notes or neumatic groups inside a syllable).
 - **Very narrow syllables between words vs psalmody parts:** inter-word text whitespace is derived from note spacing; between very narrow syllables (such as *i* and *a*) on tight lines, it can approach or exceed the minimum inter-part text distance (`2.5` spaces).
 - **Ligature vowel division:** uTqueanT does not read OpenType ligature-caret tables yet; when a vowel falls inside a ligature such as `fi`, it uses a prefix-subtraction width estimate (check V2).
@@ -94,8 +95,10 @@ All unsupported GABC items are reported with file, line, and column (`warning` o
 
 ## 4. TeX, typography, and accessibility limits
 
-- **`\href` inside a syllable:** placing a `hyperref` `\href` inside a sung syllable currently stops the score with a width error.
-  *Workaround:* place links in the surrounding prose rather than inside sung lyrics.
+- **Links inside a score:** `\href`, `\url` and `\hyperref[...]{...}` work in syllables, recited texts, texts under bars and marks. In a tagged document, such a link is not part of the structure of the score, so a screen reader may not find it.
+  *Workaround:* repeat the link in the text around the score.
+- **A link that begins or ends inside a ligature or a kerning pair** divides it, as a change of colour does: in `of\href{...}{fi}` the font cannot join the three letters, and in `A\href{...}{V}` they are further apart.
+  *Workaround:* put the whole ligature or pair inside the link, or the whole syllable.
 - **Document typography and `babel` punctuation rules:** converted texts are read with standard LaTeX category codes, but active typographic rules of the document language still apply — for example, `babel`'s French option inserts spaces before `;`, `:`, `!`, and `?`.
   *Workaround:* switch the active language around Latin scores (e.g. `\foreignlanguage{latin}{...}` or `\selectlanguage{latin}`).
 - **Boxed/alternate asterisk forms:** `\textsuperscript{*}` (a box, like `\mbox{*}`) and `\textasteriskcentered` (U+2217) are not recognised as liturgical `*` signs by the bar-text rules, so they remain allowed in marks or under notes.

@@ -1,0 +1,48 @@
+% Links in the texts of a score. Every score comes twice, first without its links; links.lua
+% measures the PDF and has the expected texts of the links, in the same order.
+\ifdefined\tagged\DocumentMetadata{tagging=on,lang=la,uncompress}\fi
+\documentclass{article}
+\pdfvariable compresslevel=0 \pdfvariable objcompresslevel=0
+\usepackage[paperwidth=300mm,paperheight=500mm,margin=15mm]{geometry}
+\usepackage{fontspec}\setmainfont{EB Garamond}
+\ifdefined\musicfont\else\def\musicfont{Bravura}\fi
+\usepackage{utqueant,hyperref}
+\edef\setup{\noexpand\utqsetup{music-font=\musicfont}}\setup
+\pagestyle{empty}\parindent0pt
+\newcommand\web[1]{\href{https://example.org/~a\#b_c}{#1}}
+\newcommand\inside[1]{\hyperref[place]{#1}}
+\newcommand\column[3]{\begin{minipage}{#1}\begin{utqueant}[#2]#3\end{utqueant}\end{minipage}\par}
+\newcommand\both[3]{%
+  {\def\web##1{##1}\def\inside##1{##1}\let\url\nolinkurl\column{#1}{#2}{#3}}\column{#1}{#2}{#3}}
+\newcommand\s{\syl{a}{g'}}
+\begin{document}
+\label{place}%
+% 1. whole syllables, with a hyphen and with a melisma; centred on the vowel and on the whole
+\newcommand\whole{\syl{\web{Gló-}}{g'}\syl{ri-}{a'}\syl{\web{strans}}{b' c''}\s}
+\both{100mm}{}{\whole}
+\both{100mm}{lyric-centering=syllable}{\whole}
+% 2. part of a syllable, an address, and a link inside the document
+\both{100mm}{}{\syl{m\web{ax}i-}{g'}\syl{\web{m}ors}{a'}\s}
+\both{100mm}{}{\syl{\url{https://example.org/~a}}{g'}\s}
+\both{100mm}{}{\syl{\inside{sanc-}}{g'}\syl{tus}{a'}}
+% 3. a tie, a centre given by hand around and inside the link, and signs
+\both{100mm}{}{\syl{\web{que~e-}}{g'}\syl{\web{st[r]um}}{a'}\syl{m[\web{o}]rs}{g'}\s}
+\both{100mm}{}{\syl{\web{V/. Dó-}}{g'}\syl{\web{R/.} mus}{a'}\syl{\web{†}}{minima}\s\syl{\web{* ij.}}{minor}\s\syl{\web{\utqsign{star}}}{minor}\s}
+% 4. several stanzas, each one with links of its own
+\both{100mm}{}{\utqnote[id=a]{g'}\utqnote[id=b]{a'}%
+  \utqsyllable[note=a]{\web{Pa-}}\utqsyllable[note=b]{ter}%
+  \utqsyllable[stanza=2,note=a]{Spí-}\utqsyllable[stanza=2,note=b]{\web{ritus}}}
+% 5. marks, also one that a divided bar has twice
+\both{100mm}{}{\s\utqscorebar[above={\web{ad libitum}},below=\web{xx}]{minor}\s}
+\both{40mm}{}{\s\s\s\utqbar[id=b]{repeat-both}\utqmark[bar=b,affinity=both]{\web{bis}}\scorebreak\s\s}
+% 6. a recited text on one line and on several: all of it, and a part with a break in it
+\both{260mm}{}{\syl[role=recite]{\web{mmm mm mmm} mm}{a'}\syl{*}{minor}\s}
+\both{45mm}{}{\syl[role=recite]{\web{mmm mmm mmm mmm mmm mmm mmm mm}}{a'}\syl{\web{*}}{minor}\s}
+\both{45mm}{}{\syl[role=recite]{mmm \web{mmm mmm mmm }mmm mm}{a'}\syl{*}{minor}\s}
+% 7. four voices, where a link is copied with its text
+\both{100mm}{mode=measured,repeat-lyrics=true}{%
+  \utqstaff[id=a]\utqstaff[id=b]\utqstaff[id=c]\utqstaff[id=d,clef=bass]%
+  \utqvoice[id=v,staff=a]\utqvoice[id=w,staff=b]\utqvoice[id=x,staff=c]\utqvoice[id=y,staff=d]%
+  \syl[voice=v]{\web{Pax}}{c''2}\syl[voice=v]{et}{b'2}\utqnote[voice=w]{g'2}\utqnote[voice=w]{g'2}%
+  \utqnote[voice=x]{e'2}\utqnote[voice=x]{d'2}\utqnote[voice=y]{c2}\utqnote[voice=y]{g2}}
+\end{document}

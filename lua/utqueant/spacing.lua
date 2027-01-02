@@ -45,6 +45,13 @@
 -- text to the first bar, whose field `recited` lists these lanes. These bars are in the middle of the white of this lane, and
 -- not between the heads. The stanzas are the lanes with a number.
 --
+-- A line that begins with the second part of a divided repeat has no such text before it,
+-- and there the lane does not count.
+--
+-- held: true for an ordinary note over which such a text goes on, and for the bars directly
+-- after it. They have this lane too, but it only counts where the text can pass the note,
+-- at the least distance between the notes: see plain_column.
+--
 -- A bar with a text of the lyrics (a stanza lane) keeps the place between its two
 -- notes that it would have without the text; what the text needs moves the notes
 -- apart. So the bars of such a row get their final places only when the note
@@ -60,8 +67,38 @@ function M.start(s, first_lane_start)
   return { s = s, last = {}, x = nil, reach = 0, room = 0, ending = 0, starts = first_lane_start }
 end
 
+-- Where the lane "recited" does not count, bars and the next note stand as if nothing were
+-- recited:
+-- - after an ordinary note that holds a recited text, unless the text goes on beyond that
+--   note. The least distance between the notes decides, so that the answer is the same for
+--   every s;
+-- - on a line that begins with the second part of a divided repeat, where the text and its
+--   note are on the line before.
+-- Returns the column to use, and whether it is another one.
+local function plain_column(state, column)
+  local plain, previous = state.plain, state.column
+  local recited = column.lanes.recited
+  if recited and previous and previous.kind == "bar" and not previous.lanes.recited then
+    plain = true
+  elseif column.kind == "bar" and column.held and previous and previous.kind == "note" then
+    plain = true
+    local edge = state.tight + previous.ink + 1e-6
+    for _, lane in ipairs(column.recited) do
+      local text = state.last[lane] -- it can begin on the line before
+      if text and text.tight + text.right > edge then plain = false end
+    end
+  end
+  if not plain or not recited then return column, plain end
+  local lanes = {}
+  for lane, extent in pairs(column.lanes) do lanes[lane] = extent end
+  -- a reciting note still keeps its own edge, for the bars after it
+  lanes.recited = column.kind == "note" and { left = -math.huge, right = recited.right, pad = 0 } or nil
+  return setmetatable({ lanes = lanes }, { __index = column }), plain
+end
+
 -- The place of the next column, if it ends the line.
 local function locate(state, column)
+  column = plain_column(state, column)
   local x = column.lead or 0
   if state.x then
     x = math.max(x, state.x + column.body + column.gap * state.s)
@@ -87,10 +124,11 @@ end
 -- `tight` is a coordinate made of these least distances: for two columns of a line,
 -- the difference of their x is never smaller than that of their tight.
 
--- From a column to the next one, on the staff and beside a recited text.
+-- From a column to the next one, on the staff and beside a recited text. A bar that only an
+-- organ has is not on the staff of the chant: beside it, it is enough that nothing overlaps.
 local function staff_rod(column, following)
-  local staff, recited = following.lanes.staff, following.lanes.recited
-  local rod = column.lanes.staff.right + staff.pad + staff.left
+  local from, staff, recited = column.lanes.staff, following.lanes.staff, following.lanes.recited
+  local rod = from and staff and from.right + staff.pad + staff.left or (column.right or column.half) + following.left
   local before = column.lanes.recited
   if recited and before then rod = math.max(rod, before.right + recited.pad + recited.left) end
   for _, lane in ipairs(M.organ_lanes) do
@@ -124,12 +162,20 @@ local function extend_row(state, column)
         local text = before[lane] -- with several reciting notes it can begin on the line before
         if text then right = math.max(right, text.tight + text.right - state.tight) end
       end
-      state.note.column = { half = right, lanes = { staff = note.lanes.staff, recited = { right = right } } }
+      state.note.column = { half = right, lanes = setmetatable({ recited = { right = right } }, { __index = note.lanes }) }
       row.has_text = true
     end
   end
   local previous = row.bars[#row.bars] or { at = 0, least = 0, body = 0, gap = 0, column = state.note.column }
   local rod = staff_rod(previous.column, column)
+  -- how far from the note the text before the bar on this lane, or the start of the line, keeps it
+  local function needed(lane, extent)
+    local record, note = row.before[lane], state.note
+    return {
+      extent.left - note.tight + (record and record.tight + record.right + extent.pad or state.starts[lane] or 0),
+      slack = (not record or record.column ~= note.real) and note.x - note.tight - (record and record.x - record.tight or 0),
+    }
+  end
   local item = {
     column = column, body = previous.body + column.body, gap = previous.gap + column.gap,
     at = previous.at + math.max(column.body + column.gap * state.s, rod),
@@ -141,16 +187,20 @@ local function extend_row(state, column)
       if other then
         local between = other.column.lanes[lane].right + extent.pad + extent.left
         item.at, item.least = math.max(item.at, other.at + between), math.max(item.least, other.least + between)
-      else -- how far from the note the syllable before it, or the start of the line, keeps the bar
-        local record = row.before[lane]
-        local note = state.note
+      else
         item.needs = item.needs or {}
-        table.insert(item.needs, {
-          extent.left - note.tight + (record and record.tight + record.right + extent.pad or state.starts[lane] or 0),
-          slack = (not record or record.column ~= note.real) and note.x - note.tight - (record and record.x - record.tight or 0),
-        })
+        table.insert(item.needs, needed(lane, extent))
       end
       row.texts[lane] = item
+      row.has_text = true
+    end
+  end
+  -- a recited text that ends before the edge of the note, but too near to the bar
+  for _, lane in ipairs(not column.lanes.recited and column.recited or {}) do
+    local need = row.before[lane] and needed(lane, column.lanes[lane])
+    if need and need[1] > staff_rod(state.note.column, column) + 1e-6 then
+      item.needs = item.needs or {}
+      table.insert(item.needs, need)
       row.has_text = true
     end
   end
@@ -366,8 +416,10 @@ local function close_row(state, column)
 end
 
 -- Returns the place of the column and, if it is a note after bars with texts, the
--- final places of these bars.
+-- final places of these bars; and the column that it used, if it is another one.
 function M.advance(state, column)
+  local given = column
+  column, state.plain = plain_column(state, column)
   local x, tight, places
   if column.text_row and (state.row or state.column and state.column.kind == "note") then
     extend_row(state, column)
@@ -408,7 +460,8 @@ function M.advance(state, column)
   state.reach = math.max(state.reach, x + (column.reach or 0))
   if column.room then state.room = x + column.room end
   state.ending = column.ending or 0
-  return x, places
+  if column.kind == "note" then state.plain = nil end
+  return x, places, column ~= given and column or nil
 end
 
 local function copy_records(records)
@@ -464,12 +517,12 @@ function M.width_with_note(state, column)
   return M.width(copy)
 end
 
--- xs.placed: the bars that are already in their final places.
+-- xs.placed: the bars that are already in their final places. xs.plain: see plain_column
 function M.place(columns, first, last, s, starts)
-  local state, xs = M.start(s, starts), { placed = {} }
+  local state, xs = M.start(s, starts), { placed = {}, plain = {} }
   for k = first, last do
     local places
-    xs[k], places = M.advance(state, columns[k])
+    xs[k], places, xs.plain[k] = M.advance(state, columns[k])
     for i, x in ipairs(places or {}) do
       local bar = k - #places + i - 1
       xs[bar], xs.placed[bar] = x, true

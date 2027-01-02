@@ -119,6 +119,32 @@ recite() { # font
   texlua tests/geometry/recite.lua "build/$job.pdf" "$1"
 }
 
+bar_places() { # font
+  job="bar_places-$1"
+  printf '\\def\\musicfont{%s}\\input{geometry/bar_places.tex}\n' "$1" >"build/$job.tex"
+  tests/tex.sh "build/$job.tex"
+  texlua tests/geometry/bar_places.lua "build/$job.pdf" "$1"
+}
+
+peregrinus() { # font
+  job="peregrinus-$1"
+  printf '\\def\\musicfont{%s}\\input{geometry/peregrinus.tex}\n' "$1" >"build/$job.tex"
+  tests/tex.sh "build/$job.tex"
+  if grep -E 'utqueant Warning|Overfull|Missing character' "build/$job.log"; then exit 1; fi
+  texlua tests/geometry/peregrinus.lua "build/$job.pdf" "$1"
+}
+
+links() { # font, or tagged; two runs, for the link inside the document
+  job="links-$1"
+  definition="\\def\\musicfont{$1}"
+  if [ "$1" = tagged ]; then definition='\def\tagged{}'; fi
+  printf '%s\\input{geometry/links.tex}\n' "$definition" >"build/$job.tex"
+  tests/tex.sh "build/$job.tex"
+  tests/tex.sh "build/$job.tex"
+  if grep -A3 'tagpdf Warning: Parent-Child' "build/$job.log"; then exit 1; fi
+  texlua tests/geometry/links.lua "build/$job.pdf" "$1"
+}
+
 psalm_signs() { # font
   job="psalm_signs-$1"
   printf '\\def\\musicfont{%s}\\input{geometry/psalm_signs.tex}\n' "$1" >"build/$job.tex"
@@ -571,6 +597,13 @@ if [ $# -gt 0 ]; then "$@"; exit; fi
   echo "parts Leland"
   echo "recite Bravura"
   echo "recite Leland"
+  echo "bar_places Bravura"
+  echo "bar_places Leland"
+  echo "peregrinus Bravura"
+  echo "peregrinus Leland"
+  echo "links Bravura"
+  echo "links Leland"
+  echo "links tagged"
   echo "psalm_signs Bravura"
   echo "psalm_signs Leland"
   echo "custos_elision_extender Bravura"

@@ -535,11 +535,12 @@ local function box_before(n)
   return n ~= nil
 end
 
--- Colours are a stack of the page, and a piece of a text must leave it as it was.
+-- Colours are a stack of the page, and a piece of a text must leave it as it was. A link
+-- must end in the box where it begins, so each piece has a link of its own.
 local colour_type = node.subtype("pdf_colorstack")
+local link_start, link_end = node.subtype("pdf_start_link"), node.subtype("pdf_end_link")
 local levels = { -- what else a break may not divide: 1 opens it, -1 closes it
   [node.subtype("pdf_save")] = 1, [node.subtype("pdf_restore")] = -1,
-  [node.subtype("pdf_start_link")] = 1, [node.subtype("pdf_end_link")] = -1,
 }
 local literal_type = node.subtype("pdf_literal")
 local operators = { BDC = 1, BMC = 1, EMC = -1, q = 1, Q = -1 }
@@ -842,6 +843,8 @@ local function measure(list, count, first, last)
         width = n.kern
       elseif n.id == glue_id then
         width = node.effective_glue(n, list)
+      elseif n.id == whatsit_id then
+        width = 0 -- that of a link only says that it has the height of its box
       else
         width = n.width or 0
       end
@@ -906,15 +909,46 @@ local function find_words(list, sources, unit)
   return words
 end
 
+-- Take out the links with nothing in them: a break can leave only the space of a link on
+-- one of the lines.
+local function without_empty_links(head)
+  local start -- the last link that began, if nothing came after it
+  local n = head
+  while n do
+    local after = n.next
+    if n.id == whatsit_id and n.subtype == link_start then
+      start = n
+    elseif n.id == whatsit_id and n.subtype == link_end and start then
+      for _, empty in ipairs { start, n } do
+        head = node.remove(head, empty)
+        node.free(empty)
+      end
+      start = nil
+    elseif n.id ~= whatsit_id and not discardable(n) then
+      start = nil
+    end
+    n = after
+  end
+  return head
+end
+
 -- A new box with the words from text.first to text.last of text.whole
 function M.piece(text)
   local list, words = text.whole.box, text.whole.words
   local first, stop = list.head, nil
   local from = text.first > 1 and words[text.first - 1].mark
   local to = words[text.last].mark
-  local open = {} -- the colours in force: { stack, data }
+  local open = {} -- the colours in force: { stack, data }, and the link: { link = node }
   local function colour(n)
-    if n.id ~= whatsit_id or n.subtype ~= colour_type then return end
+    if n.id ~= whatsit_id then return end
+    if n.subtype == link_start then
+      open[#open + 1] = { link = n }
+    elseif n.subtype == link_end then
+      for i = #open, 1, -1 do
+        if open[i].link then table.remove(open, i) break end
+      end
+    end
+    if n.subtype ~= colour_type then return end
     if n.command == 1 then
       open[#open + 1] = { n.stack, n.data }
     else
@@ -932,8 +966,9 @@ function M.piece(text)
     if from then colour(n) end
   end
   local function change(item, command)
+    if item.link then return command == 1 and node.copy(item.link) or node.new("whatsit", link_end) end
     local n = node.new("whatsit", "pdf_colorstack")
-    n.stack, n.command, n.data = item[1], command, item[2]
+    n.stack, n.command, n.data = item[1], command, command == 1 and item[2] or ""
     return n
   end
   local before = { table.unpack(open) }
@@ -952,7 +987,8 @@ function M.piece(text)
     n = after
   end
   for i = #before, 1, -1 do head = node.insert_before(head, head, change(before[i], 1)) end
-  for i = #open, 1, -1 do head = node.insert_after(head, node.tail(head), change({ open[i][1], "" }, 2)) end
+  for i = #open, 1, -1 do head = node.insert_after(head, node.tail(head), change(open[i], 2)) end
+  head = without_empty_links(head)
   local box = node.new("hlist")
   box.dir, box.head = "TLT", head
   box.width, box.height, box.depth = node.dimensions(head), list.height, list.depth

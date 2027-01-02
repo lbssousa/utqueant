@@ -1948,6 +1948,7 @@ end
 do
   local names = { "minima", "maior", "minor", "virgula", "finalis", "repeat-both", "invisible" }
   local rows, held, tight, bends, commas, recited, recited_rows, marked_rows, recited_twice = 0, 0, 0, 0, 0, 0, 0, 0, 0
+  local passed, kept = 0, 0 -- bars after an ordinary note that a recited text passes, and that it does not
   for trial = 1, 400 do
     local m = score()
     local total, stanzas = math.random(4, 9), math.random(3)
@@ -2011,7 +2012,7 @@ do
           end
         end
         for k, column in ipairs(cols) do -- all keep their distances
-          for lane, extent in pairs(column.lanes) do
+          for lane, extent in pairs((xs.plain[k] or column).lanes) do
             local other = lanes[lane]
             if other then
               local white = xs[k] - extent.left - extent.pad - xs[other] - cols[other].lanes[lane].right
@@ -2033,16 +2034,27 @@ do
           end
           -- after a recited text, the row is in the middle between its end and the next note
           local ends, several = nil, false -- the end of the texts that begin on a reciting note
-          if a.kind == "note" and bar.kind == "bar" and a.event.role == "recite" then
+          local ordinary = a.kind == "note" and a.event.role ~= "recite" -- a recited text can go on over it
+          if a.kind == "note" and bar.kind == "bar" then
             for j = k - 1, 1, -1 do
               local note = cols[j]
-              if note.kind ~= "note" or note.event.role ~= "recite" then break end
-              for _, syllable in pairs(note.event.syllables or {}) do
+              if note.kind ~= "note" or note.event.role ~= "recite" and not ordinary then break end
+              for _, syllable in pairs(note.event.role == "recite" and note.event.syllables or {}) do
                 if syllable.last.index >= a.event.index then
                   ends = math.max(ends or a.half, xs[j] - xs[k - 1] + syllable.text.width - note.half)
                   several = several or j < k - 1
                 end
               end
+            end
+          end
+          if ends and ordinary then
+            local white = xs[k] - bar.left - xs[k - 1] - ends
+            T.check(white > 1 - 1e-6 or ends == a.half, ("%s: white of %.3f after a text that goes on over a note"):format(label, white))
+            if xs.plain[k] then
+              T.equal(ends, a.half, label .. ": a text that passes its last note")
+              ends, kept = nil, kept + 1
+            else
+              passed = passed + 1
             end
           end
           if ends then
@@ -2064,7 +2076,7 @@ do
               if last > k then recited_rows = recited_rows + 1 else recited = recited + 1 end
             end
           end
-          if a.kind == "note" and bar.has_text and b.kind == "note" and not bar.ends_in_clef and not bar.lanes.recited then
+          if a.kind == "note" and bar.has_text and b.kind == "note" and not bar.ends_in_clef and not (xs.plain[k] or bar).lanes.recited then
             T.check(xs.placed[k], label .. ": the bar has its place")
             local left = xs[k] - bar.left - xs[k - 1] - a.half
             local right = xs[k + 1] - b.half - xs[k] - bar.right
@@ -2107,15 +2119,12 @@ do
   end
   T.check(marked_rows < 20, "marks that hold a bar at the start of the line: " .. marked_rows)
   T.check(recited_twice > 40, "texts on several reciting notes: " .. recited_twice)
+  T.check(passed > 5 and kept > 20, ("texts that go on over an ordinary note: %d pass it and %d do not"):format(passed, kept))
   T.check(commas > 40 and recited > 200 and recited_rows > 40, ("commas: %d, after recited texts: %d, rows: %d"):format(commas, recited, recited_rows))
   -- a syllable that holds a text behind other notes can bend the width slightly
   T.check(bends < 0.5, "the width of a line is far from convex: " .. bends)
   T.check(rows > 500 and held > 100 and tight > 20, ("bars in the middle: %d, far notes: %d, tight: %d"):format(rows, held, tight))
-  -- The next blocks get the same random scores whatever this one uses. The seed is fixed
-  -- because with others, such as 3 and 5, the repeats below can show a known problem
-  -- (section 11 of the specification): a wide mark or text on an earlier bar decides the
-  -- width of a line, and the last bar goes to the margin, further from the signs before
-  -- it than 1.0.
+  -- The next blocks get the same random scores whatever this one uses.
   math.randomseed(9)
 end
 
@@ -3282,6 +3291,7 @@ assert(loadfile(T.root .. "/tests/unit/breaks.lua"))(T, font)
 assert(loadfile(T.root .. "/tests/unit/quilisma.lua"))(T, font)
 assert(loadfile(T.root .. "/tests/unit/parts.lua"))(T, font)
 assert(loadfile(T.root .. "/tests/unit/recite.lua"))(T, font)
+assert(loadfile(T.root .. "/tests/unit/bar_places.lua"))(T, font)
 assert(loadfile(T.root .. "/tests/unit/psalm_signs.lua"))(T, font)
 assert(loadfile(T.root .. "/tests/unit/custos_extender.lua"))(T, font)
 assert(loadfile(T.root .. "/tests/unit/measured.lua"))(T)
