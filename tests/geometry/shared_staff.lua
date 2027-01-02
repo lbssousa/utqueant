@@ -7,7 +7,8 @@ local pdf, name = P.systems(arg[1]), arg[2]
 local reader = assert(loadfile(P.root .. "/tests/objects.lua"))(P, name)
 
 -- For each staff, from left to right and at one place from top to bottom:
---   a head: its step from the middle line, then u or d for each of its stems;
+--   a head: its step from the middle line, then u or d for each stem that begins at it, so
+--   that the other notes of a chord have none;
 --   r: a rest;  #, b, n: an accidental, also of a signature;  |: a stroke of a bar on this staff.
 -- curves: how many turn up and how many down. lyrics: the lines of text below the first
 -- staff, without spaces and hyphens. symbols: each chord symbol, over a head of a staff
@@ -29,6 +30,9 @@ local expected = {
   -- it is drawn from the staff that has it
   { "-2u -1u", "-5 -7u -4 -6u", "3u -4d -2d | | 4u -1d", curves = { "0 0", "0 0", "0 0" }, between = 2 },
   { "-2u -4d | -1u -3d | |", curves = { "0 0" }, lyrics = { "Tenor", "Intonatio", "Fine", "D.C." } },
+  { "# 0 -2ud -5 n -2u -1 -3d -5 # -4 3 1u -3d | |", curves = { "0 1" }, lyrics = { "PraisetheLord" }, symbols = { "G 1.1", "C 1.9" } },
+  { "-2u -1u | |", "0 -2u -4d -6 0 -2u -3d -5 -2d -4 | |", "7 5u 3d -4 4u 2d -5", curves = { "0 0", "2 0", "0 0" }, lyrics = { "Amen" }, between = 2 },
+  { "5 3u 1d -2 4 2u 0d -2 | |", "3 1u -1d -8 3 0u -2d -4", curves = { "0 0", "0 0" }, lyrics = { "Amen" }, between = 2 },
 }
 
 local codes = { [0xE260] = "b", [0xE261] = "n", [0xE262] = "#" }

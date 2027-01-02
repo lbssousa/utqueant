@@ -40,24 +40,6 @@ local function collect(cell)
   return changes, note, printed, reset, reminds, ends
 end
 
--- Read both attacks against the same state. A split alteration leaves
--- the step undecided until its next attack, even if that is a natural. again: see
--- keys.remind.
-local function signs_at(note, key, previous, active, again, shown)
-  if not note then return end
-  shown[note] = {}
-  local p = note.pitches[1]
-  if not p then return end
-  local current = active[p.step]
-  local signature = keys.alteration(key, p.step)
-  if note.tie_from and current ~= false then
-    if previous == key then return end
-    current = signature
-  end
-  if current == nil then current = signature end
-  if current ~= p.alter or again[p.step] then shown[note][1] = p.alter end
-end
-
 -- Build a view for engraving, leaving the timed voices and event IDs
 -- intact. A final change belongs to the staff and travels with the
 -- continuing voice, or with the last voice if the staff ends here.
@@ -140,17 +122,10 @@ function M.prepare(parts, timeline)
       if ae or be or group_reset[tick] or state.key ~= key then active, again = {}, {} end
       key = state.key
       if am or bm or group_reminds[tick] then keys.remind(again, active, key) end
-      signs_at(a, key, old_a, active, again, shown)
-      signs_at(b, key, old_b, active, again, shown)
-      if a then old_a = key end
-      if b then old_b = key end
-      local p, q = a and a.pitches[1], b and b.pitches[1]
-      if p and q and p.step == q.step and p.alter ~= q.alter then
-        shown[a][1], shown[b][1], active[p.step] = p.alter, q.alter, false
-      else
-        if p and shown[a][1] then active[p.step], again[p.step] = p.alter, nil end
-        if q and shown[b][1] then active[q.step], again[q.step] = q.alter, nil end
-      end
+      local struck = {}
+      if a then struck[1], old_a = { event = a, changed = key ~= old_a }, key end
+      if b then struck[#struck + 1], old_b = { event = b, changed = key ~= old_b }, key end
+      keys.strike(struck, key, active, again, shown)
     end
   end
   return true
@@ -162,7 +137,7 @@ local function move_rest(col, dir, other)
   local edge = dir == 1 and col.box.bottom or -col.box.top
   local limit = 0
   if other and not other.rest then
-    limit = dir * other.positions[1] + (dir == 1 and other.box.top or -other.box.bottom)
+    limit = dir * chord.tip(other.positions, dir) + (dir == 1 and other.box.top or -other.box.bottom)
   end
   local target = dir * math.max(1, math.ceil(limit + 0.2 - edge))
   for _, dot in ipairs(col.dots or {}) do
@@ -180,13 +155,10 @@ local function own_lanes(col)
   col.lanes = lanes
 end
 
--- Move the accidental of a column, and the signs before it, to the left.
-local function move_accidental(col, move)
-  local sign = col.accidentals[1]
-  col.accidentals = { { name = sign.name, x = sign.x - move } }
+-- Move the left edge of a column, and the signs of a change before it, to the left.
+local function widen_left(col, move)
   own_lanes(col)
-  col.base_left, col.own_left = col.base_left + move, col.own_left + move
-  col.left = col.left + move
+  col.own_left, col.left = col.own_left + move, col.left + move
   col.lanes.staff.left, col.lanes.staff.first = col.left, col.own_left
   if col.signs then
     local shifted = {}
@@ -198,25 +170,36 @@ local function move_accidental(col, move)
   end
 end
 
+-- Move the accidental of a note alone, and all before it, to the left.
+local function move_accidental(col, move)
+  local sign = col.accidentals[1]
+  col.accidentals = { { name = sign.name, x = sign.x - move } }
+  col.base_left = col.base_left + move
+  widen_left(col, move)
+end
+
+-- Give a column room up to an edge on the right.
+local function widen_right(col, right)
+  own_lanes(col)
+  if col.room then col.room = col.room + math.max(0, right - col.right) end
+  col.ink, col.right, col.rhythm_right = math.max(col.ink, right), math.max(col.right, right), math.max(col.rhythm_right, right)
+  col.lanes.staff.right = math.max(col.lanes.staff.right, right)
+end
+
 local function move_dots(col, dx, dy)
   local dots = {}
   for j, dot in ipairs(col.dots) do
     dots[j] = { x = dot.x + dx, x1 = dot.x1 + dx, x2 = dot.x2 + dx, y = dot.y + dy, top = dot.top + dy, bottom = dot.bottom + dy }
   end
   col.dots = dots
-  if dx > 0 then
-    own_lanes(col)
-    local right = dots[#dots].x2
-    if col.room then col.room = col.room + math.max(0, right - col.right) end
-    col.ink, col.right, col.rhythm_right = math.max(col.ink, right), math.max(col.right, right), math.max(col.rhythm_right, right)
-    col.lanes.staff.right = math.max(col.lanes.staff.right, right)
-  end
+  if dx > 0 then widen_right(col, dots[#dots].x2) end
 end
 
 -- The ledger lines of a note, from its origin. Every line that is tried asks for them again,
 -- and the copies of a column share the table of its positions, so they are kept with it.
 local known = setmetatable({}, { __mode = "k" })
 local function ledgers(col, font)
+  if col.chord then return col.chord.ledgers end
   local lines = known[col.positions]
   if not lines then
     lines = chord.ledgers(col.positions, { 0 }, col.head_half, font.defaults.legerLineExtension)
@@ -250,20 +233,139 @@ local function arrange_second(a, b, d, font)
   if a.dots then move_dots(a, math.max(0, dx + b.base_ink + d.dot_gap - a.dots[1].x1), 0) end
 end
 
+-- How the notes of two voices stand, a with the stem up and b with the stem down. That is
+-- decided by the lowest note of a and the highest of b, where the stems begin:
+-- "shared": they are one head, unless a chord meets a note in parentheses, which would be
+-- lost or seem to stand for both. "second": the upper one is on the left. "aside": the heads of a
+-- go to the right of b. "aligned": nothing is in the way.
+local function relation(a, b, options)
+  local upper, lower = a.event, b.event
+  local distance = a.positions[1] - b.positions[#b.positions]
+  local apart = (a.chord or b.chord) and (a.parenthesized or b.parenthesized)
+  if distance == 0 and not apart and upper.duration == lower.duration and upper.pitches[1].alter == lower.pitches[#lower.pitches].alter then
+    return "shared"
+  elseif distance == 0.5 and options.voice_seconds ~= "lower-left" then
+    return "second"
+  end
+  return distance < 1 and "aside" or "aligned"
+end
+
+-- The accidentals of two voices of which one has a chord, in common columns before the heads
+-- of both, as if all were one chord. Two equal ones at one height are one sign, which counts
+-- for the first of their heads. Different ones there stand in the order of the heads. Both columns
+-- then have the same left edge, where a change stands and the ties end.
+local function common_signs(a, b, d, font)
+  local signs, heads, lines, half = {}, {}, {}, -math.huge
+  for _, col in ipairs { a, b } do
+    local dx, box = col.voice_offset or 0, col.box
+    for i = #col.positions, 1, -1 do
+      local y, sign = col.positions[i], col.accidentals[i]
+      heads[#heads + 1] = { x1 = dx + (col.chord and col.chord.dx[i] - col.head_half or -col.half), top = y + box.top, bottom = y + box.bottom }
+      local head = dx + (col.chord and col.chord.dx[i] or 0)
+      for _, other in ipairs(signs) do
+        if sign and other.y == y and other.name == sign.name then other.head, sign = math.min(other.head, head), nil end
+      end
+      if sign then signs[#signs + 1] = { col = col, i = i, name = sign.name, y = y, head = head } end
+    end
+    for _, line in ipairs(ledgers(col, font)) do lines[#lines + 1] = { y = line.y, x1 = line.x1 + dx } end
+    half = math.max(half, (col.chord and col.head_half or col.half) - dx)
+    col.accidentals = {}
+  end
+  table.sort(signs, function(p, q) return p.y > q.y or p.y == q.y and p.head > q.head end)
+  local reach = chord.place_signs(signs, heads, lines, half, font, d) or -math.huge
+  for _, sign in ipairs(signs) do
+    sign.col.accidentals[sign.i] = { name = sign.name, x = sign.x - (sign.col.voice_offset or 0) }
+  end
+  for _, col in ipairs { a, b } do reach = math.max(reach, col.half - (col.voice_offset or 0)) end
+  for _, col in ipairs { a, b } do
+    local dx = col.voice_offset or 0
+    col.base_left = reach + dx
+    widen_left(col, reach + dx - col.own_left)
+  end
+end
+
+-- The dots of two voices of which one has a chord. If both have dots, these are arranged as
+-- in one chord; otherwise no dot stands at the height of a head of the other voice, where it
+-- would seem to belong.
+local function common_dots(a, b, how, d, font)
+  if how == "aside" or not (a.dots or b.dots) then return end
+  local heights, all, taken = {}, {}, {}
+  local place = {} -- by column, the number of each of its notes among all; a shared one has one
+  for _, col in ipairs { b, a } do
+    place[col] = {}
+    for i, y in ipairs(col.positions) do
+      if a.dots and b.dots then
+        if not (how == "shared" and col == a and i == 1) then all[#all + 1] = y end
+        place[col][i] = #all
+      elseif not col.dots then
+        taken[y] = true
+      end
+    end
+  end
+  local common = #all > 0 and chord.dot_heights(all)
+  local start = -math.huge
+  for _, col in ipairs { a, b } do
+    -- in one line the displaced heads of the voice without dots are not in the way
+    local ink = how == "aligned" and col.chord and not col.dots and col.head_half or col.base_ink
+    start = math.max(start, (col.voice_offset or 0) + ink + d.dot_gap)
+    if common then
+      heights[col] = {}
+      for i, k in ipairs(place[col]) do heights[col][i] = common[k] end
+    elseif col.dots then
+      heights[col] = chord.dot_heights(col.positions, taken)
+    end
+  end
+  for _, col in ipairs { a, b } do
+    local dx = col.voice_offset or 0
+    for _, other in ipairs { a, b } do
+      if heights[other] then start = chord.dots_start(col, heights[other], start - dx, font, d) + dx end
+    end
+  end
+  for col, list in pairs(heights) do
+    col.dots = chord.dots(col, list, start - (col.voice_offset or 0), font, d)
+    widen_right(col, col.dots[#col.dots].x2)
+  end
+end
+
+-- The same as arrange_notes, where one of the two is a chord. Each keeps its own heads.
+local function arrange_chords(a, b, how, options)
+  local d, font = options.metrics, options.font
+  if how == "shared" then
+    b.shared_head, b.shared_pitch = a.event, b.chord and #b.positions
+  elseif how == "second" then
+    -- Displaced heads of a stand above those of b, and need no room. Only parentheses, and
+    -- two alterations of one step in a chord, can be in the way.
+    local plain = not a.parenthesized and not b.parenthesized
+    b.voice_offset = plain and 0 or a.base_ink + b.half
+    for i, y in ipairs(a.positions) do
+      for j, z in ipairs(plain and b.positions or {}) do
+        if y - z < 1 then
+          local dx = (a.chord and a.chord.dx[i] or 0) - (b.chord and b.chord.dx[j] or 0)
+          b.voice_offset = math.max(b.voice_offset, dx + a.head_half + b.head_half)
+        end
+      end
+    end
+  elseif how == "aside" then
+    a.voice_offset = b.right + d.accidental_gap + a.half
+  end
+  common_dots(a, b, how, d, font)
+  common_signs(a, b, d, font)
+  -- the ties of a chord begin after the heads, flags and dots of both voices
+  local right = math.max(a.right + (a.voice_offset or 0), b.right + (b.voice_offset or 0))
+  for _, col in ipairs { a, b } do col.beside = right - (col.voice_offset or 0) end
+end
+
 -- Keep the lower voice on the time axis and move the upward stem to
 -- the outside of colliding heads. Reserve this room before breaking.
 local function arrange_notes(a, b, options)
   local d, font = options.metrics, options.font
-  local distance = a.positions[1] - b.positions[1]
-  local upper, lower = a.event, b.event
-  local unison = distance == 0 and upper.pitches[1].alter == lower.pitches[1].alter
-  if unison and upper.duration == lower.duration then
-    b.shared_head = upper
-    return
-  end
-  if distance == 0.5 and options.voice_seconds ~= "lower-left" then
+  local how = relation(a, b, options)
+  if a.chord or b.chord then return arrange_chords(a, b, how, options) end
+  if how == "shared" then
+    b.shared_head = a.event
+  elseif how == "second" then
     arrange_second(a, b, d, font)
-  elseif distance < 1 then
+  elseif how == "aside" then
     a.voice_offset = b.right + d.accidental_gap + a.own_left
     if a.accidentals[1] then -- after the ledger lines of the other note
       for _, line in ipairs(chord.met(sign_ink(a, font), ledgers(b, font), d)) do
@@ -387,7 +489,7 @@ local function overlay(up, down, index, d, translate, ids, alone)
         -- The upper flag may push its dot to the right. Keep that
         -- version of the dots with the shared head.
         local col = part.lines[index].columns[part.indices[event or ids[op.note]]]
-        if col.shared_head then skip = true end
+        if col.shared_head and op.pitch == col.shared_pitch then skip = true end
       end
       if not skip then
         if token then seen[token] = true end

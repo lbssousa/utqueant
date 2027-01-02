@@ -471,6 +471,5 @@ do
     s:add_note { text = v == "S" and "<c'' e''>4" or "c'4", voice = v }
   end
   T.check(s:finish(), "a chord on a shared staff")
-  result, err = layout.score(s, { width = 100, font = font })
-  T.check(not result and err.message:find("on a staff shared by two voices", 1, true), "shared staff")
+  T.check(layout.score(s, { width = 100, font = font }), "and engraved: see shared_chords.lua")
 end

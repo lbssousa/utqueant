@@ -480,30 +480,8 @@ local function apply_measured_parts(column, font, d, beamed_info)
     end
   end
   if note.dots and note.dots > 0 then
-    local dot_box = font:box("augmentationDot")
-    local dot_w = dot_box.right - dot_box.left
-    local dot_start = base_ink + d.dot_gap
     local heights = chord.dot_heights(column.positions)
-    if column.flag and column.stem.dir == 1 then
-      for _, dot_y in ipairs(heights) do
-        local dot_bottom, dot_top = dot_y + dot_box.bottom, dot_y + dot_box.top
-        if column.flag.bottom < dot_top + d.flag_dot_gap and column.flag.top > dot_bottom - d.flag_dot_gap then
-          dot_start = math.max(dot_start, column.flag.x2 + d.flag_dot_gap)
-        end
-      end
-    end
-    column.dots = {}
-    for p, dot_y in ipairs(heights) do
-      local x_dot = dot_start
-      for _ = 1, note.dots do
-        column.dots[#column.dots + 1] = {
-          x = x_dot - dot_box.left, y = dot_y, pitch = column.chord and p or nil,
-          x1 = x_dot, x2 = x_dot + dot_w,
-          bottom = dot_y + dot_box.bottom, top = dot_y + dot_box.top,
-        }
-        x_dot = x_dot + dot_w + d.dot_gap
-      end
-    end
+    column.dots = chord.dots(column, heights, chord.dots_start(column, heights, base_ink + d.dot_gap, font, d), font, d)
     right_ink = math.max(right_ink, column.dots[#column.dots].x2)
     column.rhythm_right = math.max(column.rhythm_right, column.dots[#column.dots].x2)
   end
@@ -1210,7 +1188,6 @@ local function build_columns(voice, options, stanzas, skip_beams)
       end
       if #event.pitches > 1 then
         local problem = not measured and not accompaniment and "chords are not supported yet when mode=free"
-          or options.voice_dir and "chords are not supported yet on a staff shared by two voices"
           or event.role == "recite" and "a reciting note cannot be a chord yet"
         if problem then return nil, { origin = event.origin, message = problem } end
         local positions = {}
@@ -2267,7 +2244,7 @@ end
 
 -- A change of clef between two tied chords gives them different heights, and the new clef
 -- stands beside the second one. All ties of the chord then turn to the same side: the one
--- that the user asks for, always, or else the one towards the second chord, unless the
+-- that the user asks for or that of the voice on a shared staff, always, or else the one towards the second chord, unless the
 -- arch is too deep there and less on the other side. The automatic tie of a note alone
 -- follows the same rule.
 local function fit_ties_over_clef(tie, columns, from, to, fit, options)
@@ -2282,9 +2259,9 @@ local function fit_ties_over_clef(tie, columns, from, to, fit, options)
     end
     return list, depth
   end
-  local wanted = tie.explicit or columns[to].positions[tie.j] > columns[from].positions[tie.i] and 1 or -1
+  local wanted = (tie.explicit or tie.voiced) and tie.side_dir or columns[to].positions[tie.j] > columns[from].positions[tie.i] and 1 or -1
   local list, depth = build(wanted)
-  if depth <= options.metrics.tie_clef_depth then return list end
+  if depth <= options.metrics.tie_clef_depth or tie.voiced then return list end
   if tie.explicit then
     local name = wanted == 1 and "above" or "below"
     options.warn(tie.from.origin, ("the ties from '%s' to '%s' pass the new clef with a deep arch; without tie=%s, the side is chosen automatically")
@@ -2595,7 +2572,7 @@ local function draw_system(columns, first, last, xs, width, options, stanzas)
         if sign then
           list[#list + 1] = {
             op = "glyph", name = sign.name, x = column_x + sign.x, y = y, role = "accidental",
-            note = arranged and column.event.id or nil, pitch = arranged and i or nil,
+            note = (arranged or column.beside) and column.event.id or nil, pitch = arranged and i or nil,
           }
           local box = font:box(sign.name)
           top, bottom = math.max(top, y + box.top), math.min(bottom, y + box.bottom)
@@ -3301,6 +3278,7 @@ local function render_lines(score, options, voice, columns, metrical, lines)
         local all = {}
         for k, pair in ipairs(t.notes) do
           all[k] = { from = t.from, to = t.to, i = pair.from, j = pair.to, chord = true, all = all, explicit = asked, leading = false,
+            voiced = not asked and score.direction ~= nil,
             side_dir = explicit or sides[pair.from],
             pitch = #t.from.pitches > 1 and pair.from or nil, last_pitch = not t.whole and #t.to.pitches > 1 and pair.to or nil }
         end

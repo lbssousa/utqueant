@@ -38,7 +38,8 @@ end
 -- The heights of the augmentation dots, one per note, in different spaces and in the
 -- order of the notes, as near to them as possible. A note on a line prefers the space
 -- above; the note of a second that finds it taken uses the one below.
-function M.dot_heights(positions)
+-- taken: heights where no dot may stand, as a set (optional).
+function M.dot_heights(positions, taken)
   local n = #positions
   local best -- the cheapest way to give a dot to each note so far, by the place of the last dot
   for i = 1, n do
@@ -49,7 +50,7 @@ function M.dot_heights(positions)
       local cost = away * away + (away < 0 and 0.01 or 0)
       local from
       for _, item in ipairs(best or { { cost = 0 } }) do
-        if (not item.dot or item.dot < dot - 1e-6) and (not from or item.cost < from.cost - 1e-9) then from = item end
+        if not (taken and taken[dot]) and (not item.dot or item.dot < dot - 1e-6) and (not from or item.cost < from.cost - 1e-9) then from = item end
       end
       if from then now[#now + 1] = { cost = from.cost + cost, dot = dot, before = from.dot and from } end
     end
@@ -60,6 +61,36 @@ function M.dot_heights(positions)
   local heights = {}
   for i = n, 1, -1 do heights[i], last = last.dot, last.before end
   return heights
+end
+
+-- Where dots at these heights can begin: at start, or after the flag of a stem that goes up.
+function M.dots_start(column, heights, start, font, d)
+  local flag, box = column.flag, font:box("augmentationDot")
+  if flag and column.stem.dir == 1 then
+    for _, y in ipairs(heights) do
+      if flag.bottom < y + box.top + d.flag_dot_gap and flag.top > y + box.bottom - d.flag_dot_gap then
+        start = math.max(start, flag.x2 + d.flag_dot_gap)
+      end
+    end
+  end
+  return start
+end
+
+-- The dots of all notes of a column, from the place `start` on.
+function M.dots(column, heights, start, font, d)
+  local out, box = {}, font:box("augmentationDot")
+  local width = box.right - box.left
+  for p, y in ipairs(heights) do
+    local x = start
+    for _ = 1, column.event.dots do
+      out[#out + 1] = {
+        x = x - box.left, y = y, pitch = column.chord and p or nil,
+        x1 = x, x2 = x + width, bottom = y + box.bottom, top = y + box.top,
+      }
+      x = x + width + d.dot_gap
+    end
+  end
+  return out
 end
 
 local function meet(a, b, clear) return a.bottom < b.top + clear - 1e-6 and b.bottom < a.top + clear - 1e-6 end
@@ -177,6 +208,73 @@ function M.before_ledgers(sign, lines, x, d)
   return x
 end
 
+-- Different signs at one height stand in the order of their heads, whatever the other signs
+-- are. Only signs that have `head`, the place of their head, are moved; columns: from
+-- M.stack, the first one next to the heads.
+local function in_head_order(signs, columns)
+  local groups, heights = {}, {}
+  for _, sign in ipairs(signs) do
+    if sign.head then
+      if not groups[sign.y] then groups[sign.y], heights[#heights + 1] = {}, sign.y end
+      table.insert(groups[sign.y], sign)
+    end
+  end
+  for _, y in ipairs(heights) do
+    local group, place, right = groups[y], {}, true
+    table.sort(group, function(p, q) return p.head > q.head end)
+    for c, column in ipairs(columns) do
+      for _, sign in ipairs(column) do place[sign] = c end
+    end
+    for k = 2, #group do right = right and place[group[k - 1]] < place[group[k]] end
+    if not right then
+      for _, sign in ipairs(group) do
+        local column = columns[place[sign]]
+        for i, other in ipairs(column) do if other == sign then table.remove(column, i) break end end
+      end
+      local c = 0
+      for _, sign in ipairs(group) do -- each in the next column with room for it
+        local free
+        repeat
+          c, free = c + 1, true
+          for _, other in ipairs(columns[c] or {}) do free = free and not meet(sign, other, 0) end
+        until free
+        columns[c] = columns[c] or {}
+        table.insert(columns[c], sign)
+      end
+    end
+  end
+  return columns
+end
+
+-- Place accidentals before the heads that begin at -half and the other ones. signs: { name, y,
+-- ... } from the highest to the lowest; each gets x, for its glyph. heads: { x1, top, bottom };
+-- x1 is the left edge. For head, see in_head_order. Returns how far the signs reach to the left, if there are any.
+function M.place_signs(signs, heads, lines, half, font, d)
+  for _, sign in ipairs(signs) do
+    sign.ink, sign.step = font:box(sign.name), math.floor(2 * sign.y + 0.5)
+    sign.top, sign.bottom = sign.y + sign.ink.top, sign.y + sign.ink.bottom
+  end
+  local placed, edge = {}, nil
+  for _, group in ipairs(in_head_order(signs, M.stack(signs))) do
+    local x = -half - d.accidental_gap -- the right edge that all signs of the column share
+    for _, sign in ipairs(group) do
+      for _, head in ipairs(heads) do
+        if meet(sign, head, d.chord_sign_clear) then x = math.min(x, head.x1 - d.accidental_gap) end
+      end
+      x = M.before_ledgers(sign, lines, x, d)
+      for _, other in ipairs(placed) do
+        if meet(sign, other, d.chord_sign_clear) then x = math.min(x, other.x1 - d.accidental_column_gap) end
+      end
+    end
+    for _, sign in ipairs(group) do
+      sign.x, sign.x1 = x - sign.ink.right, x - (sign.ink.right - sign.ink.left)
+      placed[#placed + 1] = sign
+      edge = math.max(edge or -sign.x1, -sign.x1)
+    end
+  end
+  return edge
+end
+
 -- Arrange heads, ledger lines and accidentals of a column for a stem direction. The
 -- names of the accidentals are in column.accidentals. The tables of the column are
 -- replaced and not changed, because copies of the column share them.
@@ -192,43 +290,22 @@ function M.arrange(column, dir, shift, font, d)
   column.chord = { dx = dx, dir = dir, displaced = displaced, ledgers = lines }
   column.half, column.base_ink = left, right
 
-  local signs = {}
+  local signs, heads = {}, {}
   for i = #positions, 1, -1 do
-    local sign = column.accidentals[i]
-    if sign then
-      local ink = font:box(sign.name)
-      signs[#signs + 1] = { i = i, name = sign.name, ink = ink, step = math.floor(2 * positions[i] + 0.5), top = positions[i] + ink.top, bottom = positions[i] + ink.bottom }
-    end
+    local sign, y = column.accidentals[i], positions[i]
+    if sign then signs[#signs + 1] = { i = i, name = sign.name, y = y } end
+    heads[i] = { x1 = dx[i] - half, top = y + box.top, bottom = y + box.bottom }
   end
-  local placed, edge = {}, left
+  column.base_left = math.max(left, M.place_signs(signs, heads, lines, half, font, d) or 0)
   column.accidentals = {}
-  for _, group in ipairs(M.stack(signs)) do
-    local x = -half - d.accidental_gap -- the right edge that all signs of the column share
-    for _, sign in ipairs(group) do
-      for i, y in ipairs(positions) do
-        if meet(sign, { top = y + box.top, bottom = y + box.bottom }, d.chord_sign_clear) then
-          x = math.min(x, dx[i] - half - d.accidental_gap)
-        end
-      end
-      x = M.before_ledgers(sign, lines, x, d)
-      for _, other in ipairs(placed) do
-        if meet(sign, other, d.chord_sign_clear) then x = math.min(x, other.x1 - d.accidental_column_gap) end
-      end
-    end
-    for _, sign in ipairs(group) do
-      sign.x1 = x - (sign.ink.right - sign.ink.left)
-      placed[#placed + 1] = sign
-      edge = math.max(edge, -sign.x1)
-      column.accidentals[sign.i] = { name = sign.name, x = x - sign.ink.right }
-    end
-  end
-  column.base_left = edge
+  for _, sign in ipairs(signs) do column.accidentals[sign.i] = { name = sign.name, x = sign.x } end
 end
 
 -- Where the ties of a chord begin and end. All of them share these places, beyond
--- every head, ledger line, flag, dot and accidental.
+-- every head, ledger line, flag, dot and accidental. beside: how far those of the other
+-- voice on the staff reach.
 function M.tie_start(column)
-  local x = column.base_ink + 0.15
+  local x = math.max(column.base_ink, column.beside or 0) + 0.15
   if column.flag then x = math.max(x, column.flag.x2 + 0.15) end
   for _, line in ipairs(column.chord.ledgers) do x = math.max(x, line.x2 + 0.08) end
   for _, dot in ipairs(column.dots or {}) do x = math.max(x, dot.x2 + 0.14) end

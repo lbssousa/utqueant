@@ -1,6 +1,6 @@
 # Project status and handover
 
-> **Updated:** 2027-01-02, after the corrections of issues #2 and #3, with the test of #7, and more room between notes and bars in measured music. Line breaks under a tie cost more. In progress: step 5b, widened (see "What real booklets need"), whose first part, single notes, is done; the second, chords, is made in a copy outside the tree. After it: two corrections of bars in SATB (see "Two voices with single notes on one staff"), broken slurs where only some stanzas sing a melisma, then a staff as large as that of GregorioTeX, then the new *quilisma*, then the new wide breve. Update this file at the end of every step, and before stopping for any reason.
+> **Updated:** 2027-01-02, after the corrections of issues #2 and #3, with the test of #7, and more room between notes and bars in measured music. Line breaks under a tie cost more. Step 5b, widened (see "What real booklets need"), is done, with single notes and with chords. In progress after it, in a copy outside the tree: two corrections of bars in SATB and two of heads and signs (see the two sections on step 5b). Then: broken slurs where only some stanzas sing a melisma, then a staff as large as that of GregorioTeX, then the new *quilisma*, then the new wide breve. Update this file at the end of every step, and before stopping for any reason.
 > It lets another session, with any AI tool, continue the work. The [specification](SPECIFICATION.md) has the rules and decisions; this file only says where the work stands.
 
 ## How to resume
@@ -94,7 +94,8 @@
 | `0787b84` | More room between notes and bars in measured music. The x86_64 job failed once: two error tests had the same name and wrote the same file at the same time. It passed when run again, and the next commit corrects the names |
 | `8e2fd13` | Own names for those two error tests, and a check against repeated names. Only a test changed, so the three roles were skipped. All three workflow jobs passed |
 | `83953e7` | Line breaks under a tie cost more, and cut ties reach their bar more often. All three workflow jobs passed |
-| (this commit) | Two voices with single notes on one staff (step 5b, first part), and the plans decided on 2027-01-02 |
+| `8099737` | Two voices with single notes on one staff (step 5b, first part), and the plans decided on 2027-01-02. All three workflow jobs passed |
+| (this commit) | Chords in the voices of a shared staff (step 5b, second part) |
 
 ## Review notes
 
@@ -445,6 +446,19 @@ Approved by the reviewer in the second round on 2027-01-02; the maintainer autho
 On 2027-01-02 the maintainer accepted (**[D]**): no sign or line at the start of a system on one staff; `span=` makes no difference there, except that a mensurstrich replaces the automatic bar only in its own voice; a bar written in one voice of an organ staff is that of the staff, and two different ones are an error; `repeat-lyrics=auto` copies nothing on one staff; chord symbols of both voices in one row.
 
 Two older points, found by this step, are to be corrected together in a small task right after the chords (**[D]**): in SATB on two and four staves, a wide bar that only some voices have touches, or stands too near, a change that follows it (`docs/LIMITS.md` has the workaround: the same bar in all the voices); and different bars in two voices of a hymn or of a shared SATB staff are drawn one over the other, and are to be an error.
+
+## Chords in the voices of a shared staff (step 5b, second part)
+
+Approved by the reviewer in the second round on 2027-01-02; the maintainer authorised the commit and the push on the same day. The full suite passed with Nix for the developer and for the reviewer (712070 unit checks); only documents changed after it. In measured music each voice of an organ staff, of a hymn on one staff and of SATB on two staves can have chords (specification, section 2.3). Scores that were valid before are identical. No new engraving value was needed. Proofs: `build/review/5b2/`.
+
+The first round had one blocking finding (two different signs on one step could stand in the wrong order), one on marks of decisions and two minor ones; all were accepted and corrected. The second round added one minor point, written in `docs/LIMITS.md`: the parentheses of an additional note can touch a whole note a third above, also in a chord. `shared_staff_random.lua` fails for that reason at seed 31171, outside the default seeds. Not checked: the container, paper, an engraving manual, tagged PDF with these chords.
+
+On 2027-01-02 the maintainer accepted (**[D]**): one head only for the nearest note of both voices, with equal durations; the chord of the downward voice stays and the other moves right as a whole; accidentals of both voices together, one sign for equal notes, different signs in the order of the heads; one column of dots, and dots of its own for a chord that moved; ties on the side of the voice, clear of the other; three notes within a second only from both voices together; an additional note in parentheses never shares a head with a note of a chord.
+
+The maintainer also accepted that two older faults are corrected in the small task that follows, with the two corrections of bars above, although some valid scores change:
+
+- a chord of one voice with two alterations of one step can have their signs in the opposite order of the heads (`<g' gis' bis'>`);
+- where two single notes begin together and one is an additional note in parentheses, a unison can lose a head or show its accidental twice, and the parentheses can touch the other note. They can also touch a whole note of a chord a third above.
 
 ## Line breaks under a tie
 

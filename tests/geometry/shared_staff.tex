@@ -3,7 +3,7 @@
 \pdfvariable compresslevel=0
 \pdfvariable objcompresslevel=0
 \documentclass{article}
-\usepackage[margin=12mm,paperwidth=170mm,paperheight=420mm]{geometry}
+\usepackage[margin=12mm,paperwidth=170mm,paperheight=540mm]{geometry}
 \usepackage{fontspec}
 \setmainfont{EB Garamond}
 \usepackage[geometry]{utqueant}
@@ -76,5 +76,22 @@
   \utqnote[voice=S,part=intonatio]{g'2}\utqnote[voice=S,part=tenor,function=accent]{a'2}
   \utqbar[voice=S,id=b]{final}\utqmark[bar=b]{Fine}\utqmark[bar=b,side=below]{D.C.}
   \V A{e'2}\V A{f'2}
+\end{utqueant}\par
+% 11: chords of a hymn: a shared note, a second between two voices that have seconds, a symbol and a slur
+\begin{utqueant}[mode=measured]\hymn{key=1,meter=4/4}
+  \utqchord[voice=S]{G}\syl[voice=S]{Praise}{<g' b'>4}\syl[voice=S]{the}{<g' a'>4}\utqchord[voice=S]{C}\syl[voice=S]{Lord}{<c'' e''>2}
+  \V A{<d' g'>4(}\V A{<d' f'>4)}\V A{<e' fis'>2}\scorebar[voice=S]{final}
+\end{utqueant}\par
+% 12: chords in all voices of both hands, with ties
+\begin{utqueant}[mode=measured]\organ{meter=4/4}\rights\lefts
+  \syl[voice=V]{A-}{g'2}\syl[voice=V]{men}{a'2}\utqbar[voice=V]{final}
+  \V R{<g' b'>2~}\V R{<g' b'>2}\V Q{<c' e'>2}\V Q{<d' f'>4}\V Q{<e' g'>4}
+  \V L{<b d'>2.}\V L{a4}\V K{<g, g>2.}\V K{<f, f>4}
+\end{utqueant}\par
+% 13: four voices with chords on two staves
+\begin{utqueant}[mode=measured]\utqstaff[id=u,meter=4/4]\utqstaff[id=w,clef=bass,meter=4/4]%
+  \utqvoice[id=S,staff=u]\utqvoice[id=A,staff=u]\utqvoice[id=T,staff=w]\utqvoice[id=B,staff=w]
+  \syl[voice=S]{A-}{<e'' g''>2}\syl[voice=S]{men}{<d'' f''>2}\utqbar[voice=S,span=group]{final}
+  \V A{<g' c''>2}\V A{<g' b'>2}\V T{<e g>2}\V T{<d g>2}\V B{<c, c>2}\V B{<g, b,>2}
 \end{utqueant}
 \end{document}

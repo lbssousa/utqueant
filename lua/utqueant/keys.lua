@@ -99,6 +99,54 @@ function M.remind(again, active, key)
   end
 end
 
+local split = "split" -- in active: the two voices of a staff had different alterations at once
+
+-- The signs of the measured notes that begin together on one staff. struck: for each voice
+-- { event, changed = whether the key is new since its note before }. active: by step, the
+-- alteration in force, false after a chord with two different ones, or split; again: the
+-- steps whose next note repeats its sign. Adds to shown, by event, { [index] = alteration }.
+-- All notes are read against the same state, which is changed after that.
+function M.strike(struck, key, active, again, shown)
+  local notes, order = {}, {} -- by step
+  for _, item in ipairs(struck) do
+    local event = item.event
+    shown[event] = {}
+    for i, pitch in ipairs(event.rest and {} or event.pitches) do
+      if not notes[pitch.step] then
+        notes[pitch.step] = {}
+        order[#order + 1] = pitch.step
+      end
+      table.insert(notes[pitch.step], { event = event, i = i, alter = pitch.alter, changed = item.changed, held = event.held and event.held[i] })
+    end
+  end
+  for _, step in ipairs(order) do
+    local usual, before = M.alteration(key, step), active[step]
+    local crossed, repeated = false, again[step]
+    for _, a in ipairs(notes[step]) do
+      for _, b in ipairs(notes[step]) do crossed = crossed or a.event ~= b.event and a.alter ~= b.alter end
+    end
+    for _, note in ipairs(notes[step]) do
+      local sign
+      if crossed then -- both voices show theirs, also if they are tied
+        sign, active[step] = true, split
+      elseif M.altered_unison(note.event.pitches, note.i) then
+        sign = not note.held or note.changed or before == split or beside_new(note.event, note.i)
+        if sign then active[step] = false end
+      else
+        local current = before
+        if note.held and before ~= split then
+          current = note.changed and usual or note.alter -- it goes on, or is compared with the new key
+        elseif current == nil then
+          current = usual
+        end
+        sign = note.alter ~= current or repeated and not note.held
+        if sign then active[step], again[step] = note.alter, nil end
+      end
+      if sign then shown[note.event][note.i] = note.alter end
+    end
+  end
+end
+
 -- Which notes show a sign. events: those of one voice, in order; key: the one
 -- in force before them, up to the first event that changes it; mode: "free"
 -- (default) or "measured"; reminded: the notes that follow a division through all staves,
@@ -137,35 +185,19 @@ function M.signs(events, key, mode, reminded, tied)
       local key_changed = key ~= prev_note_key
       if measured and (key_changed or event.restarts) then active, again = {}, {} end
       if measured and reminded and reminded[event] then M.remind(again, active, key) end
-      local signs = {}
-      if not event.rest then
-        for i, pitch in ipairs(event.pitches) do
+      if measured then
+        M.strike({ { event = event, changed = key_changed } }, key, active, again, shown)
+      else
+        local signs = {}
+        for i, pitch in ipairs(event.rest and {} or event.pitches) do
           local held = event.held and event.held[i]
-          if measured and M.altered_unison(event.pitches, i) then
-            if not held or key_changed or beside_new(event, i) then signs[i], active[pitch.step] = pitch.alter, false end
-          elseif measured then
-            if held then
-              if key_changed then
-                if pitch.alter ~= M.alteration(key, pitch.step) then
-                  signs[i] = pitch.alter
-                  active[pitch.step] = pitch.alter
-                end
-              end
-            else
-              local current = active[pitch.step]
-              if current == nil then current = M.alteration(key, pitch.step) end
-              if pitch.alter ~= current or again[pitch.step] then
-                signs[i] = pitch.alter
-                active[pitch.step], again[pitch.step] = pitch.alter, nil
-              end
-            end
-          elseif not (tied and held) or key_changed or beside_new(event, i) then
+          if not (tied and held) or key_changed or beside_new(event, i) then
             if pitch.alter ~= M.alteration(key, pitch.step) or M.altered_unison(event.pitches, i) then signs[i] = pitch.alter end
           end
         end
+        shown[event] = signs
       end
       prev_note_key = key
-      shown[event] = signs
     end
   end
   return shown

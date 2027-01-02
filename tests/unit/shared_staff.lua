@@ -326,8 +326,5 @@ local function refused(s, message, origin)
 end
 refused(hymn("g'", "e'", nil, "free"), "two voices on one staff are engraved only with mode=measured at present")
 refused(score { { "st", false, {}, "S", "g'4", "A", "e'4", "T", "c'4" } }, "one staff has at most two voices at present, and this score has 3")
-refused(hymn("<g'_b'>4", "e'4"), "chords are not supported yet on a staff shared by two voices")
-refused(hymn("g'4", "<c'_e'>4"), "chords are not supported yet on a staff shared by two voices")
-refused(organ("g'4", { "<g'_b'>4", "e'4" }, { "c4" }), "chords are not supported yet on a staff shared by two voices")
 refused(organ("g'4", { "g'4", "e'4", "c'4" }, { "c4" }), "a staff of the organ has one voice or two, and 'r' has more")
 refused(organ("g'", { "g'", "e'" }, { "c" }, nil, "free"), "two voices on one staff of the organ are engraved only with mode=measured at present")
